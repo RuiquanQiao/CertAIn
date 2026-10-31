@@ -30,7 +30,6 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-
 import type { ViewKey } from '@/types/domain';
 import { orderViews } from '@/lib/modules';
 import { useT } from '@/lib/i18n';
-import { BUILD_TAG } from '@/buildTag';
 import { tip } from '@/components/ui/tip';
 
 const VIEWS: Array<{
@@ -137,11 +136,6 @@ export function Sidebar({
             </div>
             <div className="text-xs text-[var(--color-fg-dim)] mt-0.5 truncate">
               {t('sidebar.version', { v: '0.1', n: taskCount })}
-            </div>
-            {/* Build marker: confirms exactly which bundle is running. If you
-                don't see the expected tag here, you're on stale code. */}
-            <div className="text-[10px] text-[var(--color-fg-dim)] opacity-60 truncate" {...tip(BUILD_TAG)}>
-              {BUILD_TAG}
             </div>
           </div>
         )}

@@ -279,8 +279,11 @@ export function TaskGraphView({
   const { locale } = useDateFmt();
   const { prefs: appPrefs, update: updateAppPrefs } = useAppPrefs();
   const [showPrecedes, setShowPrecedes] = useState(true);
-  /** Debug overlay: draw each precedence group's 包络长方形 (envelope box). */
-  const [showEnvelopes, setShowEnvelopes] = useState(true);
+  /** Debug overlay: draw each precedence group's 包络长方形 (envelope box).
+   *  Off by default (2026-10-31, user): it's a layout-debugging aid, and the
+   *  pink dashed "Group · n tasks" frames read as noise to everyone else.
+   *  Still one click away under Display → Envelope boxes (debug). */
+  const [showEnvelopes, setShowEnvelopes] = useState(false);
   const [showPalette, setShowPalette] = useState(false);
   // ── Day-focus (当天投入聚焦) ──────────────────────────────────────────────
   // When on, only tasks worked on `focusDay` (own time block that day) plus
