@@ -7,7 +7,7 @@
 **Turn a big, scary goal into a plan you can see — and trust.**
 
 A local-first desktop planner with an AI agent that breaks goals down, estimates every piece and re-plans with you.<br/>
-Nothing changes until you approve it. Your data never leaves your machine.
+Nothing to set up, nothing to learn: the assistant builds your workspace for you.
 
 <p>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-b07924?style=flat-square" /></a>
@@ -21,11 +21,13 @@ Nothing changes until you approve it. Your data never leaves your machine.
 
 **English** · [中文](README.zh-CN.md)
 
-[Why](#why-certain) · [Features](#features) · [The agent](#how-the-agent-works) · [Getting started](#getting-started) · [Roadmap](#roadmap) · [Contributing](#contributing)
+[Why](#why-certain) · [vs. Notion](#certain-vs-notion-style-workspaces) · [Features](#features) · [The agent](#how-the-agent-works) · [Getting started](#getting-started) · [Roadmap](#roadmap)
 
 <br/>
 
-<img src=".github/assets/graph.png" alt="The Graph view: three goals, each a container of subtasks linked by 'must finish before' arrows" width="100%" />
+<img src=".github/assets/graph.png" alt="Graph view: the goal 'Launch my portfolio site' holds five subtasks; dashed arrows show which must finish before which, and every box shows actual / estimated time" width="88%" />
+
+<sub>A goal and its subtasks on the graph. Dashed arrows mean "must finish before"; each box shows <i>actual / estimated</i> time; green = done.</sub>
 
 </div>
 
@@ -41,13 +43,46 @@ Anxiety about a big goal usually comes from three things you don't know:
 
 CertAIn answers all three in one place. Every goal becomes a task tree you can see and edit directly, every piece carries an estimate, the built-in timer records where the hours really went, and an AI agent plans, estimates and re-plans *with* you — every change it proposes waits for your approval.
 
-> **Nothing to learn.** On first launch the sidebar holds only the assistant. It asks you a few questions — who you are, what is weighing on you, why productivity apps never stuck — then picks three or four ready-made modules and tells you what each one will do for you. The rest stay hidden until you want them.
+<table>
+  <tr>
+    <td width="52%" valign="middle">
+      <h3>Nothing to learn</h3>
+      <p>On first launch the sidebar holds only the assistant. It asks what you're busy with and what's weighing on you — tap one of the suggestions or type your own — then picks three or four ready-made modules and tells you what each one will do for <i>you</i>.</p>
+      <p>No templates to browse, no databases to design, no tutorial. The rest of the app stays hidden until you want it.</p>
+    </td>
+    <td width="48%"><img src=".github/assets/onboarding.png" alt="First launch: the assistant greets you and offers three starting points, such as 'I'm a student with several exams coming and don't know where to start'" /></td>
+  </tr>
+</table>
+
+## CertAIn vs. Notion-style workspaces
+
+Notion and its peers are brilliant blank canvases — for people who enjoy building their own system. Most people just want the plan. CertAIn takes the opposite approach: **the system is already built, and the assistant assembles the parts that fit you.**
+
+| | Notion-style workspaces | Classic to-do apps | **CertAIn** |
+|---|---|---|---|
+| **Getting started** | A blank page: you design databases, properties, relations and templates | A list — fast, but it stays a list | **A two-minute chat.** The assistant picks your modules |
+| **Fits you** | As well as you can build it | The same app for everyone | **Near-bespoke out of the box:** a set of modules chosen for you, every view switchable, themes, fonts, colour rules and columns adjustable |
+| **"How long will it take?"** | Only if you write the formulas | Rarely | **Built in:** an estimate on every task, rolled up the tree, with actual time from the timer next to it |
+| **"Will I make the deadline?"** | You work it out | A reminder when it's due | **The agent checks** and proposes moving the deadline when it can't land |
+| **AI** | Writes and summarises text | — | **Edits your plan** (break down, estimate, re-plan) — only after you approve each change |
+| **Where your data lives** | The vendor's cloud | Usually the vendor's cloud | **Your machine only**, no account needed |
+
+<table>
+  <tr>
+    <td width="40%"><img src=".github/assets/settings.png" alt="Settings: theme (Light, Dark, Sepia, Mint, System), font, size, and module checkboxes for every view" /></td>
+    <td width="60%" valign="middle">
+      <h3>Yours to reshape — without building anything</h3>
+      <p>Every view is a module you can switch on or off; hiding one never deletes its data. Four themes (or follow the system), three fonts, three text sizes. Columns, colour rules and sidebar order are all adjustable.</p>
+      <p>Changed your mind about what you need? <b>Ask the assistant to pick again</b>, or go through first-run setup from scratch.</p>
+    </td>
+  </tr>
+</table>
 
 ## Features
 
 ### One task library, many views
 
-Every view looks at the same tasks from a different angle. Switch any of them on or off; drag them into the order you like.
+Every view looks at the same tasks from a different angle.
 
 | View | What it answers |
 |---|---|
@@ -62,15 +97,18 @@ Every view looks at the same tasks from a different angle. Switch any of them on
 | 🧗 **Stack** | Long campaigns: progress per version of a goal's scope |
 | 📈 **Analytics** | Pace, time per goal and type, estimate accuracy, AI token usage, journal |
 
-<table>
-  <tr>
-    <td width="50%"><img src=".github/assets/table.png" alt="Table view" /><p align="center"><b>Table</b> — estimates and actuals roll up the tree</p></td>
-    <td width="50%"><img src=".github/assets/goal-lanes.png" alt="Goal lanes view" /><p align="center"><b>Goal lanes</b> — every goal on one timeline</p></td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src=".github/assets/time-blocks.png" alt="Time blocks view" /><p align="center"><b>Time blocks</b> — the week as it really went, straight from the timer</p></td>
-  </tr>
-</table>
+#### Table — estimates and actual time roll up the tree
+
+<img src=".github/assets/table.png" alt="Table view: each goal row sums its subtasks' estimated and actual time (marked with a sigma); subtasks show type, deadline and status" width="100%" />
+
+#### Goal lanes — every goal on one timeline, and how today moved it
+
+<img src=".github/assets/goal-lanes.png" alt="Goal lanes: three goal bars on a calendar strip, each showing percent done, days left and hours done of hours estimated" width="100%" />
+<img src=".github/assets/pace-cards.png" alt="Today's pace cards: time invested today, and per goal a progress bar, hours done of hours estimated, days left and today's gain" width="100%" />
+
+#### Time blocks — the week as it really went
+
+<img src=".github/assets/time-blocks.png" alt="Time blocks: a Monday-to-Saturday calendar of recorded work sessions, coloured by goal, with daily totals under each date" width="100%" />
 
 ### An AI agent that asks before it acts
 
@@ -180,4 +218,4 @@ Settings → *Game layer* turns on a League-of-Legends-style layer: a match cloc
 
 The game layer's rank crests and match icons are simplified tracings of League of Legends artwork, used under Riot Games' "Legal Jibber Jabber" policy and **not** covered by the MIT License — see [NOTICE](NOTICE). CertAIn is not endorsed by Riot Games.
 
-<div align="center"><br/><sub>If CertAIn helps you finish something big, a ⭐ helps others find it.</sub></div>
+<div align="center"><br/><sub>Screenshots use made-up demo data. If CertAIn helps you finish something big, a ⭐ helps others find it.</sub></div>
