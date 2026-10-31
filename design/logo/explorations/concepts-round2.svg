@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="840" viewBox="0 0 1600 840"><defs><filter id="grey"><feColorMatrix type="saturate" values="0"/></filter></defs><rect width="1600" height="840" fill="#f7f7f4"/><text x="60" y="78" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="40" font-weight="700" fill="#161616">Logo concepts</text><text x="60" y="116" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="20" fill="#6b6b6b">Concepts for review — pick a direction (or tell me what you like in each).</text><rect x="60" y="150" width="726" height="630" rx="18" fill="#fff" stroke="#161616" stroke-width="2"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="90" y="190" width="666" height="300" preserveAspectRatio="xMidYMid meet">
+  <title id="c0-title">CertAIn — D: your constellation</title>
+  <!-- exploration: the stars (your tasks) are already there; the lines are the ones YOU drew.
+       Linked, they happen to make a C. One star sits unlinked in the opening: the next one is yours to place. -->
+  <path fill="none" stroke="#111" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"
+        d="M182 58 L104 42 L46 112 L74 198 L164 210"/>
+  <circle cx="182" cy="58" r="18" fill="#111"/>
+  <circle cx="104" cy="42" r="22" fill="#111"/>
+  <circle cx="46" cy="112" r="18" fill="#111"/>
+  <circle cx="74" cy="198" r="24" fill="#111"/>
+  <circle cx="164" cy="210" r="18" fill="#111"/>
+  <circle cx="206" cy="134" r="14" fill="#111"/>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="90" y="516" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <title id="s064-title">CertAIn — D: your constellation</title>
+  <!-- exploration: the stars (your tasks) are already there; the lines are the ones YOU drew.
+       Linked, they happen to make a C. One star sits unlinked in the opening: the next one is yours to place. -->
+  <path fill="none" stroke="#111" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"
+        d="M182 58 L104 42 L46 112 L74 198 L164 210"/>
+  <circle cx="182" cy="58" r="18" fill="#111"/>
+  <circle cx="104" cy="42" r="22" fill="#111"/>
+  <circle cx="46" cy="112" r="18" fill="#111"/>
+  <circle cx="74" cy="198" r="24" fill="#111"/>
+  <circle cx="164" cy="210" r="18" fill="#111"/>
+  <circle cx="206" cy="134" r="14" fill="#111"/>
+</svg>
+</g><text x="122" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="180" y="548" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <title id="s032-title">CertAIn — D: your constellation</title>
+  <!-- exploration: the stars (your tasks) are already there; the lines are the ones YOU drew.
+       Linked, they happen to make a C. One star sits unlinked in the opening: the next one is yours to place. -->
+  <path fill="none" stroke="#111" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"
+        d="M182 58 L104 42 L46 112 L74 198 L164 210"/>
+  <circle cx="182" cy="58" r="18" fill="#111"/>
+  <circle cx="104" cy="42" r="22" fill="#111"/>
+  <circle cx="46" cy="112" r="18" fill="#111"/>
+  <circle cx="74" cy="198" r="24" fill="#111"/>
+  <circle cx="164" cy="210" r="18" fill="#111"/>
+  <circle cx="206" cy="134" r="14" fill="#111"/>
+</svg>
+</g><text x="196" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="238" y="564" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <title id="s016-title">CertAIn — D: your constellation</title>
+  <!-- exploration: the stars (your tasks) are already there; the lines are the ones YOU drew.
+       Linked, they happen to make a C. One star sits unlinked in the opening: the next one is yours to place. -->
+  <path fill="none" stroke="#111" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"
+        d="M182 58 L104 42 L46 112 L74 198 L164 210"/>
+  <circle cx="182" cy="58" r="18" fill="#111"/>
+  <circle cx="104" cy="42" r="22" fill="#111"/>
+  <circle cx="46" cy="112" r="18" fill="#111"/>
+  <circle cx="74" cy="198" r="24" fill="#111"/>
+  <circle cx="164" cy="210" r="18" fill="#111"/>
+  <circle cx="206" cy="134" r="14" fill="#111"/>
+</svg>
+</g><text x="246" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="90.0" y="636" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">A · Your constellation</text><text x="90.0" y="664" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="15" font-weight="700" fill="#161616" letter-spacing="1.5">RECOMMENDED</text><text x="90.0" y="698" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">The stars were always there; the lines are the ones you drew</text><rect x="814" y="150" width="726" height="630" rx="18" fill="#fff" stroke="#e4e4e0" stroke-width="1"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="844" y="190" width="666" height="300" preserveAspectRatio="xMidYMid meet">
+  <title id="c1-title">CertAIn — E: thread</title>
+  <!-- exploration: one line, one knot of worry, then straight ahead -->
+  <path fill="none" stroke="#111" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"
+        d="M28 180 C120 180 176 150 168 104 C162 68 112 68 108 104 C104 140 160 180 228 180"/>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="844" y="516" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <title id="s164-title">CertAIn — E: thread</title>
+  <!-- exploration: one line, one knot of worry, then straight ahead -->
+  <path fill="none" stroke="#111" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"
+        d="M28 180 C120 180 176 150 168 104 C162 68 112 68 108 104 C104 140 160 180 228 180"/>
+</svg>
+</g><text x="876" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="934" y="548" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <title id="s132-title">CertAIn — E: thread</title>
+  <!-- exploration: one line, one knot of worry, then straight ahead -->
+  <path fill="none" stroke="#111" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"
+        d="M28 180 C120 180 176 150 168 104 C162 68 112 68 108 104 C104 140 160 180 228 180"/>
+</svg>
+</g><text x="950" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="992" y="564" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <title id="s116-title">CertAIn — E: thread</title>
+  <!-- exploration: one line, one knot of worry, then straight ahead -->
+  <path fill="none" stroke="#111" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"
+        d="M28 180 C120 180 176 150 168 104 C162 68 112 68 108 104 C104 140 160 180 228 180"/>
+</svg>
+</g><text x="1000" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="844.0" y="636" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">B · Thread</text><text x="844.0" y="670" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">One knot of worry, then straight ahead</text></svg>

@@ -1,0 +1,31 @@
+node_modules
+dist
+.vite
+*.log
+.DS_Store
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Tauri
+src-tauri/target
+
+# Data backups taken by `npm run app:update` (the user's real database — never commit)
+.backups
+
+# Scratch space for tools (temp files stay inside the project, see CLAUDE.md)
+.cache
+
+# Third-party skill downloaded from github.com/kaankiziltug/logo-design-skill — not ours, never
+# commit it (re-install from upstream; see CLAUDE.md "项目内 skill")
+.claude/skills/logo-design
+
+# Env
+.env
+.env.local
+
+# Personal notes - kept on this machine only, never published
+docs/CertAIn碎碎念.md
+
+# Design notes are the author's own working docs - kept locally, not published
+docs/

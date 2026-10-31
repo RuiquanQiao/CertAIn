@@ -1,0 +1,204 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Plus } from 'lucide-react';
+import type { Task } from '@/types/domain';
+import { useT } from '@/lib/i18n';
+import { RelationChip } from './RelationChip';
+import { StatusBadge } from './StatusBadge';
+import { tip } from '@/components/ui/tip';
+
+export interface RelationCellProps {
+  /** Currently linked tasks (shown as chips). */
+  linked: Task[];
+  /** All tasks (for the picker candidate list). */
+  allTasks: Task[];
+  /** IDs to exclude from the picker (self, descendants, already-linked, …). */
+  excludeIds: Set<string>;
+  /** Called when the user picks an existing task. */
+  onLink: (taskId: string) => Promise<void> | void;
+  /** Called when the user removes an existing link from a chip. */
+  onUnlink: (taskId: string) => Promise<void> | void;
+  /** Optional: called when the user types a fresh title and chooses "Create". Should create the task and link it. */
+  onCreate?: (title: string) => Promise<void> | void;
+  /** Click on a chip's title — usually opens the detail panel. */
+  onSelectTask: (taskId: string) => void;
+  /** If false, hides the "+" once one task is linked (e.g. single-parent column). */
+  multi?: boolean;
+  /** Placeholder text in the empty state. */
+  placeholder?: string;
+  /** Keep the "+" add control always visible. Table cells reveal it on row
+   *  hover (a `group` ancestor); contexts without one (e.g. the detail panel)
+   *  must opt in or the button stays invisible and unclickable. */
+  alwaysShowAdd?: boolean;
+  /** Hard cap on chips rendered before collapsing the rest under a "+N"
+   *  overflow button. Used by the table view to keep wide-fan-out cells
+   *  (e.g. a course with 12 weeks of sub-items) from blowing up the row
+   *  height. Undefined = no cap. */
+  maxVisible?: number;
+  /** Click handler for the "+N" overflow chip. Typically opens the owning
+   *  task's detail panel where the full list is visible. */
+  onShowMore?: () => void;
+}
+
+export function RelationCell({
+  linked,
+  allTasks,
+  excludeIds,
+  onLink,
+  onUnlink,
+  onCreate,
+  onSelectTask,
+  multi = true,
+  placeholder,
+  alwaysShowAdd = false,
+  maxVisible,
+  onShowMore,
+}: RelationCellProps) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [filter, setFilter] = useState('');
+  const rootRef = useRef<HTMLDivElement>(null);
+  const resolvedPlaceholder = placeholder ?? t('relation.add');
+
+  const canAddMore = multi || linked.length === 0;
+
+  // Close on outside click / Esc
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) {
+        setOpen(false);
+        setFilter('');
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        setFilter('');
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const candidates = useMemo(() => {
+    const lower = filter.trim().toLowerCase();
+    return allTasks
+      .filter((t) => !excludeIds.has(t.id))
+      .filter((t) => (lower ? t.title.toLowerCase().includes(lower) : true))
+      .slice(0, 8);
+  }, [allTasks, excludeIds, filter]);
+
+  const trimmedFilter = filter.trim();
+  const exactMatch = candidates.some((c) => c.title.toLowerCase() === trimmedFilter.toLowerCase());
+  const showCreate = !!onCreate && !!trimmedFilter && !exactMatch;
+
+  // Truncate the chip strip to `maxVisible`; the remainder collapses behind
+  // a "+N" chip whose click hands off to `onShowMore`. The add ("+") button,
+  // picker, and link/unlink behaviour are unaffected — only the visible
+  // portion of `linked` is constrained.
+  const overflow =
+    maxVisible !== undefined && linked.length > maxVisible ? linked.length - maxVisible : 0;
+  const visibleLinked = overflow > 0 ? linked.slice(0, maxVisible) : linked;
+
+  return (
+    <div ref={rootRef} className="relative flex flex-wrap items-center gap-1 min-h-[24px]">
+      {visibleLinked.map((t) => (
+        <RelationChip
+          key={t.id}
+          task={t}
+          onSelect={onSelectTask}
+          onUnlink={() => void onUnlink(t.id)}
+        />
+      ))}
+      {overflow > 0 && (
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onShowMore?.();
+          }}
+          {...tip(t('relation.moreTooltip', { n: String(overflow) }))}
+          className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] text-[var(--color-fg-dim)] border border-[var(--color-border)] bg-[var(--color-bg)] hover:text-[var(--color-accent)] hover:border-[var(--color-accent)]/60"
+        >
+          +{overflow}
+        </button>
+      )}
+      {canAddMore && (
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            setOpen((o) => !o);
+          }}
+          className={`inline-flex items-center gap-0.5 px-1 py-0.5 rounded text-[11px] text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)] transition-opacity ${
+            alwaysShowAdd ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'
+          }`}
+        >
+          <Plus size={11} />
+          {linked.length === 0 && <span>{resolvedPlaceholder.replace(/^\+\s*/, '')}</span>}
+        </button>
+      )}
+      {open && (
+        <div
+          className="absolute left-0 top-full mt-1 z-20 w-64 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] shadow-lg"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <input
+            autoFocus
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            placeholder={t('relation.searchPlaceholder')}
+            className="w-full bg-transparent outline-none px-2 py-1.5 text-sm border-b border-[var(--color-border)] placeholder:text-[var(--color-fg-dim)]"
+            onKeyDown={async (e) => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                if (candidates[0]) {
+                  await onLink(candidates[0].id);
+                  setOpen(false);
+                  setFilter('');
+                } else if (showCreate && onCreate) {
+                  await onCreate(trimmedFilter);
+                  setOpen(false);
+                  setFilter('');
+                }
+              }
+            }}
+          />
+          <div className="max-h-56 overflow-auto py-1">
+            {candidates.length === 0 && !showCreate && (
+              <div className="px-2 py-1.5 text-xs text-[var(--color-fg-dim)]">{t('relation.noCandidates')}</div>
+            )}
+            {candidates.map((t) => (
+              <button
+                key={t.id}
+                onClick={async () => {
+                  await onLink(t.id);
+                  setOpen(false);
+                  setFilter('');
+                }}
+                className="flex items-center gap-2 w-full px-2 py-1 text-sm text-left hover:bg-[var(--color-bg-hover)]"
+              >
+                <StatusBadge status={t.status} />
+                <span className="truncate">{t.title}</span>
+              </button>
+            ))}
+            {showCreate && (
+              <button
+                onClick={async () => {
+                  await onCreate!(trimmedFilter);
+                  setOpen(false);
+                  setFilter('');
+                }}
+                className="flex items-center gap-2 w-full px-2 py-1 text-sm text-left text-[var(--color-accent)] hover:bg-[var(--color-bg-hover)] border-t border-[var(--color-border)]"
+              >
+                <Plus size={12} />
+                <span className="truncate">{t('relation.create', { title: trimmedFilter })}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,183 @@
+<div align="center">
+
+<img src="design/logo/certain-app-icon.svg" width="112" alt="CertAIn logo" />
+
+# CertAIn
+
+**Turn a big, scary goal into a plan you can see — and trust.**
+
+A local-first desktop planner with an AI agent that breaks goals down, estimates every piece and re-plans with you.<br/>
+Nothing changes until you approve it. Your data never leaves your machine.
+
+<p>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-b07924?style=flat-square" /></a>
+  <img alt="Platforms" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-555?style=flat-square" />
+  <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri&logoColor=white" />
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black" />
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white" />
+  <img alt="LangGraph.js" src="https://img.shields.io/badge/agent-LangGraph.js-1C3C3C?style=flat-square" />
+  <img alt="Local-first" src="https://img.shields.io/badge/data-local--first-2ea44f?style=flat-square" />
+</p>
+
+**English** · [中文](README.zh-CN.md)
+
+[Why](#why-certain) · [Features](#features) · [The agent](#how-the-agent-works) · [Getting started](#getting-started) · [Roadmap](#roadmap) · [Contributing](#contributing)
+
+<br/>
+
+<img src=".github/assets/graph.png" alt="The Graph view: three goals, each a container of subtasks linked by 'must finish before' arrows" width="100%" />
+
+</div>
+
+---
+
+## Why CertAIn
+
+Anxiety about a big goal usually comes from three things you don't know:
+
+1. **How long will it take?**
+2. **What else does it need?**
+3. **When will it actually be done?**
+
+CertAIn answers all three in one place. Every goal becomes a task tree you can see and edit directly, every piece carries an estimate, the built-in timer records where the hours really went, and an AI agent plans, estimates and re-plans *with* you — every change it proposes waits for your approval.
+
+> **Nothing to learn.** On first launch the sidebar holds only the assistant. It asks you a few questions — who you are, what is weighing on you, why productivity apps never stuck — then picks three or four ready-made modules and tells you what each one will do for you. The rest stay hidden until you want them.
+
+## Features
+
+### One task library, many views
+
+Every view looks at the same tasks from a different angle. Switch any of them on or off; drag them into the order you like.
+
+| View | What it answers |
+|---|---|
+| ✅ **Checklist** | What to tick off today — big things with their small things nested, in the order to do them |
+| 🕸️ **Graph** | What contains what, and which must come before which, laid out on a time axis |
+| 📋 **Table** | Every task with estimate, actual time, deadline and status; tree rows that fold |
+| 🎯 **Goal lanes** | When each goal lands, and how far along it is today |
+| 🗂️ **Board** | To-do, in progress, on hold, done |
+| 📅 **Calendar** | Deadlines by day |
+| ⏱️ **Time blocks** | Where the hours actually went, recorded by the built-in timer |
+| 🏫 **Schedule** | A class timetable with notes pinned to its time slots |
+| 🧗 **Stack** | Long campaigns: progress per version of a goal's scope |
+| 📈 **Analytics** | Pace, time per goal and type, estimate accuracy, AI token usage, journal |
+
+<table>
+  <tr>
+    <td width="50%"><img src=".github/assets/table.png" alt="Table view" /><p align="center"><b>Table</b> — estimates and actuals roll up the tree</p></td>
+    <td width="50%"><img src=".github/assets/goal-lanes.png" alt="Goal lanes view" /><p align="center"><b>Goal lanes</b> — every goal on one timeline</p></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src=".github/assets/time-blocks.png" alt="Time blocks view" /><p align="center"><b>Time blocks</b> — the week as it really went, straight from the timer</p></td>
+  </tr>
+</table>
+
+### An AI agent that asks before it acts
+
+- **Breaks a goal down** into a parent task with ordered subtasks, estimates each one, and links them with "must finish before" dependencies.
+- **Shows you what it built.** The review card draws the new tasks as a numbered tree; the graph previews where they will sit (dashed ghosts, spaced the way you space your own); after you accept, one click opens your favourite view with the new tasks unfolded and highlighted.
+- **Checks deadlines honestly.** It judges whether a goal can land in time, and proposes moving the deadline when it can't.
+- **Runs an evening review.** It reads today's time blocks, matches them against what you say you did, and proposes estimate updates and a journal entry.
+- **Searches the web** when you ask about something outside your task library.
+- **Remembers** durable facts about you in a long-term memory you can read and edit.
+
+### Local-first, private by design
+
+All data lives in IndexedDB inside the desktop app. The only thing that leaves your machine is the request you send to the AI provider *you* configure. No account, no cloud, no telemetry.
+
+## How the agent works
+
+<details>
+<summary><b>Architecture notes</b> — LangGraph loop, human-in-the-loop change sets, token budgeting, evaluation</summary>
+
+<br/>
+
+- **Tool-calling loop on LangGraph.js** ([`src/lib/agent/graph.ts`](src/lib/agent/graph.ts)): a `StateGraph` with a `model` node and a `tools` node; the model picks tools, the app runs them and feeds the results back, up to 8 model calls per turn. Inside the graph everything is standard LangChain — `HumanMessage` / `AIMessage` / `ToolMessage`, tools made with `tool()`, and a `BaseChatModel` subclass wrapping the app's own provider. 16 tools in total ([`tools.ts`](src/lib/agent/tools.ts)), split into read tools and write tools. A step's tool calls run **in order** (not the concurrent `ToolNode`), because later calls refer to tasks earlier ones just proposed. The original hand-written loop is kept as `runAgentLoop` ([`loop.ts`](src/lib/agent/loop.ts)); a test drives both with the same scripted model and requires identical output.
+- **Layout is computed, not generated.** Where new tasks go on the graph is worked out by [`placement.ts`](src/lib/agent/placement.ts) with the same layout function the canvas uses. The preview and the saved result use the same coordinates.
+- **One step, whole tree.** `create_task` takes a name the model picks (`ref`), so a parent task, its subtasks and their order can all be proposed in one model call.
+- **Human approval for every write.** Write tools never touch the database. They add a proposed change to a change set; the chat shows a review card with a diff per change, and only the changes you tick are applied ([`changeset.ts`](src/lib/agent/changeset.ts)).
+- **The app does the arithmetic.** Subtree totals of estimates are computed by the app and shown to the model, never added up by the model.
+- **Narrow agents for narrow jobs.** Estimating, feasibility and deadline-moving each run the same loop with only the tools that job needs.
+- **Context management.** The history sent to the model keeps only user and assistant prose. Past 28 messages, older ones fold into a running summary; long-term memory rides in the system prompt.
+- **Token cost.** The system prompt holds nothing that changes between turns, so the provider's prefix cache can serve the repeated part of every request at a discount. On an offline benchmark (200 tasks, two turns of four model calls each, [`requestSize.test.ts`](src/lib/agent/requestSize.test.ts)) the input tokens billed at full price dropped from about 27,000 to about 13,600.
+- **Evaluation.** [`live.eval.test.ts`](src/lib/agent/live.eval.test.ts) sends real requests to the configured model and checks the structure of the proposed change set in code, logging model calls and tokens (skipped unless `LIVE_AI=1`). Measured on DeepSeek: setting up a new goal went from 8 model calls and 47,603 input tokens to 4 calls and about 23,000, with every case passing before and after.
+
+</details>
+
+## Getting started
+
+**Prerequisites:** [Node.js](https://nodejs.org) 22+, [Rust](https://www.rust-lang.org/tools/install) and the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS.
+
+```bash
+git clone https://github.com/RuiquanQiao/CertAIn.git
+cd CertAIn
+npm install
+npm run tauri:dev      # run the desktop app in development mode
+```
+
+```bash
+npm test               # unit tests (Vitest)
+npm run tauri:build    # installer under src-tauri/target/release/bundle/
+```
+
+### Connect an AI provider (optional)
+
+Create `.env.local` in the project root. Any OpenAI-compatible endpoint works:
+
+```bash
+# Simplest: DeepSeek (text + tool calling)
+VITE_DEEPSEEK_API_KEY=sk-...
+
+# Or any OpenAI-compatible provider (pick a vision model to send screenshots)
+VITE_AI_BASE_URL=https://api.openai.com/v1
+VITE_AI_API_KEY=sk-...
+VITE_AI_MODEL=gpt-4o-mini
+
+# Optional: Tavily for web search (otherwise DuckDuckGo's HTML page is used)
+VITE_TAVILY_API_KEY=tvly-...
+```
+
+Without a key, everything except the AI features works. `.env.local` is git-ignored — keep your keys out of commits.
+
+## Tech stack
+
+| Layer | Choice |
+|---|---|
+| Desktop shell | [Tauri 2](https://tauri.app) (Rust) |
+| UI | React 19 · TypeScript · Vite · Tailwind CSS 4 |
+| Storage | [Dexie](https://dexie.org) over IndexedDB — local-first |
+| Agent | [LangGraph.js](https://github.com/langchain-ai/langgraphjs) · any OpenAI-compatible model |
+| Tests | Vitest |
+
+## Roadmap
+
+- [x] Multi-view task library (graph, table, lanes, time blocks, analytics, …)
+- [x] Agent with human-approved change sets, evening review and morning brief
+- [x] Zero-setup onboarding: the assistant picks your modules
+- [ ] Pre-built installers on GitHub Releases
+- [ ] **Plugin API** — community views, agent tools and themes, so CertAIn can grow an ecosystem
+- [ ] Optional sync between your own devices (still no CertAIn server)
+
+Have an idea? [Open an issue](https://github.com/RuiquanQiao/CertAIn/issues) — feature requests shape the plugin API.
+
+## Contributing
+
+Contributions are welcome — bug reports, ideas, views, translations and code.
+
+1. Fork the repo and create a branch: `git checkout -b feat/my-idea`
+2. Make your change and run `npm test` and `npm run typecheck`
+3. Open a pull request describing **what** changed and **why**
+
+For anything larger than a small fix, please open an issue first so we can agree on the shape.
+
+## Optional game layer
+
+Settings → *Game layer* turns on a League-of-Legends-style layer: a match clock and K/D/A counter on the timer, and a ranked ladder in Analytics where you mark each focus session a win or a loss. It is off by default.
+
+## License
+
+[MIT](LICENSE) © 2026 Ruiquan Qiao
+
+The game layer's rank crests and match icons are simplified tracings of League of Legends artwork, used under Riot Games' "Legal Jibber Jabber" policy and **not** covered by the MIT License — see [NOTICE](NOTICE). CertAIn is not endorsed by Riot Games.
+
+<div align="center"><br/><sub>If CertAIn helps you finish something big, a ⭐ helps others find it.</sub></div>

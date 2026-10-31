@@ -1,0 +1,19 @@
+CertAIn
+Copyright (c) 2026 Ruiquan Qiao
+
+The CertAIn source code is licensed under the MIT License (see LICENSE).
+
+Third-party material NOT covered by the MIT License
+---------------------------------------------------
+
+The optional game layer's rank crests (src/components/ui/rankEmblemPaths.ts)
+and match-timeline objective glyphs (src/components/ui/matchIconPaths.ts) are
+simplified, recoloured tracings of artwork from League of Legends. That
+artwork and its derivatives belong to Riot Games, Inc., are used under Riot
+Games' "Legal Jibber Jabber" policy, and are NOT licensed under the MIT
+License.
+
+CertAIn is not endorsed by Riot Games and does not reflect the views or
+opinions of Riot Games or anyone officially involved in producing or managing
+Riot Games properties. Riot Games and all associated properties are
+trademarks or registered trademarks of Riot Games, Inc.

@@ -1,0 +1,1433 @@
+import { addDays, startOfDay } from 'date-fns';
+import { fromDayKey, localDateString, toDayKey } from '@/lib/calendarDays';
+import type {
+  JournalEntry,
+  JournalPeriod,
+  ScheduleLog,
+  StackEvent,
+  Task,
+  TaskStatus,
+  TaskTypeOption,
+  TimeBlock,
+  ViewKey,
+} from '@/types/domain';
+import { isTerminalStatus } from '@/types/domain';
+import { rollupSum, type TaskTreeIndex } from '@/lib/taskTree';
+import type { ToolCall, ToolDef } from '@/lib/ai/provider';
+import { makeRefTitleResolver, type ChangeOp } from './changeset';
+import { fetchUrl, webSearch } from './webTools';
+import { MODULES, describeModules, isViewKey, normaliseViews } from '@/lib/modules';
+import { computeDayDigest, computeMorningBrief, goalOf, type DayDigest } from '@/lib/daily';
+import { planCascade } from '@/lib/cascade';
+import {
+  MIN_SAMPLES_FOR_RANGE,
+  buildEstimationProfile,
+  computeAccelerationByType,
+  estimateRange,
+  personalBuffer,
+  ratioQuantiles,
+  type EstimationProfile,
+  type RatioQuantiles,
+} from '@/lib/estimateStats';
+import { formatCalibration, formatSpread, formatTypeAcceleration } from './estimateText';
+import {
+  DEFAULT_VERSION_GAP_MS,
+  computeStackWeight,
+  currentLeg,
+  deriveLegs,
+  expandStackMembers,
+  projectDays,
+} from '@/lib/stack';
+import type { ScheduleSlot } from '@/lib/schedule';
+import { minutesToHHMM, slotWindowMs } from '@/lib/schedule';
+
+const STATUSES: TaskStatus[] = ['todo', 'doing', 'onhold', 'done', 'dropped'];
+const PERIODS: JournalPeriod[] = ['morning', 'afternoon', 'evening'];
+const DAY_MS = 86_400_000;
+
+/** Knobs the daily numbers use — all the user's, from Settings. */
+export interface ToolTuning {
+  /** Hours of real work a day (征程's figure, `AppPrefs.stackTuning`). */
+  dailyHours: number;
+  /** Stand-in estimate for a task with none. */
+  fallbackEstimateMin: number;
+  /** Stack scope changes this close together are one version. */
+  versionGapMs: number;
+  /** Days "recent pace" averages over (`AppPrefs.daily`). */
+  paceDays: number;
+  /** Short days in a row before a goal counts as falling behind. */
+  deviationDays: number;
+}
+
+export const DEFAULT_TOOL_TUNING: ToolTuning = {
+  dailyHours: 7,
+  fallbackEstimateMin: 120,
+  versionGapMs: DEFAULT_VERSION_GAP_MS,
+  paceDays: 7,
+  deviationDays: 3,
+};
+
+/** Mutable per-run context the tools read from and write proposals into. */
+export interface ToolContext {
+  tasks: Task[];
+  index: TaskTreeIndex;
+  typeOptions: TaskTypeOption[];
+  /** Time blocks — powers `get_today_blocks` for the daily reflection. */
+  blocks: TimeBlock[];
+  /** taskId → task, built once per run (tools look up titles a lot). */
+  byId: Map<string, Task>;
+  /** taskId → that task's OWN estimate (absent when unset). Feeds
+   *  `totalEstimateMin`, which rolls a subtree up for the model. */
+  ownEstimate: Map<string, number>;
+  /** Accumulated proposed changes (write tools push here; nothing is applied). */
+  ops: ChangeOp[];
+  /** Monotonic temp-id source for created tasks within this run. */
+  tempCounter: { n: number };
+  /** The user's modules (views) right now — `list_modules` marks them. */
+  modules: ViewKey[];
+  /** Sidebar label of a module, in the user's language. */
+  moduleLabel: (labelKey: string) => string;
+  /** The stack's event stream (征程, docs/ai-agent.md 2.8). */
+  stackEvents: StackEvent[];
+  tuning: ToolTuning;
+  /** The user's periods (课表视图) and how to name one. */
+  scheduleSlots: ScheduleSlot[];
+  slotLabel: (slot: ScheduleSlot) => string;
+  /** The user's own schedule notes in [from, to) — the store by default. */
+  loadScheduleLogs: (from: number, to: number) => Promise<ScheduleLog[]>;
+  /** Journal entries — the store by default. */
+  loadJournals: () => Promise<JournalEntry[]>;
+  now: () => number;
+  /** One-tap answers offered at the end of this turn (`suggest_replies`). */
+  replies: string[];
+  /** Computed once per run on first use. */
+  memo: { profile?: EstimationProfile; quantiles?: RatioQuantiles; ownSpentMin?: Map<string, number> };
+}
+
+export function createToolContext(init: {
+  tasks: Task[];
+  index: TaskTreeIndex;
+  typeOptions: TaskTypeOption[];
+  blocks?: TimeBlock[];
+  modules?: ViewKey[];
+  moduleLabel?: (labelKey: string) => string;
+  stackEvents?: StackEvent[];
+  tuning?: Partial<ToolTuning>;
+  scheduleSlots?: ScheduleSlot[];
+  slotLabel?: (slot: ScheduleSlot) => string;
+  loadScheduleLogs?: (from: number, to: number) => Promise<ScheduleLog[]>;
+  loadJournals?: () => Promise<JournalEntry[]>;
+  now?: () => number;
+}): ToolContext {
+  const ownEstimate = new Map<string, number>();
+  for (const t of init.tasks) {
+    if (t.estimateMinutes !== undefined) ownEstimate.set(t.id, t.estimateMinutes);
+  }
+  return {
+    tasks: init.tasks,
+    index: init.index,
+    typeOptions: init.typeOptions,
+    blocks: init.blocks ?? [],
+    byId: new Map(init.tasks.map((t) => [t.id, t] as const)),
+    ownEstimate,
+    ops: [],
+    tempCounter: { n: 0 },
+    modules: init.modules ?? [],
+    moduleLabel: init.moduleLabel ?? ((k) => k),
+    stackEvents: init.stackEvents ?? [],
+    tuning: { ...DEFAULT_TOOL_TUNING, ...(init.tuning ?? {}) },
+    scheduleSlots: init.scheduleSlots ?? [],
+    slotLabel: init.slotLabel ?? ((s) => s.label ?? s.id),
+    loadScheduleLogs:
+      init.loadScheduleLogs ??
+      (async (from, to) => (await import('@/db')).store.listScheduleLogs({ from, to })),
+    loadJournals: init.loadJournals ?? (async () => (await import('@/db')).store.listJournals()),
+    now: init.now ?? (() => Date.now()),
+    replies: [],
+    memo: {},
+  };
+}
+
+/** Own minutes tracked per task, all time. */
+function ownSpentMin(ctx: ToolContext): Map<string, number> {
+  if (ctx.memo.ownSpentMin) return ctx.memo.ownSpentMin;
+  const now = ctx.now();
+  const out = new Map<string, number>();
+  for (const b of ctx.blocks) {
+    const end = b.endedAt ?? now;
+    if (end > b.startedAt) out.set(b.taskId, (out.get(b.taskId) ?? 0) + (end - b.startedAt) / 60_000);
+  }
+  ctx.memo.ownSpentMin = out;
+  return out;
+}
+
+function profileOf(ctx: ToolContext): EstimationProfile {
+  if (ctx.memo.profile) return ctx.memo.profile;
+  const ms = new Map([...ownSpentMin(ctx)].map(([k, v]) => [k, v * 60_000] as const));
+  ctx.memo.profile = buildEstimationProfile({ allTasks: ctx.tasks, index: ctx.index, ownElapsedByTaskId: ms });
+  return ctx.memo.profile;
+}
+
+/** How the user's actual time spreads around their estimates (P50 / P90). */
+export function quantilesOf(ctx: ToolContext): RatioQuantiles {
+  if (!ctx.memo.quantiles) ctx.memo.quantiles = ratioQuantiles(profileOf(ctx).samples);
+  return ctx.memo.quantiles;
+}
+
+/** Everything on the stack right now: members and what's under them. */
+function onStackIds(ctx: ToolContext): Set<string> {
+  const members = ctx.tasks.filter((t) => t.stackedAt !== undefined).map((t) => t.id);
+  return expandStackMembers(members, ctx.index);
+}
+
+export function digestOf(ctx: ToolContext, day?: number): DayDigest {
+  return computeDayDigest({
+    tasks: ctx.tasks,
+    index: ctx.index,
+    blocks: ctx.blocks,
+    now: ctx.now(),
+    day,
+    paceDays: ctx.tuning.paceDays,
+    deviationDays: ctx.tuning.deviationDays,
+    dailyHours: ctx.tuning.dailyHours,
+    buffer: personalBuffer(quantilesOf(ctx)),
+  });
+}
+
+/** The day argument most tools take: "2026-10-20", "today", "yesterday", or empty = today. */
+function parseDay(raw: unknown, now: number): number | null {
+  if (raw === undefined || raw === null || raw === '' || raw === 'today' || raw === '今天') return startOfDay(now).getTime();
+  if (raw === 'yesterday' || raw === '昨天') return addDays(startOfDay(now), -1).getTime();
+  if (typeof raw !== 'string') return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim());
+  if (!m) return null;
+  return new Date(+m[1]!, +m[2]! - 1, +m[3]!).getTime();
+}
+
+const r0 = (n: number) => Math.round(n);
+
+/** The stack as the assistant reads it: the leg running now (or the last one). */
+function describeStack(ctx: ToolContext, version?: string) {
+  const legs = deriveLegs(ctx.stackEvents, ctx.tuning.versionGapMs);
+  const wanted = version ? legs.find((l) => l.version === version || l.versions.some((v) => v.version === version)) : undefined;
+  if (version && !wanted) return { running: false, note: `没有版本号为 ${version} 的征程。有：${legs.map((l) => l.version).join('、') || '（无）'}` };
+  const leg = wanted ?? currentLeg(legs) ?? legs[legs.length - 1];
+  if (!leg) return { running: false, note: '用户还没用过征程（stack）。' };
+  const running = leg.closedAt === undefined;
+  const spent = ownSpentMin(ctx);
+  const estimateOf = (id: string) => rollupSum(id, ctx.ownEstimate, ctx.index) || undefined;
+  const spentOf = (id: string) => rollupSum(id, spent, ctx.index);
+  const cleared = new Set(leg.clearedIds);
+  const members = leg.memberIds.filter((id) => ctx.byId.has(id));
+  const w = computeStackWeight(members, estimateOf, spentOf, ctx.tuning.fallbackEstimateMin, (id) => cleared.has(id));
+  // Today's pace on the stack — "at today's speed, N more days".
+  const day = startOfDay(ctx.now()).getTime();
+  const under = expandStackMembers(members, ctx.index);
+  let todayMin = 0;
+  for (const b of ctx.blocks) {
+    if (!under.has(b.taskId)) continue;
+    const s = Math.max(b.startedAt, day);
+    const e = Math.min(b.endedAt ?? ctx.now(), ctx.now());
+    if (e > s) todayMin += (e - s) / 60_000;
+  }
+  return {
+    running,
+    version: leg.version,
+    name: leg.name ?? null,
+    startedAt: localDateString(leg.startedAt),
+    closedAt: leg.closedAt ? localDateString(leg.closedAt) : null,
+    daysOpen: Math.round(((leg.closedAt ?? ctx.now()) - leg.startedAt) / DAY_MS * 10) / 10,
+    members: members.map((id) => {
+      const t = ctx.byId.get(id)!;
+      return {
+        id,
+        title: t.title,
+        status: t.status,
+        cleared: cleared.has(id),
+        estimateMin: estimateOf(id) ?? null,
+        spentMin: r0(spentOf(id)),
+        goal: ctx.byId.get(goalOf(id, ctx.index))?.title,
+      };
+    }),
+    versions: leg.versions.map((v) => ({ version: v.version, at: localDateString(v.at), members: v.memberIds.length })),
+    droppedUnfinished: leg.droppedIds.map((id) => ctx.byId.get(id)?.title ?? id),
+    totalMin: r0(w.totalMin),
+    remainingMin: r0(w.remainingMin),
+    unestimated: w.imputedIds.map((id) => ctx.byId.get(id)?.title ?? id),
+    projectedDaysAtDailyHours: Math.round(projectDays(w.remainingMin, ctx.tuning.dailyHours) * 10) / 10,
+    dailyHours: ctx.tuning.dailyHours,
+    todayMinOnStack: r0(todayMin),
+    projectedDaysAtTodaysPace: todayMin > 0 ? Math.round((w.remainingMin / todayMin) * 10) / 10 : null,
+    note: running
+      ? '征程规则：完成不出栈、天数是从重量算出来的预告、只有用户手动「收兵」才结束一程——绝不替用户结程或催他收兵。'
+      : '最近一程已收兵，眼下没有在跑的征程。',
+  };
+}
+
+/** A goal's day as plain JSON for the model. */
+function goalJson(ctx: ToolContext, g: DayDigest['goals'][number]) {
+  return {
+    goalId: g.goalId,
+    title: g.title,
+    deadline: g.deadline ? localDateString(g.deadline) : null,
+    estimateMin: r0(g.estimateMin),
+    progressMin: r0(g.doneMin),
+    progressPct: g.estimateMin > 0 ? Math.round((g.doneMin / g.estimateMin) * 100) : null,
+    remainingMin: r0(g.remainingMin),
+    todayMin: r0(g.todayMin),
+    todayShare: g.todayFrac > 0 ? `≈1/${Math.max(1, Math.round(1 / g.todayFrac))}` : null,
+    daysLeft: g.daysLeft ?? null,
+    neededPerDayMin: g.neededPerDayMin !== undefined ? r0(g.neededPerDayMin) : null,
+    recentPerDayMin: r0(g.recentPerDayMin),
+    shortDaysInARow: g.shortDays,
+    state: g.state,
+    suggestedDeadline: g.suggestedDeadline ? localDateString(g.suggestedDeadline) : null,
+    suggestedFromPerDayMin: g.suggestedPerDayMin !== undefined ? r0(g.suggestedPerDayMin) : null,
+    feasibility: ctx.byId.get(g.goalId)?.goalFeasibility?.verdict ?? 'unknown',
+  };
+}
+
+/** The shared `why` argument every write tool takes (X2). */
+const WHY = {
+  type: 'string',
+  description: '一句话：为什么提这个改动（用户在审批卡上会看到，帮他对上你的思路）。',
+} as const;
+
+/**
+ * A task's own estimate plus every descendant's — **the app's job, not the
+ * model's**. Handing this to the agent is what lets the estimating rule be
+ * "estimate only the piece in front of you": it never has to add a subtree up,
+ * and it never has to keep a parent's number in sync with its children.
+ */
+export function totalEstimateMin(ctx: ToolContext, taskId: string): number {
+  return rollupSum(taskId, ctx.ownEstimate, ctx.index);
+}
+
+/** Static schemas advertised to the model. Read tools answer immediately;
+ *  write tools only *queue* a proposal for the user to review. */
+export const TOOL_DEFS: ToolDef[] = [
+  {
+    name: 'list_tasks',
+    description:
+      '列出当前所有任务（精简：id/标题/状态/类型/估时/父任务），按父子层级缩进。估时有两个数：`估Nm` = 叶子任务自己的估时；有子任务的写成 `自估Nm·合计Mm`——**合计是 app 替你加好的（自己 + 全部子孙），不用你算**。整棵都已完成/放弃的子树默认折叠成一行（标明折叠了几个子任务）；需要看里面时传 rootId 只列那一棵，或 expandDone=true 全部展开。先用它了解现状再做改动。',
+    parameters: {
+      type: 'object',
+      properties: {
+        rootId: { type: 'string', description: '只列这个任务及其子孙（可空=列全部）' },
+        expandDone: { type: 'boolean', description: 'true = 已完成的子树也逐个展开（默认折叠）' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'search_tasks',
+    description: '按标题关键字搜索任务，返回匹配项的 id 与标题。',
+    parameters: {
+      type: 'object',
+      properties: { query: { type: 'string', description: '关键字' } },
+      required: ['query'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_task',
+    description: '查看某个任务的详情及其邻域（父任务、子任务、前置、后续）——估时前务必看一圈相关任务。',
+    parameters: {
+      type: 'object',
+      properties: { taskId: { type: 'string' } },
+      required: ['taskId'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'create_task',
+    description:
+      '提议新建一个任务。返回它的 tempId，可作为后续 create_task 的 parentRef 或 link_* 的引用，从而一次性搭出任务树。多步骤的主题/项目要先建一个统领性父任务，再把各步骤用 parentRef 挂为它的子任务——不要建一排平铺任务、更不要用名字前缀（如「【X】」）假装分组。注意：这只是提议，需用户采纳后才真正创建。',
+    parameters: {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        status: { type: 'string', enum: STATUSES },
+        type: { type: 'string', description: '类型标签（见系统提示里的可用类型），可空' },
+        estimateMinutes: {
+          type: 'number',
+          description:
+            '估时（分钟），可空。**只填这个任务自己那部分活**——有子任务的话，子任务的时间由 app 自动累加，别加进来。一个纯粹的统领父任务（自己没活，全靠子任务完成）就留空。',
+        },
+        deadlineIso: {
+          type: 'string',
+          description: '截止时间，ISO 8601（如 2026-06-15 或 2026-06-15T09:00）。可空。',
+        },
+        parentRef: {
+          type: 'string',
+          description:
+            '父任务的 id 或另一个 create_task 返回的 tempId，可空。注意：**没有父任务的顶层任务就是「目标」**（用户的大事）——除非用户明确要建一件独立的大事，否则新任务都应该挂进某个父任务，不要制造顶层散件。',
+        },
+        description: { type: 'string' },
+        ref: {
+          type: 'string',
+          description:
+            '可选：你给这个新任务起的短名字（英文/数字/下划线，如 lg、lg_basics），会直接成为它的 tempId。同一步里后面的 create_task 的 parentRef、link_* 的引用都可以直接写这个名字——**不用等这一步返回，就能在一步里发完整棵树**。不填则由 app 分配 tmp_N。',
+        },
+        why: WHY,
+      },
+      required: ['title'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'outline_plan',
+    description:
+      '搭建成体系的多步骤主题/项目之前，**先用它把你打算怎么拆解写成缩进大纲**（父任务 + 有序子任务 + 估时 + 依赖），提交审视。它会回一份自检清单——你据此修订后再用 create_task / link_* 落成提议。这是"先草拟、自我检查、再动手"的强制一步，专治平铺任务和名字前缀分组。轻量的单个任务不必用。',
+    parameters: {
+      type: 'object',
+      properties: {
+        outline: {
+          type: 'string',
+          description:
+            '缩进大纲：第一行是统领父任务，下面缩进列出各子任务（**估时标在子任务上**，父任务自己没活就不标——合计由 app 自动算），如「系统学习 AI Agent\\n  - Agent 核心概念 (估180m)\\n  - ReAct 与 Tool Use (估240m, 在概念之后)」',
+        },
+      },
+      required: ['outline'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'link_subtask',
+    description: '提议把一个任务设为另一个任务的子任务（contains 关系）。',
+    parameters: {
+      type: 'object',
+      properties: {
+        parentRef: { type: 'string', description: '父任务 id 或 tempId' },
+        childRef: { type: 'string', description: '子任务 id 或 tempId' },
+        why: WHY,
+      },
+      required: ['parentRef', 'childRef'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'link_precedes',
+    description: '提议建立前置依赖：fromRef 必须先于 toRef 完成（precedes 关系）。',
+    parameters: {
+      type: 'object',
+      properties: {
+        fromRef: { type: 'string', description: '前置任务 id 或 tempId' },
+        toRef: { type: 'string', description: '后续任务 id 或 tempId' },
+        why: WHY,
+      },
+      required: ['fromRef', 'toRef'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'update_task',
+    description:
+      '提议修改一个已存在任务的字段（标题/状态/类型/估时/截止/描述/可行性）。仅传需要改的字段。注意：如果只是想往任务里加进度清单（轻量步骤的 checkbox），请用 update_progress 而不是 description，避免覆盖用户笔记的其它部分。对「目标」（无父任务的顶层任务）评估或调整 deadline 后，**必须**同回合用 feasibilityVerdict + feasibilityNote 给出/更新可行性判断——目标不能停留在 unknown。',
+    parameters: {
+      type: 'object',
+      properties: {
+        taskId: { type: 'string' },
+        title: { type: 'string' },
+        status: { type: 'string', enum: STATUSES },
+        type: { type: 'string' },
+        estimateMinutes: {
+          type: 'number',
+          description:
+            '估时（分钟）。**只填这个任务自己那部分活**——子任务的时间由 app 自动累加。**严禁**为了让父任务的数字"对上"子任务之和而去改父任务估时：那是重复计算，而且 app 早就替你加好了（见 get_task 的 estimateTotalMin）。',
+        },
+        deadlineIso: {
+          type: 'string',
+          description:
+            '新截止时间，ISO 8601（如 2026-06-15 或 2026-06-15T09:00）。传 "clear" 或空字符串清除截止。对目标任务而言这就是目标日期。',
+        },
+        description: { type: 'string' },
+        feasibilityVerdict: {
+          type: 'string',
+          enum: ['ok', 'tight', 'overdue'],
+          description:
+            '目标的可行性判断（仅对无父任务的顶层目标有意义）：ok=节奏正常 / tight=时间偏紧需要全力 / overdue=按现在的节奏会超期、建议拆任务或后挪 deadline。判断方法：目标的 estimateTotalMin（app 已把整棵子树加好）扣掉已完成的部分 vs 剩余天数。',
+        },
+        feasibilityNote: {
+          type: 'string',
+          description: '一句话解释 verdict 的依据（剩余估时 vs 剩余天数）',
+        },
+        planStartIso: {
+          type: 'string',
+          description:
+            '可选：用户打算「认真着手」的日期（目标泳道里这条的左缘），ISO 8601 日期。只在用户说了什么时候开始、或你在排目标时间轴时用。',
+        },
+        why: WHY,
+      },
+      required: ['taskId'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'update_progress',
+    description:
+      '提议把一组进度 checkbox 加进某个任务的笔记「# Progress」段。已存在的同名 checkbox 跳过（不重复，不覆盖用户已勾选的状态），新条目追加到段尾。这是「轻量步骤」的去处——值得独立成任务的请改用 create_task。',
+    parameters: {
+      type: 'object',
+      properties: {
+        taskId: { type: 'string' },
+        items: {
+          type: 'array',
+          description: '按顺序的进度条目',
+          items: {
+            type: 'object',
+            properties: {
+              text: { type: 'string', description: '一条进度的文字描述' },
+              checked: {
+                type: 'boolean',
+                description: 'true 表示这条 AI 判断已完成（应当谨慎使用，通常都是 false 让用户来勾）',
+              },
+            },
+            required: ['text'],
+            additionalProperties: false,
+          },
+        },
+        why: WHY,
+      },
+      required: ['taskId', 'items'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_today_blocks',
+    description:
+      '查看今天的时间块（按任务聚合：任务标题 + 投入分钟数 + 总计）。用于「三省吾身」回顾：把零碎时间块和用户口述对应起来，判断实质进度。',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'add_journal',
+    description:
+      '提议把用户的回顾记录为一条日记（显示在 Analytics 的日记 block 里）。用户采纳后写入。回顾时除了记日记，也应结合 get_today_blocks 与任务进度，必要时用 update_task 提议调整估时。',
+    parameters: {
+      type: 'object',
+      properties: {
+        text: { type: 'string', description: '日记正文（中文，凝练用户今天/这段时间做了什么、进展如何）' },
+        period: { type: 'string', enum: PERIODS, description: '时段：morning/afternoon/evening，可空' },
+        relatedTaskIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: '这段回顾涉及的任务 id，可空',
+        },
+        why: WHY,
+      },
+      required: ['text'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'remember',
+    description:
+      '当用户透露**持久的**个人信息（长期目标、在学课程/项目、作息与工作习惯、偏好、重要约束）时，提议把它记进长期记忆——长期记忆每轮都会带给你。只记真正持久、跨任务长期有用的事实；一次性琐事不要记。',
+    parameters: {
+      type: 'object',
+      properties: {
+        text: { type: 'string', description: '要记住的事实，凝练成一句中文' },
+        section: {
+          type: 'string',
+          description: '归类小标题，如「目标」「在学课程」「作息」「偏好」，可空',
+        },
+        why: WHY,
+      },
+      required: ['text'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'list_modules',
+    description:
+      '列出 CertAIn 里所有可开关的功能模块（视图）：每个能给人什么、适合谁，以及用户现在开着哪些。用户想换功能、或新用户进门时，先看这个再用 propose_setup 提议。',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'propose_setup',
+    description:
+      '提议这个用户应该有哪些功能模块（侧栏里显示哪些视图）。会生成审批卡，用户采纳后侧栏只留这些；没选的只是隐藏、不删数据，随时能再开。views 是完整的新清单（不是增量）；reasons 每条用用户自己说过的话讲清「这个对你有什么用」。',
+    parameters: {
+      type: 'object',
+      properties: {
+        views: {
+          type: 'array',
+          items: { type: 'string', enum: MODULES.map((m) => m.key) },
+          description: '要开启的模块 key（完整清单）。agent 总是开着，不用写',
+        },
+        reasons: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              key: { type: 'string', enum: MODULES.map((m) => m.key) },
+              why: { type: 'string', description: '一句话：对这个用户有什么用，引用他的处境' },
+            },
+            required: ['key', 'why'],
+            additionalProperties: false,
+          },
+        },
+        gamification: {
+          type: 'boolean',
+          description: '是否打开英雄联盟风格的游戏化（计时器上的对局时钟、KDA、段位曲线）。只在用户明确喜欢这类东西时才开',
+        },
+      },
+      required: ['views', 'reasons'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_day_summary',
+    description:
+      '某一天的结算数据（app 已经算好，直接用，不要自己重算）：当天总投入、按任务的时长、当天完成了哪些任务、每个⭐目标当天推进了多少（todayShare ≈1/N）、目标的总进度/剩余/截止/每天需要多少/最近每天实际多少/连续几天不够（shortDaysInARow）/state（ahead 正常、behind 连续偏离且按最近节奏赶不上、late 已过截止、undated 没截止、unsized 没估时）/建议的新截止（suggestedDeadline），以及征程（stack）这一程的进度。晚间结算、复盘、判断要不要后挪都先调它。',
+    parameters: {
+      type: 'object',
+      properties: {
+        date: { type: 'string', description: '哪一天：YYYY-MM-DD、today 或 yesterday，默认今天' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_today_plan',
+    description:
+      '晨间简报的数据：今天该做的具体任务（app 按「栈里的 > 进行中的 > 各目标为了按期完成今天需要推进的下一步」挑好，带剩余估时），这些做完 ≈ 推进几分之一件大事，以及哪些目标在掉队。早上用户问今天做什么、或要你出晨间简报时调它。',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'get_time_blocks',
+    description:
+      '一段日期范围内的执行记录（时间块）：每天总投入、每天按目标的投入、按任务的合计。回顾一周/一段时间、对比计划与实际时用。',
+    parameters: {
+      type: 'object',
+      properties: {
+        fromDate: { type: 'string', description: '起始日期 YYYY-MM-DD（含）' },
+        toDate: { type: 'string', description: '结束日期 YYYY-MM-DD（含），默认今天' },
+      },
+      required: ['fromDate'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_stack',
+    description:
+      '征程（stack）现状：这一程的版本号与名字、栈里每件事（是否已完成、估时、已投入、属于哪个目标）、剩余重量、按每天投入时长预计还要几天、按今天的速度还要几天、哪几件没估时、各版本、中途放下的。传 version 看某一程（已收兵的也行，写程末结算用）。规则：完成不出栈、只有用户手动收兵才结束一程，绝不替用户结程、也别催他收兵。',
+    parameters: {
+      type: 'object',
+      properties: { version: { type: 'string', description: '可选：哪一程，如 26.3；默认正在跑的（或最近一程）' } },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'update_stack',
+    description:
+      '提议把任务放进征程（进栈）或拿出来（出栈）。进栈父任务 = 带着整棵子树。只在用户想规划接下来几天背什么、或晨间简报里他同意时用。',
+    parameters: {
+      type: 'object',
+      properties: {
+        push: { type: 'array', items: { type: 'string' }, description: '要进栈的任务 id' },
+        drop: { type: 'array', items: { type: 'string' }, description: '要出栈的任务 id（没做完、先放下）' },
+        why: WHY,
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_schedule',
+    description:
+      '课表视图：用户自己定的节次（每节的名字、时间、类型），以及某一天他在课表里写下的记录/勾选块。规划「今天哪几节做什么」时用。',
+    parameters: {
+      type: 'object',
+      properties: { date: { type: 'string', description: 'YYYY-MM-DD、today 或 yesterday，默认今天' } },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_journals',
+    description: '最近的日记（结算、三省吾身记下的），默认最近 7 天。写新的结算前看一眼，免得重复。',
+    parameters: {
+      type: 'object',
+      properties: { days: { type: 'number', description: '往回看几天，默认 7' } },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_calibration',
+    description:
+      '用户的估时校准：过往估时偏差、延期率、趋势、分类型的提速/变慢、以及区间估时系数（通常 ×P50、九成在 ×P90 以内）。**任何估时之前先调一次**，按用户自己的偏差估，而不是凭空。',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'audit_tasks',
+    description:
+      '任务体检：app 扫全库，列出孤立的顶层散件（没父任务、没子任务、没先后的小任务——可能该挂进某个目标）、没估时的未完成叶子任务、没截止日期的目标、可行性未评估的目标、截止日期早于前置任务的、栈里没估时的。用户说「帮我看看/体检/查漏」时先调它，再用 update_task / link_* 出一张补全提议（以改字段、连线为主，少建新任务）。',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'plan_cascade',
+    description:
+      '级联顺延：把一个任务的截止日期挪到新日期，**app 自动算出后面所有受影响的任务**（沿先后关系，保持原来的间隔；装不下孩子的父任务一起延长；已完成的不动；还有余量的不动），一次放进提议。用户说「X 拖了 / 来不及 / 往后挪」或某目标 state=behind/late 时用它，**不要自己逐个 update_task 挪日期**。',
+    parameters: {
+      type: 'object',
+      properties: {
+        taskId: { type: 'string' },
+        newDeadlineIso: { type: 'string', description: '新截止日期 YYYY-MM-DD（和 delayDays 二选一）' },
+        delayDays: { type: 'number', description: '往后挪几天（和 newDeadlineIso 二选一）' },
+        why: WHY,
+      },
+      required: ['taskId'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'suggest_replies',
+    description:
+      '在你这轮回复末尾给用户 2–4 个一点就发的选项（比如目标来不及时的「补任务 / 挪截止 / 砍范围」，或提问时的几个常见答案）。选项用用户口吻写，短。**和这一轮最后一批工具调用放在同一步发**，不要单独占一步（每多一步都要重发整段上下文）；没有真正有用的选项就别调。',
+    parameters: {
+      type: 'object',
+      properties: {
+        options: { type: 'array', items: { type: 'string' }, description: '2–4 个选项' },
+      },
+      required: ['options'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'web_search',
+    description:
+      '联网搜索（用户问到外部信息、当下事实、新闻、技术细节、课程大纲、招聘要求等内容时使用）。返回前 N 条结果的标题、URL 与摘要——根据摘要判断哪几条值得继续用 fetch_url 拉全文。',
+    parameters: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: '搜索关键词，简洁直接的中英文都行' },
+        limit: { type: 'number', description: '返回条数，默认 5，最多 10' },
+      },
+      required: ['query'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'fetch_url',
+    description:
+      '抓取一个网页并返回正文（HTML 会自动剥掉脚本/样式/导航/页脚等，只保留主体文字）。当 web_search 的摘要不够、或者用户直接给你一个 URL 时使用。返回内容会截断到约 8000 字。',
+    parameters: {
+      type: 'object',
+      properties: {
+        url: { type: 'string', description: '完整的 http(s) URL' },
+        maxChars: { type: 'number', description: '正文最大字符数，默认 8000' },
+      },
+      required: ['url'],
+      additionalProperties: false,
+    },
+  },
+];
+
+/** Execute a tool call against the context. Read tools return data; write
+ *  tools push a ChangeOp and return a short confirmation (incl. any tempId).
+ *  Async because the browsing tools hit the network — every other case
+ *  resolves synchronously. */
+export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<string> {
+  // A tool that throws (a storage read failing, a network hiccup) must not
+  // abort the whole turn: the model gets an error result and carries on —
+  // the same as a bad argument.
+  try {
+    return await runTool(call, ctx);
+  } catch (e) {
+    return `错误：工具 ${call.name} 执行失败（${e instanceof Error ? e.message : String(e)}），换个办法继续。`;
+  }
+}
+
+async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
+  const a = call.arguments;
+  const byId = ctx.byId;
+  const typeLabel = (id?: string) => ctx.typeOptions.find((o) => o.id === id)?.label;
+  const labelToTypeId = (label?: unknown): string | undefined => {
+    if (typeof label !== 'string' || !label.trim()) return undefined;
+    const hit = ctx.typeOptions.find((o) => o.label.toLowerCase() === label.toLowerCase());
+    return hit?.id;
+  };
+  const titleOfRef = makeRefTitleResolver(ctx.ops, (id) => byId.get(id)?.title);
+  const why = typeof a.why === 'string' && a.why.trim() ? { why: a.why.trim() } : {};
+  // Parse a deadline argument into the ChangeOp's `deadline` ms field.
+  //   undefined  → caller didn't touch the field (leave unchanged)
+  //   0          → explicit clear ("clear" / "" / "none")
+  //   positive   → set to that instant
+  // Returns NaN for an unparseable non-empty string so the caller can error.
+  const parseDeadline = (raw: unknown): number | undefined => {
+    if (typeof raw !== 'string') return undefined;
+    const s = raw.trim();
+    if (s === '') return undefined;
+    if (s.toLowerCase() === 'clear' || s.toLowerCase() === 'none' || s === '清除') return 0;
+    // A bare date is a LOCAL calendar date, "done by" that day — the same
+    // 23:59 the swimlane's right edge writes. `Date.parse` would read it as
+    // UTC midnight, which west of Greenwich is the evening of the day before
+    // (docs/relation-graph.md V4).
+    const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    if (dateOnly) {
+      return new Date(+dateOnly[1]!, +dateOnly[2]! - 1, +dateOnly[3]!, 23, 59).getTime();
+    }
+    const ms = Date.parse(s);
+    return Number.isFinite(ms) ? ms : NaN;
+  };
+
+  switch (call.name) {
+    case 'list_tasks': {
+      // Render as an indented parent→child tree (not a flat list) so the agent
+      // SEES the existing hierarchy and mirrors it — a flat dump is exactly what
+      // nudges the model toward flat sibling tasks.
+      //
+      // A subtree that is finished end to end (every task done or dropped)
+      // folds into one line unless the caller asks otherwise: in a library
+      // used for months those are most of the tasks, they cost the most
+      // tokens of anything the agent reads, and the model only needs to know
+      // they exist. `rootId` / `expandDone` open them back up on demand.
+      const expandDone = a.expandDone === true;
+      const rootArg = typeof a.rootId === 'string' && a.rootId ? a.rootId : undefined;
+      if (rootArg && !byId.has(rootArg)) return `错误：未找到任务 ${rootArg}`;
+      const finished = (st: TaskStatus) => st === 'done' || st === 'dropped';
+      const settled = new Map<string, { finished: boolean; size: number }>();
+      const settle = (id: string): { finished: boolean; size: number } => {
+        const hit = settled.get(id);
+        if (hit) return hit;
+        let ok = finished(byId.get(id)?.status ?? 'todo');
+        let size = 0;
+        for (const c of ctx.index.childrenOf.get(id) ?? []) {
+          const r = settle(c);
+          ok = ok && r.finished;
+          size += 1 + r.size;
+        }
+        const out = { finished: ok, size };
+        settled.set(id, out);
+        return out;
+      };
+      const lines: string[] = [];
+      let count = 0;
+      let foldedTasks = 0;
+      const stacked = onStackIds(ctx);
+      const walk = (id: string, depth: number) => {
+        if (count >= 300) return;
+        const t = byId.get(id);
+        if (!t) return;
+        count++;
+        const bits: string[] = [t.status];
+        // Goals are DERIVED: any parentless (depth-0) task is a goal — the
+        // user's anchor. Flag them loudly so the agent plans against the
+        // right deadlines without a separate list call.
+        if (depth === 0) bits.push('⭐目标');
+        const tl = typeLabel(t.type);
+        if (tl) bits.push(tl);
+        // Own estimate and subtree total, both spelled out. A parent shows the
+        // total the app computed so the model never has to add children up —
+        // and can see at a glance that a parent's own number is only its own
+        // share, not a figure it must keep reconciled with its children.
+        const hasKids = (ctx.index.childrenOf.get(t.id) ?? []).length > 0;
+        const total = totalEstimateMin(ctx, t.id);
+        if (hasKids && total > 0) {
+          bits.push(`自估${t.estimateMinutes ?? 0}m·合计${total}m`);
+        } else if (t.estimateMinutes) {
+          bits.push(`估${t.estimateMinutes}m`);
+        }
+        if (t.deadline) bits.push(`止${localDateString(t.deadline)}`);
+        if (depth === 0 && t.goalFeasibility) bits.push(`可行性:${t.goalFeasibility.verdict}`);
+        if (t.stackedAt !== undefined) bits.push('在栈');
+        else if (stacked.has(t.id) && !isTerminalStatus(t.status)) bits.push('随父在栈');
+        const sub = settle(t.id);
+        const fold = !expandDone && sub.finished && sub.size > 0 && t.id !== rootArg;
+        if (fold) {
+          bits.push(`已折叠 ${sub.size} 个子任务，全部完成/放弃`);
+          foldedTasks += sub.size;
+        }
+        lines.push(`${'  '.repeat(depth)}- [${t.id}] ${t.title} (${bits.join(', ')})`);
+        if (fold) return;
+        for (const c of ctx.index.childrenOf.get(id) ?? []) walk(c, depth + 1);
+      };
+      if (rootArg) walk(rootArg, ctx.index.parentOf.has(rootArg) ? 1 : 0);
+      else for (const r of ctx.index.rootIds) walk(r, 0);
+      const header =
+        `共 ${ctx.tasks.length} 个任务，按父子层级缩进（顶格=根任务，缩进=子任务，[id] 标题；⭐目标=无父任务的顶层大事，用户的锚点）` +
+        (foldedTasks > 0 ? `；${foldedTasks} 个已完成的子任务折叠在所属行里（rootId / expandDone 可展开）` : '') +
+        '：';
+      const body = lines.join('\n');
+      return count >= 300 ? `${header}\n${body}\n…（已截断，用 search_tasks 精确查找）` : `${header}\n${body}`;
+    }
+    case 'search_tasks': {
+      const q = String(a.query ?? '').toLowerCase();
+      const hits = ctx.tasks
+        .filter((t) => t.title.toLowerCase().includes(q))
+        .slice(0, 50)
+        .map((t) => ({ id: t.id, title: t.title, status: t.status }));
+      return JSON.stringify(hits);
+    }
+    case 'get_task': {
+      const id = String(a.taskId ?? '');
+      const t = byId.get(id);
+      if (!t) return JSON.stringify({ error: `未找到任务 ${id}` });
+      const names = (ids: string[]) =>
+        ids.map((x) => ({ id: x, title: byId.get(x)?.title ?? x }));
+      const parentId = ctx.index.parentOf.get(t.id);
+      const isGoal = parentId === undefined; // 目标 = 无父任务的顶层任务
+      return JSON.stringify({
+        id: t.id,
+        title: t.title,
+        status: t.status,
+        isGoal,
+        type: typeLabel(t.type),
+        /** ONLY this task's own share of the work — never includes children. */
+        estimateOwnMin: t.estimateMinutes ?? null,
+        /** Own + every descendant, summed by the app. Read it, don't recompute
+         *  it, and don't try to make `estimateOwnMin` match it. */
+        estimateTotalMin: totalEstimateMin(ctx, t.id),
+        /** The total as a range from the user's own spread (get_calibration). */
+        estimateTotalRange: (() => {
+          const total = totalEstimateMin(ctx, t.id);
+          if (total <= 0) return null;
+          const r = estimateRange(total, quantilesOf(ctx));
+          return { usuallyMin: r.p50, nineInTenMin: r.p90 };
+        })(),
+        spentTotalMin: Math.round(rollupSum(t.id, ownSpentMin(ctx), ctx.index)),
+        deadline: t.deadline ? new Date(t.deadline).toISOString() : null,
+        planStart: t.planStartAt ? localDateString(t.planStartAt) : null,
+        onStack: onStackIds(ctx).has(t.id),
+        completedAt: t.completedAt ? new Date(t.completedAt).toISOString() : null,
+        /** What the user said about how it went when they finished it. */
+        completionNote: t.completionNote ?? null,
+        feasibility: isGoal ? t.goalFeasibility?.verdict ?? 'unknown' : undefined,
+        description: t.description ?? null,
+        parent: parentId ? names([parentId]) : [],
+        children: names(ctx.index.childrenOf.get(t.id) ?? []),
+        predecessors: names(ctx.index.predecessorsOf.get(t.id) ?? []),
+        successors: names(ctx.index.successorsOf.get(t.id) ?? []),
+      });
+    }
+    case 'create_task': {
+      const title = String(a.title ?? '').trim();
+      if (!title) return '错误：title 不能为空';
+      // A model-chosen `ref` lets later calls in the SAME step point at this
+      // task before any result has come back, so a whole tree fits in one
+      // model call. Fall back to tmp_N if it is malformed or already taken.
+      const wanted = typeof a.ref === 'string' ? a.ref.trim() : '';
+      const taken = (r: string) =>
+        byId.has(r) || ctx.ops.some((o) => o.kind === 'createTask' && o.tempId === r);
+      const tempId =
+        /^[A-Za-z][\w-]{0,31}$/.test(wanted) && !taken(wanted) ? wanted : `tmp_${++ctx.tempCounter.n}`;
+      const status = STATUSES.includes(a.status as TaskStatus)
+        ? (a.status as TaskStatus)
+        : undefined;
+      const estimateMinutes =
+        typeof a.estimateMinutes === 'number' && a.estimateMinutes > 0
+          ? Math.round(a.estimateMinutes)
+          : undefined;
+      const deadline = parseDeadline(a.deadlineIso);
+      if (Number.isNaN(deadline)) return `错误：deadlineIso 无法解析（${a.deadlineIso}）`;
+      ctx.ops.push({
+        kind: 'createTask',
+        tempId,
+        title,
+        status,
+        type: labelToTypeId(a.type),
+        estimateMinutes,
+        deadline: deadline && deadline > 0 ? deadline : undefined,
+        parentRef: typeof a.parentRef === 'string' ? a.parentRef : undefined,
+        description: typeof a.description === 'string' ? a.description : undefined,
+        ...why,
+      });
+      const goalNote = typeof a.parentRef === 'string' && a.parentRef ? '' : '（顶层任务 = ⭐目标）';
+      return `已加入提议：新建「${title}」(tempId=${tempId})${goalNote}`;
+    }
+    case 'outline_plan': {
+      // No state change — the value is forcing the model to articulate the
+      // structure first, then handing back a critique rubric it must apply
+      // before materialising. This is the draft→self-critique→revise loop,
+      // mediated through the tool result so it fits the existing agent loop.
+      const outline = String(a.outline ?? '').trim();
+      if (!outline) return '错误：outline 不能为空。先写出缩进大纲再提交。';
+      return [
+        '已收到草稿。落成 create_task 之前，对照下面逐条自检并修订：',
+        '1. 有没有一个统领性的父任务（名字就是这个主题本身）？所有步骤都要用 parentRef 挂在它下面，绝不平铺。',
+        '2. 名字里有没有用前缀（如「【AI Agent】」）假装分组？有就删掉——分组只靠父子层级。',
+        '3. 粒度对吗？半小时内的小步骤（读一节、写一段）应进父/子任务的 Progress（update_progress），值得独立成行的才 create_task。',
+        '4. 子任务之间该有的先后，都用 link_precedes 串起来了吗？',
+        '5. 每个**子任务**给了现实的估时吗？（参考系统提示里的估算校准，别盲目乐观）估时要落在最细的那一层——拆到位了，每个数才好估。',
+        '6. 父任务的估时**只写它自己那部分活**了吗？纯统领的父任务（自己没活，全靠子任务完成）应当留空。**别把子任务的时间加进父任务**——合计由 app 自动累加，你不必也不该操这个心。',
+        '',
+        '修订后**在同一步里一次发完**：create_task 建父任务并给它起 ref（估时留空或只写它自身那部分）+ 各子任务的 create_task（parentRef = 父任务的 ref、各自起 ref、带各自的估时）+ link_precedes 用 ref 串先后。'
+      ].join('\n');
+    }
+    case 'link_subtask': {
+      const parentRef = String(a.parentRef ?? '');
+      const childRef = String(a.childRef ?? '');
+      if (!parentRef || !childRef) return '错误：parentRef 与 childRef 必填';
+      ctx.ops.push({ kind: 'linkContains', parentRef, childRef, ...why });
+      return `已加入提议：「${titleOfRef(parentRef)}」➜ 子任务「${titleOfRef(childRef)}」`;
+    }
+    case 'link_precedes': {
+      const fromRef = String(a.fromRef ?? '');
+      const toRef = String(a.toRef ?? '');
+      if (!fromRef || !toRef) return '错误：fromRef 与 toRef 必填';
+      ctx.ops.push({ kind: 'linkPrecedes', fromRef, toRef, ...why });
+      return `已加入提议：「${titleOfRef(fromRef)}」→ 前置于「${titleOfRef(toRef)}」`;
+    }
+    case 'update_task': {
+      const taskId = String(a.taskId ?? '');
+      // Allow targeting a task created in the same batch via its tempId
+      // (e.g. a parentless create_task followed by update_task(feasibility) in
+      // one turn). `applyChangeSet` resolves the ref at apply time.
+      const isInBatchTempId = ctx.ops.some(
+        (o) => o.kind === 'createTask' && o.tempId === taskId,
+      );
+      if (!byId.has(taskId) && !isInBatchTempId) return `错误：未找到任务 ${taskId}`;
+      const op: Extract<ChangeOp, { kind: 'updateTask' }> = { kind: 'updateTask', taskId, ...why };
+      if (typeof a.planStartIso === 'string' && a.planStartIso.trim()) {
+        const ps = parseDeadline(a.planStartIso);
+        if (ps === undefined || Number.isNaN(ps) || ps === 0) return `错误：planStartIso 无法解析（${a.planStartIso}）`;
+        // The swimlane's left edge is a day, not a moment: start of that day.
+        op.planStartAt = startOfDay(ps).getTime();
+      }
+      if (typeof a.title === 'string') op.title = a.title;
+      if (STATUSES.includes(a.status as TaskStatus)) op.status = a.status as TaskStatus;
+      if (typeof a.estimateMinutes === 'number' && a.estimateMinutes > 0)
+        op.estimateMinutes = Math.round(a.estimateMinutes);
+      if (typeof a.description === 'string') op.description = a.description;
+      const deadline = parseDeadline(a.deadlineIso);
+      if (Number.isNaN(deadline)) return `错误：deadlineIso 无法解析（${a.deadlineIso}）`;
+      if (deadline !== undefined) op.deadline = deadline; // 0 = clear, >0 = set
+      const typeId = labelToTypeId(a.type);
+      if (typeId) op.type = typeId;
+      if (
+        typeof a.feasibilityVerdict === 'string' &&
+        ['ok', 'tight', 'overdue'].includes(a.feasibilityVerdict)
+      ) {
+        op.goalFeasibility = {
+          verdict: a.feasibilityVerdict as 'ok' | 'tight' | 'overdue',
+          note: typeof a.feasibilityNote === 'string' ? a.feasibilityNote : undefined,
+        };
+      }
+      ctx.ops.push(op);
+      return `已加入提议：更新「${titleOfRef(taskId)}」`;
+    }
+    case 'update_progress': {
+      const taskId = String(a.taskId ?? '');
+      if (!byId.has(taskId)) return `错误：未找到任务 ${taskId}`;
+      const rawItems = Array.isArray(a.items) ? a.items : [];
+      const items: Array<{ text: string; checked?: boolean }> = [];
+      for (const raw of rawItems) {
+        if (!raw || typeof raw !== 'object') continue;
+        const text = typeof (raw as { text?: unknown }).text === 'string' ? (raw as { text: string }).text.trim() : '';
+        if (!text) continue;
+        const checked = (raw as { checked?: unknown }).checked === true ? true : undefined;
+        items.push({ text, checked });
+      }
+      if (items.length === 0) return '错误：items 不能为空';
+      ctx.ops.push({ kind: 'updateProgress', taskId, items, ...why });
+      return `已加入提议：为「${titleOfRef(taskId)}」追加进度清单（${items.length} 项）`;
+    }
+    case 'get_today_blocks': {
+      const now = Date.now();
+      const dayStart = startOfDay(now).getTime();
+      const hhmm = (ms: number) => {
+        const d = new Date(ms);
+        return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      };
+      // Individual sessions today, with absolute start/end times so the agent
+      // can reason about "今天下午/晚上" instead of guessing. Sorted by start.
+      const sessions = ctx.blocks
+        .map((b) => {
+          const start = Math.max(b.startedAt, dayStart);
+          const end = Math.min(b.endedAt ?? now, now);
+          return { b, start, end };
+        })
+        .filter((s) => s.end > s.start)
+        .sort((a, b) => a.start - b.start)
+        .map(({ b, start, end }) => ({
+          taskId: b.taskId,
+          title: byId.get(b.taskId)?.title ?? b.taskId,
+          start: hhmm(start),
+          end: b.endedAt === undefined ? '进行中' : hhmm(end),
+          minutes: Math.round((end - start) / 60000),
+        }));
+      // Per-task rollup for a quick "where did the day go" view.
+      const perTask = new Map<string, number>();
+      for (const s of sessions) perTask.set(s.taskId, (perTask.get(s.taskId) ?? 0) + s.minutes);
+      const rows = [...perTask.entries()]
+        .map(([id, minutes]) => ({ taskId: id, title: byId.get(id)?.title ?? id, minutes }))
+        .sort((a, b) => b.minutes - a.minutes);
+      const totalMin = rows.reduce((s, r) => s + r.minutes, 0);
+      return JSON.stringify({
+        nowTime: hhmm(now),
+        totalMin,
+        sessions,
+        blocks: rows,
+        note:
+          sessions.length === 0
+            ? '今天暂无任何执行记录（时间块为空）。'
+            : undefined,
+      });
+    }
+    case 'add_journal': {
+      const text = String(a.text ?? '').trim();
+      if (!text) return '错误：text 不能为空';
+      const period = PERIODS.includes(a.period as JournalPeriod)
+        ? (a.period as JournalPeriod)
+        : undefined;
+      const taskRefs = Array.isArray(a.relatedTaskIds)
+        ? a.relatedTaskIds.filter((x): x is string => typeof x === 'string')
+        : undefined;
+      ctx.ops.push({
+        kind: 'addJournal',
+        day: toDayKey(ctx.now()), // zone-independent — lib/calendarDays.ts
+        period,
+        text,
+        taskRefs,
+        ...why,
+      });
+      return `已加入提议：记录日记（${text.slice(0, 30)}…）`;
+    }
+    case 'remember': {
+      const text = String(a.text ?? '').trim();
+      if (!text) return '错误：text 不能为空';
+      const section = typeof a.section === 'string' && a.section.trim() ? a.section.trim() : undefined;
+      ctx.ops.push({ kind: 'remember', text, section, ...why });
+      return `已加入提议：记住「${text.slice(0, 30)}」`;
+    }
+    case 'list_modules':
+      return describeModules(ctx.modules, ctx.moduleLabel);
+    case 'propose_setup': {
+      const raw = Array.isArray(a.views) ? a.views : [];
+      const unknown = raw.filter((v) => !isViewKey(v));
+      if (unknown.length) return `错误：没有这些模块：${unknown.join('、')}。先用 list_modules 看目录`;
+      const views = normaliseViews(raw);
+      if (views.length < 2) return '错误：至少选一个 agent 以外的模块';
+      const reasons = (Array.isArray(a.reasons) ? a.reasons : []).flatMap((r) => {
+        const o = r as { key?: unknown; why?: unknown };
+        return isViewKey(o.key) && typeof o.why === 'string' && o.why.trim()
+          ? [{ key: o.key, why: o.why.trim() }]
+          : [];
+      });
+      // One setup per proposal: a revised pick replaces the earlier one.
+      const prev = ctx.ops.findIndex((o) => o.kind === 'setModules');
+      if (prev >= 0) ctx.ops.splice(prev, 1);
+      ctx.ops.push({
+        kind: 'setModules',
+        views,
+        reasons,
+        ...(typeof a.gamification === 'boolean' ? { gamification: a.gamification } : {}),
+      });
+      return `已加入提议：功能模块 → ${views.map((v) => ctx.moduleLabel(MODULES.find((m) => m.key === v)!.labelKey)).join('、')}`;
+    }
+    case 'get_day_summary': {
+      const now = ctx.now();
+      const day = parseDay(a.date, now);
+      if (day === null) return `错误：date 无法解析（${String(a.date)}），用 YYYY-MM-DD`;
+      if (day > now) return '错误：那一天还没到';
+      const d = digestOf(ctx, day);
+      const goalTitle = (id?: string) => (id ? byId.get(id)?.title : undefined);
+      return JSON.stringify({
+        date: localDateString(day),
+        isToday: day === startOfDay(now).getTime(),
+        totalMin: r0(d.totalMin),
+        share: d.oneOverN ? `≈1/${d.oneOverN} 件大事` : null,
+        clearConscience: d.clearConscience,
+        completed: d.completed.map((c) => ({ id: c.taskId, title: c.title, goal: goalTitle(c.goalId) })),
+        perTask: d.perTask.slice(0, 20).map((p) => ({ id: p.taskId, title: p.title, minutes: r0(p.minutes), goal: goalTitle(p.goalId) })),
+        goals: d.goals.filter((g) => g.state !== 'unsized' || g.todayMin > 0).map((g) => goalJson(ctx, g)),
+        stack: describeStack(ctx),
+        note:
+          d.totalMin === 0
+            ? '这一天没有任何执行记录。如实说，别编造；可以问问他做了什么没计时的。'
+            : '先赏后罚：先说做成了什么，再温和地说还差什么。延期 = 预测更新，不是失败，不要用「落后/逾期/失败」这类字眼。',
+      });
+    }
+    case 'get_today_plan': {
+      const now = ctx.now();
+      const d = digestOf(ctx);
+      const brief = computeMorningBrief({
+        tasks: ctx.tasks,
+        index: ctx.index,
+        digest: d,
+        blocks: ctx.blocks,
+        now,
+        onStack: onStackIds(ctx),
+        fallbackMin: ctx.tuning.fallbackEstimateMin,
+      });
+      return JSON.stringify({
+        date: localDateString(now),
+        items: brief.items.map((i) => ({
+          id: i.taskId,
+          title: i.title,
+          goal: byId.get(i.goalId)?.title,
+          minutes: r0(i.minutes),
+          minutesIsGuess: i.imputed,
+          because: { stack: '在栈里', doing: '上次做到一半', deadline: '目标为按期完成今天要推进' }[i.because],
+        })),
+        totalMin: r0(brief.totalMin),
+        ifAllDone: brief.oneOverN ? `≈1/${brief.oneOverN} 件大事` : null,
+        dailyHours: ctx.tuning.dailyHours,
+        fallingBehind: d.goals.filter((g) => g.state === 'behind' || g.state === 'late').map((g) => goalJson(ctx, g)),
+        stack: describeStack(ctx),
+        note:
+          brief.items.length === 0
+            ? '没有能挑出来的任务（可能没有带截止日期的目标，或者都没拆到能做的一步）。建议他给一个目标定截止、或拆出第一步。'
+            : 'totalMin 超过 dailyHours 就直说今天排满了，挑最要紧的；minutesIsGuess=true 的是没估时、按默认值算的。',
+      });
+    }
+    case 'get_time_blocks': {
+      const now = ctx.now();
+      const from = parseDay(a.fromDate, now);
+      const to = parseDay(a.toDate ?? 'today', now);
+      if (from === null || to === null) return '错误：日期用 YYYY-MM-DD';
+      if (to < from) return '错误：toDate 早于 fromDate';
+      const end = addDays(to, 1).getTime();
+      const days = new Map<number, { total: number; byGoal: Map<string, number> }>();
+      const byTask = new Map<string, number>();
+      for (const b of ctx.blocks) {
+        let s = Math.max(b.startedAt, from);
+        const e0 = Math.min(b.endedAt ?? now, end, now);
+        while (s < e0) {
+          const d = startOfDay(s).getTime();
+          const e = Math.min(e0, addDays(d, 1).getTime());
+          const m = (e - s) / 60_000;
+          const row = days.get(d) ?? { total: 0, byGoal: new Map<string, number>() };
+          row.total += m;
+          const g = goalOf(b.taskId, ctx.index);
+          row.byGoal.set(g, (row.byGoal.get(g) ?? 0) + m);
+          days.set(d, row);
+          byTask.set(b.taskId, (byTask.get(b.taskId) ?? 0) + m);
+          s = e;
+        }
+      }
+      const title = (id: string) => byId.get(id)?.title ?? id;
+      return JSON.stringify({
+        from: localDateString(from),
+        to: localDateString(to),
+        totalMin: r0([...days.values()].reduce((s, r) => s + r.total, 0)),
+        days: [...days.entries()]
+          .sort((x, y) => x[0] - y[0])
+          .map(([d, r]) => ({
+            date: localDateString(d),
+            totalMin: r0(r.total),
+            byGoal: [...r.byGoal.entries()].sort((x, y) => y[1] - x[1]).map(([g, m]) => ({ goal: title(g), minutes: r0(m) })),
+          })),
+        topTasks: [...byTask.entries()]
+          .sort((x, y) => y[1] - x[1])
+          .slice(0, 25)
+          .map(([id, m]) => ({ id, title: title(id), minutes: r0(m) })),
+        note: days.size === 0 ? '这段时间没有任何执行记录。' : undefined,
+      });
+    }
+    case 'get_stack':
+      return JSON.stringify(describeStack(ctx, typeof a.version === 'string' && a.version.trim() ? a.version.trim() : undefined));
+    case 'update_stack': {
+      const ids = (k: string) => (Array.isArray(a[k]) ? (a[k] as unknown[]).filter((x): x is string => typeof x === 'string') : []);
+      const push = ids('push');
+      const drop = ids('drop');
+      if (push.length + drop.length === 0) return '错误：push 和 drop 至少给一个';
+      const missing = [...push, ...drop].filter((id) => !byId.has(id) && !ctx.ops.some((o) => o.kind === 'createTask' && o.tempId === id));
+      if (missing.length) return `错误：未找到任务 ${missing.join('、')}`;
+      for (const id of push) ctx.ops.push({ kind: 'stackPush', taskId: id, ...why });
+      for (const id of drop) ctx.ops.push({ kind: 'stackDrop', taskId: id, ...why });
+      return `已加入提议：进栈 ${push.map(titleOfRef).join('、') || '无'}；出栈 ${drop.map(titleOfRef).join('、') || '无'}`;
+    }
+    case 'get_schedule': {
+      const now = ctx.now();
+      const day = parseDay(a.date, now);
+      if (day === null) return '错误：date 用 YYYY-MM-DD';
+      const logs = await ctx.loadScheduleLogs(addDays(day, -1).getTime(), addDays(day, 1).getTime());
+      const mine = logs.filter((l) => fromDayKey(l.day) === day);
+      return JSON.stringify({
+        date: localDateString(day),
+        periods: ctx.scheduleSlots.map((s) => {
+          const { startMs: ws, endMs: we } = slotWindowMs(day, s);
+          return {
+            name: ctx.slotLabel(s),
+            kind: s.kind,
+            from: minutesToHHMM(s.startMin),
+            to: minutesToHHMM(s.endMin),
+            now: now >= ws && now < we,
+          };
+        }),
+        notes: mine
+          .sort((x, y) => x.startMin - y.startMin)
+          .map((l) => ({
+            from: minutesToHHMM(l.startMin),
+            to: minutesToHHMM(l.endMin),
+            text: l.text,
+            ...(l.todo ? { checkbox: true, checked: !!l.checked } : {}),
+          })),
+        note: ctx.scheduleSlots.length === 0 ? '用户没有设置课表节次。' : undefined,
+      });
+    }
+    case 'get_journals': {
+      const days = typeof a.days === 'number' && a.days > 0 ? Math.round(a.days) : 7;
+      const since = addDays(startOfDay(ctx.now()), -days + 1).getTime();
+      const all = await ctx.loadJournals();
+      const rows = all
+        .filter((j) => fromDayKey(j.day) >= since)
+        .sort((x, y) => x.createdAt - y.createdAt)
+        .map((j) => ({ date: localDateString(fromDayKey(j.day)), period: j.period ?? null, text: j.text }));
+      return JSON.stringify({ days, entries: rows, note: rows.length === 0 ? '这段时间没有日记。' : undefined });
+    }
+    case 'get_calibration': {
+      const profile = profileOf(ctx);
+      const history = profile.samples.slice(0, 8).map(({ title, estimateMin, actualMin }) => ({ title, estimateMin, actualMin }));
+      const cal = formatCalibration({
+        task: { title: '' },
+        history,
+        bias: { recent: profile.recent, lifetime: profile.lifetime, trend: profile.trend },
+      });
+      const ms = new Map([...ownSpentMin(ctx)].map(([k, v]) => [k, v * 60_000] as const));
+      const accel = formatTypeAcceleration(
+        computeAccelerationByType({ allTasks: ctx.tasks, index: ctx.index, ownElapsedByTaskId: ms }),
+        typeLabel,
+      );
+      const q = quantilesOf(ctx);
+      const notes = ctx.tasks
+        .filter((t) => t.completionNote)
+        .sort((x, y) => (y.completionNote!.at ?? 0) - (x.completionNote!.at ?? 0))
+        .slice(0, 8)
+        .map((t) => `「${t.title}」${{ faster: '比预想快', asExpected: '和预想差不多', slower: '比预想慢' }[t.completionNote!.pace]}${t.completionNote!.note ? `：${t.completionNote!.note}` : ''}`);
+      const few =
+        profile.lifetime.sampleCount > 0 && profile.lifetime.sampleCount < MIN_SAMPLES_FOR_RANGE
+          ? `⚠ 只有 ${profile.lifetime.sampleCount} 个「估过时又计过时」的已完成任务，上面的偏差数字还不可靠：不要只凭它去改用户已有的估时，最多在新估时里稍作参考。`
+          : '';
+      return [
+        '=== 估时校准 ===',
+        cal,
+        few,
+        accel,
+        formatSpread(q),
+        `截止日期缓冲系数（按用户自己的中位超时算）：×${personalBuffer(q).toFixed(2)}`,
+        notes.length ? `用户完成时自己说的：${notes.join('；')}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+    }
+    case 'audit_tasks': {
+      const t0 = ctx.now();
+      const open = (t: Task) => !isTerminalStatus(t.status);
+      const kids = (id: string) => ctx.index.childrenOf.get(id) ?? [];
+      const hasLinks = (id: string) =>
+        (ctx.index.predecessorsOf.get(id) ?? []).length + (ctx.index.successorsOf.get(id) ?? []).length > 0;
+      const goals = ctx.index.rootIds.map((id) => byId.get(id)!).filter((t) => t && open(t));
+      const loose = goals.filter((g) => kids(g.id).length === 0 && !hasLinks(g.id) && (g.estimateMinutes ?? 0) < 600);
+      const realGoals = goals.filter((g) => !loose.includes(g));
+      const leavesNoEstimate = ctx.tasks.filter(
+        (t) => open(t) && kids(t.id).every((k) => !open(byId.get(k)!)) && !(t.estimateMinutes && t.estimateMinutes > 0) && rollupSum(t.id, ctx.ownEstimate, ctx.index) === 0,
+      );
+      const noDeadline = realGoals.filter((g) => g.deadline === undefined);
+      const unjudged = realGoals.filter((g) => g.deadline !== undefined && (!g.goalFeasibility || g.goalFeasibility.verdict === 'unknown'));
+      const staleJudged = realGoals.filter((g) => g.goalFeasibility && g.goalFeasibility.at < t0 - 14 * DAY_MS);
+      const orderClash: string[] = [];
+      for (const t of ctx.tasks) {
+        if (!open(t) || t.deadline === undefined) continue;
+        for (const p of ctx.index.predecessorsOf.get(t.id) ?? []) {
+          const pt = byId.get(p);
+          if (pt && open(pt) && pt.deadline !== undefined && pt.deadline > t.deadline) {
+            orderClash.push(`「${pt.title}」(止${localDateString(pt.deadline)}) 应先于「${t.title}」(止${localDateString(t.deadline)})，但截止更晚`);
+          }
+        }
+      }
+      const overdueOpen = ctx.tasks.filter((t) => open(t) && t.deadline !== undefined && t.deadline < t0);
+      const stack = describeStack(ctx);
+      const list = (arr: Task[], extra?: (t: Task) => string) =>
+        arr.slice(0, 40).map((t) => `[${t.id}] ${t.title}${extra ? extra(t) : ''}`);
+      return JSON.stringify({
+        looseTopLevel: { hint: '没有父任务、没有子任务、没有先后的小件——多半该挂进某个目标（link_subtask）', items: list(loose) },
+        leavesWithoutEstimate: {
+          hint: '没估时的未完成任务——先 get_calibration 再按用户偏差补估时',
+          items: list(leavesNoEstimate, (t) => {
+            const g = goalOf(t.id, ctx.index);
+            return g !== t.id ? `（属于 ${byId.get(g)?.title}）` : '';
+          }),
+          count: leavesNoEstimate.length,
+        },
+        goalsWithoutDeadline: { hint: '没截止日期的目标——问他想什么时候完成', items: list(noDeadline) },
+        goalsNotJudged: { hint: '有截止但没评估可行性的目标', items: list(unjudged) },
+        goalsJudgedLongAgo: { hint: '可行性两周以上没更新', items: list(staleJudged) },
+        orderClashes: { hint: '先后顺序和截止日期矛盾——用 plan_cascade 顺延后者，或问他哪个对', items: orderClash.slice(0, 20) },
+        pastDeadline: { hint: '已过截止还没完成——用 plan_cascade 给新日期（预测更新，不是失败）', items: list(overdueOpen, (t) => `（止${localDateString(t.deadline!)}）`) },
+        stackUnestimated: 'unestimated' in stack ? stack.unestimated : [],
+        descendantsChecked: ctx.tasks.length,
+      });
+    }
+    case 'plan_cascade': {
+      const taskId = String(a.taskId ?? '');
+      const t = byId.get(taskId);
+      if (!t) return `错误：未找到任务 ${taskId}`;
+      let target: number | undefined;
+      if (typeof a.newDeadlineIso === 'string' && a.newDeadlineIso.trim()) {
+        const ms = parseDeadline(a.newDeadlineIso);
+        if (ms === undefined || Number.isNaN(ms) || ms === 0) return `错误：newDeadlineIso 无法解析（${a.newDeadlineIso}）`;
+        target = ms;
+      } else if (typeof a.delayDays === 'number' && a.delayDays !== 0) {
+        if (t.deadline === undefined) return '错误：这个任务还没有截止日期，用 newDeadlineIso 直接给一个';
+        target = t.deadline + Math.round(a.delayDays) * DAY_MS;
+      } else {
+        return '错误：给 newDeadlineIso 或 delayDays';
+      }
+      const shifts = planCascade({
+        tasks: ctx.tasks,
+        index: ctx.index,
+        changes: [{ taskId, newDeadline: target }],
+        dailyHours: ctx.tuning.dailyHours,
+        spentMin: (id) => ownSpentMin(ctx).get(id) ?? 0,
+      });
+      // Re-planning the same task again replaces the earlier chain.
+      for (let i = ctx.ops.length - 1; i >= 0; i--) {
+        const o = ctx.ops[i]!;
+        if (o.kind === 'updateTask' && o.cascadeOf === taskId) ctx.ops.splice(i, 1);
+      }
+      const lines: string[] = [];
+      for (const s of shifts) {
+        const tt = byId.get(s.taskId)!;
+        const reason =
+          s.reason === 'origin'
+            ? (why.why ?? undefined)
+            : s.reason === 'after'
+              ? `接在「${byId.get(s.causeId!)?.title}」之后，保持原来的 ${s.gapDays} 天间隔`
+              : `装下子任务「${byId.get(s.causeId!)?.title}」的新日期`;
+        ctx.ops.push({
+          kind: 'updateTask',
+          taskId: s.taskId,
+          deadline: s.to,
+          cascadeOf: taskId,
+          ...(s.from !== undefined ? { deadlineBefore: s.from } : {}),
+          ...(reason ? { why: reason } : {}),
+        });
+        lines.push(`「${tt.title}」${s.from ? localDateString(s.from) : '无'} → ${localDateString(s.to)}${s.reason === 'origin' ? '' : `（${reason}）`}`);
+      }
+      const isGoal = !ctx.index.parentOf.has(taskId);
+      return [
+        `已加入提议：级联顺延 ${shifts.length} 个任务（审批卡里归成一组）：`,
+        ...lines,
+        shifts.length === 1 ? '后面没有需要跟着挪的任务（都还有余量，或没有后续）。' : '',
+        isGoal ? '这是目标：同一步用 update_task 更新它的 feasibilityVerdict/Note。' : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+    }
+    case 'suggest_replies': {
+      const opts = (Array.isArray(a.options) ? a.options : [])
+        .filter((x): x is string => typeof x === 'string' && !!x.trim())
+        .map((x) => x.trim())
+        .slice(0, 4);
+      if (opts.length < 2) return '错误：至少给 2 个选项';
+      ctx.replies.splice(0, ctx.replies.length, ...opts);
+      return `已附上 ${opts.length} 个快捷回复`;
+    }
+    case 'web_search': {
+      const query = String(a.query ?? '').trim();
+      if (!query) return '错误：query 不能为空';
+      const limit = typeof a.limit === 'number' && a.limit > 0 ? Math.round(a.limit) : 5;
+      return await webSearch(query, limit);
+    }
+    case 'fetch_url': {
+      const url = String(a.url ?? '').trim();
+      if (!url) return '错误：url 不能为空';
+      const maxChars =
+        typeof a.maxChars === 'number' && a.maxChars > 0 ? Math.round(a.maxChars) : undefined;
+      return await fetchUrl(url, maxChars);
+    }
+    default:
+      return `错误：未知工具 ${call.name}`;
+  }
+}

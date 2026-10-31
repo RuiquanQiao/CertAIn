@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">CertAIn — F2: one node opens into two</title>
+  <!-- a tall parent node on the left; two edges run out to two child nodes, top-right and bottom-right: ⊏ = C -->
+  <g fill="#111">
+    <rect x="28" y="28" width="64" height="200" rx="16"/>
+    <rect x="156" y="28" width="72" height="64" rx="16"/>
+    <rect x="156" y="164" width="72" height="64" rx="16"/>
+  </g>
+  <g fill="none" stroke="#111" stroke-width="14">
+    <path d="M92 60 H156"/>
+    <path d="M92 196 H156"/>
+  </g>
+</svg>

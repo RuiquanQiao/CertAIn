@@ -1,0 +1,50 @@
+/**
+ * Crest geometry for `RankEmblem`, kept out of the component because it is
+ * DATA, not markup — three long path strings per shape and nothing else.
+ *
+ * How these were made (see `docs/relation-graph.md` A12): the client's own tier
+ * crests were traced — alpha channel for the silhouette, two luminance bands
+ * for the recesses and the specular — then reduced hard (a few dozen points
+ * where the trace had hundreds) and rebuilt symmetric from the LEFT half
+ * alone. What ships is a simplified, recoloured derivative drawn in our own
+ * tier palette; no Riot asset is bundled and nothing is blitted.
+ *
+ * Each set is: `silhouette` (left half, both ends snapped onto the mirror axis
+ * so the mirrored copy joins seamlessly), plus `shadow` and `hilight` overlays
+ * that are clipped to that half and mirrored along with it.
+ *
+ * These strings are generated. Do not hand-edit them — retune the tracer and
+ * re-emit, or the two halves stop agreeing.
+ */
+export interface CrestPaths {
+  /** Left half of the outline. Mirror with `translate(VB_W 0) scale(-1 1)`. */
+  silhouette: string;
+  /** Recessed grooves between the blades. Black overlay, evenodd. */
+  shadow: string;
+  /** Specular along the blade edges. White overlay, evenodd. */
+  hilight: string;
+}
+
+/** Iron → Diamond. The low tiers wear this shrunk; see `RankEmblem`. */
+export const CREST_TIERED: CrestPaths = {
+  silhouette:
+    'M60 99.4L46.2 84.9L23.7 75.9L27.1 67.6L24.3 64.8L20 65.7L14.2 58.6L0 21.3L6.8 23.1L11.4 1.2L26.8 26.9L41.5 42L54.2 50L43.7 37L56.9 44.8L60 40.4Z',
+  shadow:
+    'M115.7 28.4L104 62.7L101.5 62.3L107.4 42L102.2 60.2L98.2 62.3L91.7 59.9L65.8 82.4L73.8 69.1L96 56.5L71.7 68.2L65.5 76.2L62.8 88.3L84.3 75L88 77.8L96.9 75.9L72.6 85.2L60.6 99.7L47.7 84.9L24.3 76.5L36.6 75.3L57.8 88.3L55.7 76.5L49.8 68.5L60.6 76.9L75.1 63.9L92.3 53.7L95.1 55.6L96.9 46.3L109.2 36.7L107.7 42.3L115.4 28.7ZM4.9 28.4L8 35.5L23.7 46L25.5 55.6L29.5 54L46.2 64.2L47.7 67.3L24.9 56.5L47.1 68.8L55.7 82.1L42.5 74.1L29.2 59.9L19.4 60.8L13.5 42.3L19.4 62.7L16.3 62L4.9 28.7ZM107.1 9.3L110.8 23.5L106.2 37.3L105.5 17.3L85.8 49.7L72.3 63L72 54.6L98.5 30.9L98.8 22.5L107.1 9.6ZM13.5 9.3L21.8 21.9L22.2 30.6L48.9 54.3L48.6 62.7L34.8 49.4L16 22.8L15.4 17.6L14.5 37L10.2 22.5L13.2 9.6ZM92.3 63.3L98.8 63.9L88.3 66.4L89.8 72.8L96 75.6L93.8 76.2L88 73.5L87.1 68.2L84.6 73.8L87.1 66.4L92 63.6ZM23.1 63.3L32.9 65.4L36 73.5L33.8 68.5L32.3 74.1L24.9 75.6L31.1 72.8L32.6 66.4L22.2 66L22.8 63.6ZM52 40.4L63.4 45.1L68.9 40.4L64.9 44.4L68.3 45.7L64 50.9L56.9 50.9L52.3 40.7ZM0 21.3L5.5 38.6L0 21.6ZM28.3 32.1L40.9 44.8L28.3 32.4Z',
+  hilight:
+    'M70.8 52.2L66.8 67.6L73.2 63.9L64.9 70.4L60.6 64.2L56.6 70.7L47.7 64.2L54.5 67.9L49.2 53.7L51.7 61.7L58.2 55.2L60.3 59.3L62.8 55.2L68.9 61.7L70.5 52.5ZM87.4 38.9L83.1 45.7L72 51.2L87.1 39.2ZM33.2 38.9L47.1 50L35.4 43.5L33.5 39.2ZM95.7 47.2L92.3 53.4L82.5 58.6L95.4 47.5ZM25.2 47.2L38.2 58.3L28.6 53.4L25.5 47.5Z',
+};
+
+/** Master and up — a wider span, more blades, a spire over the centre. */
+export const CREST_APEX: CrestPaths = {
+  silhouette:
+    'M60 87.5L59.4 85.3L57.5 93.2L52.2 99.7L52.2 89.8L44 96.3L43.3 88.7L36.6 78.8L18.5 73.7L17.6 65.7L3.6 46.7L10.6 45L0 19.5L10.1 23.5L9.9 8.2L13.2 0L22.6 23.5L24.8 19.3L33.7 38.2L45.2 48.4L39 33.4L48.3 44.2L53.6 42.8L49.8 38.2L57.2 36.3L60 26.1Z',
+  shadow:
+    'M108.5 3.4L111.1 18.1L109.9 21.5L109.7 9.3L108.5 23.8L103.2 33.1L110.4 28.6L99.8 53L102.4 41.1L97.4 58.9L102.9 51.3L108.2 48.4L111.1 50.4L96 72.5L81.5 82.2L77 93.8L73.3 82.7L77 96.3L71.2 87.3L71.9 82.7L92.6 73.1L89.5 69.4L95.7 61.5L91.6 61.2L91.9 51.6L84.6 57.8L69.7 80.7L67.6 99.4L64 91.2L69 66L103.2 26.1L96 47.6L97.2 37.4L89.2 45.6L89.9 51.3L86.1 47.6L76.5 59.5L81 56.4L80.6 62.6L96.2 49.6L107 15.9L91.4 38L109.7 9.1L108.5 3.7ZM12.3 7.6L29.6 37.4L13.9 15.9L24.3 48.7L29.1 51.6L30.5 58.9L26.9 53.5L29.1 61.2L25.5 62L31.3 71.4L27.9 72.5L49.8 84.4L44 96.3L47.9 82.2L44.2 93.8L39.2 81.6L25.3 72.5L9.6 49.9L16.8 50.4L23.3 58.6L18.5 41.1L20.2 49.3L10.8 29.2L18 33.1L12.5 23.5L12.3 7.9ZM17.6 25.8L52.4 66.9L57.2 92.4L53.4 99.4L49.3 75.9L30.1 52.1L40.4 62.3L39.9 56.4L44.5 58.9L35.1 47.6L32.9 52.4L30.8 51L31.5 45.9L23.3 37.7L24.5 46.7L17.8 26.1ZM50 38.8L58.4 51.8L56 38.8L59.9 41.1L60.4 49L61.6 40.5L65.2 38.8L62.5 52.7L70.9 38.8L60.6 58.6L50.3 38.8ZM42.1 41.6L57.5 55.2L58.7 63.2L53.6 55L56 53.8L47.9 50.4L42.3 41.9ZM5.8 24.6L16.4 46.7L5.5 24.9ZM114 24.9L105.1 47L113.7 25.2ZM12 3.4L10.8 21.5L11.8 3.7ZM114.2 46.7L105.8 59.8L114 47ZM5.5 46.7L8.9 47.3L15.4 59.8L5.3 47Z',
+  hilight:
+    'M12.5 1.4L28.4 32.6L29.8 34.3L26.9 24.9L36.3 41.4L54.6 56.7L60.6 70L67.3 55.5L88.3 36.8L95.7 19.8L91.4 33.4L96.7 27.5L108.5 2.5L100 22.7L89 38.2L68.1 56.1L68.5 60.6L75.3 58.1L66.9 72L69 65.2L65.2 61.8L60.4 84.4L55.8 61.8L52.2 64.9L54.1 71.4L45.5 57.8L53.6 60.3L52.9 55.8L32.7 39.1L19.5 19.8L12.3 1.7ZM89 54.4L83.9 61.8L87.8 63.7L90.4 58.1L85.4 69.1L86.8 65.2L82 65.7L79.8 73.4L75.8 77.1L72.6 75.6L88.7 54.7ZM60.4 22.1L63.5 34.8L61.1 28.9L61.1 37.7L65.9 38L60.6 42.2L55.3 38L60.1 37.1L59.9 29.5L57.7 34.6L60.4 22.4ZM32.2 54.4L48.3 75.6L45.2 77.1L41.6 73.7L39.2 65.7L34.1 65.2L35.4 68.8L31 59.2L34.6 64.3L37 60.9L32.5 54.7ZM18.3 44.5L20.9 53L3.6 46.2L18.5 49L18.3 44.8ZM102.9 44.5L102.7 49L117.1 46.2L100 53L102.7 44.8ZM25.7 39.7L25.3 49.3L31.5 52.7L24.8 48.7L26 39.9ZM0.7 19.8L16.6 31.7L0.7 20.1ZM119.3 19.8L104.6 31.7L119 20.1ZM31 41.1L39 50.4L31.3 41.4Z',
+};
+
+/** The crest is a wingspan: wider than it is tall. */
+export const CREST_VB_W = 120;
+export const CREST_VB_H = 100;

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">CertAIn — A: block C</title>
+  <!-- ring: centre (128,128), R 104 / r 56 (48 thick); the ends are cut FLAT at y=88 / y=168,
+       so the block slides into a slot with two even 16-unit gaps instead of floating -->
+  <path fill="#111" d="M224 88 A104 104 0 1 0 224 168 L167.19 168 A56 56 0 1 1 167.19 88 Z"/>
+  <!-- the planned block: the ring's own thickness, exactly on the centreline -->
+  <rect x="184" y="104" width="48" height="48" fill="#111"/>
+</svg>

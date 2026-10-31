@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">CertAIn — B: plumb line</title>
+  <!-- the beam it hangs from, the line, the bob: hanging, not pointing (no ground = no "download" reading) -->
+  <path fill="#111" d="M64 20 H192 A8 8 0 0 1 192 36 H135 V100 H121 V36 H64 A8 8 0 0 1 64 20 Z"/>
+  <!-- bob: 45° shoulders, 60° point -->
+  <path fill="#111" d="M128 92 L176 140 L128 223.1 L80 140 Z"/>
+</svg>

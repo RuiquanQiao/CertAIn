@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="810" viewBox="0 0 1600 810"><defs><filter id="grey"><feColorMatrix type="saturate" values="0"/></filter></defs><rect width="1600" height="810" fill="#f7f7f4"/><text x="60" y="78" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="40" font-weight="700" fill="#161616">Logo concepts</text><text x="60" y="116" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="20" fill="#6b6b6b">Concepts for review — pick a direction (or tell me what you like in each).</text><rect x="60" y="150" width="474.667" height="600" rx="18" fill="#fff" stroke="#e4e4e0" stroke-width="1"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="90" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <title id="c0-title">CertAIn — F1: three linked nodes, curved edges</title>
+  <!-- three task nodes in the graph's own language (rounded boxes, curved precedence edges):
+       top → left → bottom, and the chain is a C -->
+  <g fill="#111">
+    <rect x="100" y="28" width="128" height="56" rx="14"/>
+    <rect x="28" y="100" width="72" height="56" rx="14"/>
+    <rect x="100" y="172" width="128" height="56" rx="14"/>
+  </g>
+  <g fill="none" stroke="#111" stroke-width="12" stroke-linecap="round">
+    <path d="M100 56 C76 56 64 72 64 100"/>
+    <path d="M64 156 C64 184 76 200 100 200"/>
+  </g>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="90" y="516" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <title id="s064-title">CertAIn — F1: three linked nodes, curved edges</title>
+  <!-- three task nodes in the graph's own language (rounded boxes, curved precedence edges):
+       top → left → bottom, and the chain is a C -->
+  <g fill="#111">
+    <rect x="100" y="28" width="128" height="56" rx="14"/>
+    <rect x="28" y="100" width="72" height="56" rx="14"/>
+    <rect x="100" y="172" width="128" height="56" rx="14"/>
+  </g>
+  <g fill="none" stroke="#111" stroke-width="12" stroke-linecap="round">
+    <path d="M100 56 C76 56 64 72 64 100"/>
+    <path d="M64 156 C64 184 76 200 100 200"/>
+  </g>
+</svg>
+</g><text x="122" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="180" y="548" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <title id="s032-title">CertAIn — F1: three linked nodes, curved edges</title>
+  <!-- three task nodes in the graph's own language (rounded boxes, curved precedence edges):
+       top → left → bottom, and the chain is a C -->
+  <g fill="#111">
+    <rect x="100" y="28" width="128" height="56" rx="14"/>
+    <rect x="28" y="100" width="72" height="56" rx="14"/>
+    <rect x="100" y="172" width="128" height="56" rx="14"/>
+  </g>
+  <g fill="none" stroke="#111" stroke-width="12" stroke-linecap="round">
+    <path d="M100 56 C76 56 64 72 64 100"/>
+    <path d="M64 156 C64 184 76 200 100 200"/>
+  </g>
+</svg>
+</g><text x="196" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="238" y="564" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <title id="s016-title">CertAIn — F1: three linked nodes, curved edges</title>
+  <!-- three task nodes in the graph's own language (rounded boxes, curved precedence edges):
+       top → left → bottom, and the chain is a C -->
+  <g fill="#111">
+    <rect x="100" y="28" width="128" height="56" rx="14"/>
+    <rect x="28" y="100" width="72" height="56" rx="14"/>
+    <rect x="100" y="172" width="128" height="56" rx="14"/>
+  </g>
+  <g fill="none" stroke="#111" stroke-width="12" stroke-linecap="round">
+    <path d="M100 56 C76 56 64 72 64 100"/>
+    <path d="M64 156 C64 184 76 200 100 200"/>
+  </g>
+</svg>
+</g><text x="246" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="90.0" y="636" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">A · Chain</text><text x="90.0" y="670" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">top, left, bottom: three nodes linked by</text><text x="90.0" y="696" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">curved edges</text><rect x="562.667" y="150" width="474.667" height="600" rx="18" fill="#fff" stroke="#e4e4e0" stroke-width="1"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="592.667" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <title id="c1-title">CertAIn — F2: one node opens into two</title>
+  <!-- a tall parent node on the left; two edges run out to two child nodes, top-right and bottom-right: ⊏ = C -->
+  <g fill="#111">
+    <rect x="28" y="28" width="64" height="200" rx="16"/>
+    <rect x="156" y="28" width="72" height="64" rx="16"/>
+    <rect x="156" y="164" width="72" height="64" rx="16"/>
+  </g>
+  <g fill="none" stroke="#111" stroke-width="14">
+    <path d="M92 60 H156"/>
+    <path d="M92 196 H156"/>
+  </g>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="592.667" y="516" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <title id="s164-title">CertAIn — F2: one node opens into two</title>
+  <!-- a tall parent node on the left; two edges run out to two child nodes, top-right and bottom-right: ⊏ = C -->
+  <g fill="#111">
+    <rect x="28" y="28" width="64" height="200" rx="16"/>
+    <rect x="156" y="28" width="72" height="64" rx="16"/>
+    <rect x="156" y="164" width="72" height="64" rx="16"/>
+  </g>
+  <g fill="none" stroke="#111" stroke-width="14">
+    <path d="M92 60 H156"/>
+    <path d="M92 196 H156"/>
+  </g>
+</svg>
+</g><text x="624.667" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="682.667" y="548" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <title id="s132-title">CertAIn — F2: one node opens into two</title>
+  <!-- a tall parent node on the left; two edges run out to two child nodes, top-right and bottom-right: ⊏ = C -->
+  <g fill="#111">
+    <rect x="28" y="28" width="64" height="200" rx="16"/>
+    <rect x="156" y="28" width="72" height="64" rx="16"/>
+    <rect x="156" y="164" width="72" height="64" rx="16"/>
+  </g>
+  <g fill="none" stroke="#111" stroke-width="14">
+    <path d="M92 60 H156"/>
+    <path d="M92 196 H156"/>
+  </g>
+</svg>
+</g><text x="698.667" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="740.667" y="564" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <title id="s116-title">CertAIn — F2: one node opens into two</title>
+  <!-- a tall parent node on the left; two edges run out to two child nodes, top-right and bottom-right: ⊏ = C -->
+  <g fill="#111">
+    <rect x="28" y="28" width="64" height="200" rx="16"/>
+    <rect x="156" y="28" width="72" height="64" rx="16"/>
+    <rect x="156" y="164" width="72" height="64" rx="16"/>
+  </g>
+  <g fill="none" stroke="#111" stroke-width="14">
+    <path d="M92 60 H156"/>
+    <path d="M92 196 H156"/>
+  </g>
+</svg>
+</g><text x="748.667" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="592.6666666666667" y="636" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">B · Fork</text><text x="592.6666666666667" y="670" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">a parent node opening into two children</text><rect x="1065.33" y="150" width="474.667" height="600" rx="18" fill="#fff" stroke="#e4e4e0" stroke-width="1"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="1095.33" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <title id="c2-title">CertAIn — F3: three nodes on one C-shaped edge</title>
+  <!-- one edge bent into a C (centre 128,128, r 92, open ±45° on the right); three equal nodes sit on it -->
+  <path fill="none" stroke="#111" stroke-width="12" d="M193.05 62.95 A92 92 0 1 0 193.05 193.05"/>
+  <g fill="#111">
+    <rect x="163" y="33" width="60" height="60" rx="14"/>
+    <rect x="6" y="98" width="60" height="60" rx="14"/>
+    <rect x="163" y="163" width="60" height="60" rx="14"/>
+  </g>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="1095.33" y="516" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <title id="s264-title">CertAIn — F3: three nodes on one C-shaped edge</title>
+  <!-- one edge bent into a C (centre 128,128, r 92, open ±45° on the right); three equal nodes sit on it -->
+  <path fill="none" stroke="#111" stroke-width="12" d="M193.05 62.95 A92 92 0 1 0 193.05 193.05"/>
+  <g fill="#111">
+    <rect x="163" y="33" width="60" height="60" rx="14"/>
+    <rect x="6" y="98" width="60" height="60" rx="14"/>
+    <rect x="163" y="163" width="60" height="60" rx="14"/>
+  </g>
+</svg>
+</g><text x="1127.33" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="1185.33" y="548" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <title id="s232-title">CertAIn — F3: three nodes on one C-shaped edge</title>
+  <!-- one edge bent into a C (centre 128,128, r 92, open ±45° on the right); three equal nodes sit on it -->
+  <path fill="none" stroke="#111" stroke-width="12" d="M193.05 62.95 A92 92 0 1 0 193.05 193.05"/>
+  <g fill="#111">
+    <rect x="163" y="33" width="60" height="60" rx="14"/>
+    <rect x="6" y="98" width="60" height="60" rx="14"/>
+    <rect x="163" y="163" width="60" height="60" rx="14"/>
+  </g>
+</svg>
+</g><text x="1201.33" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="1243.33" y="564" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <title id="s216-title">CertAIn — F3: three nodes on one C-shaped edge</title>
+  <!-- one edge bent into a C (centre 128,128, r 92, open ±45° on the right); three equal nodes sit on it -->
+  <path fill="none" stroke="#111" stroke-width="12" d="M193.05 62.95 A92 92 0 1 0 193.05 193.05"/>
+  <g fill="#111">
+    <rect x="163" y="33" width="60" height="60" rx="14"/>
+    <rect x="6" y="98" width="60" height="60" rx="14"/>
+    <rect x="163" y="163" width="60" height="60" rx="14"/>
+  </g>
+</svg>
+</g><text x="1251.33" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="1095.3333333333335" y="636" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">C · Arc</text><text x="1095.3333333333335" y="670" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">three equal nodes on one C-shaped edge</text></svg>

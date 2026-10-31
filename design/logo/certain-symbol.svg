@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">CertAIn symbol</title>
+  <!-- Three task nodes, drawn in the graph view's own language (rounded boxes, curved precedence
+       edges): top → left → bottom. The chain you drew is the C.
+       Grid: 256; nodes 56 tall, rx 14; edges 16 wide, leaving a node horizontally and entering the
+       next vertically, like the graph's edges do. -->
+  <g fill="#111">
+    <rect x="100" y="28" width="128" height="56" rx="14"/>
+    <rect x="28" y="100" width="72" height="56" rx="14"/>
+    <rect x="100" y="172" width="128" height="56" rx="14"/>
+    <path d="M100 48 V64 H92 C77.6 64 72 71.2 72 86 V100 H56 V86 C56 60 68 48 92 48 Z"/>
+    <path d="M100 208 V192 H92 C77.6 192 72 184.8 72 170 V156 H56 V170 C56 196 68 208 92 208 Z"/>
+  </g>
+</svg>

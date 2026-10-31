@@ -1,0 +1,24 @@
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+  tauri::Builder::default()
+    // `tauri-plugin-http` lets the agent's `fetch_url` / `web_search` tools
+    // make cross-origin requests from Rust, bypassing the webview's CORS
+    // restrictions (which were blocking every search backend).
+    .plugin(tauri_plugin_http::init())
+    // `tauri-plugin-opener` opens external URLs (e.g. links in a task's notes)
+    // in the system browser — a plain `<a target="_blank">` does nothing in the
+    // webview.
+    .plugin(tauri_plugin_opener::init())
+    .setup(|app| {
+      if cfg!(debug_assertions) {
+        app.handle().plugin(
+          tauri_plugin_log::Builder::default()
+            .level(log::LevelFilter::Info)
+            .build(),
+        )?;
+      }
+      Ok(())
+    })
+    .run(tauri::generate_context!())
+    .expect("error while running tauri application");
+}

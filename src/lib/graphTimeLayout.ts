@@ -1,0 +1,404 @@
+import { addWeeks, startOfWeek } from 'date-fns';
+import type { Task, TimeBlock } from '@/types/domain';
+import type { TaskTreeIndex } from './taskTree';
+import { computeLayout, G } from './graphLayout';
+import { getStoredWeekStartsOn } from './weekStart';
+
+/**
+ * Time-axis layout for the relationship graph.
+ *
+ * The horizontal axis is time, in weekly columns (col 0 = earliest week in
+ * scope, rightmost = current week). Each root's activity week = the most recent
+ * TimeBlock startedAt across the root + every descendant; never-worked roots
+ * fall back to `createdAt`.
+ *
+ * **Precedence chains are rigid bodies.** A connected component of cross-root
+ * `precedes` edges is laid left→right in topological order with fixed gaps and
+ * translated as ONE unit — the arrow between two chained roots never stretches
+ * to span weeks. The chain is anchored by its *earliest member worked in the
+ * chain's most-recent active week*, whose LEFT edge sits on that week's column
+ * line:
+ *   · predecessor worked this week       → predecessor's left edge on the line
+ *   · only the successor worked this week → successor's left edge on the line,
+ *     predecessors carried LEFT of it (rigid; right edge before the line)
+ * A solo root is a 1-member chain (its own left edge on its activity week).
+ *
+ * Weeks sit side-by-side (X = week). **Current-week lift:** chains anchored in
+ * the CURRENT week that have real worked time are additionally translated
+ * vertically to stack from the top of the column (y=0), freshest activity
+ * first — so working a task visibly pulls its group to the top on the next
+ * settle. This is still a whole-group translation (rebar intact). Chains in
+ * past weeks, and never-worked chains, keep the user's stored Y.
+ *
+ * Children's positions (relative to their parent) are NOT touched — the nested
+ * containment layout is independent of where the parent sits.
+ *
+ * `colByRoot` = each root's ANCHOR column (the chain's, not just its own
+ * activity). The graph view re-pins any root whose anchor is the current week
+ * to its computed position, so a whole current-week chain moves as one unit.
+ */
+
+/** Floor width for a week column — enough to still fit a date label even if
+ *  no root lives in that week. */
+export const MIN_WEEK_COL_W = 130;
+/** Horizontal gap inserted between adjacent week columns so cross-week
+ *  precedence arrows have visible length and dense weeks don't bleed into
+ *  their neighbour. */
+export const INTER_WEEK_GAP = G.ROOT_GAP_X;
+/** Screen-pixel height reserved at the top of the canvas for the week strip. */
+export const TIME_AXIS_HEADER_H = 40;
+
+const MS_PER_WEEK = 7 * 86_400_000;
+
+/** Round a timestamp down to the start of its containing week — honouring
+ *  the user's chosen `weekStartsOn` from settings (default Monday). */
+export function startOfWeekMs(ts: number): number {
+  return startOfWeek(ts, { weekStartsOn: getStoredWeekStartsOn() }).getTime();
+}
+
+/** Most recent TimeBlock startedAt across `rootId` + every descendant.
+ *  Returns the root's `createdAt` if the subtree has no time blocks. */
+function rootActivityMs(
+  rootId: string,
+  index: TaskTreeIndex,
+  blocksByTask: Map<string, TimeBlock[]>,
+  createdAt: number,
+): number {
+  let best = -Infinity;
+  const stack: string[] = [rootId];
+  while (stack.length > 0) {
+    const cur = stack.pop()!;
+    const taskBlocks = blocksByTask.get(cur);
+    if (taskBlocks) {
+      for (const b of taskBlocks) {
+        if (b.startedAt > best) best = b.startedAt;
+      }
+    }
+    for (const k of index.childrenOf.get(cur) ?? []) stack.push(k);
+  }
+  return Number.isFinite(best) ? best : createdAt;
+}
+
+/** Does `rootId`'s subtree own at least one TimeBlock? */
+function subtreeHasBlocks(
+  rootId: string,
+  index: TaskTreeIndex,
+  blocksByTask: Map<string, TimeBlock[]>,
+): boolean {
+  const stack: string[] = [rootId];
+  while (stack.length > 0) {
+    const cur = stack.pop()!;
+    if ((blocksByTask.get(cur)?.length ?? 0) > 0) return true;
+    for (const k of index.childrenOf.get(cur) ?? []) stack.push(k);
+  }
+  return false;
+}
+
+/** Walk parentOf chain to the top — needed to lift a per-task precedence
+ *  edge into a per-root one. */
+function findRoot(id: string, index: TaskTreeIndex): string {
+  let cur = id;
+  for (let i = 0; i < 64; i++) {
+    const p = index.parentOf.get(cur);
+    if (p === undefined) return cur;
+    cur = p;
+  }
+  return cur; // defensive: deep / cyclic chain
+}
+
+export interface TimeAxisWeek {
+  /** Monday 00:00 of this week. */
+  weekStartMs: number;
+  /** Column index (0 = leftmost). Used as a stable identifier. */
+  col: number;
+  /** Left edge of this week's column in world coordinates. */
+  colX: number;
+  /** Width of this week's column. Varies with the widest root that lives
+   *  inside it; empty weeks fall back to MIN_WEEK_COL_W. */
+  colW: number;
+}
+
+export interface TimeAxisLayout {
+  /** Roots only: their absolute (x, y) on the canvas. */
+  positions: Map<string, { graphX: number; graphY: number }>;
+  /** Every visible week, leftmost first. Always non-empty (current week is
+   *  always in scope, even if nothing's landed in it). */
+  weeks: TimeAxisWeek[];
+  /** Column index of the current week — for the today-indicator line. */
+  currentWeekCol: number;
+  /** Activity timestamp per root, ms precision (for debugging / future use). */
+  activityByRoot: Map<string, number>;
+  /** Activity-driven column index per root. Lets callers re-pin a root that
+   *  is active in the current week to the current-week column line without
+   *  recomputing the week math. */
+  colByRoot: Map<string, number>;
+  /** The ANCHOR root of every chain (the one whose left edge sits on the week
+   *  line; a lone root is its own anchor). Its X is week-owned (P3), so overlap
+   *  separation must leave it put — the settle pins exactly this set, freeing
+   *  non-anchor roots to be shoved apart when they overlap a same-group mate. */
+  anchorRoots: Set<string>;
+}
+
+export function computeTimeAxisLayout(
+  tasks: Task[],
+  index: TaskTreeIndex,
+  blocks: TimeBlock[],
+  heights?: Map<string, number>,
+  titleHeights?: Map<string, number>,
+): TimeAxisLayout {
+  const byId = new Map(tasks.map((t) => [t.id, t] as const));
+
+  // Bucket blocks by taskId so the per-root subtree walk is cheap.
+  const blocksByTask = new Map<string, TimeBlock[]>();
+  for (const b of blocks) {
+    const arr = blocksByTask.get(b.taskId);
+    if (arr) arr.push(b);
+    else blocksByTask.set(b.taskId, [b]);
+  }
+
+  // Activity timestamp (ms precision) per root + whether it comes from a real
+  // TimeBlock (vs. the createdAt fallback). Only genuinely-worked chains get
+  // the current-week top lift below.
+  const activityByRoot = new Map<string, number>();
+  const workedRoots = new Set<string>();
+  for (const rid of index.rootIds) {
+    const t = byId.get(rid);
+    if (!t) continue;
+    const ms = rootActivityMs(rid, index, blocksByTask, t.createdAt);
+    activityByRoot.set(rid, ms);
+    if (subtreeHasBlocks(rid, index, blocksByTask)) workedRoots.add(rid);
+  }
+
+  // Week range — only the leftmost (earliest activity) is needed; the right
+  // edge is always the current week. Precedence promotion may place nodes
+  // past current, but the strip never labels future weeks.
+  const currentWeekStartMs = startOfWeekMs(Date.now());
+  let firstMs = currentWeekStartMs;
+  for (const ms of activityByRoot.values()) {
+    const weekMs = startOfWeekMs(ms);
+    if (weekMs < firstMs) firstMs = weekMs;
+  }
+  const currentWeekCol = Math.round((currentWeekStartMs - firstMs) / MS_PER_WEEK);
+
+  // Activity-driven column per root (before precedence promotion).
+  const initialCol = new Map<string, number>();
+  for (const [rid, ms] of activityByRoot) {
+    initialCol.set(rid, Math.round((startOfWeekMs(ms) - firstMs) / MS_PER_WEEK));
+  }
+
+  // ── Precedence promotion ────────────────────────────────────────────────
+  // Lift every per-task `precedes` edge to a per-root one. Internal
+  // precedence (within the same root subtree) is skipped — the containment
+  // layout handles that visually.
+  const rootPreds = new Map<string, Set<string>>(); // root → set of roots that must precede it
+  for (const [succId, predIds] of index.predecessorsOf) {
+    const succRoot = findRoot(succId, index);
+    for (const predId of predIds) {
+      const predRoot = findRoot(predId, index);
+      if (predRoot === succRoot) continue;
+      let preds = rootPreds.get(succRoot);
+      if (!preds) {
+        preds = new Set();
+        rootPreds.set(succRoot, preds);
+      }
+      preds.add(predRoot);
+    }
+  }
+
+  // ── Rigid precedence chains ─────────────────────────────────────────────
+  // A precedence chain (connected component of cross-root `precedes` edges) is
+  // laid out as a RIGID BODY: members sit left→right in topological order with
+  // fixed gaps, and the whole chain is translated so its ANCHOR member's left
+  // edge lands on a week line. The chain never stretches to span weeks — that
+  // was what produced kilometre-long arrows slicing through unrelated tasks.
+  //
+  // Anchor = the topologically-EARLIEST member worked in the chain's most
+  // recent active week; its left edge sits on that week's column line:
+  //   · predecessor worked this week        → predecessor's left edge on the line
+  //   · only the successor worked this week  → successor's left edge on the line,
+  //     its predecessors carried LEFT (rigid; their right edge sits before the line)
+  // Everyone else keeps the rigid offset. A solo root is a 1-member chain.
+  const rootSuccs = new Map<string, Set<string>>();
+  for (const [succ, preds] of rootPreds) {
+    for (const p of preds) {
+      let s = rootSuccs.get(p);
+      if (!s) {
+        s = new Set();
+        rootSuccs.set(p, s);
+      }
+      s.add(succ);
+    }
+  }
+
+  const baseLayout = computeLayout(tasks, index, heights, titleHeights);
+  const wOf = (rid: string) => baseLayout.byId.get(rid)?.w ?? G.LEAF_W;
+  const hOf = (rid: string) => baseLayout.byId.get(rid)?.h ?? G.LEAF_H;
+  // A root's STORED absolute position — the user's manual placement. The group
+  // layout is built from these (never recomputed) so the algorithm can only
+  // translate a group, never rearrange its insides.
+  const gxOf = (rid: string) => byId.get(rid)?.graphX ?? 0;
+  const gyOf = (rid: string) => byId.get(rid)?.graphY ?? 0;
+  const byActDesc = (a: string, b: string) =>
+    (activityByRoot.get(b) ?? 0) - (activityByRoot.get(a) ?? 0);
+
+  // Connected components over the undirected cross-root precedence graph.
+  const compOf = new Map<string, number>();
+  let nComp = 0;
+  for (const rid of index.rootIds) {
+    if (compOf.has(rid)) continue;
+    const stack = [rid];
+    while (stack.length > 0) {
+      const cur = stack.pop()!;
+      if (compOf.has(cur)) continue;
+      compOf.set(cur, nComp);
+      for (const p of rootPreds.get(cur) ?? []) if (!compOf.has(p)) stack.push(p);
+      for (const s of rootSuccs.get(cur) ?? []) if (!compOf.has(s)) stack.push(s);
+    }
+    nComp++;
+  }
+  const compMembers: string[][] = Array.from({ length: nComp }, () => []);
+  for (const rid of index.rootIds) compMembers[compOf.get(rid)!]!.push(rid);
+
+  interface Chain {
+    members: string[]; // topo order (only used to pick the anchor)
+    offsets: number[]; // each member's stored LEFT-edge x relative to the anchor's
+    anchorCol: number; // week column the anchor member's left edge sits on
+    anchor: string; // the anchor root id (left edge pinned to the week line)
+  }
+  const chains: Chain[] = [];
+  for (const members of compMembers) {
+    const set = new Set(members);
+    // Kahn topo sort, ties broken freshest-first.
+    const inDeg = new Map<string, number>();
+    for (const m of members) {
+      let d = 0;
+      for (const p of rootPreds.get(m) ?? []) if (set.has(p)) d++;
+      inDeg.set(m, d);
+    }
+    const queue = members.filter((m) => inDeg.get(m) === 0).sort(byActDesc);
+    const ordered: string[] = [];
+    const seen = new Set<string>();
+    while (queue.length > 0) {
+      const cur = queue.shift()!;
+      if (seen.has(cur)) continue;
+      seen.add(cur);
+      ordered.push(cur);
+      const ready: string[] = [];
+      for (const s of rootSuccs.get(cur) ?? []) {
+        if (!set.has(s)) continue;
+        const nd = (inDeg.get(s) ?? 0) - 1;
+        inDeg.set(s, nd);
+        if (nd === 0 && !seen.has(s)) ready.push(s);
+      }
+      for (const s of ready.sort(byActDesc)) queue.push(s);
+    }
+    for (const m of members) if (!seen.has(m)) ordered.push(m); // cycle-safe
+
+    // Anchor: earliest member in the chain's most-recent active week.
+    let anchorCol = 0;
+    for (const m of ordered) anchorCol = Math.max(anchorCol, initialCol.get(m) ?? 0);
+    let anchorIdx = 0;
+    for (let i = 0; i < ordered.length; i++) {
+      if ((initialCol.get(ordered[i]!) ?? 0) === anchorCol) {
+        anchorIdx = i;
+        break;
+      }
+    }
+    // **Internal layout is the USER's — never recomputed (钢筋).** Offsets are
+    // each member's stored left edge relative to the anchor's stored left edge,
+    // so the group only ever TRANSLATES to bring the anchor onto its week line;
+    // relative positions (and thus every arrow's shape) stay exactly as placed.
+    const ax = gxOf(ordered[anchorIdx]!);
+    chains.push({
+      members: ordered,
+      offsets: ordered.map((m) => gxOf(m) - ax),
+      anchorCol,
+      anchor: ordered[anchorIdx]!,
+    });
+  }
+
+  // ── Column widths + x — each column sized to its WIDEST CHAIN ────────────
+  // A week's column must be at least as wide as the widest precedence chain
+  // anchored in it (measured rightward from the anchor line to the chain's
+  // right edge), so the chain fits INSIDE its week and never bleeds its right
+  // edge into the next week's column. Two adjacent week lines are therefore
+  // spaced by that widest chain — exactly the "竖线间距 ≥ 最宽任务群" rule.
+  const totalCols = currentWeekCol + 1;
+  const colW: number[] = new Array(totalCols).fill(MIN_WEEK_COL_W);
+  for (const ch of chains) {
+    if (ch.anchorCol < 0 || ch.anchorCol >= totalCols) continue;
+    let span = 0; // rightward reach from the anchor line to the chain's right edge
+    for (let i = 0; i < ch.members.length; i++) {
+      span = Math.max(span, ch.offsets[i]! + wOf(ch.members[i]!));
+    }
+    colW[ch.anchorCol] = Math.max(colW[ch.anchorCol]!, span + INTER_WEEK_GAP);
+  }
+  const colX: number[] = new Array(totalCols).fill(0);
+  for (let c = 1; c < totalCols; c++) colX[c] = colX[c - 1]! + colW[c - 1]!;
+
+  // ── Current-week lift (本周对齐硬不变量的竖直半边) ────────────────────────
+  // Chains anchored in the CURRENT week that were genuinely worked get stacked
+  // from the top of the column (y=0), freshest activity first — working a task
+  // visibly pulls its whole group to the top. Each lift is a whole-group
+  // VERTICAL translation (dy applied to every member), so the rebar stays
+  // intact. Past-week and never-worked chains keep the user's stored Y.
+  const liftDy = new Map<Chain, number>();
+  const lifted = chains
+    .filter(
+      (ch) => ch.anchorCol === currentWeekCol && ch.members.some((m) => workedRoots.has(m)),
+    )
+    .map((ch) => {
+      let top = Infinity;
+      let bottom = -Infinity;
+      let act = -Infinity;
+      for (const m of ch.members) {
+        top = Math.min(top, gyOf(m));
+        bottom = Math.max(bottom, gyOf(m) + hOf(m));
+        act = Math.max(act, activityByRoot.get(m) ?? 0);
+      }
+      return { ch, top, bottom, act };
+    })
+    .sort((a, b) => b.act - a.act);
+  let liftCursor = 0;
+  for (const { ch, top, bottom } of lifted) {
+    liftDy.set(ch, liftCursor - top);
+    liftCursor += bottom - top + G.NODE_GAP;
+  }
+
+  // ── Place each group by TRANSLATION only ─────────────────────────────────
+  // Put the anchor's stored left edge onto its week line (X = colX[anchorCol]);
+  // every other member follows at its stored offset. Y is the user's stored Y
+  // (plus the whole-group current-week lift above) — the group keeps its exact
+  // internal shape (钢筋), it only ever slides as one unit. Overlaps between
+  // different groups are settled afterwards by `separateGroups` (which also
+  // only translates whole groups).
+  const positions = new Map<string, { graphX: number; graphY: number }>();
+  const colByRoot = new Map<string, number>();
+  for (const ch of chains) {
+    const c = Math.max(0, Math.min(ch.anchorCol, totalCols - 1));
+    const baseX = colX[c] ?? 0;
+    const dy = liftDy.get(ch) ?? 0;
+    for (let i = 0; i < ch.members.length; i++) {
+      const m = ch.members[i]!;
+      positions.set(m, { graphX: baseX + ch.offsets[i]!, graphY: gyOf(m) + dy });
+      colByRoot.set(m, ch.anchorCol);
+    }
+  }
+
+  // ── Week strip — past + current only ───────────────────────────────────
+  const weeks: TimeAxisWeek[] = [];
+  // Calendar weeks, not `+= 7 × 24 h` — across a DST switch the latter drifts
+  // off midnight and, at the autumn fall-back, labels each week with the day
+  // before its real start (lib/calendarDays.ts).
+  for (let c = 0; c <= currentWeekCol; c++) {
+    weeks.push({
+      weekStartMs: addWeeks(firstMs, c).getTime(),
+      col: c,
+      colX: colX[c] ?? 0,
+      colW: colW[c] ?? MIN_WEEK_COL_W,
+    });
+  }
+
+  const anchorRoots = new Set(chains.map((ch) => ch.anchor));
+  return { positions, weeks, currentWeekCol, activityByRoot, colByRoot, anchorRoots };
+}

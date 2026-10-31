@@ -1,0 +1,66 @@
+import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { X } from 'lucide-react';
+import { useT } from '@/lib/i18n';
+import { tip } from './tip';
+
+/**
+ * Centered modal dialog with backdrop. Esc and backdrop-click close it.
+ * Portals into document.body so no parent overflow can clip it.
+ */
+export function Modal({
+  open,
+  title,
+  onClose,
+  children,
+  widthClass = 'w-[480px]',
+}: {
+  open: boolean;
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+  widthClass?: string;
+}) {
+  const t = useT();
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    // Lock body scroll while open
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [open, onClose]);
+
+  if (!open) return null;
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 backdrop-blur-sm"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        className={`${widthClass} max-w-[calc(100vw-32px)] max-h-[calc(100vh-48px)] flex flex-col rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-elev)] shadow-2xl overflow-hidden`}
+      >
+        <div className="flex items-center px-4 py-3 border-b border-[var(--color-border)]">
+          <div className="text-sm font-medium flex-1">{title}</div>
+          <button
+            onClick={onClose}
+            className="p-1 rounded-md text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]"
+            {...tip(t('common.closeEsc'))}
+          >
+            <X size={15} />
+          </button>
+        </div>
+        <div className="flex-1 overflow-auto">{children}</div>
+      </div>
+    </div>,
+    document.body,
+  );
+}

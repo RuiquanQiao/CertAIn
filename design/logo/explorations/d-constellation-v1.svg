@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">CertAIn — D: your constellation</title>
+  <!-- exploration: the stars (your tasks) are already there; the lines are the ones YOU drew.
+       Linked, they happen to make a C. One star sits unlinked in the opening: the next one is yours to place. -->
+  <path fill="none" stroke="#111" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"
+        d="M182 58 L104 42 L46 112 L74 198 L164 210"/>
+  <circle cx="182" cy="58" r="18" fill="#111"/>
+  <circle cx="104" cy="42" r="22" fill="#111"/>
+  <circle cx="46" cy="112" r="18" fill="#111"/>
+  <circle cx="74" cy="198" r="24" fill="#111"/>
+  <circle cx="164" cy="210" r="18" fill="#111"/>
+  <circle cx="206" cy="134" r="14" fill="#111"/>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">CertAIn — C: cone of uncertainty</title>
+  <!-- exploration: stroked; the two bounds of the estimate close towards one point -->
+  <path fill="none" stroke="#111" stroke-width="28" stroke-linecap="round" d="M32 44 Q120 68 172 116"/>
+  <path fill="none" stroke="#111" stroke-width="28" stroke-linecap="round" d="M32 212 Q120 188 172 140"/>
+  <circle cx="210" cy="128" r="22" fill="#111"/>
+</svg>
