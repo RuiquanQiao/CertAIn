@@ -49,6 +49,7 @@ import {
   TIME_AXIS_HEADER_H,
   computeTimeAxisLayout,
 } from '@/lib/graphTimeLayout';
+import { planWeekLabels, WEEK_TICK_INSET } from '@/lib/weekAxisLabels';
 import { settleGraphPositions } from '@/lib/graphSettle';
 import {
   auditRebarVectors,
@@ -684,7 +685,6 @@ export function TaskGraphView({
       if (strip.style.getPropertyValue('--gk') !== String(k)) strip.style.setProperty('--gk', String(k));
       const ox = `${ax}px`;
       if (strip.style.getPropertyValue('--ox') !== ox) strip.style.setProperty('--ox', ox);
-      if (strip.style.getPropertyValue('--gkw') !== String(paintK)) strip.style.setProperty('--gkw', String(paintK));
     }
     const label = gesture ? null : zoomLabelRef.current;
     if (label) {
@@ -2978,11 +2978,46 @@ export function TaskGraphView({
   // The time axis — every week is mounted (a few hundred), two `format` calls
   // each. Memoised because nothing in it changes during a drag/resize/connect,
   // yet it used to be rebuilt on every pointermove of one.
-  const weekStripElements = useMemo(
-    () =>
-      timeAxis.weeks.map((w) => {
+  //
+  // Which label each week gets is decided at the zoom React last committed
+  // (`transform.k`: at rest, and every ¼ octave while zooming out), so a narrow
+  // column never wraps its label into a pile over its neighbours — it gets a
+  // shorter one, a tick, or none (planWeekLabels, docs/relation-graph.md V5).
+  // Labels never wrap (`nowrap`): their width is what was measured.
+  const labelK = transform.k;
+  const weekStripElements = useMemo(() => {
+    const ctx = document.createElement('canvas').getContext('2d');
+    const family = getComputedStyle(document.body).fontFamily;
+    const measure = (text: string, font: string, letterSpacingEm = 0): number => {
+      if (!ctx) return text.length * 8; // no canvas (tests): a monospace-ish guess
+      ctx.font = font;
+      const px = parseFloat(font.match(/(\d+(?:\.\d+)?)px/)?.[1] ?? '12');
+      return ctx.measureText(text).width + text.length * letterSpacingEm * px;
+    };
+    const wkText = t('graph.weekLabel').toUpperCase();
+    const texts = timeAxis.weeks.map((w) => {
+      const start = format(w.weekStartMs, 'M/d', { locale });
+      const end = format(addDays(w.weekStartMs, 6).getTime(), 'M/d', { locale });
+      return { start, range: `${start} – ${end}` };
+    });
+    const plan = planWeekLabels(
+      timeAxis.weeks.map((w, i) => {
         const isCurrent = w.col === timeAxis.currentWeekCol;
-        const weekEndMs = addDays(w.weekStartMs, 6).getTime();
+        const numFont = `${isCurrent ? 600 : 400} 12px ${family}`;
+        return {
+          colX: w.colX,
+          colW: w.colW,
+          isCurrent,
+          wkW: measure(wkText, `9px ${family}`, 0.05),
+          rangeW: measure(texts[i]!.range, numFont),
+          startW: measure(texts[i]!.start, numFont),
+        };
+      }),
+      labelK,
+    );
+    return timeAxis.weeks.map((w, i) => {
+        const isCurrent = w.col === timeAxis.currentWeekCol;
+        const tier = plan[i]!;
         return (
           <div
             key={w.weekStartMs}
@@ -2998,38 +3033,48 @@ export function TaskGraphView({
               transform: `translateX(calc(var(--ox, 0px) + ${w.colX}px * var(--gk, 1)))`,
             }}
           >
-            <div
-              className="absolute top-0 left-0 flex h-full flex-col items-center justify-center"
-              style={{
-                // The text's box is the column at the PAINTED zoom
-                // (`--gkw`, updated at rest) — that's what it wraps to —
-                // and is centred on the column at the LIVE zoom.
-                width: `calc(${w.colW}px * var(--gkw, 1))`,
-                transform: `translateX(calc(${w.colW / 2}px * var(--gk, 1) - 50%))`,
-              }}
-            >
+            {tier !== 'none' && (
               <div
-                className={clsx(
-                  'text-[9px] uppercase tracking-wider leading-none',
-                  isCurrent ? 'text-[var(--color-accent)]' : 'text-[var(--color-fg-dim)]',
-                )}
+                data-week-label={tier}
+                className="absolute top-0 left-0 flex h-full flex-col justify-center whitespace-nowrap"
+                style={{
+                  // full / start: centred on the column at the LIVE zoom;
+                  // tick: starts just right of the column's divider line.
+                  transform:
+                    tier === 'tick'
+                      ? `translateX(${WEEK_TICK_INSET}px)`
+                      : `translateX(calc(${w.colW / 2}px * var(--gk, 1) - 50%))`,
+                  alignItems: tier === 'tick' ? 'flex-start' : 'center',
+                }}
               >
-                {t('graph.weekLabel')}
-              </div>
-              <div
-                className={clsx(
-                  'text-xs tabular-nums leading-tight mt-0.5',
-                  isCurrent ? 'text-[var(--color-accent)] font-semibold' : 'text-[var(--color-fg)]',
+                {tier === 'full' && (
+                  <div
+                    className={clsx(
+                      'text-[9px] uppercase tracking-wider leading-none mb-0.5',
+                      isCurrent ? 'text-[var(--color-accent)]' : 'text-[var(--color-fg-dim)]',
+                    )}
+                  >
+                    {t('graph.weekLabel')}
+                  </div>
                 )}
-              >
-                {format(w.weekStartMs, 'M/d', { locale })} – {format(weekEndMs, 'M/d', { locale })}
+                <div
+                  className={clsx(
+                    'text-xs tabular-nums leading-tight',
+                    isCurrent
+                      ? 'text-[var(--color-accent)] font-semibold'
+                      : tier === 'full'
+                        ? 'text-[var(--color-fg)]'
+                        : 'text-[var(--color-fg-dim)]',
+                  )}
+                >
+                  {tier === 'full' ? texts[i]!.range : texts[i]!.start}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         );
-      }),
-    [timeAxis, t, locale],
-  );
+      });
+  }, [timeAxis, t, locale, labelK]);
   const axisLineElements = useMemo(() => {
     const currentWeek = timeAxis.weeks.find((w) => w.col === timeAxis.currentWeekCol);
     const x = currentWeek?.colX ?? 0;
@@ -3095,7 +3140,13 @@ export function TaskGraphView({
         </div>
       )}
       {/* Toolbar */}
-      <div className="absolute top-3 left-3 z-10 flex items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] px-2 py-1.5 shadow-md">
+      {/* Sits just BELOW the week strip, never on it: floating over the strip it
+       *  cut the labels under it in half ("WK" peeking over its top edge, half a
+       *  date beside it). A ruler stays fully readable, as in any design tool. */}
+      <div
+        className="absolute left-3 z-10 flex items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] px-2 py-1.5 shadow-md"
+        style={{ top: TIME_AXIS_HEADER_H + 8 }}
+      >
         <button
           onClick={() =>
             setCursorMode((m) => {
@@ -3288,7 +3339,7 @@ export function TaskGraphView({
       {/* Search bar — camera-only find (P0/P4): highlights hits, dims the rest,
        *  pans to the current one. Never moves a task. */}
       {searchOpen && (
-        <div className="absolute top-16 left-3 z-20 flex w-80 flex-col overflow-hidden rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] shadow-md">
+        <div style={{ top: TIME_AXIS_HEADER_H + 54 }} className="absolute left-3 z-20 flex w-80 flex-col overflow-hidden rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] shadow-md">
           <div className="flex items-center gap-1.5 px-2 py-1.5">
           <Search size={12} className="shrink-0 text-[var(--color-fg-dim)]" />
           <input
@@ -3477,8 +3528,8 @@ export function TaskGraphView({
          *  scrolls sideways with the content. Labels hang off the `--ox`
          *  (displayed world origin) and `--gk` (zoom) variables `applyView` sets
          *  on the row, so neither a pan nor a zoom frame re-renders them. Every
-         *  week is mounted (a few hundred tiny divs at most). The toolbar (z-10)
-         *  still floats over its left end.
+         *  week is mounted (a few hundred tiny divs at most). The toolbar sits
+         *  below the strip, so no label is ever half-covered.
          *  No `backdrop-blur` on the bar (or the legend): the world moves under
          *  it on every pan / zoom frame, so the blur was recomputed every frame
          *  — removing it cut zoom latency p90 66 → 40 ms on the user's data. A
