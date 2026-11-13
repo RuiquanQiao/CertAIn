@@ -3462,6 +3462,9 @@ export function TaskGraphView({
 
       <div
         ref={setContainer}
+        // A pannable camera: a node half past its edge is off screen, not
+        // truncated — the layout tests (e2e/layout.e2e.ts) skip clipping here.
+        data-layout-viewport
         className={clsx(
           'absolute inset-0 select-none touch-none',
           cursorMode === 'select' ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing',
