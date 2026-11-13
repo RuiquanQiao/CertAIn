@@ -416,7 +416,7 @@ export const DICT: Record<string, Entry> = {
   'schedule.util': { zh: '利用 {pct}%', en: '{pct}% used' },
   'schedule.unnamed': { zh: '未命名', en: 'Unnamed' },
   'schedule.min': { zh: '{n} 分', en: '{n} min' },
-  'schedule.gap': { zh: '课间 {n} 分', en: '{n} min between' },
+  'schedule.gap': { zh: '课间 {n} 分', en: '{n} min break' },
   'schedule.notes': { zh: '{n} 条记录', en: '{n} note(s)' },
   'schedule.addNote': { zh: '写一条：「{slot}」我干了什么', en: 'Write what you did in “{slot}”' },
   'schedule.noteEdit': { zh: '点一下就地改；清空即删除', en: 'Click to edit; clear it to delete' },

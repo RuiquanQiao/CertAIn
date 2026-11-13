@@ -3228,7 +3228,7 @@ function ScheduleBlock({ ctx }: { ctx: RenderCtx }) {
                   key={`gap-${row.startMin}`}
                   className="flex items-center gap-3 px-3 py-1 text-xs text-[var(--color-fg-dim)]"
                 >
-                  <span className="tabular-nums w-24 shrink-0">
+                  <span className="tabular-nums min-w-24 shrink-0 whitespace-nowrap">
                     {minToHHMM(row.startMin)} – {minToHHMM(row.endMin)}
                   </span>
                   <span className="flex-1 min-w-0 truncate italic">
@@ -3249,7 +3249,7 @@ function ScheduleBlock({ ctx }: { ctx: RenderCtx }) {
                   isCurrent && 'bg-[var(--color-bg-hover)]/40',
                 )}
               >
-                <span className="text-[var(--color-fg-dim)] tabular-nums w-24 shrink-0">
+                <span className="text-[var(--color-fg-dim)] tabular-nums min-w-24 shrink-0 whitespace-nowrap">
                   {minToHHMM(seg.startMin)} – {minToHHMM(seg.endMin)}
                 </span>
                 <span

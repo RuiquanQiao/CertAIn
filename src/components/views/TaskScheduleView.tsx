@@ -1033,8 +1033,11 @@ function RowLabel({
       {/* 空档：**一行装下**（矮行容不下两行），节次：名字 + 起止/时长/性质两行。 */}
       {isGap ? (
         <div className="flex items-baseline gap-1 text-[10px] leading-none text-[var(--color-fg-dim)]">
-          <span className="shrink-0">{label}</span>
-          <span className="truncate tabular-nums opacity-70">{rangeLabel}</span>
+          {/* The clock range never truncates ("13:2…" told nothing); when the
+              132px column is tight the name gives way — it only restates the
+              length the range already shows. */}
+          <span className="min-w-0 truncate">{label}</span>
+          <span className="shrink-0 whitespace-nowrap tabular-nums opacity-70">{rangeLabel}</span>
         </div>
       ) : row.type === 'hour' ? (
         // 小时行：钟面时间就是名字，也就是全部——步长写在顶栏「分/行」里，起止已经
