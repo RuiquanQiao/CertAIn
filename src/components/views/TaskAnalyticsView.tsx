@@ -4296,8 +4296,14 @@ function RankClimbBlock({
                         <>
                           {/* A hand-added game has no session to unfold, so the
                               toggle's slot and the time column merge into one
-                              picker: when it happened is the user's to say. */}
-                          <div className="shrink-0 w-[6.75rem] text-[11px] tabular-nums">
+                              picker: when it happened is the user's to say.
+                              Width = its content, never a fixed guess: the
+                              picker adds icon + padding + border around the
+                              label, so a fixed 6.75rem clipped "11/13 15:30".
+                              The min-width only keeps the mode tag in line
+                              with session rows (toggle 1.25rem + gap 0.5rem +
+                              time 6.5rem); a time label is never truncated. */}
+                          <div className="shrink-0 min-w-[8.25rem] whitespace-nowrap tabular-nums">
                             <DateTimePicker
                               value={r.startedAt}
                               onChange={(v) => {
@@ -4372,7 +4378,7 @@ function RankClimbBlock({
                         >
                           {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
                         </button>
-                        <span className="shrink-0 text-[11px] tabular-nums text-[var(--color-fg-dim)] w-20">
+                        <span className="shrink-0 whitespace-nowrap text-[11px] tabular-nums text-[var(--color-fg-dim)] min-w-[6.5rem]">
                           {format(r.startedAt, 'M/d HH:mm', { locale })}
                         </span>
                         <span
