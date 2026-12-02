@@ -2,7 +2,7 @@ import { tip } from '@/components/ui/tip';
 import { useRef, useState } from 'react';
 import clsx from 'clsx';
 import { Check, Coffee, Languages, Leaf, Monitor, Moon, Sun } from 'lucide-react';
-import { ALWAYS_ON, MODULES, normaliseViews } from '@/lib/modules';
+import { ALWAYS_ON, MODULES, modulePitch, normaliseViews } from '@/lib/modules';
 import type {
   AppPrefs,
   FontFamily,
@@ -169,7 +169,7 @@ export function SettingsModal({
                       },
                     })
                   }
-                  {...tip(m.pitch)}
+                  {...tip(modulePitch(m, prefs.language))}
                   className={clsx(
                     'flex items-center gap-1.5 rounded-md border px-2 py-1 text-left text-xs transition-colors disabled:opacity-60',
                     on

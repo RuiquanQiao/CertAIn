@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_APP_PREFS } from '@/types/prefs';
 import { migrateAppPrefs } from '@/hooks/useAppPrefs';
-import { ALL_VIEWS, describeModules, moveInOrder, normaliseOrder, normaliseViews, orderViews } from './modules';
+import { ALL_VIEWS, MODULES, describeModules, modulePitch, moveInOrder, normaliseOrder, normaliseViews, orderViews } from './modules';
 
 /**
  * Modules (docs/ai-agent.md §1 C0): a fresh install starts with the assistant
@@ -61,5 +61,16 @@ describe('modules', () => {
 
   it('a fresh install starts in catalog order', () => {
     expect(DEFAULT_APP_PREFS.sidebarOrder).toEqual(ALL_VIEWS);
+  });
+
+  it('every module pitch reads in the interface language; the agent reads the Chinese', () => {
+    const cjk = /[　-〿一-鿿＀-￯]/;
+    for (const m of MODULES) {
+      expect(modulePitch(m, 'en'), m.key).toMatch(/^[A-Z].*\.$/);
+      expect(modulePitch(m, 'en'), m.key).not.toMatch(cjk);
+      expect(modulePitch(m, 'zh'), m.key).toMatch(cjk);
+    }
+    const graph = MODULES.find((m) => m.key === 'graph')!;
+    expect(describeModules([], (k) => k)).toContain(graph.pitch.zh);
   });
 });

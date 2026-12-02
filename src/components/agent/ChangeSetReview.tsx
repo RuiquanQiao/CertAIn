@@ -31,7 +31,8 @@ import {
 import { closeOverDependents, toggleSkip } from '@/lib/agent/pendingProposal';
 import { buildTaskTreeIndex } from '@/lib/taskTree';
 import { orderSiblings } from '@/lib/checklist';
-import { MODULES } from '@/lib/modules';
+import { MODULES, modulePitch } from '@/lib/modules';
+import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { formatDurationMin } from '@/lib/duration';
 import { localDateString } from '@/lib/calendarDays';
 import { useTaskTypes } from '@/hooks/useTaskTypes';
@@ -122,6 +123,7 @@ export function ChangeSetReview({
   onShowTasks?: (view: ViewKey, ids: string[]) => void;
 }) {
   const t = useT();
+  const { prefs } = useAppPrefs();
   const { byId: byTypeId } = useTaskTypes();
   const [skip, setSkip] = useState<Set<number>>(new Set());
   /** Modules the user unticked inside a setup proposal. */
@@ -363,7 +365,7 @@ export function ChangeSetReview({
                 .filter((v) => v !== 'agent')
                 .map((v) => {
                   const m = MODULES.find((x) => x.key === v)!;
-                  const why = setup.reasons?.find((r) => r.key === v)?.why ?? m.pitch;
+                  const why = setup.reasons?.find((r) => r.key === v)?.why ?? modulePitch(m, prefs.language);
                   const on = !moduleOff.has(v);
                   return (
                     <div key={v} className={clsx('flex items-start gap-2 py-1 text-sm', !on && 'opacity-40')}>

@@ -1,4 +1,5 @@
 import type { ViewKey } from '@/types/domain';
+import type { Language } from '@/types/prefs';
 
 /**
  * The module catalog — what a user can have in their copy of CertAIn
@@ -12,15 +13,17 @@ import type { ViewKey } from '@/types/domain';
  *
  * `pitch` and `forWhom` are what the agent reads to match modules to what the
  * user said, so they describe the benefit in plain words, not the mechanics.
+ * `pitch` is also shown to the user (Settings, the setup proposal), so it has
+ * an English version; the agent reads the Chinese one.
  */
 
 export interface ModuleInfo {
   key: ViewKey;
   /** i18n key of the sidebar label. */
   labelKey: string;
-  /** What it gives you, one sentence. */
-  pitch: string;
-  /** Who tends to want it. */
+  /** What it gives you, one sentence, in each interface language (Settings shows it on hover). */
+  pitch: { zh: string; en: string };
+  /** Who tends to want it. Only the agent reads this, so it is Chinese only. */
   forWhom: string;
 }
 
@@ -29,73 +32,109 @@ export const MODULES: ModuleInfo[] = [
   {
     key: 'checklist',
     labelKey: 'view.checklist',
-    pitch: '一张可以层层展开的勾选清单：大事下面挂着小事，做完一件勾一件。',
+    pitch: {
+      zh: '一张可以层层展开的勾选清单：大事下面挂着小事，做完一件勾一件。',
+      en: 'A checklist that unfolds level by level: smaller tasks sit under larger ones, and each is ticked off when done.',
+    },
     forWhom: '不想学软件、只想知道"今天该做什么、做完了没有"的人；粗线条的人的首选。',
   },
   {
     key: 'table',
     labelKey: 'view.table',
-    pitch: '所有任务一张表：状态、估时、截止、父子关系一目了然，可排序筛选。',
+    pitch: {
+      zh: '所有任务一张表：状态、估时、截止、父子关系一目了然，可排序筛选。',
+      en: 'Every task in one table, with status, estimate, deadline and parent task at a glance; sortable and filterable.',
+    },
     forWhom: '习惯 Excel / Notion 数据库、喜欢一眼扫全部的人。',
   },
   {
     key: 'calendar',
     labelKey: 'view.calendar',
-    pitch: '按截止日期把任务放进月历，看哪天扎堆。',
+    pitch: {
+      zh: '按截止日期把任务放进月历，看哪天扎堆。',
+      en: 'Tasks placed on a monthly calendar by deadline, showing which days are crowded.',
+    },
     forWhom: '有很多 deadline（作业、考试、面试）要盯的人。',
   },
   {
     key: 'kanban',
     labelKey: 'view.kanban',
-    pitch: '待办 / 进行中 / 完成三列看板，拖卡片换状态。',
+    pitch: {
+      zh: '待办 / 进行中 / 完成三列看板，拖卡片换状态。',
+      en: 'A board with three columns (To do, Doing, Done); drag a card to change its status.',
+    },
     forWhom: '同时推进好几件事、想看清"手上在做什么"的人。',
   },
   {
     key: 'graph',
     labelKey: 'view.graph',
-    pitch: '自由画布：大任务套小任务，箭头连出先后，把一件复杂的事的结构画出来。',
+    pitch: {
+      zh: '自由画布：大任务套小任务，箭头连出先后，把一件复杂的事的结构画出来。',
+      en: 'A free canvas: nest smaller tasks inside larger ones and draw arrows for what comes first, laying out the structure of a complex piece of work.',
+    },
     forWhom: '喜欢画思维导图、想看清"做成 X 还缺哪些、先做哪个"的人。',
   },
   {
     key: 'stack',
     labelKey: 'view.stack',
-    pitch: '挑几件事"背上"作为接下来几天的一程，看着它们一件件被清掉。',
+    pitch: {
+      zh: '挑几件事"背上"作为接下来几天的一程，看着它们一件件被清掉。',
+      en: 'Pick a few tasks to carry as the next leg of a few days, and watch them cleared one by one.',
+    },
     forWhom: '总觉得每天做不成什么、需要几天一个小里程碑来获得成就感的人。',
   },
   {
     key: 'swimlane',
     labelKey: 'view.swimlane',
-    pitch: '只放大目标的时间轴：每个目标一条，拖动就是规划，还告诉你今天推进了几分之一件大事。',
+    pitch: {
+      zh: '只放大目标的时间轴：每个目标一条，拖动就是规划，还告诉你今天推进了几分之一件大事。',
+      en: 'A timeline of large goals only, one lane per goal: dragging a goal plans it, and the view shows what share of each goal today moved forward.',
+    },
     forWhom: '有几个月级别的大目标（学一门技术、做一个项目、备考）的人。',
   },
   {
     key: 'timeline',
     labelKey: 'view.timeline',
-    pitch: '计时记录按时间铺开，看一天的时间都花在哪个任务上。',
+    pitch: {
+      zh: '计时记录按时间铺开，看一天的时间都花在哪个任务上。',
+      en: 'Timer records laid out in time, showing which task each part of the day went to.',
+    },
     forWhom: '会给任务计时、想复盘时间去向的人。',
   },
   {
     key: 'timeBlocks',
     labelKey: 'view.timeBlocks',
-    pitch: '日历格子里的计时块和连续专注时段，看一周的投入节奏。',
+    pitch: {
+      zh: '日历格子里的计时块和连续专注时段，看一周的投入节奏。',
+      en: 'Timer blocks and continuous focus sessions in a calendar grid, showing the rhythm of a week of work.',
+    },
     forWhom: '用番茄钟 / 计时器工作、在意专注时长的人。',
   },
   {
     key: 'schedule',
     labelKey: 'view.schedule',
-    pitch: '像学校课表一样的作息表，每一节写下自己做了什么，看每一节利用了多少。',
+    pitch: {
+      zh: '像学校课表一样的作息表，每一节写下自己做了什么，看每一节利用了多少。',
+      en: 'A daily timetable in the style of a school timetable: record what each period was spent on and see how much of each period was used.',
+    },
     forWhom: '想给自己定作息、按"节"安排一天的学生。',
   },
   {
     key: 'analytics',
     labelKey: 'view.analytics',
-    pitch: '可自选的统计图表：时间分布、完成回顾、估时准不准、目标进度。',
+    pitch: {
+      zh: '可自选的统计图表：时间分布、完成回顾、估时准不准、目标进度。',
+      en: 'Configurable charts: time distribution, completed work, estimate accuracy and goal progress.',
+    },
     forWhom: '喜欢看数据复盘、想知道自己是不是在进步的人。',
   },
   {
     key: 'agent',
     labelKey: 'view.agent',
-    pitch: 'AI 助手：聊天拆任务、估时、排计划，所有改动经你同意才生效。',
+    pitch: {
+      zh: 'AI 助手：聊天拆任务、估时、排计划，所有改动经你同意才生效。',
+      en: 'The AI assistant breaks tasks down, estimates them and plans in conversation; no change takes effect without approval.',
+    },
     forWhom: '所有人（一直开着，关不掉）。',
   },
 ];
@@ -157,6 +196,11 @@ export function moveInOrder(order: readonly ViewKey[], from: ViewKey, to: ViewKe
 export function describeModules(enabled: readonly ViewKey[], label: (key: string) => string): string {
   const on = new Set(enabled);
   return MODULES.map(
-    (m) => `- ${m.key}（${label(m.labelKey)}）${on.has(m.key) ? '【已开启】' : ''}：${m.pitch} 适合：${m.forWhom}`,
+    (m) => `- ${m.key}（${label(m.labelKey)}）${on.has(m.key) ? '【已开启】' : ''}：${m.pitch.zh} 适合：${m.forWhom}`,
   ).join('\n');
+}
+
+/** A module's one-line pitch in the interface language. */
+export function modulePitch(m: ModuleInfo, lang: Language): string {
+  return m.pitch[lang] ?? m.pitch.zh;
 }
