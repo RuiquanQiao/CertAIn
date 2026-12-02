@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CertAIn：把令人生畏的大目标，变成一份可以信赖的计划</title>
+<meta name="description" content="CertAIn 是一款免费、开源的桌面规划工具。AI 助手将目标拆解为任务、为每项任务估算时长，并在计划出现偏差时与您一同重新规划。所有修改均须经您批准，全部数据保存在您自己的电脑上。" />
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml" />
+<link rel="alternate" hreflang="en" href="../" />
+<meta property="og:title" content="CertAIn" />
+<meta property="og:description" content="把令人生畏的大目标，变成一份可以信赖的计划。" />
+<meta property="og:image" content="../assets/graph.png" />
+<link rel="stylesheet" href="../style.css" />
+</head>
+<body>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="./" aria-label="CertAIn 首页">
+      <svg viewBox="0 0 256 256" aria-hidden="true"><g fill="#b07924"><rect x="100" y="28" width="128" height="56" rx="14"/><rect x="28" y="100" width="72" height="56" rx="14"/><rect x="100" y="172" width="128" height="56" rx="14"/><path d="M100 48 V64 H92 C77.6 64 72 71.2 72 86 V100 H56 V86 C56 60 68 48 92 48 Z"/><path d="M100 208 V192 H92 C77.6 192 72 184.8 72 170 V156 H56 V170 C56 196 68 208 92 208 Z"/></g></svg>
+      <span>Cert<b>AI</b>n</span>
+    </a>
+    <nav class="site-nav" aria-label="主导航">
+      <a class="opt" href="#chain">工作方式</a>
+      <a class="opt" href="#views">视图</a>
+      <a class="opt" href="#privacy">数据与隐私</a>
+      <a class="opt" href="https://github.com/RuiquanQiao/CertAIn">GitHub</a>
+      <a class="lang" href="../" hreflang="en" lang="en">English</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+<section class="hero" aria-labelledby="hero-title">
+  <div class="wrap">
+    <div>
+      <h1 id="hero-title"><span class="ph">把令人生畏的大目标，</span><span class="ph">变成一份可以信赖的计划。</span></h1>
+      <p class="lede">CertAIn 是一款免费、开源的桌面规划工具。内置的 AI 助手将目标拆解为任务、为每项任务估算时长，并在进度出现偏差时与您一同重新规划。所有修改均须经您批准，全部数据保存在您自己的电脑上。</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.com/RuiquanQiao/CertAIn/blob/main/README.zh-CN.md">
+          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+          在 GitHub 上获取 CertAIn
+        </a>
+        <a class="btn btn-quiet" href="#chain">了解工作方式</a>
+      </div>
+      <p class="fine">支持 Windows、macOS 与 Linux。MIT 许可证开源，无需注册账号。</p>
+    </div>
+
+    <figure class="unknowns" aria-label="示例：CertAIn 为一个目标回答的三个问题">
+      <div class="goal"><strong>上线个人作品集网站</strong><span>示例目标</span></div>
+      <ol class="q-list">
+        <li>
+          <p class="q">需要多长时间？</p>
+          <div class="node"><span class="a">共 31 小时 <small>（已完成 12 小时）</small></span><span class="unknown" aria-hidden="true">?</span></div>
+        </li>
+        <li>
+          <p class="q">还需要做哪些事？</p>
+          <div class="node"><span class="a">6 项任务 <small>（须先购买域名，再部署）</small></span><span class="unknown" aria-hidden="true">?</span></div>
+        </li>
+        <li>
+          <p class="q">何时能够完成？</p>
+          <div class="node"><span class="a">3 月 14 日 <small>（距截止日期尚余 4 天）</small></span><span class="unknown" aria-hidden="true">?</span></div>
+        </li>
+      </ol>
+      <figcaption class="caption">起步时，您唯一确定的是自己想要什么。其余三个问题，由 CertAIn 来回答。</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="chain" aria-labelledby="chain-title">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 id="chain-title">确定性，一步一步交到您手上</h2>
+      <p>大目标之所以令人焦虑，正是因为上面这三个问题没有答案。CertAIn 按顺序逐一回答：每一步都把一种具体的担忧，换成一个具体的事实。这些步骤首尾相连、循环往复，因此在您推进的过程中，答案会越来越准确。</p>
+    </div>
+
+    <figure class="chain-figure">
+      <svg viewBox="0 0 1000 272" role="img" aria-labelledby="chain-svg-title">
+        <title id="chain-svg-title">规划循环：拆解、估时、安置、执行、每日结算、重新规划，随后回到安置。每天的实际用时用于校准后续估时。</title>
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0 L10 5 L0 10 Z"/></marker>
+          <marker id="ahf" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head fb" d="M0 0 L10 5 L0 10 Z"/></marker>
+        </defs>
+        <path class="edge fb" d="M744 104 C744 26 264 26 264 100" marker-end="url(#ahf)"/>
+        <text class="lbl" x="504" y="40" text-anchor="middle">实际用时用于校准下一次估时</text>
+        <path class="edge" d="M158 132 H192" marker-end="url(#ah)"/>
+        <path class="edge" d="M328 132 H362" marker-end="url(#ah)"/>
+        <path class="edge" d="M498 132 H537" marker-end="url(#ah)"/>
+        <path class="edge" d="M645 132 H672" marker-end="url(#ah)"/>
+        <path class="edge" d="M808 132 H842" marker-end="url(#ah)"/>
+        <path class="edge" d="M914 162 C914 248 434 248 434 168" marker-end="url(#ah)"/>
+        <text class="lbl" x="674" y="258" text-anchor="middle">新计划重新安置到时间轴上</text>
+        <g class="n"><rect x="30" y="104" width="128" height="56" rx="12"/><text x="46" y="128" class="num">1</text><text x="46" y="148">拆解任务</text></g>
+        <g class="n"><rect x="200" y="104" width="128" height="56" rx="12"/><text x="216" y="128" class="num">2</text><text x="216" y="148">估算时长</text></g>
+        <g class="n"><rect x="370" y="104" width="128" height="56" rx="12"/><text x="386" y="128" class="num">3</text><text x="386" y="148">安置目标</text></g>
+        <g class="you"><rect x="545" y="108" width="100" height="48" rx="12"/><text x="595" y="137" text-anchor="middle">执行</text></g>
+        <g class="n"><rect x="680" y="104" width="128" height="56" rx="12"/><text x="696" y="128" class="num">4</text><text x="696" y="148">每日结算</text></g>
+        <g class="n"><rect x="850" y="104" width="128" height="56" rx="12"/><text x="866" y="128" class="num">5</text><text x="866" y="148">重新规划</text></g>
+      </svg>
+    </figure>
+
+    <ol class="links">
+      <li class="entry">
+        <div class="num">开始之前</div>
+        <h3>选择功能模块</h3>
+        <p>向助手说明您近期的事务与困扰，助手会从现成的视图中挑选三到四个，并说明每一个对您有何用处。</p>
+        <dl><dt>消除</dt><dd class="from">满屏用不上的功能</dd><dt>带来</dt><dd class="to">一套只含所需部分的应用</dd></dl>
+      </li>
+      <li>
+        <div class="num">1</div>
+        <h3>拆解任务</h3>
+        <p>目标被拆解为一棵任务树：包含哪些部分、每部分还需要什么、哪些必须先完成。</p>
+        <dl><dt>消除</dt><dd class="from">无从下手的模糊大事</dd><dt>带来</dt><dd class="to">完整、有序的工作范围</dd></dl>
+      </li>
+      <li>
+        <div class="num">2</div>
+        <h3>估算时长</h3>
+        <p>每项任务都有一个时长估算，并依据您以往任务的实际用时加以校准；历史数据充足后，还会给出一个区间。</p>
+        <dl><dt>消除</dt><dd class="from">因不知工作量而迟迟不敢开始</dd><dt>带来</dt><dd class="to">每项任务都有确切数字</dd></dl>
+      </li>
+      <li>
+        <div class="num">3</div>
+        <h3>安置目标</h3>
+        <p>每个目标都在时间轴上占有位置。CertAIn 比较剩余工时与剩余天数，日期无法达成时立即提示。</p>
+        <dl><dt>消除</dt><dd class="from">遥遥无期的目标</dd><dt>带来</dt><dd class="to">一个可以明确说出的日期</dd></dl>
+      </li>
+      <li>
+        <div class="num">4</div>
+        <h3>每日结算</h3>
+        <p>内置计时器记录时间的实际去向。每天结束时，您可以看到每个目标推进了多少，即使当天没有完成任何一件事。</p>
+        <dl><dt>消除</dt><dd class="from">睡前觉得一事无成</dd><dt>带来</dt><dd class="to">当日每个目标的推进幅度</dd></dl>
+      </li>
+      <li>
+        <div class="num">5</div>
+        <h3>重新规划</h3>
+        <p>某项任务延误时，助手会顺延所有依赖它的任务，并请您一次性批准新的日期。</p>
+        <dl><dt>消除</dt><dd class="from">手动逐一推迟二十个截止日期</dd><dt>带来</dt><dd class="to">一次批准即可生效的新计划</dd></dl>
+      </li>
+    </ol>
+
+    <p class="loop-note">截止日期后移，是一次更准确的预测，而非失败。每完成一轮循环，实际用时都会反馈到下一次估时中；使用 CertAIn 的时间越长，它给出的日期就越可信。分析视图会按月展示估时准确度的变化。</p>
+  </div>
+</section>
+
+<section aria-labelledby="learn-title">
+  <div class="wrap split">
+    <div class="split-text">
+      <h2 id="learn-title">无需配置，无需学习</h2>
+      <p>首次启动时，侧栏中只有 AI 助手。助手会询问您正在忙些什么、有哪些困扰；您可以点选推荐的回答，也可以自行输入。</p>
+      <p>随后，助手为您搭建工作区：无需浏览模板，无需设计数据库，也没有教程。用不上的视图会被隐藏，隐藏不会删除任何数据；需求变化时，可随时请助手重新挑选。</p>
+    </div>
+    <div>
+      <figure class="shot"><img src="../assets/onboarding.png" width="1056" height="752" loading="lazy" alt="首次启动：助手问候用户，并给出三个起点，例如「我是学生，有好几门考试，不知从何开始」" /></figure>
+      <p class="shot-caption">截图为英文界面；应用同时提供中文界面。</p>
+    </div>
+  </div>
+</section>
+
+<section id="views" aria-labelledby="views-title">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 id="views-title">在您习惯的视图中，看清整份计划</h2>
+      <p>规划由助手完成，因此您必须能够清楚看到它规划了什么。所有视图读取同一个任务库；助手创建的任务会出现在您打开的任何视图中，排布方式与您亲手摆放的一致。</p>
+    </div>
+
+    <div class="tabs" role="tablist" aria-label="视图">
+      <button class="tab" role="tab" id="t-graph" aria-controls="p-graph" aria-selected="true">关系图</button>
+      <button class="tab" role="tab" id="t-table" aria-controls="p-table" aria-selected="false" tabindex="-1">表格</button>
+      <button class="tab" role="tab" id="t-lanes" aria-controls="p-lanes" aria-selected="false" tabindex="-1">目标泳道</button>
+      <button class="tab" role="tab" id="t-blocks" aria-controls="p-blocks" aria-selected="false" tabindex="-1">时间块</button>
+    </div>
+
+    <div class="tabpanel" role="tabpanel" id="p-graph" aria-labelledby="t-graph">
+      <p class="answer"><strong>这个目标包含哪些部分？哪些必须先做？</strong>虚线箭头表示「须先完成」，每个方框显示实际用时与估算用时。</p>
+      <figure class="shot"><img src="../assets/graph.png" width="2088" height="1058" loading="lazy" alt="关系图：目标「上线个人作品集网站」包含五项子任务，虚线箭头表示先后顺序，每个方框显示实际与估算用时" /></figure>
+    </div>
+    <div class="tabpanel" role="tabpanel" id="p-table" aria-labelledby="t-table" hidden>
+      <p class="answer"><strong>总共还剩多少？</strong>估时与实际用时沿任务树自动汇总，目标所在的行始终显示其全部子任务之和。</p>
+      <figure class="shot"><img src="../assets/table.png" width="1797" height="980" loading="lazy" alt="表格视图：每个目标行汇总子任务的估算与实际用时，子任务显示类型、截止日期与状态" /></figure>
+    </div>
+    <div class="tabpanel" role="tabpanel" id="p-lanes" aria-labelledby="t-lanes" hidden>
+      <p class="answer"><strong>每个目标何时完成？今天推进了多少？</strong>拖动色条即可调整日期；将一条推向下一条时，后续目标会随之顺延。</p>
+      <figure class="shot"><img src="../assets/goal-lanes.png" width="1800" height="500" loading="lazy" alt="目标泳道：三个目标色条排布在日历上，分别显示完成百分比、剩余天数以及已完成与估算工时" /></figure>
+      <figure class="shot" style="margin-top:12px"><img src="../assets/pace-cards.png" width="1344" height="249" loading="lazy" alt="今日进度卡片：今日投入时长，以及每个目标的进度条、已完成与估算工时、剩余天数和今日增量" /></figure>
+    </div>
+    <div class="tabpanel" role="tabpanel" id="p-blocks" aria-labelledby="t-blocks" hidden>
+      <p class="answer"><strong>时间实际花在了哪里？</strong>每一段计时都会成为日历上的一个时间块，按目标着色，每天下方显示当日合计。</p>
+      <figure class="shot"><img src="../assets/time-blocks.png" width="2083" height="1348" loading="lazy" alt="时间块：周一至周六的工作时段日历，按目标着色，每个日期下方显示当日合计" /></figure>
+    </div>
+    <p class="shot-caption">截图使用虚构的演示数据。</p>
+
+    <ul class="all-views" aria-label="全部视图">
+      <li><b>清单</b>今天需要勾掉的事项</li>
+      <li><b>关系图</b>包含关系与先后顺序</li>
+      <li><b>表格</b>每项任务及其各项数据</li>
+      <li><b>目标泳道</b>每个目标的完成时间</li>
+      <li><b>看板</b>待办、进行中、搁置、已完成</li>
+      <li><b>日历</b>按日查看截止日期</li>
+      <li><b>时间块</b>时间的实际去向</li>
+      <li><b>课表</b>课程表及时段笔记</li>
+      <li><b>征程</b>长期目标的分版本进度</li>
+      <li><b>分析</b>节奏、估时准确度与日志</li>
+    </ul>
+  </div>
+</section>
+
+<section aria-labelledby="agent-title">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 id="agent-title">助手提出建议，由您做出决定</h2>
+      <p>助手从不直接修改您的计划。它像一位审慎的顾问：通读整个任务库，为每一项修改附上一句理由，然后等待您的决定。</p>
+    </div>
+    <ul class="principles">
+      <li>
+        <div class="mini" aria-hidden="true">
+          <svg viewBox="0 0 220 92">
+            <rect class="card" x="1" y="1" width="218" height="90" rx="10"/>
+            <path class="tick" d="M16 24 l5 5 l9 -10"/><text x="40" y="29">购买域名</text>
+            <path class="tick" d="M16 48 l5 5 l9 -10"/><text x="40" y="53">部署网站</text>
+            <rect class="ghost" x="15" y="64" width="15" height="15" rx="3"/><text class="m" x="40" y="77">撰写博客栏目</text>
+          </svg>
+        </div>
+        <h3>每项修改都是草案</h3>
+        <p>建议以审批卡片的形式呈现，新任务以树状结构展示。勾选需要的条目，只有被勾选的才会生效；整组修改可一键撤销。</p>
+      </li>
+      <li>
+        <div class="mini" aria-hidden="true">
+          <svg viewBox="0 0 220 92">
+            <rect class="ok" x="1" y="4" width="120" height="32" rx="8"/><text x="12" y="25">目标  Σ 31 h</text>
+            <path class="edge" d="M24 36 V70 H44"/><path class="edge" d="M24 52 H44"/>
+            <rect class="card" x="44" y="40" width="96" height="24" rx="6"/><text class="m" x="54" y="57">设计  12 h</text>
+            <rect class="card" x="44" y="66" width="96" height="24" rx="6"/><text class="m" x="54" y="83">开发  19 h</text>
+          </svg>
+        </div>
+        <h3>数字由程序计算</h3>
+        <p>工时合计、估时区间、每日进度，以及截止日期能否达成，均由代码计算。模型只负责解释这些数字，从不自行心算。</p>
+      </li>
+      <li>
+        <div class="mini" aria-hidden="true">
+          <svg viewBox="0 0 220 92">
+            <rect class="ok" x="2" y="30" width="56" height="32" rx="8"/>
+            <path class="edge" d="M58 46 H80" style="stroke-dasharray:5 4"/>
+            <rect class="ghost" x="80" y="30" width="56" height="32" rx="8"/>
+            <path class="edge" d="M136 46 H158" style="stroke-dasharray:5 4"/>
+            <rect class="ghost" x="158" y="30" width="56" height="32" rx="8"/>
+          </svg>
+        </div>
+        <h3>新任务摆在您会摆的位置</h3>
+        <p>采纳之前，关系图会以虚线轮廓预览新任务：排成一行，间距与您的习惯一致。采纳之后，一键打开您常用的视图，新任务以高亮显示。</p>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section id="privacy" aria-labelledby="privacy-title">
+  <div class="wrap local">
+    <div>
+      <h2 id="privacy-title">您的计划只保存在您的电脑上</h2>
+      <p class="local-lede">CertAIn 将全部数据存储在桌面应用内的本地数据库中，不存在需要注册的 CertAIn 服务器。</p>
+    </div>
+    <ul class="facts">
+      <li><span>账号</span><span>无需注册，安装即可使用。</span></li>
+      <li><span>存储位置</span><span>您自己的磁盘，应用内的本地数据库。</span></li>
+      <li><span>对外发送</span><span>仅限您发往自选 AI 服务商的请求，兼容任意 OpenAI 格式的接口。</span></li>
+      <li><span>不使用 AI 时</span><span>所有视图、计时器与分析功能均可正常使用，无需任何 API 密钥。</span></li>
+      <li><span>使用数据收集</span><span>无。</span></li>
+      <li><span>源代码</span><span>以 MIT 许可证公开。</span></li>
+    </ul>
+  </div>
+</section>
+
+<section aria-labelledby="compare-title">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 id="compare-title">为只想要计划、不想搭建系统的人而设计</h2>
+      <p>Notion 一类的工作区是出色的空白画布，适合乐于自行设计系统的人。CertAIn 则自带一套搭建好的系统，由助手挑选适合您的部分。</p>
+    </div>
+    <div class="table-scroll">
+      <table class="compare">
+        <thead><tr><th scope="col"></th><th scope="col">Notion 类工作区</th><th scope="col">传统待办应用</th><th scope="col" class="us">CertAIn</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">上手方式</th><td data-label="Notion 类工作区">从空白页开始，自行设计数据库、属性与模板</td><td data-label="传统待办应用">一份清单，上手很快</td><td class="us" data-label="CertAIn">两分钟的对话，由助手挑选视图</td></tr>
+          <tr><th scope="row">需要多长时间？</th><td data-label="Notion 类工作区">须自行编写公式</td><td data-label="传统待办应用">通常无法回答</td><td class="us" data-label="CertAIn">每项任务均有估时，沿任务树汇总，并与实际用时对照</td></tr>
+          <tr><th scope="row">能否按期完成？</th><td data-label="Notion 类工作区">须自行推算</td><td data-label="传统待办应用">到期当天提醒</td><td class="us" data-label="CertAIn">目标一经安置即进行评估，无法达成时给出可选方案</td></tr>
+          <tr><th scope="row">AI 的作用</th><td data-label="Notion 类工作区">撰写与总结文字</td><td data-label="传统待办应用">通常没有</td><td class="us" data-label="CertAIn">修改您的计划：拆解、估时、重新规划，每项修改均须您批准</td></tr>
+          <tr><th scope="row">数据存放位置</th><td data-label="Notion 类工作区">服务商的云端</td><td data-label="传统待办应用">通常在服务商的云端</td><td class="us" data-label="CertAIn">仅在您的电脑上</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="closing" aria-labelledby="close-title">
+  <div class="wrap">
+    <h2 id="close-title">从您想要的出发，其余交给 CertAIn。</h2>
+    <div class="actions" style="margin-top:28px">
+      <a class="btn btn-primary" href="https://github.com/RuiquanQiao/CertAIn/blob/main/README.zh-CN.md">在 GitHub 上获取 CertAIn</a>
+      <a class="btn btn-quiet" href="https://github.com/RuiquanQiao/CertAIn/blob/main/README.zh-CN.md">阅读安装指南</a>
+    </div>
+    <p class="note">现成的安装包已列入开发计划。在此之前，CertAIn 需使用 Node.js 与 Rust 从源代码构建，安装指南提供了完整步骤。</p>
+  </div>
+</section>
+
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <span>CertAIn 以 MIT 许可证开源。© 2026 Ruiquan Qiao</span>
+    <nav aria-label="页脚">
+      <a href="https://github.com/RuiquanQiao/CertAIn">源代码</a>
+      <a href="https://github.com/RuiquanQiao/CertAIn/issues">反馈问题</a>
+      <a href="../" hreflang="en" lang="en">English</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="../script.js" defer></script>
+</body>
+</html>

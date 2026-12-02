@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="1024" height="1024" role="img" aria-labelledby="title">
+  <title id="title">CertAIn app icon</title>
+  <!-- tile: brand amber #b07924 (the sepia theme's accent, the "AI" in the sidebar wordmark),
+       mark: sepia paper #f7f1e1 at 70 % of the canvas. Contrast 3.3:1 (graphics minimum 3:1). -->
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="#b07924"/>
+  <g transform="translate(128 128) scale(0.7) translate(-128 -128)" fill="#f7f1e1">
+    <rect x="100" y="28" width="128" height="56" rx="14"/>
+    <rect x="28" y="100" width="72" height="56" rx="14"/>
+    <rect x="100" y="172" width="128" height="56" rx="14"/>
+    <path d="M100 48 V64 H92 C77.6 64 72 71.2 72 86 V100 H56 V86 C56 60 68 48 92 48 Z"/>
+    <path d="M100 208 V192 H92 C77.6 192 72 184.8 72 170 V156 H56 V170 C56 196 68 208 92 208 Z"/>
+  </g>
+</svg>

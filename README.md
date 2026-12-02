@@ -19,9 +19,9 @@ Nothing to set up, nothing to learn: the assistant builds your workspace for you
   <img alt="Local-first" src="https://img.shields.io/badge/data-local--first-2ea44f?style=flat-square" />
 </p>
 
-**English** · [中文](README.zh-CN.md)
+**[Website](https://ruiquanqiao.github.io/CertAIn/)** · **English** · [中文](README.zh-CN.md)
 
-[Why](#why-certain) · [vs. Notion](#certain-vs-notion-style-workspaces) · [Features](#features) · [The agent](#how-the-agent-works) · [Getting started](#getting-started) · [Roadmap](#roadmap)
+[Why](#why-certain) · [How it works](#certainty-one-step-at-a-time) · [vs. Notion](#certain-vs-notion-style-workspaces) · [Features](#features) · [The agent](#how-the-agent-works) · [Getting started](#getting-started) · [Roadmap](#roadmap)
 
 <br/>
 
@@ -42,6 +42,20 @@ Anxiety about a big goal usually comes from three things you don't know:
 3. **When will it actually be done?**
 
 CertAIn answers all three in one place. Every goal becomes a task tree you can see and edit directly, every piece carries an estimate, the built-in timer records where the hours really went, and an AI agent plans, estimates and re-plans *with* you — every change it proposes waits for your approval.
+
+### Certainty, one step at a time
+
+The only thing you know for sure at the start is what you want. CertAIn hands you the rest in order, and each step swaps one specific worry for one specific fact:
+
+| Step | The worry it removes | What you know afterwards |
+|---|---|---|
+| **1. Break it down** | A vague big thing with no first step | Every task the goal needs, and which must come first |
+| **2. Estimate** | Not starting because you can't tell how big it is | A time on every task, adjusted by how long your past tasks really took |
+| **3. Place it** | A goal with no end in sight | A date on the timeline, checked against the hours left; you're told at once if it can't hold |
+| **4. Settle the day** | Going to bed sure you got nothing done | How far each goal moved today, even when nothing was finished |
+| **5. Re-plan** | Pushing twenty deadlines back by hand after one slips | Every dependent date moved for you, in one approval |
+
+Then it loops back to step 3. Each day's real hours feed the next estimate, so the longer you use CertAIn, the more its dates can be trusted, and Analytics shows that accuracy improving month by month. A later date is treated as a better forecast, not a failure.
 
 <table>
   <tr>
@@ -143,6 +157,8 @@ All data lives in IndexedDB inside the desktop app. The only thing that leaves y
 </details>
 
 ## Getting started
+
+There is no pre-built installer yet (it is on the [roadmap](#roadmap)), so for now you build CertAIn from source.
 
 **Prerequisites:** [Node.js](https://nodejs.org) 22+, [Rust](https://www.rust-lang.org/tools/install) and the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS.
 

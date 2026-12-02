@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CertAIn: turn a big, scary goal into a plan you can trust</title>
+<meta name="description" content="CertAIn is a free, open-source desktop planner. An AI assistant breaks your goal into tasks, estimates each one and re-plans with you. Every change waits for your approval, and your data stays on your computer." />
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+<link rel="alternate" hreflang="zh-CN" href="zh/" />
+<meta property="og:title" content="CertAIn" />
+<meta property="og:description" content="Turn a big, scary goal into a plan you can trust." />
+<meta property="og:image" content="assets/graph.png" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="./" aria-label="CertAIn home">
+      <svg viewBox="0 0 256 256" aria-hidden="true"><g fill="#b07924"><rect x="100" y="28" width="128" height="56" rx="14"/><rect x="28" y="100" width="72" height="56" rx="14"/><rect x="100" y="172" width="128" height="56" rx="14"/><path d="M100 48 V64 H92 C77.6 64 72 71.2 72 86 V100 H56 V86 C56 60 68 48 92 48 Z"/><path d="M100 208 V192 H92 C77.6 192 72 184.8 72 170 V156 H56 V170 C56 196 68 208 92 208 Z"/></g></svg>
+      <span>Cert<b>AI</b>n</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <a class="opt" href="#chain">How it works</a>
+      <a class="opt" href="#views">Views</a>
+      <a class="opt" href="#privacy">Privacy</a>
+      <a class="opt" href="https://github.com/RuiquanQiao/CertAIn">GitHub</a>
+      <a class="lang" href="zh/" hreflang="zh-CN" lang="zh-CN">中文</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+<section class="hero" aria-labelledby="hero-title">
+  <div class="wrap">
+    <div>
+      <h1 id="hero-title">Turn a big, scary goal into a plan you can trust.</h1>
+      <p class="lede">CertAIn is a free, open-source desktop planner. Its AI assistant breaks your goal into tasks, puts a time on each one, and re-plans with you when a day slips. Every change waits for your approval, and everything stays on your computer.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.com/RuiquanQiao/CertAIn">
+          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+          Get CertAIn on GitHub
+        </a>
+        <a class="btn btn-quiet" href="#chain">See how it works</a>
+      </div>
+      <p class="fine">Runs on Windows, macOS and Linux. MIT licensed. No account needed.</p>
+    </div>
+
+    <figure class="unknowns" aria-label="Example: the three questions CertAIn answers for one goal">
+      <div class="goal"><strong>Launch my portfolio site</strong><span>example goal</span></div>
+      <ol class="q-list">
+        <li>
+          <p class="q">How long will it take?</p>
+          <div class="node"><span class="a">31 h of work <small>(12 h already done)</small></span><span class="unknown" aria-hidden="true">?</span></div>
+        </li>
+        <li>
+          <p class="q">What else does it need?</p>
+          <div class="node"><span class="a">6 tasks <small>(buy the domain before deploying)</small></span><span class="unknown" aria-hidden="true">?</span></div>
+        </li>
+        <li>
+          <p class="q">When will it be done?</p>
+          <div class="node"><span class="a">14 March <small>(4 days to spare)</small></span><span class="unknown" aria-hidden="true">?</span></div>
+        </li>
+      </ol>
+      <figcaption class="caption">When you start, the only thing you know for sure is what you want. CertAIn works out the other three.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="chain" aria-labelledby="chain-title">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 id="chain-title">Certainty arrives one step at a time</h2>
+      <p>A big goal feels heavy because of the three questions above. CertAIn answers them in order, and each step replaces one specific worry with one specific fact. The steps form a loop, so the answers keep getting better while you work.</p>
+    </div>
+
+    <figure class="chain-figure">
+      <svg viewBox="0 0 1000 272" role="img" aria-labelledby="chain-svg-title">
+        <title id="chain-svg-title">The planning loop: break it down, estimate, place on the calendar, you work, settle the day, re-plan, then back to the calendar. Real hours from each day recalibrate the estimates.</title>
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0 L10 5 L0 10 Z"/></marker>
+          <marker id="ahf" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head fb" d="M0 0 L10 5 L0 10 Z"/></marker>
+        </defs>
+        <!-- feedback: real hours back into estimating -->
+        <path class="edge fb" d="M744 104 C744 26 264 26 264 100" marker-end="url(#ahf)"/>
+        <text class="lbl" x="504" y="40" text-anchor="middle">real hours recalibrate the next estimate</text>
+        <!-- forward edges -->
+        <path class="edge" d="M158 132 H192" marker-end="url(#ah)"/>
+        <path class="edge" d="M328 132 H362" marker-end="url(#ah)"/>
+        <path class="edge" d="M498 132 H537" marker-end="url(#ah)"/>
+        <path class="edge" d="M645 132 H672" marker-end="url(#ah)"/>
+        <path class="edge" d="M808 132 H842" marker-end="url(#ah)"/>
+        <!-- re-plan returns to the calendar -->
+        <path class="edge" d="M914 162 C914 248 434 248 434 168" marker-end="url(#ah)"/>
+        <text class="lbl" x="674" y="258" text-anchor="middle">a new plan goes back on the calendar</text>
+        <g class="n"><rect x="30" y="104" width="128" height="56" rx="12"/><text x="46" y="128" class="num">1</text><text x="46" y="148">Break it down</text></g>
+        <g class="n"><rect x="200" y="104" width="128" height="56" rx="12"/><text x="216" y="128" class="num">2</text><text x="216" y="148">Estimate</text></g>
+        <g class="n"><rect x="370" y="104" width="128" height="56" rx="12"/><text x="386" y="128" class="num">3</text><text x="386" y="148">Place it</text></g>
+        <g class="you"><rect x="545" y="108" width="100" height="48" rx="12"/><text x="595" y="137" text-anchor="middle">You work</text></g>
+        <g class="n"><rect x="680" y="104" width="128" height="56" rx="12"/><text x="696" y="128" class="num">4</text><text x="696" y="148">Settle the day</text></g>
+        <g class="n"><rect x="850" y="104" width="128" height="56" rx="12"/><text x="866" y="128" class="num">5</text><text x="866" y="148">Re-plan</text></g>
+      </svg>
+    </figure>
+
+    <ol class="links">
+      <li class="entry">
+        <div class="num">Before you start</div>
+        <h3>Choose your tools</h3>
+        <p>Tell the assistant what you are busy with. It picks three or four ready-made views and explains what each one will do for you.</p>
+        <dl><dt>Removes</dt><dd class="from">a screen of features you never asked for</dd><dt>Gives</dt><dd class="to">an app made of the parts you need</dd></dl>
+      </li>
+      <li>
+        <div class="num">1</div>
+        <h3>Break it down</h3>
+        <p>The goal becomes a tree of tasks: what it contains, what each part needs, and which must finish first.</p>
+        <dl><dt>Removes</dt><dd class="from">a vague big thing with no first step</dd><dt>Gives</dt><dd class="to">the full scope, in order</dd></dl>
+      </li>
+      <li>
+        <div class="num">2</div>
+        <h3>Estimate</h3>
+        <p>Every task gets a time, adjusted by how long your past tasks really took, and shown as a range once you have enough history.</p>
+        <dl><dt>Removes</dt><dd class="from">not starting because you can't tell how big it is</dd><dt>Gives</dt><dd class="to">a number on every task</dd></dl>
+      </li>
+      <li>
+        <div class="num">3</div>
+        <h3>Place it on the calendar</h3>
+        <p>Each goal sits on a timeline. CertAIn compares the hours left with the days left and tells you at once if the date can't hold.</p>
+        <dl><dt>Removes</dt><dd class="from">a goal with no end in sight</dd><dt>Gives</dt><dd class="to">a date you can say out loud</dd></dl>
+      </li>
+      <li>
+        <div class="num">4</div>
+        <h3>Settle the day</h3>
+        <p>The built-in timer records where your hours went. In the evening you see how far each goal moved, even when nothing was finished.</p>
+        <dl><dt>Removes</dt><dd class="from">going to bed sure you got nothing done</dd><dt>Gives</dt><dd class="to">today's progress on every goal</dd></dl>
+      </li>
+      <li>
+        <div class="num">5</div>
+        <h3>Re-plan</h3>
+        <p>When a task slips, the assistant moves everything that depends on it and asks you to approve the new dates in one step.</p>
+        <dl><dt>Removes</dt><dd class="from">dragging twenty deadlines back by hand</dd><dt>Gives</dt><dd class="to">a new plan, one approval away</dd></dl>
+      </li>
+    </ol>
+
+    <p class="loop-note">A later date is a better forecast, not a failure. Each pass through the loop feeds real hours back into the next estimate, so the longer you use CertAIn, the more you can trust its dates. Analytics shows that accuracy improving month by month.</p>
+  </div>
+</section>
+
+<section aria-labelledby="learn-title">
+  <div class="wrap split">
+    <div class="split-text">
+      <h2 id="learn-title">Nothing to set up, nothing to learn</h2>
+      <p>On first launch the sidebar holds only the assistant. It asks what you're working on and what is weighing on you. Tap a suggestion or type your own answer.</p>
+      <p>Then it builds your workspace: no templates to browse, no databases to design, no tutorial. Views you didn't need stay hidden, and hiding a view never deletes its data. Ask the assistant to choose again whenever your needs change.</p>
+    </div>
+    <div>
+      <figure class="shot"><img src="assets/onboarding.png" width="1056" height="752" loading="lazy" alt="First launch: the assistant greets you and offers three starting points, such as 'I'm a student with several exams coming and don't know where to start'" /></figure>
+    </div>
+  </div>
+</section>
+
+<section id="views" aria-labelledby="views-title">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 id="views-title">See the plan in the view you already think in</h2>
+      <p>The assistant plans for you, so you need to see exactly what it planned. Every view reads the same task library, and the assistant's tasks appear in whichever one you open, laid out the way you would have laid them out yourself.</p>
+    </div>
+
+    <div class="tabs" role="tablist" aria-label="Views">
+      <button class="tab" role="tab" id="t-graph" aria-controls="p-graph" aria-selected="true">Graph</button>
+      <button class="tab" role="tab" id="t-table" aria-controls="p-table" aria-selected="false" tabindex="-1">Table</button>
+      <button class="tab" role="tab" id="t-lanes" aria-controls="p-lanes" aria-selected="false" tabindex="-1">Goal lanes</button>
+      <button class="tab" role="tab" id="t-blocks" aria-controls="p-blocks" aria-selected="false" tabindex="-1">Time blocks</button>
+    </div>
+
+    <div class="tabpanel" role="tabpanel" id="p-graph" aria-labelledby="t-graph">
+      <p class="answer"><strong>What does this goal contain, and what must come first?</strong> Dashed arrows mean "must finish before". Each box shows actual time against estimated time.</p>
+      <figure class="shot"><img src="assets/graph.png" width="2088" height="1058" loading="lazy" alt="Graph view: the goal 'Launch my portfolio site' holds five subtasks; dashed arrows show which must finish before which, and every box shows actual and estimated time" /></figure>
+    </div>
+    <div class="tabpanel" role="tabpanel" id="p-table" aria-labelledby="t-table" hidden>
+      <p class="answer"><strong>How much is left in total?</strong> Estimates and actual hours add up the tree automatically, so a goal row always shows the sum of its parts.</p>
+      <figure class="shot"><img src="assets/table.png" width="1797" height="980" loading="lazy" alt="Table view: each goal row sums its subtasks' estimated and actual time; subtasks show type, deadline and status" /></figure>
+    </div>
+    <div class="tabpanel" role="tabpanel" id="p-lanes" aria-labelledby="t-lanes" hidden>
+      <p class="answer"><strong>When does each goal land, and how far did today move it?</strong> Drag a bar to change its dates. Push one into the next and the later goals move with it.</p>
+      <figure class="shot"><img src="assets/goal-lanes.png" width="1800" height="500" loading="lazy" alt="Goal lanes: three goal bars on a calendar strip, each showing percent done, days left and hours done of hours estimated" /></figure>
+      <figure class="shot" style="margin-top:12px"><img src="assets/pace-cards.png" width="1344" height="249" loading="lazy" alt="Today's pace cards: time invested today, and per goal a progress bar, hours done of hours estimated, days left and today's gain" /></figure>
+    </div>
+    <div class="tabpanel" role="tabpanel" id="p-blocks" aria-labelledby="t-blocks" hidden>
+      <p class="answer"><strong>Where did the hours actually go?</strong> Every timer session becomes a block on the calendar, coloured by goal, with a total under each day.</p>
+      <figure class="shot"><img src="assets/time-blocks.png" width="2083" height="1348" loading="lazy" alt="Time blocks: a Monday-to-Saturday calendar of recorded work sessions, coloured by goal, with daily totals under each date" /></figure>
+    </div>
+
+    <p class="shot-caption">Screenshots use made-up demo data.</p>
+
+    <ul class="all-views" aria-label="All views">
+      <li><b>Checklist</b>What to tick off today</li>
+      <li><b>Graph</b>What contains what, and in which order</li>
+      <li><b>Table</b>Every task with its numbers</li>
+      <li><b>Goal lanes</b>When each goal lands</li>
+      <li><b>Board</b>To do, in progress, on hold, done</li>
+      <li><b>Calendar</b>Deadlines by day</li>
+      <li><b>Time blocks</b>Where the hours went</li>
+      <li><b>Schedule</b>A class timetable with notes</li>
+      <li><b>Stack</b>Long campaigns, version by version</li>
+      <li><b>Analytics</b>Pace, accuracy and journal</li>
+    </ul>
+  </div>
+</section>
+
+<section aria-labelledby="agent-title">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 id="agent-title">The assistant proposes. You decide.</h2>
+      <p>The assistant never writes to your plan directly. It works like a careful advisor: it reads your whole task library, suggests changes with a one-line reason for each, and waits.</p>
+    </div>
+    <ul class="principles">
+      <li>
+        <div class="mini" aria-hidden="true">
+          <svg viewBox="0 0 220 92">
+            <rect class="card" x="1" y="1" width="218" height="90" rx="10"/>
+            <path class="tick" d="M16 24 l5 5 l9 -10"/><text x="40" y="29">Buy the domain</text>
+            <path class="tick" d="M16 48 l5 5 l9 -10"/><text x="40" y="53">Deploy to Pages</text>
+            <rect class="ghost" x="15" y="64" width="15" height="15" rx="3"/><text class="m" x="40" y="77">Write a blog section</text>
+          </svg>
+        </div>
+        <h3>Every change is a draft</h3>
+        <p>Proposals arrive as a review card, with new tasks drawn as a tree. Tick the ones you want; only those are applied. One click undoes the whole set.</p>
+      </li>
+      <li>
+        <div class="mini" aria-hidden="true">
+          <svg viewBox="0 0 220 92">
+            <rect class="ok" x="1" y="4" width="120" height="32" rx="8"/><text x="12" y="25">Goal  Σ 31 h</text>
+            <path class="edge" d="M24 36 V70 H44"/><path class="edge" d="M24 52 H44"/>
+            <rect class="card" x="44" y="40" width="96" height="24" rx="6"/><text class="m" x="54" y="57">Design  12 h</text>
+            <rect class="card" x="44" y="66" width="96" height="24" rx="6"/><text class="m" x="54" y="83">Build  19 h</text>
+          </svg>
+        </div>
+        <h3>The app does the arithmetic</h3>
+        <p>Totals, ranges, daily progress and whether a deadline can hold are calculated by code. The model explains the numbers; it never adds them up in its head.</p>
+      </li>
+      <li>
+        <div class="mini" aria-hidden="true">
+          <svg viewBox="0 0 220 92">
+            <rect class="ok" x="2" y="30" width="56" height="32" rx="8"/>
+            <path class="edge" d="M58 46 H80" style="stroke-dasharray:5 4"/>
+            <rect class="ghost" x="80" y="30" width="56" height="32" rx="8"/>
+            <path class="edge" d="M136 46 H158" style="stroke-dasharray:5 4"/>
+            <rect class="ghost" x="158" y="30" width="56" height="32" rx="8"/>
+          </svg>
+        </div>
+        <h3>New tasks land where you'd put them</h3>
+        <p>Before you accept, the graph previews the new tasks as dashed outlines, in a row, spaced like your own. After you accept, one click opens your usual view with them highlighted.</p>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section id="privacy" aria-labelledby="privacy-title">
+  <div class="wrap local">
+    <div>
+      <h2 id="privacy-title">Your plans stay on your computer</h2>
+      <p class="local-lede">CertAIn stores everything in a local database inside the desktop app. There is no CertAIn server to sign up for.</p>
+    </div>
+    <ul class="facts">
+      <li><span>Account</span><span>None. Install it and start.</span></li>
+      <li><span>Storage</span><span>On your own disk, in the app's local database.</span></li>
+      <li><span>What leaves</span><span>Only the requests you send to the AI provider you choose. Any OpenAI-compatible endpoint works.</span></li>
+      <li><span>Without AI</span><span>Every view, the timer and analytics work with no API key at all.</span></li>
+      <li><span>Telemetry</span><span>None.</span></li>
+      <li><span>Source code</span><span>Open, under the MIT licence.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section aria-labelledby="compare-title">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 id="compare-title">For people who want the plan, not a system to build</h2>
+      <p>Notion-style workspaces are excellent blank canvases for people who enjoy designing their own system. CertAIn arrives with the system already built and lets the assistant choose the parts that fit you.</p>
+    </div>
+    <div class="table-scroll">
+      <table class="compare">
+        <thead><tr><th scope="col"></th><th scope="col">Notion-style workspaces</th><th scope="col">Classic to-do apps</th><th scope="col" class="us">CertAIn</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Getting started</th><td data-label="Notion-style workspaces">A blank page: you design databases, properties and templates</td><td data-label="Classic to-do apps">A list, quick to start</td><td class="us" data-label="CertAIn">A two-minute conversation. The assistant picks your views</td></tr>
+          <tr><th scope="row">How long will it take?</th><td data-label="Notion-style workspaces">Only if you write the formulas</td><td data-label="Classic to-do apps">Rarely answered</td><td class="us" data-label="CertAIn">An estimate on every task, totalled up the tree, next to the real time</td></tr>
+          <tr><th scope="row">Will I make the deadline?</th><td data-label="Notion-style workspaces">You work it out</td><td data-label="Classic to-do apps">A reminder on the day</td><td class="us" data-label="CertAIn">Checked as soon as the goal is placed, with options if it can't land</td></tr>
+          <tr><th scope="row">What the AI does</th><td data-label="Notion-style workspaces">Writes and summarises text</td><td data-label="Classic to-do apps">Usually nothing</td><td class="us" data-label="CertAIn">Edits your plan: breaks down, estimates, re-plans, each change approved by you</td></tr>
+          <tr><th scope="row">Where your data lives</th><td data-label="Notion-style workspaces">The vendor's cloud</td><td data-label="Classic to-do apps">Usually the vendor's cloud</td><td class="us" data-label="CertAIn">Your computer only</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="closing" aria-labelledby="close-title">
+  <div class="wrap">
+    <h2 id="close-title">Start with what you want. CertAIn works out the rest.</h2>
+    <div class="actions" style="margin-top:28px">
+      <a class="btn btn-primary" href="https://github.com/RuiquanQiao/CertAIn">Get CertAIn on GitHub</a>
+      <a class="btn btn-quiet" href="https://github.com/RuiquanQiao/CertAIn#getting-started">Read the setup guide</a>
+    </div>
+    <p class="note">Ready-made installers are on the roadmap. Until then, CertAIn builds from source with Node.js and Rust; the setup guide takes you through it.</p>
+  </div>
+</section>
+
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <span>CertAIn is open source under the MIT licence. © 2026 Ruiquan Qiao</span>
+    <nav aria-label="Footer">
+      <a href="https://github.com/RuiquanQiao/CertAIn">Source</a>
+      <a href="https://github.com/RuiquanQiao/CertAIn/issues">Report an issue</a>
+      <a href="zh/" hreflang="zh-CN" lang="zh-CN">中文</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="script.js" defer></script>
+</body>
+</html>
