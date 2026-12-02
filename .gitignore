@@ -29,3 +29,7 @@ docs/CertAIn碎碎念.md
 
 # Design notes are the author's own working docs - kept locally, not published
 docs/
+
+# Website demo build (npm run build:demo; CI builds it for GitHub Pages)
+dist-demo
+website/demo

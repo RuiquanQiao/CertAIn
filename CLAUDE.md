@@ -43,6 +43,15 @@ Tauri 2 + React + Vite + Dexie(IndexedDB)桌面应用。各视图 / Agent / UI �
 - **改了界面就跑一遍;每修一个"看得见"的界面 bug,就往里加一个场景,并且先确认它在修之前的代码上会失败**(用 `git worktree` 检出旧提交到 `.cache/` 下跑,`node_modules` 用 junction 链过去;删 worktree 前先 `rmdir` 掉 junction,否则会顺着链删掉真的 `node_modules`)。
 - 平移画布、有意裁切的容器加 `data-layout-viewport`,滚动容器自动视为视口。
 
+## 官网和在线演示(2026-12-02 建)
+
+- 官网是 `website/` 下的静态页面(中英两版,无构建步骤),线上地址 https://ruiquanqiao.github.io/CertAIn/ 。`.github/workflows/pages.yml` 在 `website/`、`src/` 等有改动推到 main 时自动发布。
+- 在线演示 = 真实应用的另一种构建:`npm run build:demo`(Vite `--mode demo`)输出到 `dist-demo/`,CI 复制到站点的 `/demo/`。入口换成 `src/demo/entry.ts`:先清空并写入虚构的示例数据(和 README 截图同一套),再加载应用;顶部有说明条和「重置演示」。
+- **演示模式不读任何 `.env*` 文件**(envDir 指向只有 `.env.demo` 的 `src/demo/`),本地 `.env.local` 里的 API 密钥不会进公开构建。不要往 `src/demo/` 放密钥。
+- 演示跑在访客浏览器里 github.io 的 origin 上,和装机版的数据库(`tauri.localhost`)毫无关系。
+- 代码里用 `DEMO`(`src/demo/demo.ts`)区分;桌面版里它恒为 false。目前只有两处行为不同:打开默认进入关系图、关系图首次打开改为适应画面。AI 相关的提示文字在 `src/demo/strings.ts` 里覆盖。
+- 本地预览:`$env:DEMO_BASE='/demo/'; npm run build:demo`,把 `dist-demo` 复制成 `website/demo`(已 gitignore),再用 `.claude/launch.json` 的 `website` 配置打开。
+
 ## 已知环境问题
 
 - **Claude 桌面端是 MSIX 打包应用,从它里面启动的进程会继承文件虚拟化**:在 `AppData` 下*新建*的文件夹会被悄悄放进 `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Local\`,而不是真实的 `AppData`。2026-09-25 的第一次安装就是这样被装进了 Claude 的私有目录。所以 `scripts/update-app.ps1` 用 WMI(`Win32_Process.Create`)来启动安装程序和 App,这样起来的进程在沙箱外面。**任何要往 `AppData` 写文件或启动 CertAIn 的操作都走这条路,不要用 `Start-Process`。** 另外,从沙箱里看到的 `AppData` 是真实目录和私有目录叠在一起的结果;要判断东西实际在哪,去看进程的 `ExecutablePath`,或者直接 `Test-Path` 那个 `Packages\Claude_*` 路径。

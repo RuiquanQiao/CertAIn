@@ -15,6 +15,21 @@
   });
 })();
 
+// Live demo: nothing of the app is downloaded until the visitor asks for it.
+(function () {
+  var frame = document.querySelector('.demo-frame');
+  if (!frame) return;
+  var btn = frame.querySelector('.demo-load');
+  btn.addEventListener('click', function () {
+    var iframe = document.createElement('iframe');
+    iframe.src = frame.getAttribute('data-demo-src');
+    iframe.title = 'CertAIn demo';
+    frame.innerHTML = '';
+    frame.appendChild(iframe);
+    iframe.focus();
+  });
+})();
+
 // View tabs (WAI-ARIA tabs pattern: arrow keys move between tabs).
 (function () {
   var list = document.querySelector('[role="tablist"]');

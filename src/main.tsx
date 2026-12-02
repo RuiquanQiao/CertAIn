@@ -9,6 +9,8 @@ import { TipLayer } from '@/components/ui/TipLayer';
 import { ConfirmProvider } from '@/components/ui/ConfirmProvider';
 import { useTimeZone } from '@/hooks/useTimeZone';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
+import { DEMO } from '@/demo/demo';
+import { DemoBar } from '@/demo/DemoBar';
 import './styles.css';
 
 // Suppress the platform's native context menu app-wide (WebView2 in Tauri
@@ -42,6 +44,17 @@ await recoverPrefsFromDb().catch(() => []);
  *  instead of mixing old-zone keys with new-zone lookups (hooks/useTimeZone). */
 function ZoneKeyedApp() {
   const zone = useTimeZone();
+  if (DEMO) {
+    // Website demo build: a notice strip above the unchanged app (src/demo/).
+    return (
+      <div className="flex h-full w-full flex-col">
+        <DemoBar />
+        <div className="min-h-0 flex-1">
+          <App key={zone} />
+        </div>
+      </div>
+    );
+  }
   return <App key={zone} />;
 }
 

@@ -1,11 +1,19 @@
-# Publishes the static website in website/ to GitHub Pages.
-# Runs only when the site itself changes, or by hand from the Actions tab.
+# Publishes the website to GitHub Pages: the static pages in website/ plus the
+# live demo (the real app built with `npm run build:demo`, see src/demo/) at /demo/.
+# Runs when the site or the app changes, or by hand from the Actions tab.
 name: Website
 
 on:
   push:
     branches: [main]
-    paths: ["website/**", ".github/workflows/pages.yml"]
+    paths:
+      - "website/**"
+      - "src/**"
+      - "index.html"
+      - "vite.config.ts"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:
@@ -25,6 +33,15 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the live demo
+        run: npm run build:demo
+      - name: Put the demo under /demo/
+        run: cp -r dist-demo website/demo
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

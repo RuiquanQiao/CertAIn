@@ -1,4 +1,5 @@
 import { tip } from '@/components/ui/tip';
+import { DEMO } from '@/demo/demo';
 import { ContextMenu } from '@/components/ui/ContextMenu';
 import { taskMenuEntries } from '@/components/ui/taskMenu';
 import {
@@ -1260,7 +1261,15 @@ export function TaskGraphView({
     if (!(viewport.width > 0 && layout.nodes.length > 0)) return;
     didInitialFocus.current = true;
     const target = activeTimerTaskId ?? mostRecentTaskId;
-    if (!(target && focusOnTask(target))) scrollToToday();
+    // Website demo (src/demo/): a first-time visitor sees the whole library.
+    // Next frame: layoutRef only holds this render's bounds after it commits.
+    // The box grows 72px upward so the floating toolbar doesn't cover the top row.
+    if (DEMO)
+      requestAnimationFrame(() => {
+        const b = layoutRef.current.bounds;
+        if (b.width > 0) fitBox({ x: b.minX, y: b.minY - 72, w: b.width, h: b.height + 72 });
+      });
+    else if (!(target && focusOnTask(target))) scrollToToday();
     setInitialFocused(true);
     // The view is now genuinely shown with settled data — arm the exit settle.
     // (StrictMode's phantom unmount happens before this, so it stays disarmed.)
@@ -1274,6 +1283,7 @@ export function TaskGraphView({
     mostRecentTaskId,
     focusOnTask,
     scrollToToday,
+    fitBox,
     hasGhosts,
   ]);
 

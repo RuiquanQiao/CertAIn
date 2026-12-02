@@ -1,6 +1,7 @@
 import { Activity, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { store } from '@/db';
 import { BUILD_TAG } from '@/buildTag';
+import { DEMO } from '@/demo/demo';
 import { Sidebar } from '@/components/Sidebar';
 import { TaskDetailPanel, readDetailPanelRatio } from '@/components/TaskDetailPanel';
 import { TaskTableView } from '@/components/views/TaskTableView';
@@ -81,8 +82,11 @@ export function App() {
   const enabledViews = appPrefs.modules.views;
   // Where the app opens: the setup conversation for a fresh install, else the
   // user's first module (the table when they have it, as before).
+  // The website demo (src/demo/) opens on the graph, the view it exists to show.
   const [view, setView] = useState<ViewKey>(() =>
-    !appPrefs.onboarded
+    DEMO
+      ? 'graph'
+      : !appPrefs.onboarded
       ? 'agent'
       : enabledViews.includes('table')
         ? 'table'
