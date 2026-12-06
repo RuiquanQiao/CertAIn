@@ -2,12 +2,6 @@
 
 Tauri 2 + React + Vite + Dexie(IndexedDB)桌面应用。各视图 / Agent / UI 的设计法则在 `docs/`,改对应部分前先读。
 
-## git:本项目直接 commit 并 push 到 main(用户 2026-11-10 定,2026-12-06 重申)
-
-- **改完、测试通过、跑完 `npm run app:update` 后,不用问,直接 commit 并 `git push origin main`**,回复里写提交号。用户原话:"从此以后这个项目没有什么所谓的commit push禁令"。
-- 这条**覆盖**全局 `~/.claude/CLAUDE.md` 第 2 档「公开仓库只能推自己的功能分支」:CertAIn 虽然是公开仓库,全部历史都在 main 上,不开功能分支、不开 PR。
-- 不变的:推之前查没有密钥和个人内容(`docs/`、碎碎念只留本地);强推、改历史照旧逐次问。
-
 ## 改完代码 → 自动更新用户的桌面版(用户 2026-09-28 已长期授权)
 
 用户日常用的是**安装版**(桌面图标 `CertAIn`,装在 `%LOCALAPPDATA%\CertAIn\app.exe`),不是 `npm run tauri:dev`,也不是浏览器预览。安装版是打包时的快照,不会自己更新。
