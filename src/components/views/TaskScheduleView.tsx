@@ -46,6 +46,7 @@ import {
   normaliseHourlyRange,
   normaliseSlots,
   normaliseWindowDays,
+  todayColumnIndex,
   windowContainsDay,
   windowStartFor,
   orderKeyForInsert,
@@ -431,7 +432,7 @@ export function TaskScheduleView({
     setCenterTick((n) => n + 1);
   };
 
-  // 「今天居中」要居中的是**看得见的那一段**：窗口窄到列装不下时表格横向滚动，
+  // 「今天居中」（中间偏左，见 todayColumnIndex）要对准的是**看得见的那一段**：窗口窄到列装不下时表格横向滚动，
   // 只让今天在网格正中没用，默认会停在最左、把今天挤到右边被详情面板挡住。
   // 所以窗口一变（打开、切换、改天数、翻页、点「今天」）就把今天那列滚到可视区正中。
   const todayIndex = days.findIndex((d) => isSameDay(d, new Date(now)));
@@ -439,8 +440,8 @@ export function TaskScheduleView({
     const sc = scrollRef.current;
     if (view.dayAlign !== 'today' || !sc || todayIndex < 0) return;
     const colW = (sc.scrollWidth - SLOT_COL_W) / windowDays;
-    const visibleW = sc.clientWidth - SLOT_COL_W; // 节次列 sticky 在左边
-    sc.scrollLeft = Math.max(0, (todayIndex + 0.5) * colW - visibleW / 2);
+    const visibleCols = Math.max(1, Math.floor((sc.clientWidth - SLOT_COL_W) / colW)); // 节次列 sticky 在左边
+    sc.scrollLeft = Math.max(0, (todayIndex - todayColumnIndex(visibleCols)) * colW);
   }, [view.dayAlign, windowStartMs, windowDays, todayIndex, centerTick]);
   const page = (dir: -1 | 1) =>
     setWindowStart((a) => (dir === -1 ? subDays(a, windowDays) : addDays(a, windowDays)));

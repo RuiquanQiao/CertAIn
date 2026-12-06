@@ -342,8 +342,8 @@ export const DICT: Record<string, Entry> = {
     en: 'Week order: starts on the first day of the week; changing the day count extends it to the right',
   },
   'schedule.dayAlign.todayTip': {
-    zh: '今天居中：今天始终位于中间一列，打开右侧详情面板时不被遮挡',
-    en: 'Today centered: today is always the middle column, clear of the detail panel on the right',
+    zh: '今天居中：今天位于中间偏左一列，打开右侧详情面板时不被遮挡',
+    en: 'Today centered: today sits just left of the middle, clear of the detail panel on the right',
   },
   'schedule.rowScale.even': {
     zh: '等高：每一节一行，写字优先',

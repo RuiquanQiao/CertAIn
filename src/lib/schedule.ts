@@ -156,14 +156,21 @@ export function windowStartFor(
 ): Date {
   const d = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   if (align === 'today') {
-    // 今天居中；偶数天时多出的那一天放左边（详情面板从右边打开，右边更容易被挡）。
-    const left = Math.ceil((Math.max(1, windowDays) - 1) / 2);
+    // 今天在中间偏左（用户 2026-12-06）：偶数天取中间两列的左边那列，奇数天取正中
+    // 再往左一列。详情面板从右边盖上来，右边留得多才不挡。
+    const left = todayColumnIndex(windowDays);
     return new Date(d.getFullYear(), d.getMonth(), d.getDate() - left);
   }
   const back = (d.getDay() - weekStartsOn + 7) % 7;
   // 往回最多 windowDays-1 天，保证今天还在窗口里。
   const shift = Math.min(back, Math.max(0, windowDays - 1));
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() - shift);
+}
+
+/** 「今天居中」时今天在第几列（0 起）：偶数 N → N/2-1，奇数 N → (N-3)/2，最小 0。
+ *  7 天 → 第 3 列，4 天 → 第 2 列，3 天 / 1 天 → 第 1 列。 */
+export function todayColumnIndex(columns: number): number {
+  return Math.max(0, Math.floor((columns - 2) / 2));
 }
 
 /** 窗口 [start, start+windowDays) 里有没有 `today` 那一天。 */

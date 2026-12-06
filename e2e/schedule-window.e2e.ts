@@ -89,25 +89,27 @@ const alignBtn = (page: Page, name: 'Week order' | 'Today centered') =>
   // The accessible name is the tooltip, which starts with the label.
   page.getByRole('button', { name: new RegExp(`^${name}:`) });
 
-test('schedule · today centered: today is the middle column at every count', async ({ page }) => {
+test('schedule · today centered: today sits just left of the middle at every count', async ({ page }) => {
   await openSchedule(page, 7, 'today');
-  await expect(range(page)).toHaveText('Dec 3, 2026 — Dec 9');
+  await expect(range(page)).toHaveText('Dec 4, 2026 — Dec 10');
   await preset(page, 4).click();
-  await expect(range(page)).toHaveText('Dec 4, 2026 — Dec 7');
+  await expect(range(page)).toHaveText('Dec 5, 2026 — Dec 8');
+  await preset(page, 3).click();
+  await expect(range(page)).toHaveText('Dec 6, 2026 — Dec 8');
   await preset(page, 1).click();
   await expect(range(page)).toHaveText('Dec 6, 2026');
   await setDays(page, 10);
-  await expect(range(page)).toHaveText('Dec 1, 2026 — Dec 10');
+  await expect(range(page)).toHaveText('Dec 2, 2026 — Dec 11');
 });
 
 test('schedule · switching between week order and today centered', async ({ page }) => {
   await openSchedule(page, 7);
   await expect(alignBtn(page, 'Week order')).toHaveAttribute('aria-pressed', 'true');
   await alignBtn(page, 'Today centered').click();
-  await expect(range(page)).toHaveText('Dec 3, 2026 — Dec 9');
+  await expect(range(page)).toHaveText('Dec 4, 2026 — Dec 10');
   // Paged away, switching still brings today back: the toggle is about today.
   await page.getByRole('button', { name: 'Today', exact: true }).locator('xpath=following-sibling::button[1]').click();
-  await expect(range(page)).toHaveText('Dec 10, 2026 — Dec 16');
+  await expect(range(page)).toHaveText('Dec 11, 2026 — Dec 17');
   await alignBtn(page, 'Week order').click();
   await expect(range(page)).toHaveText('Nov 30, 2026 — Dec 6');
   // The choice is remembered.
@@ -118,12 +120,12 @@ test('schedule · switching between week order and today centered', async ({ pag
 
 test('schedule · today centered follows today past midnight', async ({ page }) => {
   await openSchedule(page, 7, 'today', new Date(2026, 11, 6, 23, 59, 40));
-  await expect(range(page)).toHaveText('Dec 3, 2026 — Dec 9');
-  await page.clock.runFor(60_000);
   await expect(range(page)).toHaveText('Dec 4, 2026 — Dec 10');
+  await page.clock.runFor(60_000);
+  await expect(range(page)).toHaveText('Dec 5, 2026 — Dec 11');
 });
 
-test('schedule · today centered in a narrow window: today is in the middle of what is visible', async ({ page }) => {
+test('schedule · today centered in a narrow window: today is just left of the middle of what is visible', async ({ page }) => {
   await openSchedule(page, 7, 'today');
   await page.setViewportSize({ width: 1100, height: 900 });
   await page.getByRole('button', { name: 'Today', exact: true }).click();
@@ -135,8 +137,11 @@ test('schedule · today centered in a narrow window: today is in the middle of w
     const s = sc.getBoundingClientRect();
     const t = today.getBoundingClientRect();
     const slotW = 132; // SLOT_COL_W, the sticky period column
-    return { center: t.left + t.width / 2, visibleCenter: s.left + slotW + (s.width - slotW) / 2, scrolled: sc.scrollLeft };
+    const visibleLeft = s.left + slotW;
+    const visibleCols = Math.floor((s.width - slotW) / t.width);
+    // Which visible column today is in (0-based), by its left edge.
+    return { col: Math.round((t.left - visibleLeft) / t.width), visibleCols, scrolled: sc.scrollLeft };
   });
   expect(m.scrolled).toBeGreaterThan(0);
-  expect(Math.abs(m.center - m.visibleCenter)).toBeLessThan(100);
+  expect(m.col).toBe(Math.max(0, Math.floor((m.visibleCols - 2) / 2)));
 });

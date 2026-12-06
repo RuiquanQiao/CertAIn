@@ -205,9 +205,10 @@ export interface ScheduleViewPrefs {
    *   - `week`  starts on the first weekday from Settings; the day count only
    *             grows it to the right (drag this week's leftovers into next
    *             week from a Sunday);
-   *   - `today` today is always the middle column (with an even count, the
-   *             extra day goes on the left, away from the detail panel that
-   *             opens on the right).
+   *   - `today` today sits left of the middle (`todayColumnIndex`): an even
+   *             count takes the left one of the two middle columns, an odd
+   *             count one column left of the centre — the detail panel opens
+   *             over the right side.
    */
   dayAlign: ScheduleDayAlign;
   /**
