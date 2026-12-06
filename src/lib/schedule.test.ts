@@ -12,6 +12,7 @@ import {
   normaliseHourlyRange,
   normaliseSlots,
   normaliseWindowDays,
+  windowStartForToday,
   parseHHMM,
   reseedSeedLabels,
   rowAtMinute,
@@ -225,6 +226,21 @@ describe('the day-count window is a preset, not a limit', () => {
     expect(normaliseWindowDays(3.4)).toBe(3);
     expect(normaliseWindowDays(999)).toBe(MAX_WINDOW_DAYS);
     expect(normaliseWindowDays(Number.NaN)).toBe(7);
+  });
+});
+
+describe('where "today" puts the window (open + Today button only)', () => {
+  const sun = new Date(2026, 11, 6, 20, 0); // Sunday
+  const day = (d: Date) => [d.getFullYear(), d.getMonth() + 1, d.getDate()];
+  it('a week aligns to the chosen first weekday, today keeps its place in it', () => {
+    expect(day(windowStartForToday(sun, 7, 1))).toEqual([2026, 11, 30]);
+    expect(day(windowStartForToday(sun, 7, 0))).toEqual([2026, 12, 6]);
+    expect(day(windowStartForToday(sun, 7, 6))).toEqual([2026, 12, 5]);
+  });
+  it('any other day count starts on today, at midnight', () => {
+    const d = windowStartForToday(sun, 10, 1);
+    expect(day(d)).toEqual([2026, 12, 6]);
+    expect(d.getHours()).toBe(0);
   });
 });
 

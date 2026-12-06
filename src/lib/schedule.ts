@@ -47,6 +47,7 @@
  */
 
 import type { TimeBlock } from '@/types/domain';
+import type { WeekStartDay } from '@/types/prefs';
 import { clipBlocksToWindow } from './sessions';
 import { atLocalMinute } from './calendarDays';
 
@@ -135,6 +136,25 @@ export const MAX_WINDOW_DAYS = 31;
 export function normaliseWindowDays(n: number): number {
   if (!Number.isFinite(n)) return 7;
   return Math.min(MAX_WINDOW_DAYS, Math.max(MIN_WINDOW_DAYS, Math.round(n)));
+}
+
+/**
+ * 「今天」该放在窗口的哪一天开头：整周按周首日对齐（今天在周里的位置不变，一眼
+ * 认得出是课表），其它天数让今天站最左。**只用于打开视图和点「今天」**。
+ *
+ * 改天数**不**走这里，窗口左端原地不动、只往右伸缩（用户 2026-12-06）：改天数
+ * 正是为了在本周末尾（如周日）把下一周也拉进视野，好把没做完的记录拖过去；
+ * 一改天数就把今天甩到最左，等于把要拖去的本周和要拖到的下周拆散了。
+ */
+export function windowStartForToday(
+  today: Date,
+  windowDays: number,
+  weekStartsOn: WeekStartDay,
+): Date {
+  const d = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  if (windowDays !== 7) return d;
+  const back = (d.getDay() - weekStartsOn + 7) % 7;
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - back);
 }
 
 /** `07:10`。分钟数 ≥ 1440（跨零点的结束时刻）取模显示。 */

@@ -4,8 +4,6 @@ import {
   addDays,
   format,
   isSameDay,
-  startOfDay,
-  startOfWeek,
   subDays,
   type Locale,
 } from 'date-fns';
@@ -46,6 +44,7 @@ import {
   normaliseHourlyRange,
   normaliseSlots,
   normaliseWindowDays,
+  windowStartForToday,
   orderKeyForInsert,
   parseHHMM,
   rowAtMinute,
@@ -168,7 +167,10 @@ export function TaskScheduleView({
   // （时间块视图 1 Hz 是因为它画的是秒级的条）。
   const now = useNow(30_000);
 
-  const [anchor, setAnchor] = useState<Date>(() => startOfDay(new Date()));
+  // 窗口最左那一天。改天数时它原地不动、窗口只往右伸缩（见 windowStartForToday）。
+  const [windowStart, setWindowStart] = useState<Date>(() =>
+    windowStartForToday(new Date(), normaliseWindowDays(view.windowDays), prefs.weekStartsOn),
+  );
   const [editorOpen, setEditorOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const paletteRef = useRef<HTMLDivElement | null>(null);
@@ -189,13 +191,11 @@ export function TaskScheduleView({
   }, [paletteOpen]);
 
   const windowDays = normaliseWindowDays(view.windowDays);
-  // 整周的时候按用户设定的周首日对齐（和日历/时间块一致，一眼就认得出是课表）；
-  // 其它天数就从锚那天开始往后排，翻页整窗走。
-  const days = useMemo(() => {
-    const start =
-      windowDays === 7 ? startOfWeek(anchor, { weekStartsOn: prefs.weekStartsOn }) : startOfDay(anchor);
-    return Array.from({ length: windowDays }, (_, i) => addDays(start, i));
-  }, [anchor, windowDays, prefs.weekStartsOn]);
+  // 从最左那天往右排 windowDays 天，翻页整窗走。周对齐只在打开和点「今天」时做。
+  const days = useMemo(
+    () => Array.from({ length: windowDays }, (_, i) => addDays(windowStart, i)),
+    [windowStart, windowDays],
+  );
 
   const windowStartMs = days[0]!.getTime();
   const windowEndMs = addDays(days[days.length - 1]!, 1).getTime();
@@ -391,9 +391,10 @@ export function TaskScheduleView({
     [updateLogRaw, layout],
   );
 
-  const goToday = () => setAnchor(startOfDay(new Date()));
+  const goToday = () =>
+    setWindowStart(windowStartForToday(new Date(), windowDays, prefs.weekStartsOn));
   const page = (dir: -1 | 1) =>
-    setAnchor((a) => (dir === -1 ? subDays(a, windowDays) : addDays(a, windowDays)));
+    setWindowStart((a) => (dir === -1 ? subDays(a, windowDays) : addDays(a, windowDays)));
 
   const rangeLabel =
     windowDays === 1
