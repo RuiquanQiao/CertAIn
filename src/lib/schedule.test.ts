@@ -12,7 +12,8 @@ import {
   normaliseHourlyRange,
   normaliseSlots,
   normaliseWindowDays,
-  windowStartForToday,
+  windowContainsDay,
+  windowStartFor,
   parseHHMM,
   reseedSeedLabels,
   rowAtMinute,
@@ -229,18 +230,30 @@ describe('the day-count window is a preset, not a limit', () => {
   });
 });
 
-describe('where "today" puts the window (open + Today button only)', () => {
-  const sun = new Date(2026, 11, 6, 20, 0); // Sunday
+describe('the window starts on the first weekday and only grows to the right', () => {
+  const sun = new Date(2026, 11, 6, 20, 0); // Sunday Dec 6, 2026
+  const mon = new Date(2026, 10, 30, 9, 0); // Monday Nov 30
   const day = (d: Date) => [d.getFullYear(), d.getMonth() + 1, d.getDate()];
-  it('a week aligns to the chosen first weekday, today keeps its place in it', () => {
-    expect(day(windowStartForToday(sun, 7, 1))).toEqual([2026, 11, 30]);
-    expect(day(windowStartForToday(sun, 7, 0))).toEqual([2026, 12, 6]);
-    expect(day(windowStartForToday(sun, 7, 6))).toEqual([2026, 12, 5]);
+  it('a week or longer starts on the first weekday, whatever the count', () => {
+    expect(day(windowStartFor(sun, 7, 1))).toEqual([2026, 11, 30]);
+    expect(day(windowStartFor(sun, 10, 1))).toEqual([2026, 11, 30]); // the 2026-12-06 bug: was Dec 6
+    expect(day(windowStartFor(sun, 31, 1))).toEqual([2026, 11, 30]);
+    expect(day(windowStartFor(sun, 7, 0))).toEqual([2026, 12, 6]);
+    expect(day(windowStartFor(sun, 7, 6))).toEqual([2026, 12, 5]);
   });
-  it('any other day count starts on today, at midnight', () => {
-    const d = windowStartForToday(sun, 10, 1);
-    expect(day(d)).toEqual([2026, 12, 6]);
-    expect(d.getHours()).toBe(0);
+  it('too few days to reach today: today becomes the last column, never hidden', () => {
+    expect(day(windowStartFor(sun, 1, 1))).toEqual([2026, 12, 6]);
+    expect(day(windowStartFor(sun, 3, 1))).toEqual([2026, 12, 4]);
+    expect(day(windowStartFor(mon, 3, 1))).toEqual([2026, 11, 30]);
+  });
+  it('starts at midnight', () => {
+    expect(windowStartFor(sun, 10, 1).getHours()).toBe(0);
+  });
+  it('knows whether a window holds a day', () => {
+    const start = new Date(2026, 10, 30);
+    expect(windowContainsDay(start, 7, sun)).toBe(true);
+    expect(windowContainsDay(start, 6, sun)).toBe(false);
+    expect(windowContainsDay(new Date(2026, 11, 7), 7, sun)).toBe(false);
   });
 });
 

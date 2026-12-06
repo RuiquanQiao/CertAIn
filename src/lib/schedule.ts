@@ -139,22 +139,32 @@ export function normaliseWindowDays(n: number): number {
 }
 
 /**
- * 「今天」该放在窗口的哪一天开头：整周按周首日对齐（今天在周里的位置不变，一眼
- * 认得出是课表），其它天数让今天站最左。**只用于打开视图和点「今天」**。
+ * 窗口最左那天：**从周首日（设置里的「每周第一天」）开始，往右排 windowDays
+ * 天**；只有天数少到排不到今天时（如周日看 1 天、3 天），才往右挪到今天正好
+ * 落在最右一列。任何天数下今天都看得见，能对齐周首日时一定对齐。
  *
- * 改天数**不**走这里，窗口左端原地不动、只往右伸缩（用户 2026-12-06）：改天数
- * 正是为了在本周末尾（如周日）把下一周也拉进视野，好把没做完的记录拖过去；
- * 一改天数就把今天甩到最左，等于把要拖去的本周和要拖到的下周拆散了。
+ * 用户 2026-12-06：在周日把天数从 7 改成 10，要的是「周一…周日 + 下周前三天」，
+ * 好把本周没做完的记录拖进下周。所以天数只往右伸缩，左端钉在周首日；旧实现
+ * 让今天站最左，打开视图和改天数两条路都犯过。
  */
-export function windowStartForToday(
+export function windowStartFor(
   today: Date,
   windowDays: number,
   weekStartsOn: WeekStartDay,
 ): Date {
   const d = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  if (windowDays !== 7) return d;
   const back = (d.getDay() - weekStartsOn + 7) % 7;
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - back);
+  // 往回最多 windowDays-1 天，保证今天还在窗口里。
+  const shift = Math.min(back, Math.max(0, windowDays - 1));
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - shift);
+}
+
+/** 窗口 [start, start+windowDays) 里有没有 `today` 那一天。 */
+export function windowContainsDay(start: Date, windowDays: number, today: Date): boolean {
+  const t = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  const s = new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime();
+  const e = new Date(start.getFullYear(), start.getMonth(), start.getDate() + windowDays).getTime();
+  return t >= s && t < e;
 }
 
 /** `07:10`。分钟数 ≥ 1440（跨零点的结束时刻）取模显示。 */

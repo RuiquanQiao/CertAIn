@@ -44,7 +44,8 @@ import {
   normaliseHourlyRange,
   normaliseSlots,
   normaliseWindowDays,
-  windowStartForToday,
+  windowContainsDay,
+  windowStartFor,
   orderKeyForInsert,
   parseHHMM,
   rowAtMinute,
@@ -167,9 +168,10 @@ export function TaskScheduleView({
   // （时间块视图 1 Hz 是因为它画的是秒级的条）。
   const now = useNow(30_000);
 
-  // 窗口最左那一天。改天数时它原地不动、窗口只往右伸缩（见 windowStartForToday）。
+  // 窗口最左那一天：默认钉在本周的周首日，天数只往右伸缩（见 windowStartFor）。
+  // 翻页后（窗口里已经没有今天）它就是用户自己翻到的位置，改天数也不动它。
   const [windowStart, setWindowStart] = useState<Date>(() =>
-    windowStartForToday(new Date(), normaliseWindowDays(view.windowDays), prefs.weekStartsOn),
+    windowStartFor(new Date(), normaliseWindowDays(view.windowDays), prefs.weekStartsOn),
   );
   const [editorOpen, setEditorOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -191,7 +193,20 @@ export function TaskScheduleView({
   }, [paletteOpen]);
 
   const windowDays = normaliseWindowDays(view.windowDays);
-  // 从最左那天往右排 windowDays 天，翻页整窗走。周对齐只在打开和点「今天」时做。
+  // 从最左那天往右排 windowDays 天，翻页整窗走。
+  // 天数或周首日变了：窗口还停在「今天所在的这一段」就按新天数重新定位（左端回到
+  // 周首日，今天保证可见）；已经翻到别处就原地不动、只往右伸缩。
+  // 在渲染中调整（React 的「随 props 调整 state」写法），不用 effect：effect 会先
+  // 用旧左端画一帧，再跳到新位置。
+  const [seenWindow, setSeenWindow] = useState({ days: windowDays, weekStartsOn: prefs.weekStartsOn });
+  if (seenWindow.days !== windowDays || seenWindow.weekStartsOn !== prefs.weekStartsOn) {
+    const today = new Date();
+    setSeenWindow({ days: windowDays, weekStartsOn: prefs.weekStartsOn });
+    if (windowContainsDay(windowStart, seenWindow.days, today)) {
+      setWindowStart(windowStartFor(today, windowDays, prefs.weekStartsOn));
+    }
+  }
+
   const days = useMemo(
     () => Array.from({ length: windowDays }, (_, i) => addDays(windowStart, i)),
     [windowStart, windowDays],
@@ -392,7 +407,7 @@ export function TaskScheduleView({
   );
 
   const goToday = () =>
-    setWindowStart(windowStartForToday(new Date(), windowDays, prefs.weekStartsOn));
+    setWindowStart(windowStartFor(new Date(), windowDays, prefs.weekStartsOn));
   const page = (dir: -1 | 1) =>
     setWindowStart((a) => (dir === -1 ? subDays(a, windowDays) : addDays(a, windowDays)));
 
