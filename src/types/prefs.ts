@@ -179,6 +179,8 @@ export const DEFAULT_SCHEDULE_PREFS: SchedulePrefs = {
  * user's own high-school timetable, transcribed — and every field of every slot
  * is theirs to change (V1/V2). `lib/schedule.ts` owns the shape.
  */
+export type ScheduleDayAlign = 'week' | 'today';
+
 export interface ScheduleViewPrefs {
   /**
    * Where the rows come from (docs/relation-graph.md K7):
@@ -198,6 +200,16 @@ export interface ScheduleViewPrefs {
   /** How many day columns are shown at once. Presets 1 / 3 / 4 / 7 plus any
    *  number the user types; paging moves by exactly this many days (V2). */
   windowDays: number;
+  /**
+   * Which day the window is built around (docs/relation-graph.md K3):
+   *   - `week`  starts on the first weekday from Settings; the day count only
+   *             grows it to the right (drag this week's leftovers into next
+   *             week from a Sunday);
+   *   - `today` today is always the middle column (with an even count, the
+   *             extra day goes on the left, away from the detail panel that
+   *             opens on the right).
+   */
+  dayAlign: ScheduleDayAlign;
   /**
    * Row heights: `even` = every period is one content-sized row (the writing
    * surface — a 30-minute period and a 90-minute one hold a sentence equally
@@ -220,6 +232,7 @@ export const DEFAULT_SCHEDULE_VIEW_PREFS: ScheduleViewPrefs = {
   // A week: the shape a 课表 is recognised by. One / three / four days are a
   // click away for writing-heavy days.
   windowDays: 7,
+  dayAlign: 'week',
   rowScale: 'even',
   hourPx: 120,
   showTracked: true,

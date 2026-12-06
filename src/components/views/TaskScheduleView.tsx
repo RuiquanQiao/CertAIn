@@ -9,11 +9,13 @@ import {
 } from 'date-fns';
 import {
   AlignLeft,
+  CalendarDays,
   CalendarRange,
   Check,
   ChevronLeft,
   ChevronRight,
   Clock,
+  Crosshair,
   GripVertical,
   ListTodo,
   Mic,
@@ -171,7 +173,7 @@ export function TaskScheduleView({
   // 窗口最左那一天：默认钉在本周的周首日，天数只往右伸缩（见 windowStartFor）。
   // 翻页后（窗口里已经没有今天）它就是用户自己翻到的位置，改天数也不动它。
   const [windowStart, setWindowStart] = useState<Date>(() =>
-    windowStartFor(new Date(), normaliseWindowDays(view.windowDays), prefs.weekStartsOn),
+    windowStartFor(new Date(), normaliseWindowDays(view.windowDays), prefs.weekStartsOn, view.dayAlign),
   );
   const [editorOpen, setEditorOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -198,13 +200,30 @@ export function TaskScheduleView({
   // 周首日，今天保证可见）；已经翻到别处就原地不动、只往右伸缩。
   // 在渲染中调整（React 的「随 props 调整 state」写法），不用 effect：effect 会先
   // 用旧左端画一帧，再跳到新位置。
-  const [seenWindow, setSeenWindow] = useState({ days: windowDays, weekStartsOn: prefs.weekStartsOn });
-  if (seenWindow.days !== windowDays || seenWindow.weekStartsOn !== prefs.weekStartsOn) {
-    const today = new Date();
-    setSeenWindow({ days: windowDays, weekStartsOn: prefs.weekStartsOn });
-    if (windowContainsDay(windowStart, seenWindow.days, today)) {
-      setWindowStart(windowStartFor(today, windowDays, prefs.weekStartsOn));
-    }
+  //
+  // 另外两种情况也重新定位：
+  //   - 切换「按周排列 / 今天居中」：用户点的就是「围绕今天怎么排」，一律回到今天；
+  //   - 过了零点（app 开着过夜）：窗口停在昨天那一段的，跟着今天走，
+  //     否则「今天居中」第二天早上今天就不在中间了。
+  const todayKey = new Date(now).toDateString();
+  const [seenWindow, setSeenWindow] = useState({
+    days: windowDays,
+    weekStartsOn: prefs.weekStartsOn,
+    align: view.dayAlign,
+    todayKey,
+  });
+  if (
+    seenWindow.days !== windowDays ||
+    seenWindow.weekStartsOn !== prefs.weekStartsOn ||
+    seenWindow.align !== view.dayAlign ||
+    seenWindow.todayKey !== todayKey
+  ) {
+    const today = new Date(now);
+    setSeenWindow({ days: windowDays, weekStartsOn: prefs.weekStartsOn, align: view.dayAlign, todayKey });
+    const followToday =
+      seenWindow.align !== view.dayAlign ||
+      windowContainsDay(windowStart, seenWindow.days, new Date(seenWindow.todayKey));
+    if (followToday) setWindowStart(windowStartFor(today, windowDays, prefs.weekStartsOn, view.dayAlign));
   }
 
   const days = useMemo(
@@ -406,8 +425,23 @@ export function TaskScheduleView({
     [updateLogRaw, layout],
   );
 
-  const goToday = () =>
-    setWindowStart(windowStartFor(new Date(), windowDays, prefs.weekStartsOn));
+  const [centerTick, setCenterTick] = useState(0);
+  const goToday = () => {
+    setWindowStart(windowStartFor(new Date(), windowDays, prefs.weekStartsOn, view.dayAlign));
+    setCenterTick((n) => n + 1);
+  };
+
+  // 「今天居中」要居中的是**看得见的那一段**：窗口窄到列装不下时表格横向滚动，
+  // 只让今天在网格正中没用，默认会停在最左、把今天挤到右边被详情面板挡住。
+  // 所以窗口一变（打开、切换、改天数、翻页、点「今天」）就把今天那列滚到可视区正中。
+  const todayIndex = days.findIndex((d) => isSameDay(d, new Date(now)));
+  useLayoutEffect(() => {
+    const sc = scrollRef.current;
+    if (view.dayAlign !== 'today' || !sc || todayIndex < 0) return;
+    const colW = (sc.scrollWidth - SLOT_COL_W) / windowDays;
+    const visibleW = sc.clientWidth - SLOT_COL_W; // 节次列 sticky 在左边
+    sc.scrollLeft = Math.max(0, (todayIndex + 0.5) * colW - visibleW / 2);
+  }, [view.dayAlign, windowStartMs, windowDays, todayIndex, centerTick]);
   const page = (dir: -1 | 1) =>
     setWindowStart((a) => (dir === -1 ? subDays(a, windowDays) : addDays(a, windowDays)));
 
@@ -432,7 +466,7 @@ export function TaskScheduleView({
           </button>
           <button
             onClick={goToday}
-            className="rounded px-2 py-1 text-xs text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+            className="shrink-0 whitespace-nowrap rounded px-2 py-1 text-xs text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
           >
             {t('common.today')}
           </button>
@@ -492,6 +526,31 @@ export function TaskScheduleView({
               onCommit={(n) => updateAppPrefs({ scheduleView: { windowDays: normaliseWindowDays(n) } })}
               tipText={t('schedule.daysCustom', { min: String(MIN_WINDOW_DAYS), max: String(MAX_WINDOW_DAYS) })}
             />
+          </div>
+
+          {/* 排列：按周排列（周首日起往右排）/ 今天居中（详情面板从右边打开时今天不被挡） */}
+          <div className="inline-flex rounded-md border border-[var(--color-border)] p-0.5">
+            {(
+              [
+                ['week', CalendarDays],
+                ['today', Crosshair],
+              ] as const
+            ).map(([key, Icon]) => (
+              <button
+                key={key}
+                onClick={() => updateAppPrefs({ scheduleView: { dayAlign: key } })}
+                aria-pressed={view.dayAlign === key}
+                className={clsx(
+                  'flex items-center gap-1 rounded px-1.5 py-0.5 text-xs transition-colors',
+                  view.dayAlign === key
+                    ? 'bg-[var(--color-bg-hover)] text-[var(--color-fg)]'
+                    : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
+                )}
+                {...tip(t(`schedule.dayAlign.${key}Tip`))}
+              >
+                <Icon size={13} />
+              </button>
+            ))}
           </div>
 
           {/* 行高：等高（写字）/ 按时长（读一天的真实形状） */}

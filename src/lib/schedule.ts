@@ -47,7 +47,7 @@
  */
 
 import type { TimeBlock } from '@/types/domain';
-import type { WeekStartDay } from '@/types/prefs';
+import type { ScheduleDayAlign, WeekStartDay } from '@/types/prefs';
 import { clipBlocksToWindow } from './sessions';
 import { atLocalMinute } from './calendarDays';
 
@@ -139,7 +139,8 @@ export function normaliseWindowDays(n: number): number {
 }
 
 /**
- * 窗口最左那天：**从周首日（设置里的「每周第一天」）开始，往右排 windowDays
+ * 窗口最左那天。`align = 'today'`（「今天居中」）时今天永远在中间一列；默认
+ * `week`（「按周排列」）：**从周首日（设置里的「每周第一天」）开始，往右排 windowDays
  * 天**；只有天数少到排不到今天时（如周日看 1 天、3 天），才往右挪到今天正好
  * 落在最右一列。任何天数下今天都看得见，能对齐周首日时一定对齐。
  *
@@ -151,8 +152,14 @@ export function windowStartFor(
   today: Date,
   windowDays: number,
   weekStartsOn: WeekStartDay,
+  align: ScheduleDayAlign = 'week',
 ): Date {
   const d = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  if (align === 'today') {
+    // 今天居中；偶数天时多出的那一天放左边（详情面板从右边打开，右边更容易被挡）。
+    const left = Math.ceil((Math.max(1, windowDays) - 1) / 2);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() - left);
+  }
   const back = (d.getDay() - weekStartsOn + 7) % 7;
   // 往回最多 windowDays-1 天，保证今天还在窗口里。
   const shift = Math.min(back, Math.max(0, windowDays - 1));

@@ -161,6 +161,7 @@ export function migrateAppPrefs(stored: unknown): AppPrefs {
           stored?.windowDays ?? DEFAULT_SCHEDULE_VIEW_PREFS.windowDays,
         ),
         layout: stored?.layout === 'hourly' ? 'hourly' : 'timetable',
+        dayAlign: stored?.dayAlign === 'today' ? 'today' : 'week',
         hourly: normaliseHourlyRange(stored?.hourly),
       };
     })(),

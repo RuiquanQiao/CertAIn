@@ -336,6 +336,15 @@ export const DICT: Record<string, Entry> = {
     zh: '自己填几天（{min}–{max}），更长的跨度用左右翻页',
     en: 'Any number of days ({min}–{max}); longer spans are a page away',
   },
+  // 排列方式（K3，用户 2026-12-06）：今天居中是为了右侧详情面板打开时不挡住今天。
+  'schedule.dayAlign.weekTip': {
+    zh: '按周排列：从每周第一天开始向右排列，调整天数时只向右延伸',
+    en: 'Week order: starts on the first day of the week; changing the day count extends it to the right',
+  },
+  'schedule.dayAlign.todayTip': {
+    zh: '今天居中：今天始终位于中间一列，打开右侧详情面板时不被遮挡',
+    en: 'Today centered: today is always the middle column, clear of the detail panel on the right',
+  },
   'schedule.rowScale.even': {
     zh: '等高：每一节一行，写字优先',
     en: 'Even rows — every period the same height, for writing',

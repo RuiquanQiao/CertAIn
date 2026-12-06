@@ -487,3 +487,20 @@ describe('a note belongs to the mode it was written in (K7.1)', () => {
     expect(logLayoutOf(log(0, 24 * 60, after), slots, hourly)).toBe('hourly');
   });
 });
+
+describe('"today centered" keeps today in the middle column', () => {
+  const sun = new Date(2026, 11, 6, 20, 0);
+  const day = (d: Date) => [d.getFullYear(), d.getMonth() + 1, d.getDate()];
+  it('odd counts: as many days on each side', () => {
+    expect(day(windowStartFor(sun, 7, 1, 'today'))).toEqual([2026, 12, 3]);
+    expect(day(windowStartFor(sun, 3, 1, 'today'))).toEqual([2026, 12, 5]);
+    expect(day(windowStartFor(sun, 1, 1, 'today'))).toEqual([2026, 12, 6]);
+  });
+  it('even counts: the extra day goes on the left, away from the detail panel', () => {
+    expect(day(windowStartFor(sun, 4, 1, 'today'))).toEqual([2026, 12, 4]);
+    expect(day(windowStartFor(sun, 10, 1, 'today'))).toEqual([2026, 12, 1]);
+  });
+  it('ignores the first weekday', () => {
+    expect(day(windowStartFor(sun, 7, 0, 'today'))).toEqual(day(windowStartFor(sun, 7, 1, 'today')));
+  });
+});
