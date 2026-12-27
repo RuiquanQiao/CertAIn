@@ -2,7 +2,7 @@ import { nanoid } from 'nanoid';
 import { store } from '@/db';
 import { loadLibrary } from '@/db/dexie-store';
 import { TABLE_NAMES, LibraryError, decodeLibrary, packLibrary, unpackLibrary, type LibraryDump } from './format';
-import { freeFolder, hasFolders, libraryHome, readFolder } from './native';
+import { freeFolder, hasFolders, libraryParent, readFolder } from './native';
 import { LIBRARY_PREF_KEYS, flushPrefs, mirrorKey } from './prefs';
 import { activeLibrary, patchLibrary, readRegistry, writeRegistry, type LibraryEntry } from './registry';
 import { currentFiles, hashFiles, libraryName, saveNow } from './sync';
@@ -56,7 +56,7 @@ export async function openLibraryFolder(dir: string): Promise<void> {
  *  merged into or replaced. */
 export async function importLibraryFile(text: string): Promise<void> {
   const { manifest, dump } = decodeLibrary(unpackLibrary(text));
-  const dir = hasFolders() ? await freeFolder(await libraryHome(), libraryName(manifest.name)) : undefined;
+  const dir = hasFolders() ? await freeFolder(await libraryParent(activeLibrary().dir), libraryName(manifest.name)) : undefined;
   await add({ name: manifest.name, dir, dirty: true }, dump);
 }
 

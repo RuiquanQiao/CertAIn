@@ -5,7 +5,7 @@ import { revealItemInDir } from '@tauri-apps/plugin-opener';
 import { useT } from '@/lib/i18n';
 import { localDateString } from '@/lib/calendarDays';
 import { LibraryError, MANIFEST } from '@/lib/library/format';
-import { freeFolder, folderName, hasFolders, joinPath, libraryHome } from '@/lib/library/native';
+import { freeFolder, folderName, hasFolders, joinPath, libraryParent } from '@/lib/library/native';
 import {
   TimerRunningError, createLibrary, exportLibraryFile, importLibraryFile, openLibraryFolder, renameLibrary, switchLibrary,
 } from '@/lib/library/manage';
@@ -46,8 +46,8 @@ export function LibrarySection() {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const folders = hasFolders();
   useEffect(() => {
-    if (folders) void libraryHome().then(setNewParent);
-  }, [folders]);
+    if (folders) void libraryParent(lib.dir).then(setNewParent);
+  }, [folders, lib.dir]);
 
   const run = async (fn: () => Promise<unknown>, done?: string) => {
     setBusy(true);

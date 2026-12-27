@@ -22,6 +22,14 @@ export const joinPath = (dir: string, name: string) => {
   return dir.endsWith(sep) ? dir + name : dir + sep + name;
 };
 
+/** Where the next library goes: beside the open one, so they stay together. */
+export const libraryParent = async (dir: string | undefined): Promise<string> => {
+  const cut = dir ? Math.max(dir.lastIndexOf('\\'), dir.lastIndexOf('/')) : -1;
+  if (cut <= 0) return libraryHome();
+  const parent = dir!.slice(0, cut);
+  return /^[A-Za-z]:$/.test(parent) ? `${parent}\\` : parent;
+};
+
 /** A library name as a folder name every system accepts. */
 export function folderName(name: string): string {
   const s = name
