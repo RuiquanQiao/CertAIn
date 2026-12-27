@@ -73,6 +73,8 @@ import {
   type SessionKind,
 } from '@/lib/rank';
 import { aiProvider } from '@/lib/ai';
+import { aiErrorText } from '@/lib/ai/errors';
+import { useAiSource } from '@/lib/ai/source';
 import { proposeGoalFeasibility } from '@/lib/agent/feasibility';
 import { proposeDeadlineShift } from '@/lib/agent/deadlineShift';
 import { applyChangeSet, type ChangeOp } from '@/lib/agent/changeset';
@@ -5105,6 +5107,7 @@ function GoalsBlock({ ctx }: { ctx: RenderCtx }) {
   const goalTasks = useMemo(() => ctx.goalTasks.filter((g) => g.archivedAt === undefined), [ctx.goalTasks]);
   const { options: typeOptions } = useTaskTypes();
   const tasksById = useMemo(() => new Map(tasks.map((tk) => [tk.id, tk] as const)), [tasks]);
+  useAiSource();
   const aiAvailable = aiProvider.isAvailable();
 
   const [newTitle, setNewTitle] = useState('');
@@ -5144,7 +5147,7 @@ function GoalsBlock({ ctx }: { ctx: RenderCtx }) {
       });
       setActionState({ ops, text, status: null });
     } catch (e) {
-      setActionError(e instanceof Error ? e.message : String(e));
+      setActionError(aiErrorText(t, e));
     } finally {
       setActionBusy(false);
     }

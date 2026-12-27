@@ -155,10 +155,28 @@ export interface RunAgentOptions {
  * and as the oracle `graph.test.ts` checks the graph against.
  */
 export async function runAgent(opts: RunAgentOptions): Promise<AgentRunResult> {
+  if (opts.provider.run) return runAgentWhole(opts);
   // Loaded on first use: LangGraph + LangChain core are a few hundred KB the
   // app doesn't need until someone actually talks to the agent.
   const { runAgentGraph } = await import('./graph');
   return runAgentGraph(opts);
+}
+
+/** A provider that loops by itself (Claude Code) gets the whole turn. The tools
+ *  are the same ones, with the same argument check, on the same context. */
+async function runAgentWhole(opts: RunAgentOptions): Promise<AgentRunResult> {
+  const { createAgentTools, runToolCall } = await import('./lcTools');
+  const defs = opts.tools ?? TOOL_DEFS;
+  const tools = createAgentTools(opts.ctx, defs);
+  const { text, usage } = await opts.provider.run!({
+    messages: opts.messages,
+    tools: defs,
+    callTool: async (c) => String((await runToolCall(tools, { id: c.id, name: c.name, args: c.arguments })).content),
+    signal: opts.signal,
+    onStreamDelta: opts.onStreamDelta,
+    onStreamReset: opts.onStreamReset,
+  });
+  return { messages: [...opts.messages, { role: 'assistant', content: text }], ops: opts.ctx.ops, text, usage };
 }
 
 /** The hand-written loop the graph replaced (2026-10-22). Same inputs, same

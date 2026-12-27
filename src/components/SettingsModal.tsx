@@ -13,6 +13,8 @@ import type {
 import { useT } from '@/lib/i18n';
 import { localDateString } from '@/lib/calendarDays';
 import { DEMO } from '@/demo/demo';
+import { AiSection } from './AiSection';
+import { canUseClaude } from '@/lib/ai/source';
 import { LibrarySection } from './library/LibrarySection';
 import { Modal } from './ui/Modal';
 import { Select } from './ui/Select';
@@ -72,6 +74,12 @@ export function SettingsModal({
         {!DEMO && (
           <Section label={t('library.title')}>
             <LibrarySection />
+          </Section>
+        )}
+
+        {canUseClaude() && (
+          <Section label={t('ai.title')}>
+            <AiSection />
           </Section>
         )}
 

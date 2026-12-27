@@ -14,6 +14,8 @@ import { useT } from '@/lib/i18n';
 import { formatDurationMs } from '@/lib/duration';
 import { useAgentMemory } from '@/hooks/useAgentMemory';
 import { aiProvider } from '@/lib/ai';
+import { aiErrorText } from '@/lib/ai/errors';
+import { useAiSource } from '@/lib/ai/source';
 import { consolidateMemory } from '@/lib/agent/memory';
 import { Modal } from './ui/Modal';
 import { tip } from '@/components/ui/tip';
@@ -38,6 +40,7 @@ export function UserProfileModal({
   const [consolidating, setConsolidating] = useState(false);
   const [cleaned, setCleaned] = useState<string | null>(null);
   const [consolidateError, setConsolidateError] = useState<string | null>(null);
+  useAiSource();
   const canConsolidate = aiProvider.isAvailable() && memory.trim().length > 0;
 
   const runConsolidate = async () => {
@@ -48,7 +51,7 @@ export function UserProfileModal({
     try {
       setCleaned(await consolidateMemory(aiProvider, memory));
     } catch (e) {
-      setConsolidateError(e instanceof Error ? e.message : String(e));
+      setConsolidateError(aiErrorText(t, e));
     } finally {
       setConsolidating(false);
     }

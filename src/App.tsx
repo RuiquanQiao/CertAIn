@@ -37,6 +37,7 @@ import type { ViewKey } from '@/types/domain';
 import { loadPendingFromStore, PROPOSAL_FOCUS_ID } from '@/lib/agent/pendingProposal';
 import { registerModulesApplier, registerStackApplier } from '@/lib/agent/changeset';
 import { aiProvider } from '@/lib/ai';
+import { checkClaude, useAiSource } from '@/lib/ai/source';
 import { CascadeOffer } from '@/components/agent/CascadeOffer';
 import { moveInOrder, normaliseViews } from '@/lib/modules';
 
@@ -87,6 +88,8 @@ const SCOPED_VIEWS = new Set<ViewKey>(['checklist', 'table', 'graph', 'calendar'
 export function App() {
   const t = useT();
   const { prefs: appPrefs, update: updateAppPrefs, reset: resetAppPrefs } = useAppPrefs();
+  useAiSource();
+  useEffect(() => void checkClaude(), []);
   const enabledViews = appPrefs.modules.views;
   // Where the app opens: the setup conversation for a fresh install, else the
   // user's first module (the table when they have it, as before).

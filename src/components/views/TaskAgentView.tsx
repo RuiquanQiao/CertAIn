@@ -11,7 +11,10 @@ import { normaliseDisplayMath } from '@/lib/markdownMath';
 import type { StackEvent, Task, TaskRelation, TimeBlock, ViewKey } from '@/types/domain';
 import type { TaskTreeIndex } from '@/lib/taskTree';
 import { store } from '@/db';
-import { aiProvider } from '@/lib/ai';
+import { aiProvider, apiProvider } from '@/lib/ai';
+import { aiErrorText } from '@/lib/ai/errors';
+import { canUseClaude, claudeState, setAiSource, useAiSource } from '@/lib/ai/source';
+import { Select } from '@/components/ui/Select';
 import { formatTokens, tokensBreakdown, type ChatAttachment, type ChatMessage, type TokenUsage } from '@/lib/ai/provider';
 import { prettyBytes, readPickedFile } from '@/lib/agent/attachments';
 import { buildOnboardingPrompt, buildSystemPrompt, runAgent, stampMessageTimes } from '@/lib/agent/loop';
@@ -199,6 +202,7 @@ export function TaskAgentView({
   const onboarding = !appPrefs.onboarded;
   const { options: typeOptions } = useTaskTypes();
   const { memory } = useAgentMemory();
+  const aiSource = useAiSource();
   const available = aiProvider.isAvailable();
 
   // Chat transcript + rolling summary live in IndexedDB (Dexie kv table)
@@ -621,7 +625,7 @@ export function TaskAgentView({
           role: 'assistant',
           content: stopped
             ? `${partial ? `${partial}\n\n` : ''}${t('agent.stopped')}`
-            : `⚠️ ${e instanceof Error ? e.message : String(e)}`,
+            : `⚠️ ${aiErrorText(t, e)}`,
           at: Date.now(),
         },
       ]);
@@ -727,7 +731,23 @@ export function TaskAgentView({
         <div className="flex items-center gap-2 min-w-0">
           <Sparkles size={16} className="text-[var(--color-accent)] shrink-0" />
           <span className="text-sm font-medium">{t('agent.title')}</span>
-          {available && (
+          {canUseClaude() ? (
+            <div data-ai-switch className="min-w-0">
+              <Select
+                compact
+                value={aiSource}
+                onChange={setAiSource}
+                options={[
+                  { value: 'claude', label: 'Claude Code', hint: t(`ai.claude.${claudeState()}`) },
+                  {
+                    value: 'api',
+                    label: 'API',
+                    hint: apiProvider.isAvailable() ? apiProvider.describe() : t('ai.api.none'),
+                  },
+                ]}
+              />
+            </div>
+          ) : available && (
             <span className="text-[11px] text-[var(--color-fg-dim)] truncate">· {aiProvider.describe()}</span>
           )}
         </div>
@@ -783,7 +803,7 @@ export function TaskAgentView({
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
         {!available && (
           <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] px-3 py-2.5 text-xs text-[var(--color-fg-dim)] leading-relaxed">
-            {t('agent.notConfigured')}
+            {aiSource === 'claude' ? t(`ai.claude.${claudeState()}Help`) : t('agent.notConfigured')}
           </div>
         )}
 

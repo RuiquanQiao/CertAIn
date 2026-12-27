@@ -161,7 +161,25 @@ export interface ChatResult {
   usage?: TokenUsage;
 }
 
+/** A whole turn, tools included, for a provider that runs the loop itself. */
+export interface ToolRun {
+  messages: ChatMessage[];
+  tools: ToolDef[];
+  /** Runs one tool call and returns what the model is told. */
+  callTool: (call: ToolCall) => Promise<string>;
+  signal?: AbortSignal;
+  onStreamDelta?: (delta: string) => void;
+  onStreamReset?: () => void;
+}
+export interface ToolRunResult {
+  text: string;
+  usage?: TokenUsage;
+}
+
 export interface AIProvider {
+  /** Present when the provider drives the model-and-tools loop itself (Claude
+   *  Code); `runAgent` then hands it the turn instead of looping over `chat`. */
+  run?: (o: ToolRun) => Promise<ToolRunResult>;
   /** False when unconfigured (no API key) — UI shows a setup hint instead. */
   isAvailable(): boolean;
   /** A short human label for the active model, shown in the UI. */

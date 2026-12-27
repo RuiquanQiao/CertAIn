@@ -79,6 +79,8 @@ import {
   type TaskTreeIndex,
 } from '@/lib/taskTree';
 import { aiProvider, buildEstimateContext } from '@/lib/ai';
+import { aiErrorText } from '@/lib/ai/errors';
+import { useAiSource } from '@/lib/ai/source';
 import { formatTokens, tokensBreakdown, type TokenUsage } from '@/lib/ai/provider';
 import {
   proposeNeighborhoodEstimates,
@@ -2316,6 +2318,7 @@ function AIEstimateButton({
     /** Token cost of the agent run that produced this proposal. */
     usage?: TokenUsage;
   } | null>(null);
+  useAiSource();
   const available = aiProvider.isAvailable();
 
   // The estimate now runs through the agent: it walks the task's neighbourhood
@@ -2358,7 +2361,7 @@ function AIEstimateButton({
         setProposal({ ops, text, status: null, usage });
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(aiErrorText(t, e));
     } finally {
       setBusy(false);
     }

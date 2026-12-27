@@ -174,9 +174,11 @@ npm test               # unit tests (Vitest)
 npm run tauri:build    # installer under src-tauri/target/release/bundle/
 ```
 
-### Connect an AI provider (optional)
+### Connect an AI (optional)
 
-Create `.env.local` in the project root. Any OpenAI-compatible endpoint works:
+**Your own Claude.** If [Claude Code](https://code.claude.com/docs/en/setup) is installed and signed in on your computer, the desktop app uses it: no key needed, and usage counts toward your Claude plan. Switch between Claude Code and an API at the top of the chat or in Settings.
+
+**An API.** Create `.env.local` in the project root. Any OpenAI-compatible endpoint works:
 
 ```bash
 # Simplest: DeepSeek (text + tool calling)

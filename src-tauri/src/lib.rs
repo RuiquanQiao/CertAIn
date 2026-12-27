@@ -1,4 +1,7 @@
+mod claude;
 mod library;
+
+use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -15,8 +18,18 @@ pub fn run() {
       library::library_read,
       library::library_write,
       library::library_browse,
-      library::library_home
+      library::library_home,
+      claude::claude_status,
+      claude::claude_start,
+      claude::claude_send,
+      claude::claude_stop
     ])
+    .manage(claude::Runs::default())
+    .on_page_load(|webview, payload| {
+      if payload.event() == tauri::webview::PageLoadEvent::Started {
+        claude::stop_all(&webview.state::<claude::Runs>());
+      }
+    })
     .setup(|app| {
       if cfg!(debug_assertions) {
         app.handle().plugin(

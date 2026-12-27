@@ -1,7 +1,9 @@
 import { DeepSeekEstimator } from './deepseek';
 import { OpenAICompatProvider } from './openaiProvider';
 import type { AIEstimator } from './types';
-import type { AIProvider, ChatMessage, ChatResult, ToolDef } from './provider';
+import { ClaudeCodeProvider } from './claudeCode';
+import { aiSource, claudeModel, claudeState } from './source';
+import type { AIProvider, ChatMessage, ChatResult, TokenUsage, ToolDef, ToolRun, ToolRunResult } from './provider';
 import { store } from '@/db';
 
 const apiKey = (import.meta.env.VITE_DEEPSEEK_API_KEY as string | undefined) ?? '';
@@ -68,25 +70,53 @@ class LoggingProvider implements AIProvider {
     onContentDelta?: (delta: string) => void;
   }): Promise<ChatResult> {
     const res = await this.inner.chat(opts);
-    if (res.usage && res.usage.total > 0) {
-      try {
-        await store.recordTokenUsage({
-          at: Date.now(),
-          prompt: res.usage.prompt,
-          completion: res.usage.completion,
-          total: res.usage.total,
-          ...(res.usage.cached !== undefined ? { cached: res.usage.cached } : {}),
-          model: this.inner.describe(),
-        });
-      } catch {
-        /* swallow — analytics logging is best-effort */
-      }
-    }
+    await this.log(res.usage);
     return res;
+  }
+  get run(): AIProvider['run'] {
+    const { inner } = this;
+    if (!inner.run) return undefined;
+    return async (o: ToolRun): Promise<ToolRunResult> => {
+      const res = await inner.run!(o);
+      await this.log(res.usage);
+      return res;
+    };
+  }
+  private async log(usage: TokenUsage | undefined): Promise<void> {
+    if (!usage || !(usage.total > 0)) return;
+    try {
+      await store.recordTokenUsage({
+        at: Date.now(),
+        prompt: usage.prompt,
+        completion: usage.completion,
+        total: usage.total,
+        ...(usage.cached !== undefined ? { cached: usage.cached } : {}),
+        model: this.inner.describe(),
+      });
+    } catch {
+      /* swallow — analytics logging is best-effort */
+    }
   }
 }
 
-export const aiProvider: AIProvider = new LoggingProvider(baseAiProvider);
+export const apiProvider: AIProvider = new LoggingProvider(baseAiProvider);
+const claudeProvider: AIProvider = new LoggingProvider(new ClaudeCodeProvider(claudeModel));
+
+/** The AI the user has chosen (source.ts), looked up at every call. Components
+ *  that show whether it is available also call `useAiSource`. */
+export const aiProvider: AIProvider = {
+  // Not checked yet counts as available: a call then finds out by itself.
+  isAvailable: () =>
+    aiSource() === 'claude' ? claudeState() === 'ready' || claudeState() === 'unknown' : apiProvider.isAvailable(),
+  describe: () => active().describe(),
+  chat: (o) => active().chat(o),
+  get run() {
+    return active().run;
+  },
+};
+function active(): AIProvider {
+  return aiSource() === 'claude' ? claudeProvider : apiProvider;
+}
 
 export { buildEstimateContext } from './context';
 export type { AIEstimator, EstimateContext, EstimateResult, HistoryItem } from './types';
