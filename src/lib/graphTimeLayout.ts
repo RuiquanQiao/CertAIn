@@ -1,6 +1,6 @@
 import { addWeeks, startOfWeek } from 'date-fns';
 import type { Task, TimeBlock } from '@/types/domain';
-import type { TaskTreeIndex } from './taskTree';
+import { allChildrenOf, type TaskTreeIndex } from './taskTree';
 import { computeLayout, G } from './graphLayout';
 import { getStoredWeekStartsOn } from './weekStart';
 
@@ -74,7 +74,7 @@ function rootActivityMs(
         if (b.startedAt > best) best = b.startedAt;
       }
     }
-    for (const k of index.childrenOf.get(cur) ?? []) stack.push(k);
+    for (const k of allChildrenOf(cur, index)) stack.push(k);
   }
   return Number.isFinite(best) ? best : createdAt;
 }
@@ -89,7 +89,7 @@ function subtreeHasBlocks(
   while (stack.length > 0) {
     const cur = stack.pop()!;
     if ((blocksByTask.get(cur)?.length ?? 0) > 0) return true;
-    for (const k of index.childrenOf.get(cur) ?? []) stack.push(k);
+    for (const k of allChildrenOf(cur, index)) stack.push(k);
   }
   return false;
 }

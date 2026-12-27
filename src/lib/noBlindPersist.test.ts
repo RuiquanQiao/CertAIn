@@ -23,8 +23,10 @@ import { describe, expect, it } from 'vitest';
 
 const SRC = path.resolve(__dirname, '..');
 /** The two modules that own storage access: the interlock itself, and the
- *  durable mirror / export-import vault. */
-const ALLOWED = new Set(['lib/persistedPrefs.ts', 'lib/prefsVault.ts']);
+ *  durable mirror / export-import vault. Plus the website demo's seeding, which
+ *  writes fresh prefs into storage it has just wiped, so there is no earlier
+ *  value a failed load could overwrite. */
+const ALLOWED = new Set(['lib/persistedPrefs.ts', 'lib/prefsVault.ts', 'demo/demo.ts']);
 
 function sourceFiles(dir: string, out: string[] = []): string[] {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {

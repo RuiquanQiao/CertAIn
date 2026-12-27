@@ -5099,7 +5099,10 @@ function minToHHMM(raw: number): string {
 // feasibility verdict. Title / date are inline-editable (writes go straight
 // through the store). To "un-goal" something, give it a parent in table/graph.
 function GoalsBlock({ ctx }: { ctx: RenderCtx }) {
-  const { t, goalTasks, tasks, index, now, onChange } = ctx;
+  const { t, tasks, index, now, onChange } = ctx;
+  // The list is a plan, so archived goals leave it; the charts sharing
+  // `ctx.goalTasks` are records and keep them (V6).
+  const goalTasks = useMemo(() => ctx.goalTasks.filter((g) => g.archivedAt === undefined), [ctx.goalTasks]);
   const { options: typeOptions } = useTaskTypes();
   const tasksById = useMemo(() => new Map(tasks.map((tk) => [tk.id, tk] as const)), [tasks]);
   const aiAvailable = aiProvider.isAvailable();

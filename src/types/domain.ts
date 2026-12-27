@@ -27,6 +27,11 @@ export function isTerminalStatus(status: TaskStatus | undefined): boolean {
   return status === STATUS_DONE || status === STATUS_DROPPED;
 }
 
+/** Nothing left to plan here: finished, or put away by the user. */
+export function isOutOfPlay(task: { status: TaskStatus; archivedAt?: number }): boolean {
+  return isTerminalStatus(task.status) || task.archivedAt !== undefined;
+}
+
 /** User-editable status option (Notion "status" style). Same shape as
  *  `TaskTypeOption`; persisted via `useTaskStatuses` in localStorage. */
 export interface TaskStatusOption {
@@ -113,6 +118,12 @@ export interface Task {
   createdAt: number;
   updatedAt: number;
   completedAt?: number;
+  /** When the user archived this task; absent = current. Orthogonal to `status`
+   *  on purpose: archiving something unfinished must not claim it was done.
+   *  Set on every task of an archived subtree, never inherited, so deleting a
+   *  parent cannot change where its children are (docs/relation-graph.md V6).
+   *  Non-indexed — no Dexie migration. */
+  archivedAt?: number;
   /**
    * Stack membership: the moment the user picked this task UP for the current
    * 征程 (`docs/ai-agent.md` 2.8). Set = the task is on the stack right now;

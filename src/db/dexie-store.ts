@@ -469,6 +469,19 @@ export const dexieStore: TaskStore = {
     await db.tasks.put(next);
     return next;
   },
+  async setArchived(ids, at) {
+    await db.transaction('rw', db.tasks, async () => {
+      const found = (await db.tasks.bulkGet(ids)).filter((t): t is Task => t !== undefined);
+      await db.tasks.bulkPut(
+        found.map((t) => {
+          const next = { ...t };
+          if (at === undefined) delete next.archivedAt;
+          else next.archivedAt = at;
+          return next;
+        }),
+      );
+    });
+  },
   async deleteTask(id) {
     await db.transaction(
       'rw',

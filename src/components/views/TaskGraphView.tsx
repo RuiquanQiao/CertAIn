@@ -234,6 +234,7 @@ export function TaskGraphView({
   onStartTimer,
   onStopTimer,
   onToggleStack,
+  onToggleArchive,
   stackMemberOf,
   onStackIds,
 }: {
@@ -270,6 +271,8 @@ export function TaskGraphView({
   /** Pick the task up for the current campaign, or put it back down — whichever
    *  way round it currently is (`Task.stackedAt`). See `hooks/useStack.ts`. */
   onToggleStack: (taskId: string) => void;
+  /** Archive a task with its subtree, or bring it back (`lib/taskScope.ts`). */
+  onToggleArchive: (taskId: string) => void;
   /** The stack member a task belongs to — itself if it was the one pushed, else
    *  the ancestor that was, else undefined. */
   stackMemberOf: (taskId: string) => string | undefined;
@@ -2407,7 +2410,7 @@ export function TaskGraphView({
   // rule (table, detail panel, stack). Precomputed alongside elapsed so each
   // node reads two numbers instead of walking its subtree twice per render.
   const estimateByTaskId = useMemo(() => {
-    const own = new Map<string, number>();
+    const own = new Map(index.hiddenEstimates);
     for (const t of tasks) {
       if (t.estimateMinutes !== undefined) own.set(t.id, t.estimateMinutes);
     }
@@ -3793,6 +3796,7 @@ export function TaskGraphView({
                   menu.id === activeTimerTaskId ? onStopTimer() : onStartTimer(menu.id),
                 onToggleStack: () => onToggleStack(menu.id),
                 onDetach: () => void detachToRoot(menu.id),
+                onToggleArchive: () => onToggleArchive(menu.id),
                 onDelete: () => void deleteTask(menu.id),
               })}
               onClose={() => setMenu(null)}

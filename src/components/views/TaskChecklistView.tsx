@@ -91,10 +91,10 @@ export function TaskChecklistView({
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const estOwn = useMemo(() => {
-    const m = new Map<string, number>();
+    const m = new Map(index.hiddenEstimates);
     for (const x of tasks) if (x.estimateMinutes) m.set(x.id, x.estimateMinutes);
     return m;
-  }, [tasks]);
+  }, [tasks, index]);
 
   const toggleOpen = (id: string) =>
     setOpen((prev) => {

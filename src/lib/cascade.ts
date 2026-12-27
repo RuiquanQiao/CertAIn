@@ -1,5 +1,5 @@
 import type { Task } from '@/types/domain';
-import { isTerminalStatus } from '@/types/domain';
+import { isOutOfPlay, isTerminalStatus } from '@/types/domain';
 import { rollupSum, type TaskTreeIndex } from '@/lib/taskTree';
 
 const DAY_MS = 86_400_000;
@@ -110,7 +110,7 @@ export function planCascade(opts: {
     // Rule 1 — what comes after it.
     for (const s of index.successorsOf.get(id) ?? []) {
       const st = byId.get(s);
-      if (!st || isTerminalStatus(st.status)) continue;
+      if (!st || isOutOfPlay(st)) continue;
       const sOld = st.deadline;
       const keptGap =
         sOld !== undefined && before !== undefined && sOld >= before ? sOld - before : undefined;
@@ -147,7 +147,7 @@ export function planCascade(opts: {
     const p = index.parentOf.get(id);
     if (p) {
       const pt = byId.get(p);
-      if (pt && !isTerminalStatus(pt.status) && pt.deadline !== undefined) {
+      if (pt && !isOutOfPlay(pt) && pt.deadline !== undefined) {
         const cur = currentEnd(p)!;
         if (end > cur) {
           newEnd.set(p, end);

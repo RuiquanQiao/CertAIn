@@ -154,12 +154,15 @@ function sanitizeFilter(stored: unknown): FilterSpec {
 
 export function TaskSwimlaneView({
   tasks,
+  shownIds,
   index,
   blocks,
   onSelect,
   onChange,
 }: {
   tasks: Task[];
+  /** Which goals get a bar; `tasks` stays complete so their totals do too. */
+  shownIds: Set<string>;
   index: TaskTreeIndex;
   blocks: TimeBlock[];
   onSelect: (id: string | null) => void;
@@ -266,6 +269,7 @@ export function TaskSwimlaneView({
     // 一切可归纳的小任务挂进大任务，所以最终落单在顶层的就是「大到找不到
     // 父任务」的 goal。docs/ai-agent.md X1。
     const goals = tasks.filter((task) => {
+      if (!shownIds.has(task.id)) return false;
       if (index.parentOf.has(task.id)) return false;
       if (filter.statuses.size > 0 && !filter.statuses.has(task.status)) return false;
       if (filter.types.size > 0 && !filter.types.has(task.type ?? '')) return false;
@@ -399,7 +403,7 @@ export function TaskSwimlaneView({
       out.push({ ...b, row });
     }
     return out;
-  }, [tasks, index, blocks, filter, now, todayStart]);
+  }, [tasks, shownIds, index, blocks, filter, now, todayStart]);
 
   const barById = useMemo(() => new Map(bars.map((b) => [b.task.id, b] as const)), [bars]);
 

@@ -1,4 +1,6 @@
 import {
+  Archive,
+  ArchiveRestore,
   ArrowDownToLine,
   ArrowUpFromLine,
   PanelRight,
@@ -30,6 +32,7 @@ export function taskMenuEntries({
   onToggleTimer,
   onToggleStack,
   onDetach,
+  onToggleArchive,
   onDelete,
 }: {
   task: Task;
@@ -46,6 +49,8 @@ export function taskMenuEntries({
   /** Pick up for / put down from the current campaign (`hooks/useStack.ts`). */
   onToggleStack: () => void;
   onDetach: () => void;
+  /** Archive the task with its subtree, or bring it back. */
+  onToggleArchive: () => void;
   onDelete: () => void;
 }): ContextMenuEntry[] {
   // Three states, not two: not on the stack / pushed in its own right / on the
@@ -85,6 +90,12 @@ export function taskMenuEntries({
         ] as ContextMenuEntry[])
       : []),
     { key: 'sep-delete', separator: true },
+    {
+      key: 'archive',
+      label: t(task.archivedAt !== undefined ? 'archive.restore' : 'archive.archive'),
+      icon: task.archivedAt !== undefined ? ArchiveRestore : Archive,
+      onSelect: onToggleArchive,
+    },
     {
       key: 'delete',
       label: t('graph.menu.delete'),

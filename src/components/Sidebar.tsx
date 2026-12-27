@@ -29,6 +29,8 @@ import {
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import type { ViewKey } from '@/types/domain';
 import { orderViews } from '@/lib/modules';
+import { ScopeSwitch } from '@/components/ScopeSwitch';
+import type { TaskScope } from '@/lib/taskScope';
 import { useT } from '@/lib/i18n';
 import { tip } from '@/components/ui/tip';
 
@@ -66,7 +68,7 @@ export function Sidebar({
   order,
   onReorder,
   onSelect,
-  taskCount,
+  scope,
   onOpenProfile,
   onOpenSettings,
 }: {
@@ -78,7 +80,8 @@ export function Sidebar({
   /** A view dragged onto another's slot. */
   onReorder: (from: ViewKey, to: ViewKey) => void;
   onSelect: (v: ViewKey) => void;
-  taskCount: number;
+  /** The current / archive switch, shown while a view it governs is open. */
+  scope: { value: TaskScope; counts: Record<TaskScope, number>; governs: boolean; onChange: (s: TaskScope) => void };
   onOpenProfile: () => void;
   onOpenSettings: () => void;
 }) {
@@ -135,7 +138,7 @@ export function Sidebar({
               Cert<span className="text-[var(--color-accent)]">AI</span>n
             </div>
             <div className="text-xs text-[var(--color-fg-dim)] mt-0.5 truncate">
-              {t('sidebar.version', { v: '0.1', n: taskCount })}
+              {t('sidebar.version', { v: '0.1', n: scope.counts[scope.value] })}
             </div>
           </div>
         )}
@@ -181,6 +184,11 @@ export function Sidebar({
         </DndContext>
       </nav>
 
+      {scope.governs && (
+        <div className="shrink-0 p-2">
+          <ScopeSwitch scope={scope.value} counts={scope.counts} collapsed={collapsed} onChange={scope.onChange} />
+        </div>
+      )}
       <div className="border-t border-[var(--color-border)] p-2 space-y-0.5">
         <button
           onClick={onOpenProfile}

@@ -21,6 +21,9 @@ export interface TaskStore {
   createTask(input: Omit<Task, 'id' | 'createdAt' | 'updatedAt'>): Promise<Task>;
   updateTask(id: string, patch: Partial<Task>): Promise<Task>;
   deleteTask(id: string): Promise<void>;
+  /** Archive (`at` = when) or bring back (`undefined`) many tasks at once, in
+   *  one transaction. Leaves `updatedAt` alone: nothing about them was edited. */
+  setArchived(ids: string[], at: number | undefined): Promise<void>;
 
   listRelations(): Promise<TaskRelation[]>;
   createRelation(input: Omit<TaskRelation, 'id' | 'createdAt'>): Promise<TaskRelation>;

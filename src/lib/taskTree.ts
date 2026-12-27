@@ -29,6 +29,19 @@ export interface TaskTreeIndex {
   predecessorsOf: Map<string, string[]>;
   /** taskId -> ids of successors (tasks that depend on this one) */
   successorsOf: Map<string, string[]>;
+  /** Set only on a scoped index (`lib/taskScope.ts`): children the current scope
+   *  does not show. Roll-ups still walk them, so a parent's total never drops
+   *  because some of its children were archived (V3.1). */
+  hiddenChildrenOf?: Map<string, string[]>;
+  /** Own estimates (min) of the tasks the scope does not show. */
+  hiddenEstimates?: Map<string, number>;
+}
+
+/** Every child of `id`, shown or not — for totals, never for drawing. */
+export function allChildrenOf(id: string, index: TaskTreeIndex): string[] {
+  const shown = index.childrenOf.get(id) ?? [];
+  const hidden = index.hiddenChildrenOf?.get(id);
+  return hidden ? [...shown, ...hidden] : shown;
 }
 
 export function buildTaskTreeIndex(tasks: Task[], relations: TaskRelation[]): TaskTreeIndex {
@@ -107,7 +120,7 @@ export function rollupSum(
   index: TaskTreeIndex,
 ): number {
   let total = ownMap.get(taskId) ?? 0;
-  for (const childId of index.childrenOf.get(taskId) ?? []) {
+  for (const childId of allChildrenOf(taskId, index)) {
     total += rollupSum(childId, ownMap, index);
   }
   return total;
@@ -124,7 +137,7 @@ export function rollupMax(
   index: TaskTreeIndex,
 ): number {
   let max = ownMap.get(taskId) ?? 0;
-  for (const childId of index.childrenOf.get(taskId) ?? []) {
+  for (const childId of allChildrenOf(taskId, index)) {
     max = Math.max(max, rollupMax(childId, ownMap, index));
   }
   return max;

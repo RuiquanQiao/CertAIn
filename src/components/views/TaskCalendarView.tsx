@@ -101,7 +101,7 @@ export function TaskCalendarView({
   // from `docs/relation-graph.md` S5. A parent whose hours all sit on its
   // children used to land at the lightest end of the band.
   const estimateByTaskId = useMemo(() => {
-    const own = new Map<string, number>();
+    const own = new Map(index.hiddenEstimates);
     for (const tk of tasks) if (tk.estimateMinutes !== undefined) own.set(tk.id, tk.estimateMinutes);
     const m = new Map<string, number>();
     for (const tk of tasks) m.set(tk.id, rollupSum(tk.id, own, index));

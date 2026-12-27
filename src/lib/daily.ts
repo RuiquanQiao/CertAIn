@@ -1,6 +1,6 @@
 import { addDays, startOfDay } from 'date-fns';
 import type { Task, TimeBlock } from '@/types/domain';
-import { STATUS_DOING, STATUS_DONE, STATUS_DROPPED, isTerminalStatus } from '@/types/domain';
+import { STATUS_DOING, STATUS_DONE, STATUS_DROPPED, isOutOfPlay } from '@/types/domain';
 import { descendantsOf, type TaskTreeIndex } from '@/lib/taskTree';
 import { orderSiblings } from '@/lib/checklist';
 
@@ -179,7 +179,7 @@ export function computeDayDigest(opts: DigestOptions): DayDigest {
   let frac = 0;
   for (const gid of index.rootIds) {
     const g = byId.get(gid);
-    if (!g || isTerminalStatus(g.status)) continue;
+    if (!g || isOutOfPlay(g)) continue;
     const subtree = descendantsOf(gid, index);
     subtree.add(gid);
     let est = 0;
@@ -268,7 +268,7 @@ export function computeDayDigest(opts: DigestOptions): DayDigest {
           // day across the goals still open.
           const open = index.rootIds.filter((r) => {
             const t = byId.get(r);
-            return t && !isTerminalStatus(t.status);
+            return t && !isOutOfPlay(t);
           }).length;
           const pace = recent > 0 ? recent : dailyMin / Math.max(1, open);
           out.suggestedPerDayMin = pace;
@@ -343,7 +343,7 @@ export function computeMorningBrief(opts: {
   const fallback = Math.max(1, opts.fallbackMin ?? 60);
   const unfinished = (id: string) => {
     const t = byId.get(id);
-    return !!t && !isTerminalStatus(t.status);
+    return !!t && !isOutOfPlay(t);
   };
   const doable = (id: string) =>
     unfinished(id) &&

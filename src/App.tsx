@@ -19,6 +19,8 @@ import { AgentFloatingDock } from '@/components/agent/AgentFloatingDock';
 import { TaskAgentView } from '@/components/views/TaskAgentView';
 import { TimerWidget, playCompletionBell } from '@/components/TimerWidget';
 import { useTasks } from '@/hooks/useTasks';
+import { ArchiveNotice, type ArchiveAction } from '@/components/ArchiveNotice';
+import { archiveTargets, inScope, scopeTasks, type TaskScope } from '@/lib/taskScope';
 import { useStack } from '@/hooks/useStack';
 import { useGraphAutoSettle } from '@/hooks/useGraphAutoSettle';
 import { useTimerPrefs } from '@/hooks/useTimerPrefs';
@@ -76,6 +78,10 @@ const KEEP_ALIVE_VIEWS = new Set<ViewKey>([
   'analytics',
 ]);
 
+/** Views that show what is on the plate, and so follow the current / archive
+ *  switch. The rest are records and always cover every task (V6). */
+const SCOPED_VIEWS = new Set<ViewKey>(['checklist', 'table', 'graph', 'calendar', 'kanban', 'swimlane']);
+
 export function App() {
   const t = useT();
   const { prefs: appPrefs, update: updateAppPrefs, reset: resetAppPrefs } = useAppPrefs();
@@ -125,6 +131,55 @@ export function App() {
   // context menu / the detail panel write to it. A second `useStack` would mean
   // two copies of the event stream drifting apart.
   const stack = useStack(tasks, index, refresh, appPrefs.stackTuning.versionGapMin * 60_000);
+  // ── Current / archive ─────────────────────────────────────────────────────
+  // Not remembered across launches: the app opens on what is current.
+  const [scope, setScope] = useState<TaskScope>('current');
+  const scoped = useMemo(() => scopeTasks(tasks, relations, index, scope), [tasks, relations, index, scope]);
+  const treeIds = useMemo(() => new Set(scoped.tree.tasks.map((x) => x.id)), [scoped]);
+  const scopeCounts = useMemo(() => {
+    const archive = tasks.filter((x) => inScope(x, 'archive')).length;
+    return { current: tasks.length - archive, archive, all: tasks.length };
+  }, [tasks]);
+  const [archiveAction, setArchiveAction] = useState<ArchiveAction | null>(null);
+  const closeArchiveNotice = useCallback(() => setArchiveAction(null), []);
+  const toggleArchive = useCallback(
+    async (taskId: string) => {
+      const byId = new Map(tasks.map((x) => [x.id, x] as const));
+      const task = byId.get(taskId);
+      if (!task) return;
+      const archived = task.archivedAt === undefined;
+      const ids = archiveTargets(taskId, byId, index, archived);
+      const at = Date.now();
+      await store.setArchived(ids, archived ? at : undefined);
+      setArchiveAction({ ids, archived, at });
+      await refresh();
+    },
+    [tasks, index, refresh],
+  );
+  const undoArchive = async () => {
+    if (!archiveAction) return;
+    await store.setArchived(archiveAction.ids, archiveAction.archived ? undefined : Date.now());
+    setArchiveAction(null);
+    await refresh();
+  };
+  // A task made while looking at the archive is a current one: follow it there
+  // rather than let it vanish the moment it is created.
+  const knownIdsRef = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (loading) return;
+    const known = knownIdsRef.current;
+    knownIdsRef.current = new Set(tasks.map((x) => x.id));
+    if (known && scope === 'archive' && tasks.some((x) => !known.has(x.id) && inScope(x, 'current'))) setScope('current');
+  }, [tasks, loading, scope]);
+  /** Make sure the planning views can show this task before pointing at it. */
+  const revealScope = useCallback(
+    (taskId: string) => {
+      const task = tasks.find((x) => x.id === taskId);
+      if (task) setScope((s) => (inScope(task, s) ? s : task.archivedAt !== undefined ? 'archive' : 'current'));
+    },
+    [tasks],
+  );
+
   // Toggling always acts on the MEMBER: pushing takes the subtree, popping puts
   // the subtree down. A task that's on the stack only because an ancestor is
   // has nothing of its own to toggle — the menu shows it as such instead.
@@ -174,7 +229,7 @@ export function App() {
   // it is instant (no in-view compute). Off while the graph is active — that
   // view owns its own layout and re-anchoring under the user would move things
   // mid-view (docs/relation-graph.md P4).
-  useGraphAutoSettle(view !== 'graph', tasks, relations, index, allTimeBlocks, refresh);
+  useGraphAutoSettle(view !== 'graph', scoped.tree.tasks, scoped.tree.relations, scoped.tree.index, allTimeBlocks, refresh);
 
   // Bump time-blocks reload counter alongside the task refresh, so the
   // timeline view picks up new/closed blocks even when no task fields change.
@@ -228,9 +283,10 @@ export function App() {
   const [focusRequest, setFocusRequest] = useState<{ taskId: string; nonce: number; fit?: boolean } | null>(null);
   const navigateToTask = useCallback((taskId: string) => {
     setSelectedId(taskId);
+    revealScope(taskId);
     setView('graph'); // jump to the graph so the centring is actually visible
     setFocusRequest((prev) => ({ taskId, nonce: (prev?.nonce ?? 0) + 1 }));
-  }, []);
+  }, [revealScope]);
   // The agent's undecided proposal is reviewable on the graph even when the
   // chat isn't open, so it is read from the stored transcript at start-up.
   useEffect(() => {
@@ -314,6 +370,7 @@ export function App() {
     setAgentDocked(true);
     setView(target);
     if (ids.length === 0) return;
+    setScope('current');
     setHandoff((prev) => ({ view: target, ids, nonce: (prev?.nonce ?? 0) + 1 }));
     if (target === 'graph') {
       setFocusRequest((prev) => ({ taskId: ids[0]!, nonce: (prev?.nonce ?? 0) + 1, fit: true }));
@@ -331,7 +388,7 @@ export function App() {
             updateAppPrefs({ sidebarOrder: moveInOrder(appPrefs.sidebarOrder, from, to) })
           }
           onSelect={setView}
-          taskCount={tasks.length}
+          scope={{ value: scope, counts: scopeCounts, governs: SCOPED_VIEWS.has(view), onChange: setScope }}
           onOpenProfile={() => setShowProfile(true)}
           onOpenSettings={() => setShowSettings(true)}
         />
@@ -369,8 +426,8 @@ export function App() {
                 <Activity mode={view === 'checklist' ? 'visible' : 'hidden'}>
                   <ErrorBoundary name={t('view.checklist')}>
                     <ChecklistView
-                      tasks={tasks}
-                      index={index}
+                      tasks={scoped.tree.tasks}
+                      index={scoped.tree.index}
                       onChange={refresh}
                       onSelect={setSelectedId}
                       activeTimerTaskId={active?.block.taskId ?? null}
@@ -386,9 +443,9 @@ export function App() {
                   <ErrorBoundary name={t('view.table')}>
                     <TableView
                       active={view === 'table'}
-                      tasks={tasks}
-                      relations={relations}
-                      index={index}
+                      tasks={scoped.tree.tasks}
+                      relations={scoped.tree.relations}
+                      index={scoped.tree.index}
                       blocks={allTimeBlocks}
                       ownElapsedByTaskId={ownElapsedByTaskId}
                       selectedId={selectedId}
@@ -398,6 +455,7 @@ export function App() {
                       onStartTimer={startTimer}
                       onStopTimer={stopTimer}
                       onToggleStack={toggleStack}
+                      onToggleArchive={toggleArchive}
                       stackMemberOf={stack.memberOf}
                       highlight={handoff?.view === 'table' ? handoff : null}
                     />
@@ -408,10 +466,13 @@ export function App() {
                 <Activity mode={view === 'graph' ? 'visible' : 'hidden'}>
                   <ErrorBoundary name={t('view.graph')}>
                     <GraphView
+                      // A scope is its own canvas: leaving one settles it, entering
+                      // the next lays that one out, exactly like leaving the view.
+                      key={scope}
                       active={view === 'graph'}
-                      tasks={tasks}
-                      relations={relations}
-                      index={index}
+                      tasks={scoped.tree.tasks}
+                      relations={scoped.tree.relations}
+                      index={scoped.tree.index}
                       blocks={allTimeBlocks}
                       ownElapsedByTaskId={ownElapsedByTaskId}
                       selectedId={selectedId}
@@ -424,6 +485,7 @@ export function App() {
                       onStartTimer={startTimer}
                       onStopTimer={stopTimer}
                       onToggleStack={toggleStack}
+                      onToggleArchive={toggleArchive}
                       stackMemberOf={stack.memberOf}
                       onStackIds={stack.onStackIds}
                     />
@@ -433,7 +495,7 @@ export function App() {
               {visitedViews.has('calendar') && (
                 <Activity mode={view === 'calendar' ? 'visible' : 'hidden'}>
                   <ErrorBoundary name={t('view.calendar')}>
-                    <CalendarView tasks={tasks} index={index} onChange={refresh} onSelect={setSelectedId} />
+                    <CalendarView tasks={scoped.flat.tasks} index={scoped.flat.index} onChange={refresh} onSelect={setSelectedId} />
                   </ErrorBoundary>
                 </Activity>
               )}
@@ -441,8 +503,8 @@ export function App() {
                 <Activity mode={view === 'kanban' ? 'visible' : 'hidden'}>
                   <ErrorBoundary name={t('view.kanban')}>
                     <KanbanView
-                      tasks={tasks}
-                      index={index}
+                      tasks={scoped.flat.tasks}
+                      index={scoped.flat.index}
                       onChange={refresh}
                       activeTimerTaskId={active?.block.taskId ?? null}
                       ownElapsedByTaskId={ownElapsedByTaskId}
@@ -474,6 +536,7 @@ export function App() {
                 <Activity mode={view === 'swimlane' ? 'visible' : 'hidden'}>
                   <ErrorBoundary name={t('view.swimlane')}>
                     <SwimlaneView
+                      shownIds={treeIds}
                       tasks={tasks}
                       index={index}
                       blocks={allTimeBlocks}
@@ -567,7 +630,10 @@ export function App() {
           )}
 
           {/* "Push the tasks after it too?" after a hand-moved deadline. */}
-          <div className="pointer-events-none absolute inset-x-0 bottom-4 z-30 flex justify-center">
+          <div className="pointer-events-none absolute inset-x-0 bottom-4 z-30 flex flex-col items-center gap-2">
+            {archiveAction && (
+              <ArchiveNotice action={archiveAction} onUndo={() => void undoArchive()} onClose={closeArchiveNotice} />
+            )}
             <CascadeOffer dailyHours={appPrefs.stackTuning.dailyHours} onChange={refresh} />
           </div>
 
@@ -593,6 +659,7 @@ export function App() {
                 onSelectTask={setSelectedId}
                 onWidthChange={setDetailPanelWidth}
                 onToggleStack={toggleStack}
+                      onToggleArchive={toggleArchive}
                 stackMemberOf={stack.memberOf}
                 onAskAgent={aiProvider.isAvailable() ? askAgentNow : undefined}
               />

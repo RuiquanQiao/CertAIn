@@ -11,7 +11,7 @@ import type {
   TimeBlock,
   ViewKey,
 } from '@/types/domain';
-import { isTerminalStatus } from '@/types/domain';
+import { isOutOfPlay, isTerminalStatus } from '@/types/domain';
 import { rollupSum, type TaskTreeIndex } from '@/lib/taskTree';
 import type { ToolCall, ToolDef } from '@/lib/ai/provider';
 import { makeRefTitleResolver, type ChangeOp } from './changeset';
@@ -804,12 +804,29 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
       let count = 0;
       let foldedTasks = 0;
       const stacked = onStackIds(ctx);
+      // Archived tasks are off the plate: left out unless they hold a current
+      // one or were asked for by id. `search_tasks` still finds them.
+      const liveMemo = new Map<string, boolean>();
+      const live = (id: string): boolean => {
+        const hit = liveMemo.get(id);
+        if (hit !== undefined) return hit;
+        const res =
+          rootArg !== undefined ||
+          byId.get(id)?.archivedAt === undefined ||
+          (ctx.index.childrenOf.get(id) ?? []).some(live);
+        liveMemo.set(id, res);
+        return res;
+      };
+      const archivedCount = ctx.tasks.filter((x) => x.archivedAt !== undefined).length;
+      let archivedShown = 0;
       const walk = (id: string, depth: number) => {
         if (count >= 300) return;
         const t = byId.get(id);
-        if (!t) return;
+        if (!t || !live(t.id)) return;
         count++;
+        if (t.archivedAt !== undefined) archivedShown++;
         const bits: string[] = [t.status];
+        if (t.archivedAt !== undefined) bits.push('已归档');
         // Goals are DERIVED: any parentless (depth-0) task is a goal — the
         // user's anchor. Flag them loudly so the agent plans against the
         // right deadlines without a separate list call.
@@ -844,8 +861,9 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
       if (rootArg) walk(rootArg, ctx.index.parentOf.has(rootArg) ? 1 : 0);
       else for (const r of ctx.index.rootIds) walk(r, 0);
       const header =
-        `共 ${ctx.tasks.length} 个任务，按父子层级缩进（顶格=根任务，缩进=子任务，[id] 标题；⭐目标=无父任务的顶层大事，用户的锚点）` +
+        `共 ${ctx.tasks.length - archivedCount} 个当前任务，按父子层级缩进（顶格=根任务，缩进=子任务，[id] 标题；⭐目标=无父任务的顶层大事，用户的锚点）` +
         (foldedTasks > 0 ? `；${foldedTasks} 个已完成的子任务折叠在所属行里（rootId / expandDone 可展开）` : '') +
+        (archivedCount > archivedShown ? `；另有 ${archivedCount - archivedShown} 个已归档任务未列出（用户已收起，不要主动提起；search_tasks 可查到）` : '') +
         '：';
       const body = lines.join('\n');
       return count >= 300 ? `${header}\n${body}\n…（已截断，用 search_tasks 精确查找）` : `${header}\n${body}`;
@@ -855,7 +873,7 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
       const hits = ctx.tasks
         .filter((t) => t.title.toLowerCase().includes(q))
         .slice(0, 50)
-        .map((t) => ({ id: t.id, title: t.title, status: t.status }));
+        .map((t) => ({ id: t.id, title: t.title, status: t.status, ...(t.archivedAt !== undefined ? { archived: true } : {}) }));
       return JSON.stringify(hits);
     }
     case 'get_task': {
@@ -1303,7 +1321,7 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
     }
     case 'audit_tasks': {
       const t0 = ctx.now();
-      const open = (t: Task) => !isTerminalStatus(t.status);
+      const open = (t: Task) => !isOutOfPlay(t);
       const kids = (id: string) => ctx.index.childrenOf.get(id) ?? [];
       const hasLinks = (id: string) =>
         (ctx.index.predecessorsOf.get(id) ?? []).length + (ctx.index.successorsOf.get(id) ?? []).length > 0;

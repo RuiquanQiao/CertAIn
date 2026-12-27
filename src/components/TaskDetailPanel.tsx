@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { format, formatDistanceToNow } from 'date-fns';
 import {
+  Archive,
   ArrowDownToLine,
   ArrowUpFromLine,
   ChevronsRight,
@@ -152,6 +153,7 @@ export function TaskDetailPanel({
   onSelectTask,
   onWidthChange,
   onToggleStack,
+  onToggleArchive,
   stackMemberOf,
   onAskAgent,
 }: {
@@ -179,6 +181,8 @@ export function TaskDetailPanel({
    *  panel is the one place that shows the state as a labelled button rather
    *  than a menu row — it's where you land when you're deciding. */
   onToggleStack?: (taskId: string) => void;
+  /** Archive the task with its subtree, or bring it back. */
+  onToggleArchive: (taskId: string) => void;
   /** The stack member this task belongs to (itself / an ancestor / none). */
   stackMemberOf?: (taskId: string) => string | undefined;
   /** Hand a one-tap question to the assistant (a goal's way-out buttons). */
@@ -585,6 +589,20 @@ export function TaskDetailPanel({
                 </button>
               );
             })()}
+          <button
+            onClick={() => onToggleArchive(task.id)}
+            aria-label={t(task.archivedAt !== undefined ? 'archive.restore' : 'archive.archive')}
+            className={clsx(
+              'flex h-7 items-center gap-1.5 whitespace-nowrap rounded px-2 text-xs transition-colors hover:bg-[var(--color-bg-hover)]',
+              task.archivedAt !== undefined
+                ? 'text-[var(--color-accent)]'
+                : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
+            )}
+            {...tip(task.archivedAt !== undefined ? t('archive.stateTip') : undefined)}
+          >
+            <Archive size={14} />
+            {t(task.archivedAt !== undefined ? 'archive.state' : 'archive.archive')}
+          </button>
           {/* Start/stop timer — same icon-only control as the table rows,
            *  sitting just left of the "…" menu. The live countdown lives in
            *  the floating timer widget, so we deliberately keep this a bare

@@ -121,7 +121,7 @@ export function TaskKanbanView({
     return m;
   }, [tasks, ownElapsedByTaskId, index]);
   const rolledEstimateByTask = useMemo(() => {
-    const own = new Map<string, number>();
+    const own = new Map(index.hiddenEstimates);
     for (const tk of tasks) if (tk.estimateMinutes !== undefined) own.set(tk.id, tk.estimateMinutes);
     const m = new Map<string, number>();
     for (const tk of tasks) m.set(tk.id, rollupSum(tk.id, own, index));

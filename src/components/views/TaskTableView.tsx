@@ -245,6 +245,7 @@ export function TaskTableView({
   onStartTimer,
   onStopTimer,
   onToggleStack,
+  onToggleArchive,
   stackMemberOf,
   highlight,
 }: {
@@ -269,6 +270,8 @@ export function TaskTableView({
   /** Pick the task up for the current campaign, or put it back down — whichever
    *  way round it currently is (`Task.stackedAt`). See `hooks/useStack.ts`. */
   onToggleStack: (taskId: string) => void;
+  /** Archive a task with its subtree, or bring it back (`lib/taskScope.ts`). */
+  onToggleArchive: (taskId: string) => void;
   /** The stack member a task belongs to (itself / an ancestor / none). */
   stackMemberOf: (taskId: string) => string | undefined;
   /** Tasks to bring into view and light up — the assistant handing over what
@@ -348,12 +351,12 @@ export function TaskTableView({
   // descendant's estimate. Mirrors Actual so a parent shows its own time plus
   // its children's, instead of just its own.
   const ownEstimateByTask = useMemo(() => {
-    const m = new Map<string, number>();
+    const m = new Map(index.hiddenEstimates);
     for (const task of tasks) {
       if (task.estimateMinutes !== undefined) m.set(task.id, task.estimateMinutes);
     }
     return m;
-  }, [tasks]);
+  }, [tasks, index]);
   const rolledEstimateByTask = useMemo(() => {
     const m = new Map<string, number>();
     for (const task of tasks) m.set(task.id, rollupSum(task.id, ownEstimateByTask, index));
@@ -1160,6 +1163,7 @@ export function TaskTableView({
                   menu.id === activeTimerTaskId ? onStopTimer() : onStartTimer(menu.id),
                 onToggleStack: () => onToggleStack(menu.id),
                 onDetach: () => void setParent(menu.id, null),
+                onToggleArchive: () => onToggleArchive(menu.id),
                 onDelete: () => void deleteTask(menu.id),
               })}
               onClose={() => setMenu(null)}

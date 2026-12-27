@@ -1064,6 +1064,21 @@ export const DICT: Record<string, Entry> = {
   'schedule.eveningStudy': { zh: '晚间学习', en: 'Evening study' },
   'schedule.eveningGrooming': { zh: '晚间洗漱', en: 'Evening grooming' },
 
+  // Archive (lib/taskScope.ts)
+  'archive.archive': { zh: '归档', en: 'Archive' },
+  'archive.restore': { zh: '取消归档', en: 'Unarchive' },
+  'archive.archivedN': { zh: '已归档 {n} 项任务', en: 'Archived {n} tasks' },
+  'archive.restoredN': { zh: '已取消归档 {n} 项任务', en: 'Unarchived {n} tasks' },
+  'archive.undo': { zh: '撤销', en: 'Undo' },
+  'archive.close': { zh: '关闭', en: 'Close' },
+  'archive.state': { zh: '已归档', en: 'Archived' },
+  'archive.stateTip': { zh: '此任务及其计时均已保留。点击取消归档', en: 'This task and its tracked time are kept. Click to unarchive' },
+  'scope.label': { zh: '任务范围', en: 'Task scope' },
+  'scope.current': { zh: '当前', en: 'Current' },
+  'scope.archive': { zh: '归档', en: 'Archive' },
+  'scope.all': { zh: '全部', en: 'All' },
+  'scope.tip': { zh: '{s}：{n} 项任务', en: '{s}: {n} tasks' },
+
   // Sidebar bottom
   'sidebar.profile': { zh: '用户画像', en: 'Profile' },
   'sidebar.settings': { zh: '设置', en: 'Settings' },
