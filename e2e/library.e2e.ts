@@ -1,0 +1,219 @@
+/** Libraries: several of them, kept in folders, exported and imported whole. */
+import { expect, test, type Page } from '@playwright/test';
+import fs from 'node:fs';
+import type { TaskStore } from '../src/db/store';
+
+const HOME = 'D:\\Docs\\CertAIn';
+
+/** Wait for the app to be up. When the machine's network changes mid-load (VPN,
+ *  Wi-Fi), the browser drops requests to the dev server too and the page stays
+ *  blank; that is not the app's doing, so load it again. */
+async function ready(page: Page) {
+  for (let i = 0; ; i++) {
+    const up = await page.locator('aside').waitFor({ timeout: 10_000 }).then(() => true, () => false);
+    if (up) break;
+    if (i === 2) throw new Error('the app did not start');
+    await page.reload();
+  }
+  await page.waitForTimeout(600);
+}
+
+/** A stand-in for the desktop shell: a folder tree kept in sessionStorage. */
+async function open(page: Page, desktop: boolean, lang: 'zh' | 'en' = 'zh') {
+  await page.addInitScript(({ desktop, lang, HOME }) => {
+    if (!localStorage.getItem('certain.appPrefs.v1'))
+      localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded: true, language: lang, modules: { views: ['table', 'agent'] } }));
+    if (!desktop) return;
+    type FS = Record<string, string>;
+    const load = (): FS => JSON.parse(sessionStorage.getItem('fs') ?? JSON.stringify({ [`${HOME}\\readme.txt`]: '' }));
+    const w = window as unknown as Record<string, unknown>;
+    w.isTauri = true;
+    w.__TAURI_INTERNALS__ = {
+      invoke: async (cmd: string, a: { dir: string; path: string; files: FS }) => {
+        const d = load();
+        if (cmd === 'library_home') return HOME;
+        if (cmd === 'library_write') {
+          if (sessionStorage.getItem('failWrites')) throw 'disk full';
+          for (const [k, v] of Object.entries(a.files)) d[`${a.dir}\\${k.replace('/', '\\')}`] = v;
+          sessionStorage.setItem('fs', JSON.stringify(d));
+          return null;
+        }
+        if (cmd === 'library_read') {
+          const out: FS = {};
+          for (const [k, v] of Object.entries(d)) {
+            const rel = k.startsWith(`${a.dir}\\`) ? k.slice(a.dir.length + 1).replace('\\', '/') : '';
+            if (rel === 'library.json' || rel.startsWith('data/')) out[rel] = v;
+          }
+          return out['library.json'] ? out : null;
+        }
+        if (cmd === 'library_browse') {
+          const base = a.path.endsWith('\\') ? a.path : `${a.path}\\`;
+          const under = Object.keys(d).filter((k) => k.startsWith(base));
+          if (!under.length) throw 'not found';
+          const names = [...new Set(under.map((k) => k.slice(base.length)).filter((k) => k.includes('\\')).map((k) => k.split('\\')[0]!))];
+          return {
+            path: a.path, parent: a.path.replace(/\\[^\\]+$/, '') || null, library: under.includes(`${base}library.json`), empty: false,
+            folders: names.map((n) => ({ name: n, path: base + n, library: `${base}${n}\\library.json` in d })),
+          };
+        }
+        throw `unexpected ${cmd}`;
+      },
+    };
+  }, { desktop, lang, HOME });
+  await page.goto('/');
+  await ready(page);
+}
+const act = <T>(page: Page, f: string): Promise<T> =>
+  page.evaluate(async (f) => {
+    const url = '/src/db/index.ts';
+    const { store } = (await import(/* @vite-ignore */ url)) as { store: TaskStore };
+    return (await new Function('store', `return (async()=>{${f}})()`)(store)) as T;
+  }, f);
+const titles = (page: Page) => act<string[]>(page, 'return (await store.listTasks()).map(t=>t.title).sort()');
+const add = (page: Page, title: string) => act(page, `await store.createTask({title:${JSON.stringify(title)},status:'todo'})`);
+const settings = async (page: Page) => {
+  await page.locator('aside').getByText(/^(设置|Settings)$/).click();
+  await expect(page.locator('[data-library-section]')).toBeVisible();
+};
+const section = (page: Page) => page.locator('[data-library-section]');
+const disk = (page: Page) => page.evaluate(() => JSON.parse(sessionStorage.getItem('fs') ?? '{}') as Record<string, string>);
+async function create(page: Page, name: string) {
+  await settings(page);
+  await section(page).getByRole('button', { name: '新建资料库' }).click();
+  await section(page).locator('[data-library-create] input').fill(name);
+  await Promise.all([page.waitForEvent('load'), section(page).getByText('新建并打开').click()]);
+  await ready(page);
+}
+
+test('library · a new one starts empty, the old one is untouched, types come along', async ({ page }) => {
+  await open(page, false);
+  await add(page, 'Old work');
+  await page.evaluate(() => localStorage.setItem('certain.taskTypes.v1', JSON.stringify([{ id: 'x', label: 'MyType', color: '#ff0000' }])));
+  await page.reload();
+  await ready(page);
+  await create(page, '新的开始');
+  expect(await titles(page)).toEqual([]);
+  expect(await page.evaluate(() => localStorage.getItem('certain.taskTypes.v1'))).toContain('MyType');
+  await add(page, 'New work');
+  await page.evaluate(() => localStorage.setItem('certain.taskTypes.v1', '[]'));
+  await settings(page);
+  await Promise.all([page.waitForEvent('load'), section(page).getByText('打开', { exact: true }).click()]);
+  await ready(page);
+  expect(await titles(page)).toEqual(['Old work']);
+  expect(await page.evaluate(() => localStorage.getItem('certain.taskTypes.v1'))).toContain('MyType');
+});
+
+test('library · an exported file imports as a new library with identical content', async ({ page }) => {
+  await open(page, false);
+  await act(page, `const a=await store.createTask({title:'换行\\n"引号" 😀',status:'doing',estimateMinutes:0.1+0.2,description:'<p>x</p>',graphX:-1.5});
+    const b=await store.createTask({title:'b',status:'done',archivedAt:5}); await store.createRelation({fromTaskId:a.id,toTaskId:b.id,type:'contains'});
+    const t=await store.startTimeBlock(a.id); await store.stopTimeBlock(t.id); await store.setKV('k',{n:null,a:[1,{}]});`);
+  const all = () =>
+    page.evaluate(async () => {
+      const url = '/src/db/dexie-store.ts';
+      const m = (await import(/* @vite-ignore */ url)) as { dumpLibrary: () => Promise<Record<string, Array<Record<string, unknown>>>> };
+      const d = await m.dumpLibrary();
+      d.kv = d.kv!.filter((r) => !String(r.key).startsWith('prefs:'));
+      // The graph lays out new tasks in the background; `loadLibrary` itself
+      // compares every field, and format.test.ts covers these.
+      for (const t of d.tasks!) for (const k of ['graphX', 'graphY', 'updatedAt']) delete t[k];
+      return d;
+    });
+  const before = await all();
+  await settings(page);
+  const [dl] = await Promise.all([page.waitForEvent('download'), section(page).getByText('导出资料库').click()]);
+  expect(dl.suggestedFilename()).toMatch(/^我的资料库-\d{4}-\d\d-\d\d\.certain$/);
+  const file = await dl.path();
+  const choose = (name: string, buffer: Buffer) => section(page).locator('input[type=file]').setInputFiles({ name, mimeType: 'text/plain', buffer });
+  await choose('bad.certain', Buffer.from(fs.readFileSync(file, 'utf8').slice(0, -50)));
+  await expect(page.locator('[data-library-note]')).toContainText('不是 CertAIn 资料库');
+  await Promise.all([page.waitForEvent('load'), choose('good.certain', fs.readFileSync(file))]);
+  await ready(page);
+  expect(await all()).toEqual(before);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('certain.libraries.v1')!).list.length)).toBe(2);
+});
+
+test('library · a running timer blocks switching', async ({ page }) => {
+  await open(page, false);
+  await act(page, `const a=await store.createTask({title:'a',status:'doing'}); await store.startTimeBlock(a.id);`);
+  await settings(page);
+  await section(page).getByRole('button', { name: '新建资料库' }).click();
+  await section(page).locator('[data-library-create] input').fill('n');
+  await section(page).getByText('新建并打开').click();
+  await expect(page.locator('[data-library-note]')).toContainText('请先停止计时');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('certain.libraries.v1')!).list.length)).toBe(1);
+});
+
+test('library · folder: saves changes, takes outside edits, asks on conflict, reports failure', async ({ page }) => {
+  await open(page, true);
+  await create(page, '课程');
+  const dir = `${HOME}\\课程`;
+  await add(page, 'Alpha');
+  const file = `${dir}\\data\\tasks.jsonl`;
+  await expect.poll(async () => (await disk(page))[file] ?? '', { timeout: 6000 }).toContain('Alpha');
+  const edit = (from: string, to: string) =>
+    page.evaluate(([f, a, b]) => {
+      const d = JSON.parse(sessionStorage.getItem('fs')!);
+      d[f!] = d[f!].replace(a!, b!);
+      sessionStorage.setItem('fs', JSON.stringify(d));
+    }, [file, from, to]);
+  // Changed outside only → loaded.
+  await edit('Alpha', 'Beta');
+  await Promise.all([page.waitForEvent('load'), page.evaluate(() => window.dispatchEvent(new Event('focus')))]);
+  await ready(page);
+  expect(await titles(page)).toEqual(['Beta']);
+  // Changed on both sides → nothing overwritten, the user chooses.
+  await edit('Beta', 'Outside');
+  await add(page, 'Inside');
+  await expect(page.locator('[data-library-notice=conflict]')).toBeVisible({ timeout: 6000 });
+  expect((await disk(page))[file]).toContain('Outside');
+  await page.getByText('保留应用中的内容').click();
+  await expect(page.locator('[data-library-notice]')).toHaveCount(0);
+  const after = await disk(page);
+  expect(after[file]).toContain('Inside');
+  expect(Object.entries(after).some(([k, v]) => k.includes('backups') && v.includes('Outside'))).toBe(true);
+  // A failed save is said out loud and can be retried.
+  await page.evaluate(() => sessionStorage.setItem('failWrites', '1'));
+  await add(page, 'Later');
+  await expect(page.locator('[data-library-notice=error]')).toContainText('disk full', { timeout: 6000 });
+  await page.evaluate(() => sessionStorage.removeItem('failWrites'));
+  await page.getByText('重试').click();
+  await expect.poll(async () => (await disk(page))[file]).toContain('Later');
+  await expect(page.locator('[data-library-notice]')).toHaveCount(0);
+});
+
+for (const lang of ['zh', 'en'] as const)
+  test(`library · settings and folder picker fit (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 880, height: 560 });
+    await open(page, true, lang);
+    await page.evaluate((HOME) => {
+      const d: Record<string, string> = {};
+      d[`${HOME}\\${'很长的文件夹名称LongUnbrokenName'.repeat(5)}\\library.json`] = '{}';
+      for (let i = 0; i < 30; i++) d[`${HOME}\\folder ${i}\\x`] = '';
+      sessionStorage.setItem('fs', JSON.stringify(d));
+      const long = `${HOME}\\${'很长的文件夹名称LongUnbrokenName'.repeat(5)}`;
+      localStorage.setItem('certain.libraries.v1', JSON.stringify({ active: 'main', list: [
+        { id: 'main', name: '名称Name'.repeat(20), db: 'certain', dir: long }, { id: 'b', name: '名称Name'.repeat(20), db: 'certain-b', dir: long }] }));
+    }, HOME);
+    await page.reload();
+    await ready(page);
+    await settings(page);
+    const fits = async (sel: string) => {
+      const bad = await page.locator(sel).evaluate((root) => {
+        const r = root.getBoundingClientRect();
+        return [...root.querySelectorAll('*')].filter((e) => {
+          const b = e.getBoundingClientRect();
+          return b.width > 0 && (b.right > r.right + 1 || b.left < r.left - 1);
+        }).map((e) => e.outerHTML.slice(0, 80));
+      });
+      expect(bad).toEqual([]);
+    };
+    await section(page).getByText(/^(新建资料库|New library)$/).click();
+    await fits('[data-library-section]');
+    await page.screenshot({ path: `.cache/playwright/library-settings-${lang}.png` });
+
+    await section(page).getByText(/^(更改位置|Change location)$/).last().click();
+    await page.waitForTimeout(300);
+    await fits('[data-folder-picker]');
+    await page.screenshot({ path: `.cache/playwright/library-picker-${lang}.png` });
+  });

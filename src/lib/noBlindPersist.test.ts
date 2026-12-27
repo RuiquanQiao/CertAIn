@@ -25,8 +25,9 @@ const SRC = path.resolve(__dirname, '..');
 /** The two modules that own storage access: the interlock itself, and the
  *  durable mirror / export-import vault. Plus the website demo's seeding, which
  *  writes fresh prefs into storage it has just wiped, so there is no earlier
- *  value a failed load could overwrite. */
-const ALLOWED = new Set(['lib/persistedPrefs.ts', 'lib/prefsVault.ts', 'demo/demo.ts']);
+ *  value a failed load could overwrite, and the library list, which carries the
+ *  same interlock itself (it must not be mirrored into any one library). */
+const ALLOWED = new Set(['lib/persistedPrefs.ts', 'lib/prefsVault.ts', 'demo/demo.ts', 'lib/library/registry.ts']);
 
 function sourceFiles(dir: string, out: string[] = []): string[] {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {

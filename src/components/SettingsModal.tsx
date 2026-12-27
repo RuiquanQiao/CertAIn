@@ -12,6 +12,8 @@ import type {
 } from '@/types/prefs';
 import { useT } from '@/lib/i18n';
 import { localDateString } from '@/lib/calendarDays';
+import { DEMO } from '@/demo/demo';
+import { LibrarySection } from './library/LibrarySection';
 import { Modal } from './ui/Modal';
 import { Select } from './ui/Select';
 import { exportPrefs, importPrefs } from '@/lib/prefsVault';
@@ -67,6 +69,12 @@ export function SettingsModal({
   return (
     <Modal open={open} title={t('settings.title')} onClose={onClose}>
       <div className="px-5 py-4 space-y-5">
+        {!DEMO && (
+          <Section label={t('library.title')}>
+            <LibrarySection />
+          </Section>
+        )}
+
         {/* Language */}
         <Section label={t('settings.language')}>
           <SegmentRow<Language>

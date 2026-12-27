@@ -16,6 +16,8 @@ import type {
   TokenUsageRecord,
 } from '@/types/domain';
 import type { TaskStore } from './store';
+import { activeLibrary } from '@/lib/library/registry';
+import { TABLE_KEYS, TABLE_NAMES, encodeTable, type LibraryDump, type Row } from '@/lib/library/format';
 import { notifyDeadlineMoved } from '@/lib/deadlineEvents';
 
 /** Anything stored in the `delays` table prior to v2: the previous/new
@@ -49,8 +51,8 @@ class CertainDb extends Dexie {
   stackEvents!: Table<StackEvent, string>;
   kv!: Table<KVRow, string>;
 
-  constructor() {
-    super('certain');
+  constructor(name: string) {
+    super(name);
     this.version(1).stores({
       tasks: 'id, status, scheduledStart, scheduledEnd, createdAt, updatedAt',
       relations: 'id, fromTaskId, toTaskId, type',
@@ -446,7 +448,51 @@ class CertainDb extends Dexie {
   }
 }
 
-const db = new CertainDb();
+/** The open library's database. Each library has its own (`lib/library`);
+ *  switching reloads the page, so this never changes while the app runs. */
+const db = new CertainDb(activeLibrary().db);
+
+const mismatch = db.tables.map((t) => `${t.name}:${t.schema.primKey.name}`).sort().join() !==
+  TABLE_NAMES.map((t) => `${t}:${TABLE_KEYS[t]}`).sort().join();
+if (mismatch) throw new Error('lib/library/format.ts TABLE_KEYS does not match the database schema');
+
+/** Every record of every table, read at one instant. */
+async function dump(from: CertainDb): Promise<LibraryDump> {
+  return from.transaction('r', from.tables, async () => {
+    const out = {} as LibraryDump;
+    await Promise.all(TABLE_NAMES.map(async (t) => void (out[t] = await from.table<Row>(t).toArray())));
+    return out;
+  });
+}
+export const dumpLibrary = () => dump(db);
+
+/** Replace the whole content of the database `name` in one transaction, then
+ *  read it back and compare. All of it lands or none of it does. */
+export async function loadLibrary(name: string, data: LibraryDump): Promise<void> {
+  const target = name === db.name ? db : new CertainDb(name);
+  try {
+    await target.transaction('rw', target.tables, async () => {
+      for (const t of TABLE_NAMES) {
+        await target.table(t).clear();
+        await target.table(t).bulkAdd(data[t]);
+      }
+    });
+    const back = await dump(target);
+    for (const t of TABLE_NAMES)
+      if (encodeTable(t, back[t]) !== encodeTable(t, data[t])) throw new Error(`verification failed: ${t}`);
+  } finally {
+    if (target !== db) target.close();
+  }
+}
+
+/** Call `cb` after any write to the open library. */
+export function onLibraryChange(cb: () => void): () => void {
+  const listener = (parts: Record<string, unknown>) => {
+    if (Object.keys(parts).some((k) => k.startsWith(`idb://${db.name}/`))) cb();
+  };
+  Dexie.on('storagemutated', listener);
+  return () => Dexie.on('storagemutated').unsubscribe(listener);
+}
 
 const now = () => Date.now();
 

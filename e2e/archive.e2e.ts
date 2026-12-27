@@ -19,6 +19,14 @@ async function open(page: Page, view: string, lang: 'zh' | 'en' = 'zh') {
   await page.reload();
   await page.waitForTimeout(1200);
 }
+/** Through the bar where there is one, else the table's filter panel. */
+async function showArchive(page: Page) {
+  const bar = page.locator('[data-scope-bar] button');
+  if (await bar.count()) return bar.click();
+  await page.locator('main button:has(.lucide-list-filter)').first().click();
+  await page.locator('[data-filter-archived]').click();
+  await page.keyboard.press('Escape');
+}
 const dbArchived = (page: Page) =>
   page.evaluate(async () => {
     const url = '/src/db/index.ts';
@@ -41,14 +49,18 @@ for (const view of ['table', 'graph']) {
     await expect(seen(page, 'Goal Alpha').first()).toBeVisible();
     expect(await dbArchived(page)).toEqual([]);
 
-    await seen(page, 'Goal Alpha').first().click({ button: 'right' });
-    await page.getByRole('menuitem', { name: '归档', exact: true }).click();
-    await page.locator('[data-scope=archive]').click();
+    await expect(page.locator('[data-scope-bar]')).toHaveCount(0);
+    // Archive everything, so the bar that leads to the archive appears.
+    for (const name of ['Goal Alpha', 'Solo Gamma']) {
+      await seen(page, name).first().click({ button: 'right' });
+      await page.getByRole('menuitem', { name: '归档', exact: true }).click();
+      await expect(seen(page, name)).toHaveCount(0);
+    }
+    await showArchive(page);
     await expect(seen(page, 'Goal Alpha').first()).toBeVisible();
-    await expect(seen(page, 'Solo Gamma')).toHaveCount(0);
     await seen(page, 'Goal Alpha').first().click({ button: 'right' });
     await page.getByRole('menuitem', { name: '取消归档', exact: true }).click();
-    await page.locator('[data-scope=current]').click();
+    await page.locator('[data-scope-bar] button').click();
     await expect(seen(page, 'Goal Alpha').first()).toBeVisible();
     expect(errors).toEqual([]);
   });
@@ -68,24 +80,21 @@ for (const view of ['checklist', 'table', 'graph', 'calendar', 'kanban', 'swimla
     await page.waitForTimeout(1200);
     await expect(seen(page, 'Solo Gamma')).toHaveCount(0);
     await page.screenshot({ path: `.cache/playwright/archive-${view}-empty.png` });
-    await page.locator('[data-scope=archive]').click();
+    await showArchive(page);
     await page.waitForTimeout(800);
     await page.screenshot({ path: `.cache/playwright/archive-${view}-archive.png` });
     await expect(seen(page, 'Solo Gamma').first()).toBeAttached();
-    // Labels on the switch are whole, in the narrow sidebar too.
-    for (const b of await page.locator('[data-scope]').all())
-      expect(await b.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
     expect(errors).toEqual([]);
   });
 }
 
 test('archive · a task made while viewing the archive is shown as current', async ({ page }) => {
   await open(page, 'table', 'en');
-  await page.locator('[data-scope=archive]').click();
+  await showArchive(page);
   await page.locator('main input').first().fill('Fresh start');
   await page.keyboard.press('Enter');
   await expect(seen(page, 'Fresh start').first()).toBeVisible();
-  await expect(page.locator('[data-scope=current]')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('[data-scope-bar]')).toHaveCount(0);
 });
 
 test('archive · the goal list in statistics drops archived goals', async ({ page }) => {

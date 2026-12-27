@@ -1,3 +1,4 @@
+import { ArchivedFilter } from '@/components/ui/ArchivedFilter';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
@@ -233,6 +234,8 @@ const EMPTY_ID_SET: Set<string> = new Set<string>();
 
 export function TaskTableView({
   active,
+  showArchived,
+  onShowArchived,
   tasks,
   relations,
   index,
@@ -249,6 +252,9 @@ export function TaskTableView({
   stackMemberOf,
   highlight,
 }: {
+  /** The filter panel's archive chip: the planning views share one choice. */
+  showArchived: boolean;
+  onShowArchived: () => void;
   /** Whether the table is the currently-shown view. The component is now KEPT
    *  MOUNTED across view switches (App.tsx wraps it in <Activity>), so this is
    *  the signal that replaces mount/unmount: false→true = the user just entered
@@ -976,6 +982,8 @@ export function TaskTableView({
             onSortsChange={setSorts}
             filter={filter}
             onFilter={setFilter}
+            showArchived={showArchived}
+            onShowArchived={onShowArchived}
             typeOptions={typeOptions}
             statusOptions={statusOptions}
             scheme={scheme}
@@ -2307,12 +2315,16 @@ function TableToolbar({
   onSortsChange,
   filter,
   onFilter,
+  showArchived,
+  onShowArchived,
   typeOptions,
   statusOptions,
   scheme,
   onSchemeChange,
   onUnify,
 }: {
+  showArchived: boolean;
+  onShowArchived: () => void;
   search: string;
   onSearch: (v: string) => void;
   sorts: SortSpec[];
@@ -2347,7 +2359,7 @@ function TableToolbar({
     };
   }, [panel]);
 
-  const filterCount = filter.statuses.size + filter.types.size;
+  const filterCount = filter.statuses.size + filter.types.size + (showArchived ? 1 : 0);
   const btnCls = (active: boolean) =>
     clsx(
       'flex items-center justify-center h-7 min-w-7 px-1.5 rounded-md transition-colors',
@@ -2448,7 +2460,10 @@ function TableToolbar({
             </span>
             {filterCount > 0 && (
               <button
-                onClick={() => onFilter({ statuses: new Set(), types: new Set() })}
+                onClick={() => {
+                  onFilter({ statuses: new Set(), types: new Set() });
+                  if (showArchived) onShowArchived();
+                }}
                 className="text-[11px] text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]"
               >
                 {t('table.toolbar.clear')}
@@ -2504,6 +2519,7 @@ function TableToolbar({
               </div>
             </>
           )}
+          <ArchivedFilter on={showArchived} onToggle={onShowArchived} />
         </div>
       )}
     </div>

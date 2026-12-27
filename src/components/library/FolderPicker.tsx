@@ -1,0 +1,120 @@
+import { useEffect, useState } from 'react';
+import { ArrowUp, BookOpen, Folder } from 'lucide-react';
+import { browseFolder, type FolderList } from '@/lib/library/native';
+import { useT } from '@/lib/i18n';
+import { tip } from '@/components/ui/tip';
+import { Modal } from '@/components/ui/Modal';
+
+const btn =
+  'whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40';
+
+/** The app's own folder chooser. `library` picks a folder that holds a library;
+ *  `place` picks where one should be put. */
+export function FolderPicker({
+  mode,
+  start,
+  onPick,
+  onClose,
+}: {
+  mode: 'library' | 'place';
+  start: string;
+  onPick: (dir: string) => void;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const [list, setList] = useState<FolderList | null>(null);
+  const [typed, setTyped] = useState(start);
+  const [failed, setFailed] = useState(false);
+  const go = async (path: string) => {
+    try {
+      const l = await browseFolder(path);
+      setList(l);
+      setTyped(l.path);
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
+  };
+  useEffect(() => {
+    // The suggested folder may not exist yet: walk up to the first that does.
+    void (async () => {
+      let p = start;
+      for (let i = 0; i < 40; i++) {
+        try {
+          const l = await browseFolder(p);
+          setList(l);
+          setTyped(l.path);
+          return;
+        } catch {
+          p = p.replace(/[\\/][^\\/]*[\\/]?$/, '');
+          if (/^[A-Za-z]:$/.test(p)) p += '\\';
+          if (!/[\\/]/.test(p)) p = '';
+        }
+      }
+    })();
+  }, [start]);
+
+  const ok = !!list?.path && (mode === 'place' || list.library);
+  return (
+    <Modal open title={t(mode === 'library' ? 'library.pick.open' : 'library.pick.place')} onClose={onClose} widthClass="w-[520px]">
+      <div className="flex flex-col gap-2 p-4" data-folder-picker>
+        <div className="flex gap-1.5">
+          <button
+            onClick={() => list?.parent != null && void go(list.parent)}
+            disabled={list?.parent == null}
+            aria-label={t('library.pick.up')}
+            {...tip(t('library.pick.up'))}
+            className="flex w-8 shrink-0 items-center justify-center rounded-md border border-[var(--color-border)] text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] disabled:opacity-40"
+          >
+            <ArrowUp size={14} />
+          </button>
+          <input
+            value={typed}
+            spellCheck={false}
+            aria-label={t('library.pick.path')}
+            placeholder={t('library.pick.path')}
+            onChange={(e) => setTyped(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && void go(typed.trim())}
+            className="min-w-0 flex-1 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-xs outline-none focus:border-[var(--color-accent)]"
+          />
+        </div>
+        {failed && <div className="text-xs text-[var(--color-danger,#ef4444)]">{t('library.pick.unreadable')}</div>}
+        <div className="h-64 overflow-y-auto rounded-md border border-[var(--color-border)] p-1">
+          {list?.folders.map((f) => (
+            <button
+              key={f.path}
+              onClick={() => void go(f.path)}
+              className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs transition-colors hover:bg-[var(--color-bg-hover)]"
+            >
+              {f.library ? (
+                <BookOpen size={14} className="shrink-0 text-[var(--color-accent)]" />
+              ) : (
+                <Folder size={14} className="shrink-0 text-[var(--color-fg-dim)]" />
+              )}
+              <span className="min-w-0 flex-1 truncate">{f.name}</span>
+              {f.library && <span className="shrink-0 text-[var(--color-accent)]">{t('library.title')}</span>}
+            </button>
+          ))}
+          {list && list.folders.length === 0 && (
+            <div className="px-2 py-6 text-center text-xs text-[var(--color-fg-dim)]">{t('library.pick.none')}</div>
+          )}
+        </div>
+        <div className="flex items-center justify-end gap-2 pt-1">
+          {mode === 'library' && list?.path && !list.library && (
+            <span className="mr-auto text-xs text-[var(--color-fg-dim)]">{t('library.pick.notLibrary')}</span>
+          )}
+          <button onClick={onClose} className={`${btn} text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)]`}>
+            {t('common.cancel')}
+          </button>
+          <button
+            disabled={!ok}
+            onClick={() => onPick(list!.path)}
+            className={`${btn} bg-[var(--color-accent)] text-white hover:opacity-90`}
+          >
+            {t(mode === 'library' ? 'library.open' : 'library.pick.use')}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}

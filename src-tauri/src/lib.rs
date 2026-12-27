@@ -1,3 +1,5 @@
+mod library;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   tauri::Builder::default()
@@ -9,6 +11,12 @@ pub fn run() {
     // in the system browser — a plain `<a target="_blank">` does nothing in the
     // webview.
     .plugin(tauri_plugin_opener::init())
+    .invoke_handler(tauri::generate_handler![
+      library::library_read,
+      library::library_write,
+      library::library_browse,
+      library::library_home
+    ])
     .setup(|app| {
       if cfg!(debug_assertions) {
         app.handle().plugin(

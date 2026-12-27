@@ -5,6 +5,8 @@ import { AppPrefsProvider } from '@/hooks/useAppPrefs';
 import { TaskTypesProvider } from '@/hooks/useTaskTypes';
 import { TaskStatusesProvider } from '@/hooks/useTaskStatuses';
 import { recoverPrefsFromDb } from '@/lib/prefsVault';
+import { adoptLibraryPrefs } from '@/lib/library/prefs';
+import { startLibrarySync } from '@/lib/library/sync';
 import { TipLayer } from '@/components/ui/TipLayer';
 import { ConfirmProvider } from '@/components/ui/ConfirmProvider';
 import { useTimeZone } from '@/hooks/useTimeZone';
@@ -37,7 +39,9 @@ window.addEventListener('keyup', swallowLoneAlt);
 // BEFORE the first render, so every store's synchronous read sees the repaired
 // value. A failure here must never block startup — the stores fall back to
 // defaults exactly as they would have.
+await adoptLibraryPrefs().catch(() => undefined);
 await recoverPrefsFromDb().catch(() => []);
+if (!DEMO) void startLibrarySync();
 
 /** The app, remounted whenever the time zone changes (you landed somewhere
  *  with it open) so every view recomputes its days in the new zone at once

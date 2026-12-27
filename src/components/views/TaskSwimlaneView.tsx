@@ -1,3 +1,4 @@
+import { ArchivedFilter } from '@/components/ui/ArchivedFilter';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { addDays, differenceInCalendarDays, format, startOfDay } from 'date-fns';
 import clsx from 'clsx';
@@ -155,6 +156,8 @@ function sanitizeFilter(stored: unknown): FilterSpec {
 export function TaskSwimlaneView({
   tasks,
   shownIds,
+  showArchived,
+  onShowArchived,
   index,
   blocks,
   onSelect,
@@ -163,6 +166,9 @@ export function TaskSwimlaneView({
   tasks: Task[];
   /** Which goals get a bar; `tasks` stays complete so their totals do too. */
   shownIds: Set<string>;
+  /** The filter panel's archive chip: the planning views share one choice. */
+  showArchived: boolean;
+  onShowArchived: () => void;
   index: TaskTreeIndex;
   blocks: TimeBlock[];
   onSelect: (id: string | null) => void;
@@ -861,7 +867,7 @@ export function TaskSwimlaneView({
   const oneOverN =
     settlement.frac > 0 ? Math.max(1, Math.round(1 / settlement.frac)) : null;
 
-  const filterCount = filter.statuses.size + filter.types.size;
+  const filterCount = filter.statuses.size + filter.types.size + (showArchived ? 1 : 0);
   const btnCls = (active: boolean) =>
     clsx(
       'flex h-7 min-w-7 items-center justify-center rounded-md px-1.5 transition-colors',
@@ -936,7 +942,10 @@ export function TaskSwimlaneView({
                 </span>
                 {filterCount > 0 && (
                   <button
-                    onClick={() => setFilter(EMPTY_FILTER())}
+                    onClick={() => {
+                      setFilter(EMPTY_FILTER());
+                      if (showArchived) onShowArchived();
+                    }}
                     className="text-[11px] text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]"
                   >
                     {t('table.toolbar.clear')}
@@ -1004,6 +1013,7 @@ export function TaskSwimlaneView({
                   </div>
                 </>
               )}
+              <ArchivedFilter on={showArchived} onToggle={onShowArchived} />
             </div>
           )}
 

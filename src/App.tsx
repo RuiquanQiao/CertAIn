@@ -19,6 +19,8 @@ import { AgentFloatingDock } from '@/components/agent/AgentFloatingDock';
 import { TaskAgentView } from '@/components/views/TaskAgentView';
 import { TimerWidget, playCompletionBell } from '@/components/TimerWidget';
 import { useTasks } from '@/hooks/useTasks';
+import { ScopeBar } from '@/components/ScopeBar';
+import { LibraryNotice } from '@/components/library/LibraryNotice';
 import { ArchiveNotice, type ArchiveAction } from '@/components/ArchiveNotice';
 import { archiveTargets, inScope, scopeTasks, type TaskScope } from '@/lib/taskScope';
 import { useStack } from '@/hooks/useStack';
@@ -135,6 +137,7 @@ export function App() {
   // Not remembered across launches: the app opens on what is current.
   const [scope, setScope] = useState<TaskScope>('current');
   const scoped = useMemo(() => scopeTasks(tasks, relations, index, scope), [tasks, relations, index, scope]);
+  const toggleShowArchived = useCallback(() => setScope((s) => (s === 'archive' ? 'current' : 'archive')), []);
   const treeIds = useMemo(() => new Set(scoped.tree.tasks.map((x) => x.id)), [scoped]);
   const scopeCounts = useMemo(() => {
     const archive = tasks.filter((x) => inScope(x, 'archive')).length;
@@ -388,11 +391,14 @@ export function App() {
             updateAppPrefs({ sidebarOrder: moveInOrder(appPrefs.sidebarOrder, from, to) })
           }
           onSelect={setView}
-          scope={{ value: scope, counts: scopeCounts, governs: SCOPED_VIEWS.has(view), onChange: setScope }}
+          taskCount={scopeCounts[scope]}
           onOpenProfile={() => setShowProfile(true)}
           onOpenSettings={() => setShowSettings(true)}
         />
-        <main className="flex-1 overflow-hidden relative">
+        <div className="flex min-w-0 flex-1 flex-col">
+        <LibraryNotice />
+        {!loading && SCOPED_VIEWS.has(view) && <ScopeBar scope={scope} counts={scopeCounts} onChange={setScope} />}
+        <main className="relative min-h-0 flex-1 overflow-hidden">
           {loading ? (
             <div className="flex h-full items-center justify-center text-[var(--color-fg-dim)]">
               Loading…
@@ -443,6 +449,8 @@ export function App() {
                   <ErrorBoundary name={t('view.table')}>
                     <TableView
                       active={view === 'table'}
+                      showArchived={scope === 'archive'}
+                      onShowArchived={toggleShowArchived}
                       tasks={scoped.tree.tasks}
                       relations={scoped.tree.relations}
                       index={scoped.tree.index}
@@ -537,6 +545,8 @@ export function App() {
                   <ErrorBoundary name={t('view.swimlane')}>
                     <SwimlaneView
                       shownIds={treeIds}
+                      showArchived={scope === 'archive'}
+                      onShowArchived={toggleShowArchived}
                       tasks={tasks}
                       index={index}
                       blocks={allTimeBlocks}
@@ -666,6 +676,7 @@ export function App() {
             </ErrorBoundary>
           )}
         </main>
+        </div>
       </div>
 
       {/* Floating agent dock — visible whenever `agentDocked` is true and the
