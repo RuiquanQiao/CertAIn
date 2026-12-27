@@ -1,65 +1,24 @@
 import { useSyncExternalStore } from 'react';
-import { store } from '@/db';
 import type { ChatMessage } from '@/lib/ai/provider';
-import { applyChangeSetWithUndo, opRefs, topLevelCreated, type ChangeOp, type UndoStep } from './changeset';
+import { applyChangeSetWithUndo, opRefs, topLevelCreated, type ChangeOp } from './changeset';
+import { activeChat, messagesOf, onChatsChanged, patchMessage } from './chats';
 
 /**
- * The agent's proposal that is still waiting for the user — shared between
- * the chat (where it was made) and the relation graph (where it is reviewed
- * in place, as ghost nodes; docs/ai-agent.md 4.3.1).
- *
- * Why a module and not the chat's own state: the usual path is "chat in the
- * full-screen agent view → open the graph", and the agent view is unmounted by
- * then. So the pending proposal, and accepting / rejecting it, must work with
- * no chat on screen. The transcript in IndexedDB stays the single source of
- * truth: deciding here writes `opsStatus` onto that message, and a mounted
- * chat is told so it updates its own copy (`onPendingDecided`).
+ * The agent's proposal that is still waiting for the user, in the open
+ * conversation — shared between the chat (where it was made) and the relation
+ * graph (where it is reviewed in place, as ghost nodes; docs/ai-agent.md
+ * 4.3.1). Read from the conversation itself (chats.ts), so deciding in one
+ * place is seen in the other.
  */
 
 /** A `focusRequest.taskId` that means "centre the graph on the pending
  *  proposal" rather than on a task. */
 export const PROPOSAL_FOCUS_ID = '__agentProposal__';
 
-/** Same key the chat persists its transcript under. */
-export const CHAT_KEY = 'certain.agentChat.v1';
-/** The chat's rolling summary of messages that scrolled out of its window. */
-export const SUMMARY_KEY = 'certain.agentSummary.v1';
-
 export interface PendingProposal {
   /** `at` of the assistant message carrying the ops — its identity. */
   at: number;
   ops: ChangeOp[];
-}
-
-let current: PendingProposal | null = null;
-
-/**
- * In-memory copy of the stored transcript + summary. The agent view is
- * unmounted whenever you leave it (App.tsx), and reading IndexedDB on every
- * mount meant each visit first painted the empty "no conversation" screen,
- * then the history a fraction of a second later. With this copy the view
- * starts from the full history on its very first frame. Filled at start-up
- * (`loadPendingFromStore`) and kept in step with every write — the chat's
- * saves (`publishPending`, `cacheSummary`) and decisions made on the graph.
- * null until the first read finishes.
- */
-let transcript: ChatMessage[] | null = null;
-let summary: { summary: string; count: number } | null = null;
-
-export function cachedChat(): { messages: ChatMessage[]; summary: { summary: string; count: number } | null } | null {
-  return transcript ? { messages: transcript, summary } : null;
-}
-
-export function cacheSummary(s: string, count: number): void {
-  summary = { summary: s, count };
-}
-const listeners = new Set<() => void>();
-const decided = new Set<
-  (at: number, status: 'accepted' | 'rejected', createdIds?: string[], undo?: UndoStep[]) => void
->();
-
-function emit() {
-  for (const l of listeners) l();
 }
 
 /** The newest assistant message whose ops nobody has decided on yet. */
@@ -72,79 +31,36 @@ export function findPending(messages: ChatMessage[]): PendingProposal | null {
   return null;
 }
 
-/** Called by the chat whenever its transcript changes, and once at start-up
- *  from the stored transcript. */
-export function publishPending(messages: ChatMessage[]): void {
-  transcript = messages;
-  const next = findPending(messages);
-  if (next?.at === current?.at && next?.ops === current?.ops) return;
-  current = next;
-  emit();
+let current: PendingProposal | null = null;
+/** The same object for as long as it is the same proposal. */
+function snapshot(): PendingProposal | null {
+  const next = findPending(messagesOf(activeChat().id));
+  if (next?.at !== current?.at || next?.ops !== current?.ops) current = next;
+  return current;
 }
-
-export async function loadPendingFromStore(): Promise<void> {
-  try {
-    const sum = await store.getKV<{ summary?: unknown; count?: unknown }>(SUMMARY_KEY);
-    if (sum && typeof sum.summary === 'string') {
-      summary = { summary: sum.summary, count: typeof sum.count === 'number' ? Math.max(0, sum.count) : 0 };
-    }
-    const stored = await store.getKV<ChatMessage[]>(CHAT_KEY);
-    // Nothing stored: leave the cache empty so the chat still runs its own
-    // first load (which also migrates a transcript left in localStorage).
-    if (Array.isArray(stored) && !transcript) publishPending(stored);
-  } catch {
-    /* no transcript yet — nothing pending */
-  }
-}
-
 export function usePendingProposal(): PendingProposal | null {
-  return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    () => current,
-  );
+  return useSyncExternalStore(onChatsChanged, snapshot);
 }
 
-/** Let a mounted chat mirror a decision made elsewhere. */
-export function onPendingDecided(
-  fn: (at: number, status: 'accepted' | 'rejected', createdIds?: string[], undo?: UndoStep[]) => void,
-): () => void {
-  decided.add(fn);
-  return () => decided.delete(fn);
-}
-
-/**
- * Accept (only `chosen`, default all) or reject the pending proposal from
- * outside the chat. Applies through the same `applyChangeSet` the review card
- * uses, then records the decision on the message in the stored transcript.
- */
-export async function decidePending(
-  status: 'accepted' | 'rejected',
-  chosen?: ChangeOp[],
-): Promise<string[]> {
-  const p = current;
+/** Accept (only `chosen`, default all) or reject the pending proposal from
+ *  outside the chat, and record the decision on its message. */
+export async function decidePending(status: 'accepted' | 'rejected', chosen?: ChangeOp[]): Promise<string[]> {
+  const p = snapshot();
   if (!p) return [];
-  let createdIds: string[] | undefined;
-  let undo: UndoStep[] | undefined;
-  if (status === 'accepted') {
-    const applied = chosen ?? p.ops;
-    const res = await applyChangeSetWithUndo(applied);
-    createdIds = topLevelCreated(applied, res.idMap);
-    undo = res.undo;
+  const chat = activeChat().id;
+  const mark = (patch: Partial<ChatMessage>) => {
+    const idx = messagesOf(chat).findIndex((m) => m.role === 'assistant' && m.at === p.at);
+    if (idx >= 0) patchMessage(chat, idx, patch);
+  };
+  if (status === 'rejected') {
+    mark({ opsStatus: status });
+    return [];
   }
-  const msgs = (await store.getKV<ChatMessage[]>(CHAT_KEY)) ?? [];
-  const mark = (m: ChatMessage): ChatMessage =>
-    m.role === 'assistant' && m.at === p.at
-      ? { ...m, opsStatus: status, ...(createdIds?.length ? { createdIds } : {}), ...(undo?.length ? { undo } : {}) }
-      : m;
-  await store.setKV(CHAT_KEY, msgs.map(mark));
-  if (transcript) transcript = transcript.map(mark);
-  current = null;
-  emit();
-  for (const fn of decided) fn(p.at, status, createdIds, undo);
-  return createdIds ?? [];
+  const ops = chosen ?? p.ops;
+  const { idMap, undo } = await applyChangeSetWithUndo(ops);
+  const createdIds = topLevelCreated(ops, idMap);
+  mark({ opsStatus: status, ...(createdIds.length ? { createdIds } : {}), ...(undo.length ? { undo } : {}) });
+  return createdIds;
 }
 
 /**

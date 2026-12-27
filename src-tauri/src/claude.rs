@@ -96,7 +96,7 @@ pub fn claude_status() -> ClaudeStatus {
   out
 }
 
-fn args(model: &str, web: bool) -> Result<Vec<String>, String> {
+fn args(model: &str, effort: &str, web: bool) -> Result<Vec<String>, String> {
   let mut a: Vec<String> = [
     "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
     "--include-partial-messages", "--no-session-persistence", "--disable-slash-commands",
@@ -115,18 +115,25 @@ fn args(model: &str, web: bool) -> Result<Vec<String>, String> {
     }
     a.extend(["--model".into(), model.into()]);
   }
+  if !effort.is_empty() {
+    if !["low", "medium", "high", "xhigh", "max"].contains(&effort) {
+      return Err("effort".into());
+    }
+    a.extend(["--effort".into(), effort.into()]);
+  }
   Ok(a)
 }
 
 #[tauri::command(async)]
 pub fn claude_start(
-  app: tauri::AppHandle, runs: State<'_, Runs>, id: String, model: String, web: bool, on_event: Channel<ClaudeEvent>,
+  app: tauri::AppHandle, runs: State<'_, Runs>, id: String, model: String, effort: String, web: bool,
+  on_event: Channel<ClaudeEvent>,
 ) -> Result<(), String> {
   let exe = find_claude().ok_or("notInstalled")?;
   // A folder of the app's own, so no project's instructions are picked up.
   let cwd = app.path().app_local_data_dir().ok().filter(|d| d.is_dir()).unwrap_or_else(env::temp_dir);
   let mut child = command(&exe)
-    .args(args(&model, web)?)
+    .args(args(&model, &effort, web)?)
     .current_dir(cwd)
     .stdin(Stdio::piped())
     .stdout(Stdio::piped())
@@ -198,15 +205,16 @@ mod tests {
 
   #[test]
   fn the_page_cannot_add_options() {
-    assert!(args("--dangerously-skip-permissions", true).is_err());
-    assert!(args("opus --tools Bash", true).is_err());
-    assert_eq!(args("claude-opus-5-6[1m]", false).unwrap().last().unwrap(), "claude-opus-5-6[1m]");
+    assert!(args("--dangerously-skip-permissions", "", true).is_err());
+    assert!(args("opus --tools Bash", "", true).is_err());
+    assert!(args("", "--tools", true).is_err());
+    assert_eq!(args("claude-opus-5-6[1m]", "", false).unwrap().last().unwrap(), "claude-opus-5-6[1m]");
   }
 
   #[test]
   fn no_file_or_shell_tools() {
     for web in [true, false] {
-      let a = args("", web).unwrap();
+      let a = args("", "high", web).unwrap();
       let tools = &a[a.iter().position(|x| x == "--tools").unwrap() + 1];
       assert_eq!(tools, if web { "WebSearch,WebFetch" } else { "" });
     }

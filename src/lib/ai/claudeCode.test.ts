@@ -8,7 +8,7 @@ import type { ChatMessage } from './provider';
 type Msg = Record<string, any>;
 /** A stand-in for the `claude` process: `reply` sees each line we send. */
 function fake(reply: (m: Msg, emit: (o: unknown) => void, exit: () => void) => void) {
-  const log = { sent: [] as Msg[], stopped: 0, opened: null as null | { model: string; web: boolean } };
+  const log = { sent: [] as Msg[], stopped: 0, opened: null as null | { model: string; effort: string; web: boolean } };
   const open: OpenClaude = async ({ onEvent, ...o }) => {
     log.opened = o;
     return {
@@ -20,7 +20,7 @@ function fake(reply: (m: Msg, emit: (o: unknown) => void, exit: () => void) => v
       stop: () => void log.stopped++,
     };
   };
-  return { log, provider: new ClaudeCodeProvider(() => 'opus', open) };
+  return { log, provider: new ClaudeCodeProvider(() => ({ model: 'opus', effort: '' }), open) };
 }
 const rpc = (id: number, method: string, params: unknown = {}) => ({
   type: 'control_request', request_id: `r${id}`, request: { subtype: 'mcp_message', message: { jsonrpc: '2.0', id, method, params } },
@@ -53,7 +53,7 @@ describe('Claude Code as the assistant', () => {
     expect(answers[2]).toContain('错误'); // the argument check of the API path applies here too
     expect(r.text).toBe('好了');
     expect(r.usage).toEqual({ prompt: 100, completion: 5, total: 105, cached: 70 });
-    expect(log.opened).toEqual({ model: 'opus', web: true });
+    expect(log.opened).toEqual({ model: 'opus', effort: '', web: true });
     expect(log.stopped).toBe(1);
   });
 

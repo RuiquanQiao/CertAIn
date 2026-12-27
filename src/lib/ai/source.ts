@@ -44,6 +44,28 @@ export const claudeState = (): ClaudeState => (canUseClaude() ? state : 'missing
 export const claudePlan = () => plan;
 export const claudeModel = () => read(MODEL_KEY);
 export const setClaudeModel = (m: string) => write(MODEL_KEY, m);
+const EFFORT_KEY = 'certain.ai.claudeEffort';
+export const claudeEffort = () => read(EFFORT_KEY);
+export const setClaudeEffort = (e: string) => write(EFFORT_KEY, e);
+export const CLAUDE_MODELS = ['', 'opus', 'sonnet', 'haiku'] as const;
+export const CLAUDE_EFFORTS = ['', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
+
+/** How much of the plan is used up, as Claude last reported it. */
+export interface PlanWindow {
+  id: string;
+  /** 0–1. */
+  used: number;
+  resetsAt?: number;
+}
+let usage: PlanWindow[] = [];
+export const claudeUsage = () => usage;
+export function setClaudeUsage(windows: Record<string, { utilization?: number; resetsAt?: number }> | undefined): void {
+  if (!windows) return;
+  usage = Object.entries(windows).flatMap(([id, w]) =>
+    typeof w.utilization === 'number' ? [{ id, used: w.utilization, ...(w.resetsAt ? { resetsAt: w.resetsAt * 1000 } : {}) }] : [],
+  );
+  changed();
+}
 export const setAiSource = (s: AiSource) => write(SOURCE_KEY, s);
 
 export function aiSource(): AiSource {

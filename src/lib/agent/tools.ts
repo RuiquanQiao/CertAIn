@@ -100,6 +100,8 @@ export interface ToolContext {
   now: () => number;
   /** One-tap answers offered at the end of this turn (`suggest_replies`). */
   replies: string[];
+  /** Told of every call before it runs, so the chat can show it. */
+  onTool?: (name: string, args: Record<string, unknown>) => void;
   /** Computed once per run on first use. */
   memo: { profile?: EstimationProfile; quantiles?: RatioQuantiles; ownSpentMin?: Map<string, number> };
 }
@@ -730,6 +732,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<str
   // A tool that throws (a storage read failing, a network hiccup) must not
   // abort the whole turn: the model gets an error result and carries on —
   // the same as a bad argument.
+  ctx.onTool?.(call.name, call.arguments);
   try {
     return await runTool(call, ctx);
   } catch (e) {

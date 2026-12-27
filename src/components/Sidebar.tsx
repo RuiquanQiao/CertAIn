@@ -18,6 +18,7 @@ import {
   UserCircle2,
 } from 'lucide-react';
 import clsx from 'clsx';
+import { useChatActivity } from '@/lib/agent/chats';
 import {
   DndContext,
   PointerSensor,
@@ -208,6 +209,23 @@ export function Sidebar({
 }
 
 /** One sidebar row: click to open the view, press and drag to move it. */
+/** On the assistant's entry: a reply is being written, or is there to read. */
+function ChatMark() {
+  const t = useT();
+  const state = useChatActivity();
+  if (!state) return null;
+  return (
+    <span
+      data-chat-mark={state}
+      {...tip(t(state === 'running' ? 'chat.running' : 'chat.unread'))}
+      className={clsx(
+        'absolute right-2.5 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full',
+        state === 'running' ? 'ring-1 ring-[var(--color-accent)]' : 'bg-[var(--color-accent)]',
+      )}
+    />
+  );
+}
+
 function NavItem({
   id,
   icon: Icon,
@@ -244,6 +262,7 @@ function NavItem({
     >
       <Icon size={15} />
       {label !== null && <span className="whitespace-nowrap">{label}</span>}
+      {id === 'agent' && <ChatMark />}
     </button>
   );
 }

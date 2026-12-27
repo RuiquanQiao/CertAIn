@@ -1,0 +1,77 @@
+/** The desktop shell and `claude`, stood in for by a script in the page that
+ *  speaks Claude Code's protocol. */
+import type { Page } from '@playwright/test';
+
+export type Status = { installed: boolean; loggedIn: boolean; plan: string | null };
+
+export async function open(page: Page, status: Status, lang: 'zh' | 'en' = 'zh') {
+  await page.addInitScript(({ status, lang }) => {
+    if (!localStorage.getItem('certain.appPrefs.v1'))
+      localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded: true, language: lang, modules: { views: ['table', 'agent'] } }));
+    const w = window as unknown as Record<string, any>;
+    const cbs: Record<number, (m: unknown) => void> = {};
+    let n = 0;
+    let emit: (o: unknown) => void = () => {};
+    w.isTauri = true;
+    w.sent = [];
+    w.stopped = 0;
+    w.__TAURI_INTERNALS__ = {
+      transformCallback: (cb: (m: unknown) => void) => ((cbs[++n] = cb), n),
+      unregisterCallback: () => {},
+      invoke: async (cmd: string, a: any) => {
+        if (cmd === 'library_home') return 'D:\\Docs';
+        if (cmd === 'library_read') return null;
+        if (cmd.startsWith('library_')) return null;
+        if (cmd === 'claude_status') return status;
+        if (cmd === 'claude_start') {
+          w.startedWith = { model: a.model, effort: a.effort, web: a.web };
+          let i = 0;
+          emit = (o) => cbs[a.onEvent.id]!({ index: i++, message: { kind: 'line', text: JSON.stringify(o) } });
+          return null;
+        }
+        if (cmd === 'claude_stop') return void w.stopped++;
+        if (cmd !== 'claude_send') throw `unexpected ${cmd}`;
+        const m = JSON.parse(a.line);
+        w.sent.push(m);
+        const rpc = (id: number, method: string, params = {}) =>
+          emit({ type: 'control_request', request_id: `r${id}`, request: { subtype: 'mcp_message', server_name: 'certain', message: { jsonrpc: '2.0', id, method, params } } });
+        const say = (text: string) => {
+          emit({ type: 'stream_event', event: { type: 'message_start' } });
+          for (const ch of text) emit({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: ch } } });
+        };
+        if (m.type === 'user' && w.script) {
+          // A test's own answer: {steps, text, wait, usage}.
+          const asked = m.message.content.map((c: any) => c.text ?? '').join('');
+          const s = w.script(asked);
+          emit({ type: 'system', subtype: 'init', model: 'claude-opus-5-6' });
+          for (const x of s.search ?? []) emit({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'WebSearch', input: { query: x } }] } });
+          for (let i = 0; i < s.text.length; i += 12) {
+            if (i === 0) emit({ type: 'stream_event', event: { type: 'message_start' } });
+            emit({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: s.text.slice(i, i + 12) } } });
+          }
+          emit({ type: 'rate_limit_event', rate_limit_info: { unifiedWindows: { five_hour: { utilization: 0.42, resetsAt: Date.now() / 1000 + 7200 }, seven_day: { utilization: 0.93, resetsAt: Date.now() / 1000 + 260000 } } } });
+          const end = () => emit({ type: 'result', subtype: 'success', is_error: false, result: s.text, usage: { input_tokens: 10, output_tokens: 5 } });
+          if (s.wait) w.finish = end;
+          else end();
+        } else if (m.type === 'user') {
+          say('先看一看。');
+          if (!w.hang) rpc(1, 'tools/call', { name: 'create_task', arguments: { title: '写周报', why: '用户要求' } });
+        } else if (m.response?.request_id === 'r1') {
+          say('已提议新建「写周报」。');
+          emit({ type: 'result', subtype: 'success', is_error: false, result: '已提议新建「写周报」。', usage: { input_tokens: 10, cache_read_input_tokens: 90, output_tokens: 5 } });
+        }
+        return null;
+      },
+    };
+  }, { status, lang });
+  await page.goto('/');
+  for (let i = 0; i < 3; i++) {
+    if (await page.locator('aside').waitFor({ timeout: 10_000 }).then(() => true, () => false)) return;
+    await page.reload();
+  }
+}
+export const toAgent = (page: Page, name: RegExp) => page.locator('aside').getByRole('button', { name }).first().click();
+// The dev server compiles the tool library on its first use, which is slow on a
+// busy machine; the packaged app has it ready.
+export const FIRST_REPLY = { timeout: 40_000 };
+export const READY: Status = { installed: true, loggedIn: true, plan: 'max' };

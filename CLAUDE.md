@@ -43,6 +43,10 @@ Tauri 2 + React + Vite + Dexie(IndexedDB)桌面应用。各视图 / Agent / UI �
 - **改了界面就跑一遍;每修一个"看得见"的界面 bug,就往里加一个场景,并且先确认它在修之前的代码上会失败**(用 `git worktree` 检出旧提交到 `.cache/` 下跑,`node_modules` 用 junction 链过去;删 worktree 前先 `rmdir` 掉 junction,否则会顺着链删掉真的 `node_modules`)。
 - 平移画布、有意裁切的容器加 `data-layout-viewport`,滚动容器自动视为视口。
 
+## 字号(2026-12-28 用户定)
+
+- 所有字号只写在 `src/styles.css` 开头的 `@theme` 表里,按用途命名(`text-micro/caption/label/body/prose/heading/title/display`)。新界面按"这段字是干什么用的"选名字,**不准写死像素,也不准用 Tailwind 的 `text-xs/sm/…`**(已关闭);`src/lib/typeScale.test.ts` 会拦。细则 `docs/ui-chrome.md` U9。
+
 ## 官网和在线演示(2026-12-02 建)
 
 - 官网是 `website/` 下的静态页面(中英两版,无构建步骤),线上地址 https://ruiquanqiao.github.io/CertAIn/ 。`.github/workflows/pages.yml` 在 `website/`、`src/` 等有改动推到 main 时自动发布。

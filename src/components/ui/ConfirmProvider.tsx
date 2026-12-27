@@ -87,7 +87,9 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     if (!pending) return;
     confirmBtnRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Enter') {
+      // The Enter that made the question appear is still on its way up here
+      // (already used, so default-prevented); it must not answer it too.
+      if (e.key === 'Enter' && !e.defaultPrevented) {
         e.preventDefault();
         settle(true);
       }

@@ -1,5 +1,6 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { formatAttachmentsForPrompt } from '@/lib/agent/attachments';
+import { setClaudeUsage } from './source';
 import type { AIProvider, ChatMessage, ChatResult, TokenUsage, ToolCall, ToolDef, ToolRun, ToolRunResult } from './provider';
 
 /**
@@ -30,19 +31,24 @@ export class ClaudeError extends Error {
   }
 }
 
+/** What to run it with: a model alias and an effort level, '' = the account's own. */
+export interface ClaudeOptions {
+  model: string;
+  effort: string;
+}
 type Event = { kind: 'line'; text: string } | { kind: 'exit'; code: number | null; stderr: string };
 export interface ClaudeProcess {
   send(line: string): Promise<void>;
   stop(): void;
 }
-export type OpenClaude = (o: { model: string; web: boolean; onEvent: (e: Event) => void }) => Promise<ClaudeProcess>;
+export type OpenClaude = (o: ClaudeOptions & { web: boolean; onEvent: (e: Event) => void }) => Promise<ClaudeProcess>;
 
-const openNative: OpenClaude = async ({ model, web, onEvent }) => {
+const openNative: OpenClaude = async ({ model, effort, web, onEvent }) => {
   const id = crypto.randomUUID();
   const channel = new Channel<Event>();
   channel.onmessage = onEvent;
   try {
-    await invoke('claude_start', { id, model, web, onEvent: channel });
+    await invoke('claude_start', { id, model, effort, web, onEvent: channel });
   } catch (e) {
     throw e === 'notInstalled' ? new ClaudeError('notInstalled') : new Error(String(e));
   }
@@ -126,6 +132,9 @@ interface Wire {
   response?: { subtype?: string; error?: string };
   event?: { type?: string; delta?: { type?: string; text?: string } };
   error?: string;
+  model?: string;
+  message?: { content?: Array<{ type?: string; name?: string; input?: Record<string, unknown> }> };
+  rate_limit_info?: { unifiedWindows?: Record<string, { utilization?: number; resetsAt?: number }> };
   is_error?: boolean;
   result?: string;
   errors?: string[];
@@ -134,7 +143,7 @@ interface Wire {
 
 export class ClaudeCodeProvider implements AIProvider {
   constructor(
-    private readonly model: () => string,
+    private readonly options: () => ClaudeOptions,
     private readonly open: OpenClaude = openNative,
   ) {}
 
@@ -155,7 +164,7 @@ export class ClaudeCodeProvider implements AIProvider {
     return { content: r.text, toolCalls: [], usage: r.usage };
   }
 
-  async run({ messages, tools, callTool, signal, onStreamDelta, onStreamReset }: ToolRun): Promise<ToolRunResult> {
+  async run({ messages, tools, callTool, signal, onStreamDelta, onStreamReset, onOwnTool }: ToolRun): Promise<ToolRunResult> {
     const aborted = () => new DOMException('Aborted', 'AbortError');
     if (signal?.aborted) throw aborted();
     const own = tools.filter((t) => !WEB_TOOLS.has(t.name));
@@ -176,6 +185,7 @@ export class ClaudeCodeProvider implements AIProvider {
     // an earlier one just proposed.
     let calls: Promise<unknown> = Promise.resolve();
     let errorKind = '';
+    let model: string | undefined;
 
     const answerMcp = async (m: Rpc): Promise<unknown> => {
       switch (m.method) {
@@ -240,11 +250,17 @@ export class ClaudeCodeProvider implements AIProvider {
       } else if (m.type === 'stream_event') {
         if (m.event?.type === 'message_start') onStreamReset?.();
         else if (m.event?.delta?.type === 'text_delta' && m.event.delta.text) onStreamDelta?.(m.event.delta.text);
-      } else if (m.type === 'assistant' && m.error) {
-        errorKind = m.error;
+      } else if (m.type === 'assistant') {
+        if (m.error) errorKind = m.error;
+        for (const b of m.message?.content ?? [])
+          if (b.type === 'tool_use' && b.name && !b.name.startsWith('mcp__')) onOwnTool?.(b.name, b.input ?? {});
+      } else if (m.type === 'system' && m.subtype === 'init') {
+        model = m.model;
+      } else if (m.type === 'rate_limit_event') {
+        setClaudeUsage(m.rate_limit_info?.unifiedWindows);
       } else if (m.type === 'result') {
         if (!m.is_error && m.subtype === 'success') {
-          settle.resolve({ text: (m.result ?? '').trim(), usage: toUsage(m.usage) });
+          settle.resolve({ text: (m.result ?? '').trim(), usage: toUsage(m.usage), model });
         } else {
           const detail = m.result || m.errors?.join('\n') || m.subtype || '';
           settle.reject(
@@ -262,7 +278,7 @@ export class ClaudeCodeProvider implements AIProvider {
     signal?.addEventListener('abort', onAbort);
     try {
       proc = await this.open({
-        model: this.model(),
+        ...this.options(),
         web: tools.length > own.length,
         onEvent: (e) => {
           if (e.kind === 'line') onLine(e.text);

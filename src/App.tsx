@@ -1,4 +1,4 @@
-import { Activity, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Activity, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { store } from '@/db';
 import { BUILD_TAG } from '@/buildTag';
 import { DEMO } from '@/demo/demo';
@@ -34,7 +34,10 @@ import { UserProfileModal } from '@/components/UserProfileModal';
 import { useT } from '@/lib/i18n';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import type { ViewKey } from '@/types/domain';
-import { loadPendingFromStore, PROPOSAL_FOCUS_ID } from '@/lib/agent/pendingProposal';
+import { ask, loadChats, setChatEnvironment, suggestDraft } from '@/lib/agent/chats';
+import { PROPOSAL_FOCUS_ID } from '@/lib/agent/pendingProposal';
+import { useAgentMemory } from '@/hooks/useAgentMemory';
+import { useTaskTypes } from '@/hooks/useTaskTypes';
 import { registerModulesApplier, registerStackApplier } from '@/lib/agent/changeset';
 import { aiProvider } from '@/lib/ai';
 import { checkClaude, useAiSource } from '@/lib/ai/source';
@@ -293,11 +296,18 @@ export function App() {
     setView('graph'); // jump to the graph so the centring is actually visible
     setFocusRequest((prev) => ({ taskId, nonce: (prev?.nonce ?? 0) + 1 }));
   }, [revealScope]);
-  // The agent's undecided proposal is reviewable on the graph even when the
-  // chat isn't open, so it is read from the stored transcript at start-up.
-  useEffect(() => {
-    void loadPendingFromStore();
-  }, []);
+  // The conversations are read at start-up, not when the chat opens: an
+  // undecided proposal is reviewable on the graph, and questions can be sent
+  // from anywhere. Replies are written outside the chat page (lib/agent/chats),
+  // so what they need of the app is handed over here.
+  useEffect(() => void loadChats(), []);
+  const { memory } = useAgentMemory();
+  const { options: chatTypes } = useTaskTypes();
+  useLayoutEffect(() => {
+    setChatEnvironment({
+      tasks, index, blocks: allTimeBlocks, stackEvents: stack.events, typeOptions: chatTypes, memory, prefs: appPrefs, t, onChange: refresh,
+    });
+  });
   // A module setup the user accepted in the chat (docs/ai-agent.md C0) lands
   // in the prefs; the first one also ends onboarding.
   // Returns the modules as they were, so an accepted setup can be undone.
@@ -350,23 +360,18 @@ export function App() {
   // the table and checklist unfold, scroll to and light up all of them.
   // Text handed to the assistant from elsewhere (Settings → "ask the AI to
   // pick again"): opens the chat with it in the composer, ready to send.
-  const [agentDraft, setAgentDraft] = useState<{ text: string; nonce: number; send?: boolean } | null>(null);
-  const askAgent = useCallback((text: string, send?: boolean) => {
+  const askAgent = useCallback((text: string) => {
     setShowSettings(false);
     setAgentDocked(false);
     setView('agent');
-    setAgentDraft((prev) => ({ text, nonce: (prev?.nonce ?? 0) + 1, ...(send ? { send: true } : {}) }));
+    suggestDraft(text);
   }, []);
   // One-tap asks from elsewhere (the day card, a goal's way-out buttons): sent
   // at once, with the chat docked beside the view the user is on.
   const askAgentNow = useCallback(
     (text: string) => {
-      if (view === 'agent') {
-        setAgentDraft((prev) => ({ text, nonce: (prev?.nonce ?? 0) + 1, send: true }));
-        return;
-      }
-      setAgentDocked(true);
-      setAgentDraft((prev) => ({ text, nonce: (prev?.nonce ?? 0) + 1, send: true }));
+      if (view !== 'agent') setAgentDocked(true);
+      void ask(text);
     },
     [view],
   );
@@ -619,9 +624,9 @@ export function App() {
                     tasks={tasks}
                     relations={relations}
                     index={index}
-                    blocks={allTimeBlocks}
                     onChange={refresh}
                     onSelectTask={setSelectedId}
+                    reservedRight={selectedTask ? detailPanelWidth : 0}
                     onMinimize={() => {
                       setAgentDocked(true);
                       setView(enabledViews.find((v) => v !== 'agent') ?? 'agent');
@@ -629,8 +634,6 @@ export function App() {
                     onShowInGraph={showProposalInGraph}
                     onShowTasks={showTasksIn}
                     views={enabledViews}
-                    draft={agentDraft}
-                    stackEvents={stack.events}
                   />
                 </ErrorBoundary>
               ) : KEEP_ALIVE_VIEWS.has(view) ? null : (
@@ -692,7 +695,6 @@ export function App() {
               tasks={tasks}
               relations={relations}
               index={index}
-              blocks={allTimeBlocks}
               onChange={refresh}
               onSelectTask={setSelectedId}
               onMaximize={() => {
@@ -702,8 +704,6 @@ export function App() {
               onShowInGraph={showProposalInGraph}
               onShowTasks={showTasksIn}
               views={enabledViews}
-              draft={agentDraft}
-              stackEvents={stack.events}
             />
           </ErrorBoundary>
         </AgentFloatingDock>

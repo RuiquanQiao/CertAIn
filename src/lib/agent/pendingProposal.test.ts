@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatMessage } from '@/lib/ai/provider';
 import { describeOp, shownOpIndices, topLevelCreated, type ChangeOp } from './changeset';
-import { cachedChat, cacheSummary, closeOverDependents, findPending, publishPending, toggleSkip } from './pendingProposal';
+import { closeOverDependents, findPending, toggleSkip } from './pendingProposal';
 
 const ops: ChangeOp[] = [
   { kind: 'createTask', tempId: 'lg', title: '学 LangGraph', parentRef: 'goal' },
@@ -75,17 +75,6 @@ describe('ops from an older build', () => {
 
   it('describeOp gives them a plain line', () => {
     expect(describeOp(legacy[0]!, (r) => r).text).toContain('createGoal');
-  });
-});
-
-describe('cachedChat', () => {
-  // The agent view is remounted on every visit and starts from this copy, so
-  // it must always hold what the chat last saved.
-  it('holds the transcript and summary the chat last saved', () => {
-    const msgs: ChatMessage[] = [{ role: 'user', content: '你好', at: 1 }];
-    publishPending(msgs);
-    cacheSummary('之前聊过 X', 4);
-    expect(cachedChat()).toEqual({ messages: msgs, summary: { summary: '之前聊过 X', count: 4 } });
   });
 });
 

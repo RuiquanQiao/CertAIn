@@ -504,3 +504,42 @@ textarea.note-block-input::placeholder {
 .node-glow-search {
   box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.55);
 }
+
+/* ── The conversation (components/chat) ───────────────────────────────── */
+.markdown-body.chat-prose {
+  font-size: var(--text-prose);
+  line-height: var(--text-prose--line-height);
+  overflow-wrap: anywhere;
+}
+.chat-prose p { margin: 0.7em 0; }
+.chat-prose li { margin: 0.3em 0; }
+.chat-code {
+  margin: 0.8em 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg-elev);
+}
+.chat-code-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.25rem 0.375rem 0.25rem 0.75rem;
+  color: var(--color-fg-dim);
+  font-size: var(--text-caption);
+}
+.chat-code-copy {
+  border-radius: 6px;
+  padding: 0.3rem;
+}
+.chat-code-copy:hover { background: var(--color-bg-hover); color: var(--color-fg); }
+.markdown-body.chat-prose pre {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  padding: 0 0.75rem 0.75rem;
+}
+.chat-table { overflow-x: auto; margin: 0.8em 0; }
+.markdown-body .chat-table table { margin: 0; font-size: 0.93em; }
+.chat-table th, .chat-table td { min-width: 5em; overflow-wrap: break-word; }

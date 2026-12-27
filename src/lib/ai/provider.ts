@@ -104,6 +104,21 @@ export interface ChatAttachment {
   text?: string;
 }
 
+/** A task the user pointed at with `@` in a message. */
+export interface ChatMention {
+  id: string;
+  title: string;
+}
+/** One thing the assistant did on the way to its answer. */
+export interface ChatStep {
+  /** The tool it used… */
+  tool?: string;
+  /** …and on what (a task's title, a search). */
+  about?: string;
+  /** Or something it said before going on. */
+  say?: string;
+}
+
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant' | 'tool';
   content: string;
@@ -142,6 +157,18 @@ export interface ChatMessage {
   /** One-tap answers the assistant offered at the end of this turn
    *  (`suggest_replies`) — e.g. the three ways out of an infeasible goal. */
   replies?: string[];
+  /** Passages the user quoted (user messages only). */
+  quotes?: string[];
+  mentions?: ChatMention[];
+  /** Assistant messages: what it did before answering, how long it took, and
+   *  which model answered. */
+  steps?: ChatStep[];
+  ms?: number;
+  model?: string;
+  /** The reply failed: the reason. Shown, never sent to the model. */
+  error?: string;
+  /** The user stopped it; `content` is what had been written. */
+  stopped?: boolean;
 }
 
 /** A function the model may call. `parameters` is a JSON Schema object. */
@@ -170,9 +197,13 @@ export interface ToolRun {
   signal?: AbortSignal;
   onStreamDelta?: (delta: string) => void;
   onStreamReset?: () => void;
+  /** A tool of the provider's own (web search) was used. */
+  onOwnTool?: (name: string, args: Record<string, unknown>) => void;
 }
 export interface ToolRunResult {
   text: string;
+  /** The model that answered, when the provider says. */
+  model?: string;
   usage?: TokenUsage;
 }
 

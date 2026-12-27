@@ -13,6 +13,7 @@ export async function summarizeConversation(
   provider: AIProvider,
   prevSummary: string,
   messages: ChatMessage[],
+  signal?: AbortSignal,
 ): Promise<string> {
   const transcript = messages
     .map((m) => {
@@ -23,6 +24,7 @@ export async function summarizeConversation(
     .join('\n');
 
   const res = await provider.chat({
+    signal,
     messages: [
       {
         role: 'system',

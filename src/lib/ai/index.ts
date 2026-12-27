@@ -2,7 +2,7 @@ import { DeepSeekEstimator } from './deepseek';
 import { OpenAICompatProvider } from './openaiProvider';
 import type { AIEstimator } from './types';
 import { ClaudeCodeProvider } from './claudeCode';
-import { aiSource, claudeModel, claudeState } from './source';
+import { aiSource, claudeEffort, claudeModel, claudeState } from './source';
 import type { AIProvider, ChatMessage, ChatResult, TokenUsage, ToolDef, ToolRun, ToolRunResult } from './provider';
 import { store } from '@/db';
 
@@ -100,7 +100,7 @@ class LoggingProvider implements AIProvider {
 }
 
 export const apiProvider: AIProvider = new LoggingProvider(baseAiProvider);
-const claudeProvider: AIProvider = new LoggingProvider(new ClaudeCodeProvider(claudeModel));
+const claudeProvider: AIProvider = new LoggingProvider(new ClaudeCodeProvider(() => ({ model: claudeModel(), effort: claudeEffort() })));
 
 /** The AI the user has chosen (source.ts), looked up at every call. Components
  *  that show whether it is available also call `useAiSource`. */

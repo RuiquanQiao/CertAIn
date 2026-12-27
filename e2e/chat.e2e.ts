@@ -1,0 +1,228 @@
+/** The assistant's page as a user meets it: writing, reading, going back,
+ *  several conversations, and nothing cut off at any width. */
+import { expect, test, type Page } from '@playwright/test';
+import { FIRST_REPLY, open, READY, toAgent } from './fakeClaude';
+
+const LONG = [
+  '## 复习安排', '先做 **统计机器学习**，再做深度学习。', '',
+  '```python', 'def f(x):', '    return x + 1  # ' + 'very_long_name_'.repeat(20), '```', '',
+  '| 课程 | 时间 | 说明 | 负责人 | 备注 | 地点 |', '|---|---|---|---|---|---|', '| 统计机器学习 | 周一 09:00 | 第三章到第五章 | 本人 | 需要带讲义 | 图书馆二层 |', '',
+  'https://example.com/' + 'a'.repeat(180), '',
+  ...Array.from({ length: 14 }, (_, i) => `${i + 1}. 第 ${i + 1} 项：完成练习并记录用时。`),
+].join('\n');
+
+const input = (page: Page) => page.locator('[data-chat-input]');
+async function say(page: Page, text: string) {
+  await input(page).fill(text);
+  await input(page).press('Enter');
+}
+const script = (page: Page, s: { text?: string; wait?: boolean; search?: string[] } = {}) =>
+  page.evaluate((s) => {
+    const w = window as any;
+    w.asked = [];
+    w.script = (asked: string) => (w.asked.push(asked), { text: s.text ?? `回复 ${w.asked.length}`, wait: s.wait, search: s.search });
+  }, s);
+const finish = (page: Page) => page.evaluate(() => (window as any).finish());
+async function start(page: Page, s?: Parameters<typeof script>[1]) {
+  await open(page, READY);
+  await toAgent(page, /AI/);
+  await script(page, s);
+}
+/** Elements of the chat that stick out of it or of the window. */
+const outside = (page: Page) =>
+  page.evaluate(() => {
+    const root = document.querySelector('[data-chat]')!;
+    const box = root.getBoundingClientRect();
+    const bad: string[] = [];
+    if (root.scrollWidth > root.clientWidth + 1) bad.push('chat scrolls sideways');
+    for (const el of root.querySelectorAll<HTMLElement>('*')) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || el.closest('.chat-table, pre, .katex')) continue;
+      if (r.right > box.right + 1 || r.left < box.left - 1) bad.push(`${el.tagName} ${el.className} ${el.textContent?.slice(0, 30)}`);
+    }
+    return bad;
+  });
+
+test('a long answer: everything fits, code and tables scroll inside, time is shown', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await start(page, { text: LONG, search: ['统计机器学习 复习方法'] });
+  await page.screenshot({ path: '.cache/playwright/chat-empty.png' });
+  await say(page, '请安排复习 ' + 'x'.repeat(160));
+  await expect(page.getByRole('heading', { name: '复习安排' })).toBeVisible(FIRST_REPLY);
+  await expect(page.getByText(/已执行 1 个步骤，用时/)).toBeVisible();
+  await page.getByText(/已执行 1 个步骤/).click();
+  await expect(page.getByText('统计机器学习 复习方法')).toBeVisible();
+  for (const [width, height] of [[1400, 900], [900, 620], [700, 900]] as const) {
+    await page.setViewportSize({ width, height });
+    expect(await outside(page), `${width}`).toEqual([]);
+    await page.screenshot({ path: `.cache/playwright/chat-long-${width}.png` });
+  }
+  for (const [k, v] of [['theme', 'light'], ['theme', 'sepia'], ['fontSize', 'lg']] as const) {
+    await page.evaluate(([k, v]) => void (document.documentElement.dataset[k!] = v), [k, v]);
+    await page.waitForTimeout(250); // colours fade over
+    expect(await outside(page), v).toEqual([]);
+    await page.screenshot({ path: `.cache/playwright/chat-long-${v}.png` });
+  }
+  await expect(page.locator('[data-message=assistant]').getByText(/^\d\d:\d\d$/)).toBeVisible();
+  await expect(page.getByText('今天', { exact: true })).toBeVisible();
+});
+
+test('selected text can be quoted, and the model reads the quote', async ({ page }) => {
+  await start(page, { text: '第一点是休息。第二点是计划。' });
+  await say(page, '建议');
+  const answer = page.locator('[data-message=assistant] p').first();
+  await expect(answer).toHaveText('第一点是休息。第二点是计划。', FIRST_REPLY);
+  await answer.selectText();
+  await page.keyboard.press('Shift');
+  await page.locator('[data-chat-selection]').getByText('引用').click();
+  await expect(page.locator('[data-chat-composer]')).toContainText('第一点是休息。');
+  await say(page, '展开说明');
+  await expect.poll(() => page.evaluate(() => (window as any).asked.at(-1))).toContain('> 第一点是休息。第二点是计划。');
+  await expect(page.locator('[data-message=user]').last()).toContainText('第一点是休息。');
+});
+
+test('a reply goes on while the page is closed; the sidebar says so', async ({ page }) => {
+  await start(page, { text: '写完了', wait: true });
+  await say(page, '开始');
+  await expect(page.locator('[data-message=live]')).toContainText('写完了', FIRST_REPLY);
+  await page.locator('aside').getByRole('button', { name: /表格/ }).click();
+  await expect(page.locator('[data-chat-mark=running]')).toBeVisible();
+  await finish(page);
+  await expect(page.locator('[data-chat-mark=unread]')).toBeVisible();
+  await toAgent(page, /AI/);
+  await expect(page.locator('[data-message=assistant]')).toContainText('写完了');
+  await expect(page.locator('[data-chat-mark]')).toHaveCount(0);
+});
+
+test('messages queue behind a reply; Esc stops and hands them back', async ({ page }) => {
+  await start(page, { text: '进行中', wait: true });
+  await say(page, '一');
+  await expect(page.locator('[data-message=live]')).toContainText('进行中', FIRST_REPLY);
+  await say(page, '二');
+  await expect(page.locator('[data-chat-queue]')).toContainText('二');
+  await page.screenshot({ path: '.cache/playwright/chat-queue.png' });
+  await finish(page);
+  await expect(page.locator('[data-message=user]')).toHaveCount(2);
+  await say(page, '三');
+  await input(page).press('Escape');
+  await expect(page.getByText('已停止生成')).toBeVisible();
+  await expect(input(page)).toHaveValue('三');
+});
+
+test('editing an earlier message asks first, then answers from there', async ({ page }) => {
+  await start(page);
+  for (const [i, x] of ['一', '二'].entries()) {
+    await say(page, x);
+    await expect(page.locator('[data-message=assistant]')).toHaveCount(i + 1, FIRST_REPLY);
+  }
+  const first = page.locator('[data-message=user]').first();
+  await first.hover();
+  await first.getByRole('button', { name: '编辑并重新发送' }).click();
+  await first.locator('textarea').fill('改');
+  await first.locator('textarea').press('Enter');
+  await expect(page.getByText('此后的 3 条消息将被删除')).toBeVisible();
+  await page.getByRole('button', { name: '删除并重新发送' }).click();
+  await expect(page.locator('[data-message=user]')).toHaveText([/^改/]);
+  await expect(page.locator('[data-message=assistant]')).toHaveCount(1);
+  await page.locator('[data-message=assistant]').getByRole('button', { name: '重新生成' }).click();
+  await expect(page.locator('[data-message=assistant]')).toContainText('回复 4');
+});
+
+test('several conversations: new, search, rename, delete, all kept after a restart', async ({ page }) => {
+  await start(page);
+  await say(page, '准备统计学考试');
+  await expect(page.locator('[data-message=assistant]')).toHaveCount(1, FIRST_REPLY);
+  await page.getByRole('button', { name: '新建对话' }).click();
+  await expect(page.locator('[data-message]')).toHaveCount(0);
+  await say(page, '整理房间');
+  await expect(page.locator('[data-message=assistant]')).toHaveCount(1);
+  await page.reload();
+  await toAgent(page, /AI/);
+  await expect(page.locator('[data-chat-title]')).toHaveText('整理房间');
+  await page.locator('[data-chat-title]').click();
+  await expect(page.locator('[data-chat-row]')).toHaveCount(2);
+  await page.getByPlaceholder('搜索对话').fill('统计学');
+  await expect(page.locator('[data-chat-row]')).toHaveCount(1);
+  await page.screenshot({ path: '.cache/playwright/chat-history.png' });
+  await page.locator('[data-chat-row]').hover();
+  await page.getByRole('button', { name: '重命名' }).click();
+  await page.locator('[data-chat-row] input').fill('考试');
+  await page.keyboard.press('Enter');
+  await page.getByPlaceholder('搜索对话').fill('考试');
+  await page.getByPlaceholder('搜索对话').press('Enter');
+  await expect(page.locator('[data-chat-title]')).toHaveText('考试');
+  await expect(page.locator('[data-message=user]')).toContainText('准备统计学考试');
+  await page.getByRole('button', { name: '更多' }).click();
+  await page.getByRole('menuitem', { name: '删除对话' }).click();
+  await page.getByRole('button', { name: '删除', exact: true }).click();
+  await expect(page.locator('[data-chat-title]')).toHaveText('整理房间');
+});
+
+test('"/" lists the commands, "@" the tasks', async ({ page }) => {
+  await open(page, READY);
+  await page.evaluate(async () => {
+    const { store } = await import('/src/db/index.ts' as string);
+    await store.createTask({ title: '写周报', status: 'todo' });
+  });
+  await page.reload();
+  await toAgent(page, /AI/);
+  await script(page);
+  await input(page).pressSequentially('/全局');
+  await expect(page.getByRole('option')).toHaveCount(1);
+  await input(page).press('Enter');
+  await expect(page.getByRole('button', { name: '取消全局估时' })).toBeVisible();
+  await page.getByRole('button', { name: '取消全局估时' }).click();
+  await input(page).fill('');
+  await input(page).pressSequentially('看看 @周');
+  await page.getByRole('option', { name: /写周报/ }).click();
+  await expect(input(page)).toHaveValue('看看 @写周报 ');
+  await input(page).press('Enter');
+  await expect.poll(() => page.evaluate(() => (window as any).asked.at(-1)), FIRST_REPLY).toMatch(/提到的任务：「写周报」id=/);
+  await page.locator('[data-message=user]').getByRole('button', { name: '@写周报' }).click();
+  await expect(page.locator('textarea.note-title-input, .note-title-input').or(page.getByText('选择或新建父任务')).first()).toBeVisible();
+  // The task's panel stands beside the conversation, not on top of it.
+  const panel = (await page.getByText('选择或新建父任务').boundingBox())!;
+  const composer = (await page.locator('[data-chat-composer]').boundingBox())!;
+  expect(composer.x + composer.width).toBeLessThan(panel.x);
+  await page.getByRole('button', { name: '快捷指令（/）' }).click();
+  await expect(page.getByRole('option')).toHaveCount(7);
+  await page.screenshot({ path: '.cache/playwright/chat-commands.png' });
+});
+
+test('reading further up is not interrupted by the answer', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 560 });
+  await start(page, { text: LONG });
+  await say(page, '一');
+  await expect(page.locator('[data-message=assistant]')).toHaveCount(1, FIRST_REPLY);
+  await script(page, { text: LONG, wait: true });
+  await say(page, '二');
+  await expect(page.locator('[data-message=live]')).toBeVisible();
+  const box = page.locator('[data-chat] .overflow-y-auto').first();
+  await box.hover();
+  await page.mouse.wheel(0, -600);
+  await expect(page.getByRole('button', { name: '回到底部' })).toBeVisible();
+  const at = await box.evaluate((e) => e.scrollTop);
+  await finish(page);
+  await expect(page.locator('[data-message=assistant]')).toHaveCount(2);
+  expect(Math.abs((await box.evaluate((e) => e.scrollTop)) - at)).toBeLessThan(3);
+  await page.getByRole('button', { name: '回到底部' }).click();
+  await expect.poll(() => box.evaluate((e) => e.scrollHeight - e.scrollTop - e.clientHeight)).toBeLessThan(3);
+});
+
+test('the model menu: model, effort, plan usage; and the floating window fits it all', async ({ page }) => {
+  await start(page, { text: LONG });
+  await say(page, '一');
+  await expect(page.locator('[data-message=assistant]')).toHaveCount(1, FIRST_REPLY);
+  await page.locator('[data-model-menu]').click();
+  await expect(page.getByText('已用 93%')).toBeVisible();
+  await page.screenshot({ path: '.cache/playwright/chat-model.png' });
+  await page.getByRole('button', { name: '很高' }).click();
+  await page.getByRole('menuitemradio', { name: 'Sonnet' }).click();
+  await expect(page.locator('[data-model-menu]')).toHaveText('Sonnet很高');
+  await say(page, '二');
+  await expect.poll(() => page.evaluate(() => (window as any).startedWith)).toEqual({ model: 'sonnet', effort: 'xhigh', web: true });
+  await page.getByRole('button', { name: '缩小为悬浮框' }).click();
+  await expect(page.locator('[data-agent-dock] [data-chat]')).toBeVisible();
+  expect(await outside(page)).toEqual([]);
+  await page.screenshot({ path: '.cache/playwright/chat-dock.png' });
+});
