@@ -1,3 +1,4 @@
+import { textPx } from '@/lib/typeScale';
 import { tip } from '@/components/ui/tip';
 import { DEMO } from '@/demo/demo';
 import { ContextMenu } from '@/components/ui/ContextMenu';
@@ -413,7 +414,7 @@ export function TaskGraphView({
     const family =
       getComputedStyle(document.documentElement).getPropertyValue('--app-font').trim() ||
       '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
-    return `500 14px ${family}`;
+    return `500 ${textPx('body')}px ${family}`;
     // fontTick: re-read once the real font has loaded.
   }, [fontTick]);
 
@@ -3016,12 +3017,12 @@ export function TaskGraphView({
     const plan = planWeekLabels(
       timeAxis.weeks.map((w, i) => {
         const isCurrent = w.col === timeAxis.currentWeekCol;
-        const numFont = `${isCurrent ? 600 : 400} 12px ${family}`;
+        const numFont = `${isCurrent ? 600 : 400} ${textPx('label')}px ${family}`;
         return {
           colX: w.colX,
           colW: w.colW,
           isCurrent,
-          wkW: measure(wkText, `9px ${family}`, 0.05),
+          wkW: measure(wkText, `${textPx('micro')}px ${family}`, 0.05),
           rangeW: measure(texts[i]!.range, numFont),
           startW: measure(texts[i]!.start, numFont),
         };
@@ -3063,7 +3064,7 @@ export function TaskGraphView({
                 {tier === 'full' && (
                   <div
                     className={clsx(
-                      'text-[9px] uppercase tracking-wider leading-none mb-0.5',
+                      'text-micro uppercase tracking-wider leading-none mb-0.5',
                       isCurrent ? 'text-[var(--color-accent)]' : 'text-[var(--color-fg-dim)]',
                     )}
                   >
@@ -3072,7 +3073,7 @@ export function TaskGraphView({
                 )}
                 <div
                   className={clsx(
-                    'text-xs tabular-nums leading-tight',
+                    'text-label tabular-nums leading-tight',
                     isCurrent
                       ? 'text-[var(--color-accent)] font-semibold'
                       : tier === 'full'
@@ -3121,10 +3122,10 @@ export function TaskGraphView({
 
   if (layout.nodes.length === 0 && !hasGhosts) {
     return (
-      <div className="flex h-full items-center justify-center text-[var(--color-fg-dim)] text-sm flex-col gap-1">
+      <div className="flex h-full items-center justify-center text-[var(--color-fg-dim)] text-body flex-col gap-1">
         <GitBranch size={32} className="opacity-50" />
         <div>{t('graph.emptyTitle')}</div>
-        <div className="text-xs">{t('graph.emptyHint')}</div>
+        <div className="text-label">{t('graph.emptyHint')}</div>
       </div>
     );
   }
@@ -3223,7 +3224,7 @@ export function TaskGraphView({
         </button>
         {stackFocus && (
           <span
-            className="ml-0.5 min-w-[1.25rem] rounded bg-[var(--color-bg-hover)] px-1 text-center text-[10px] tabular-nums text-[var(--color-fg-dim)]"
+            className="ml-0.5 min-w-[1.25rem] rounded bg-[var(--color-bg-hover)] px-1 text-center text-micro tabular-nums text-[var(--color-fg-dim)]"
             {...tip(t('graph.stackCount', { n: String(onStackIds.size) }))}
           >
             {onStackIds.size}
@@ -3264,13 +3265,13 @@ export function TaskGraphView({
             {focusDay !== startOfDayMs(Date.now()) && (
               <button
                 onClick={() => setFocusDay(startOfDayMs(Date.now()))}
-                className="px-1 rounded text-[10px] text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]"
+                className="px-1 rounded text-micro text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]"
               >
                 {t('graph.dayToday')}
               </button>
             )}
             <span
-              className="ml-0.5 min-w-[1.25rem] rounded bg-[var(--color-bg-hover)] px-1 text-center text-[10px] tabular-nums text-[var(--color-fg-dim)]"
+              className="ml-0.5 min-w-[1.25rem] rounded bg-[var(--color-bg-hover)] px-1 text-center text-micro tabular-nums text-[var(--color-fg-dim)]"
               {...tip(t('graph.dayCount', { n: String(dayLit.ownCount) }))}
             >
               {dayLit.ownCount}
@@ -3378,9 +3379,9 @@ export function TaskGraphView({
               }
             }}
             placeholder={t('graph.searchPlaceholder')}
-            className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[var(--color-fg-dim)]"
+            className="min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-[var(--color-fg-dim)]"
           />
-          <span className="shrink-0 min-w-[3rem] text-right text-[11px] tabular-nums text-[var(--color-fg-dim)]">
+          <span className="shrink-0 min-w-[3rem] text-right text-caption tabular-nums text-[var(--color-fg-dim)]">
             {searchQuery.trim()
               ? searchMatches.length
                 ? `${clampedSearchIndex + 1}/${searchMatches.length}`
@@ -3424,14 +3425,14 @@ export function TaskGraphView({
                   }
                   onClick={() => setSearchIndex(i)}
                   className={clsx(
-                    'flex w-full items-center gap-2 px-2.5 py-1 text-left text-xs',
+                    'flex w-full items-center gap-2 px-2.5 py-1 text-left text-label',
                     i === clampedSearchIndex
                       ? 'bg-[var(--color-bg-hover)] text-[var(--color-fg)]'
                       : 'text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]',
                   )}
                   {...tip(m.title)}
                 >
-                  <span className="w-6 shrink-0 text-right text-[10px] tabular-nums text-[var(--color-fg-dim)]">
+                  <span className="w-6 shrink-0 text-right text-micro tabular-nums text-[var(--color-fg-dim)]">
                     {i + 1}
                   </span>
                   <span className="min-w-0 flex-1 truncate">{highlightTerm(m.title, searchTerm)}</span>
@@ -3467,7 +3468,7 @@ export function TaskGraphView({
         />
       )}
 
-      <div className="absolute bottom-3 left-3 z-10 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)]/95 px-2.5 py-1 text-[10px] text-[var(--color-fg-dim)]">
+      <div className="absolute bottom-3 left-3 z-10 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)]/95 px-2.5 py-1 text-micro text-[var(--color-fg-dim)]">
         <div>{t('graph.legendNest')}</div>
         <div>{t('graph.legendDashed')}</div>
       </div>
@@ -3640,7 +3641,7 @@ export function TaskGraphView({
               style={{ left: e.x - 6, top: e.y - 6, pointerEvents: 'none' }}
             >
               <span
-                className="absolute -top-4 left-0 text-[10px] text-[rgba(236,72,153,0.9)] whitespace-nowrap"
+                className="absolute -top-4 left-0 text-micro text-[rgba(236,72,153,0.9)] whitespace-nowrap"
                 style={{ transform: `scale(${1 / paintK})`, transformOrigin: '0 100%' }}
               >
                 {t('graph.envelopeLabel', { n: String(e.n) })}
@@ -3685,7 +3686,7 @@ export function TaskGraphView({
                   <input
                     autoFocus
                     placeholder={t('graph.newChildPlaceholder')}
-                    className="w-full rounded-md border border-[var(--color-accent)] bg-[var(--color-bg-elev)] px-2 py-1.5 text-sm outline-none shadow-lg"
+                    className="w-full rounded-md border border-[var(--color-accent)] bg-[var(--color-bg-elev)] px-2 py-1.5 text-body outline-none shadow-lg"
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
                         const v = (e.target as HTMLInputElement).value;
@@ -3964,7 +3965,7 @@ const NodeView = memo(function NodeView({
   // 14px bottom padding strip, and a 20px-tall span would reach up over the
   // bottom row of children.
   const metrics = (
-    <span className="inline-flex shrink-0 items-baseline gap-1 text-[10px] leading-none tabular-nums">
+    <span className="inline-flex shrink-0 items-baseline gap-1 text-micro leading-none tabular-nums">
       <span
         className={liveStartedAt !== null ? 'text-[var(--color-accent)]' : 'text-[var(--color-fg-dim)]'}
         {...tip(t('graph.actualTip'))}
@@ -4282,7 +4283,7 @@ const NodeView = memo(function NodeView({
             <TimerCell taskId={task.id} isActive={isTimerActive} onStart={onStartTimer} onStop={onStopTimer} lite={liteIcons} />
           </span>
           <span
-            className="min-w-0 flex-1 text-sm font-medium leading-5 break-words text-[var(--color-fg)]"
+            className="min-w-0 flex-1 text-body font-medium leading-5 break-words text-[var(--color-fg)]"
             style={titleColor ? { color: titleColor } : undefined}
           >
             {highlightTerm(task.title, searchTerm)}
@@ -4293,14 +4294,14 @@ const NodeView = memo(function NodeView({
          *  body is not DOM (children are separate nodes positioned on the
          *  canvas), so there is no flow to sit in; being out of flow also means
          *  it can't affect the measured title height. */}
-        {/* `leading-none text-[10px]` on the WRAPPER too: without it the
+        {/* `leading-none text-micro` on the WRAPPER too: without it the
          *  positioned box inherits the 14px/21px line box, which pushes the
          *  10px text up over the bottom row of children. */}
         {/* Same corner and same inset as a leaf's footer (12px in, 8px up). The
          *  room comes from `G.FOOTER_H`, the strip the layout reserves under the
          *  children — without it there'd be only 12px here and the line would
          *  have to sit jammed against the frame. */}
-        <span className="absolute bottom-2 right-3 text-[10px] leading-none">{metrics}</span>
+        <span className="absolute bottom-2 right-3 text-micro leading-none">{metrics}</span>
         {showHandles && resizeHandles}
         {addChildBtn}
         {ports}
@@ -4339,7 +4340,7 @@ const NodeView = memo(function NodeView({
             <TimerCell taskId={task.id} isActive={isTimerActive} onStart={onStartTimer} onStop={onStopTimer} lite={liteIcons} />
           </span>
           <span
-            className="min-w-0 flex-1 text-sm font-medium leading-5 break-words text-[var(--color-fg)]"
+            className="min-w-0 flex-1 text-body font-medium leading-5 break-words text-[var(--color-fg)]"
             style={titleColor ? { color: titleColor } : undefined}
           >
             {highlightTerm(task.title, searchTerm)}
@@ -4348,7 +4349,7 @@ const NodeView = memo(function NodeView({
         {/* Footer: deadline on the left, the two durations bottom-RIGHT. Still
          *  in flow (so the measurement counts it and the box grows to fit), but
          *  `mt-auto` pushes it to the bottom whenever the box has room to spare. */}
-        <div className="mt-auto flex items-center gap-2 text-[10px] leading-none text-[var(--color-fg-dim)] tabular-nums">
+        <div className="mt-auto flex items-center gap-2 text-micro leading-none text-[var(--color-fg-dim)] tabular-nums">
           {task.deadline && (
             <span>
               {new Date(task.deadline).toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en-US', {
@@ -4402,7 +4403,7 @@ function PalettePopover({
   return (
     <div
       data-graph-palette
-      className="absolute left-3 z-20 mt-1 w-56 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 shadow-lg text-xs"
+      className="absolute left-3 z-20 mt-1 w-56 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 shadow-lg text-label"
       style={{ top: 48 }}
     >
       <ColorSchemePalette scheme={scheme} onChange={onChange} onUnify={onUnify} />
@@ -4451,7 +4452,7 @@ function DisplayPopover({
   const Row = ({ on, onToggle, label }: { on: boolean; onToggle: () => void; label: string }) => (
     <button
       onClick={onToggle}
-      className="flex w-full items-center gap-2 rounded px-1.5 py-1 text-left text-[12px] text-[var(--color-fg)] transition-colors hover:bg-[var(--color-bg-hover)]"
+      className="flex w-full items-center gap-2 rounded px-1.5 py-1 text-left text-label text-[var(--color-fg)] transition-colors hover:bg-[var(--color-bg-hover)]"
     >
       <span
         className={clsx(
@@ -4476,7 +4477,7 @@ function DisplayPopover({
       className="absolute left-3 z-20 mt-1 w-52 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-1.5 shadow-lg"
       style={{ top: 48 }}
     >
-      <div className="px-1.5 pb-1 pt-0.5 text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)]">
+      <div className="px-1.5 pb-1 pt-0.5 text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
         {t('graph.display')}
       </div>
       <Row on={showPrecedes} onToggle={onTogglePrecedes} label={t('graph.display.precedes')} />
@@ -4534,7 +4535,7 @@ function ZoomBtns({
       <button
         onClick={onReset}
         disabled={locked}
-        className="min-w-[2.5rem] px-1 py-0.5 rounded text-[10px] tabular-nums text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)] disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-[var(--color-fg-dim)] disabled:cursor-not-allowed"
+        className="min-w-[2.5rem] px-1 py-0.5 rounded text-micro tabular-nums text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)] disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-[var(--color-fg-dim)] disabled:cursor-not-allowed"
         {...tip(t('graph.zoomReset'))}
       >
         <span ref={labelRef}>{`${Math.round(zoomK * 100)}%`}</span>

@@ -11,7 +11,7 @@ import { Select } from './ui/Select';
 
 const INSTALL_URL = 'https://code.claude.com/docs/en/setup';
 const button =
-  'whitespace-nowrap rounded-md border border-[var(--color-border)] px-3 py-1.5 text-xs text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]';
+  'whitespace-nowrap rounded-md border border-[var(--color-border)] px-3 py-1.5 text-label text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]';
 
 /** Settings: which AI answers in this app (docs/ai-agent.md, Claude Code). */
 export function AiSection() {
@@ -58,11 +58,11 @@ export function AiSection() {
                 : 'border-[var(--color-border)] hover:bg-[var(--color-bg-hover)]',
             )}
           >
-            <span className="flex items-center gap-1.5 text-xs font-medium">
+            <span className="flex items-center gap-1.5 text-label font-medium">
               <span className="min-w-0 flex-1 truncate">{o.name}</span>
               {source === o.id && <Check size={12} className="shrink-0 text-[var(--color-accent)]" />}
             </span>
-            <span className="mt-0.5 block break-words text-[11px] leading-snug text-[var(--color-fg-dim)]">{o.status}</span>
+            <span className="mt-0.5 block break-words text-caption leading-snug text-[var(--color-fg-dim)]">{o.status}</span>
           </button>
         ))}
       </div>
@@ -70,7 +70,7 @@ export function AiSection() {
       {source === 'claude' && state === 'ready' && (
         <>
           <div className="flex items-center gap-3">
-            <span className="shrink-0 text-xs text-[var(--color-fg-dim)]">{t('ai.model')}</span>
+            <span className="shrink-0 text-label text-[var(--color-fg-dim)]">{t('ai.model')}</span>
             <div className="w-44">
               <Select
                 value={claudeModel()}
@@ -84,12 +84,12 @@ export function AiSection() {
               />
             </div>
           </div>
-          <p className="text-[11px] leading-snug text-[var(--color-fg-dim)]">{t('ai.claude.note')}</p>
+          <p className="text-caption leading-snug text-[var(--color-fg-dim)]">{t('ai.claude.note')}</p>
         </>
       )}
       {source === 'claude' && (state === 'missing' || state === 'loggedOut') && (
         <div className="space-y-2">
-          <p className="text-[11px] leading-snug text-[var(--color-fg-dim)]">{t(`ai.claude.${state}Help`)}</p>
+          <p className="text-caption leading-snug text-[var(--color-fg-dim)]">{t(`ai.claude.${state}Help`)}</p>
           <div className="flex flex-wrap gap-1.5">
             <button className={button} onClick={() => void checkClaude()}>{t('ai.claude.recheck')}</button>
             {state === 'missing' && (

@@ -220,7 +220,7 @@ export function TaskTimelineView({
           <button
             onClick={() => setAnchor(new Date())}
             className={clsx(
-              'text-xs px-2 py-1 rounded',
+              'text-label px-2 py-1 rounded',
               isCurrent
                 ? 'text-[var(--color-fg-dim)] cursor-default'
                 : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]',
@@ -236,9 +236,9 @@ export function TaskTimelineView({
           >
             <ChevronRight size={16} />
           </button>
-          <div className="ml-3 text-sm font-medium truncate">{rangeLabel}</div>
+          <div className="ml-3 text-body font-medium truncate">{rangeLabel}</div>
           {isCurrent && (
-            <span className="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-[var(--color-accent)]/15 text-[var(--color-accent)] shrink-0">
+            <span className="ml-1 text-micro px-1.5 py-0.5 rounded bg-[var(--color-accent)]/15 text-[var(--color-accent)] shrink-0">
               {t('timeline.nowBadge')}
             </span>
           )}
@@ -257,7 +257,7 @@ export function TaskTimelineView({
                 setAnchor(r.current());
               }}
               className={clsx(
-                'text-[11px] px-2 py-0.5 rounded transition-colors',
+                'text-caption px-2 py-0.5 rounded transition-colors',
                 rangeKey === r.key
                   ? 'bg-[var(--color-accent)]/15 text-[var(--color-accent)] font-medium'
                   : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]',
@@ -272,7 +272,7 @@ export function TaskTimelineView({
           {/* `min-w-0` + a truncating text span let the summary ellipsise when
            *  the window is narrow, so it shrinks rather than shoving the picker
            *  off-centre. The icon and toggle buttons stay fixed (`shrink-0`). */}
-          <div className="text-xs text-[var(--color-fg-dim)] flex items-center gap-1.5 min-w-0">
+          <div className="text-label text-[var(--color-fg-dim)] flex items-center gap-1.5 min-w-0">
             <ListEnd size={12} className="shrink-0" />
             <span className="truncate">
               {rowsWithActivity.length > 0
@@ -318,7 +318,7 @@ export function TaskTimelineView({
       {showPalette && (
         <div
           data-timeline-palette
-          className="absolute right-3 top-12 z-50 w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 shadow-xl text-xs"
+          className="absolute right-3 top-12 z-50 w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 shadow-xl text-label"
         >
           <ColorSchemePalette
             scheme={scheme}
@@ -364,7 +364,7 @@ export function TaskTimelineView({
                   )}
                   style={{ left: tk.px }}
                 >
-                  <div className="text-[10px] text-[var(--color-fg-dim)] ml-1 mt-1 tabular-nums whitespace-nowrap">
+                  <div className="text-micro text-[var(--color-fg-dim)] ml-1 mt-1 tabular-nums whitespace-nowrap">
                     {tk.label}
                   </div>
                 </div>
@@ -374,7 +374,7 @@ export function TaskTimelineView({
 
           {/* Task rows (one per goal in collapsed mode) */}
           {rowsWithActivity.length === 0 ? (
-            <div className="flex items-center justify-center py-20 text-[var(--color-fg-dim)] text-sm">
+            <div className="flex items-center justify-center py-20 text-[var(--color-fg-dim)] text-body">
               {t('timeline.empty')}
             </div>
           ) : (
@@ -552,11 +552,11 @@ const TimelineRow = memo(function TimelineRow({
               className="h-1.5 w-1.5 rounded-full shrink-0"
               style={{ background: statusColor ?? 'var(--color-fg-dim)' }}
             />
-            <span className="truncate text-sm" style={titleColor ? { color: titleColor } : undefined}>
+            <span className="truncate text-body" style={titleColor ? { color: titleColor } : undefined}>
               {task.title}
             </span>
           </div>
-          <div className="text-[10px] text-[var(--color-fg-dim)] tabular-nums">
+          <div className="text-micro text-[var(--color-fg-dim)] tabular-nums">
             {t('timeline.rowSummary', { n: clipped.length, dur: formatDurationMs(totalActiveMs) })}
           </div>
         </button>

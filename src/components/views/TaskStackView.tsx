@@ -1,4 +1,5 @@
 ﻿import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { textPx } from '@/lib/typeScale';
 import {
   ChevronLeft,
   ChevronRight,
@@ -829,7 +830,7 @@ export function TaskStackView({
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 px-10 text-center">
         <Layers size={28} className="text-[var(--color-fg-dim)]" />
-        <div className="max-w-lg text-sm text-[var(--color-fg-dim)] leading-relaxed">
+        <div className="max-w-lg text-body text-[var(--color-fg-dim)] leading-relaxed">
           {t('stack.empty')}
         </div>
       </div>
@@ -858,7 +859,7 @@ export function TaskStackView({
           <button
             onClick={() => setNaming({ mode: 'rename', draft: shown.name ?? '' })}
             {...tip(t('stack.renameTip'))}
-            className="rounded px-1 font-mono text-lg font-semibold tracking-tight transition-colors hover:bg-[var(--color-bg-hover)]"
+            className="rounded px-1 font-mono text-title font-semibold tracking-tight transition-colors hover:bg-[var(--color-bg-hover)]"
           >
             {shown.version}
           </button>
@@ -871,7 +872,7 @@ export function TaskStackView({
             // be read in full without opening the rename dialog.
             {...tip(shown.name ? `${shown.name}\n${t('stack.renameTip')}` : t('stack.renameTip'))}
             className={clsx(
-              'max-w-[22rem] truncate rounded px-1.5 py-0.5 text-left text-sm transition-colors hover:bg-[var(--color-bg-hover)]',
+              'max-w-[22rem] truncate rounded px-1.5 py-0.5 text-left text-body transition-colors hover:bg-[var(--color-bg-hover)]',
               shown.name
                 ? 'text-[var(--color-fg)]'
                 : 'text-[var(--color-fg-dim)] opacity-60',
@@ -922,7 +923,7 @@ export function TaskStackView({
         {frozen && (
           <span
             {...tip(t('stack.frozenTip'))}
-            className="cursor-default self-center text-[11px] italic text-[var(--color-fg-dim)] opacity-70"
+            className="cursor-default self-center text-caption italic text-[var(--color-fg-dim)] opacity-70"
           >
             {t('stack.frozenNote')}
           </span>
@@ -937,17 +938,17 @@ export function TaskStackView({
               )}
               {...tip(t('stack.unestimatedTip'))}
             >
-              <span className="text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)]">
+              <span className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
                 {t('stack.stat.unestimated')}
               </span>
-              <span className="flex items-center gap-1 text-sm text-[var(--color-fg-dim)]">
+              <span className="flex items-center gap-1 text-body text-[var(--color-fg-dim)]">
                 <HelpCircle size={12} />
                 {t('stack.items', { n: unestimated.length })}
               </span>
             </button>
             {showUnestimated && (
               <div className="absolute left-0 top-full z-30 mt-1 w-72 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-2 shadow-xl">
-                <div className="mb-1.5 px-1 text-[11px] leading-snug text-[var(--color-fg-dim)]">
+                <div className="mb-1.5 px-1 text-caption leading-snug text-[var(--color-fg-dim)]">
                   {t('stack.unestimatedNote', {
                     w: formatDurationMin(Math.round(weight.imputedMin)),
                   })}
@@ -959,7 +960,7 @@ export function TaskStackView({
                       setShowUnestimated(false);
                       onSelect(task.id);
                     }}
-                    className="block w-full truncate rounded px-1 py-1 text-left text-xs transition-colors hover:bg-[var(--color-bg-hover)]"
+                    className="block w-full truncate rounded px-1 py-1 text-left text-label transition-colors hover:bg-[var(--color-bg-hover)]"
                     style={{ color: typeById(task.type)?.color }}
                   >
                     {task.title}
@@ -975,7 +976,7 @@ export function TaskStackView({
             <button
               onClick={() => setNaming({ mode: 'close', draft: shown.name ?? '' })}
               className={clsx(
-                'flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition-colors',
+                'flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-label transition-colors',
                 // When nothing on the stack is unfinished any more, the button
                 // gets loud. That is the moment this whole feature is built
                 // around — and it is still only a CUE: nothing here ever ends a
@@ -1028,7 +1029,7 @@ export function TaskStackView({
       {showPalette && (
         <div
           data-stack-pop
-          className="absolute right-3 top-14 z-30 w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 text-xs shadow-xl"
+          className="absolute right-3 top-14 z-30 w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 text-label shadow-xl"
         >
           <ColorSchemePalette scheme={scheme} onChange={(patch) => updatePrefs({ stack: patch })} />
         </div>
@@ -1036,7 +1037,7 @@ export function TaskStackView({
       {showTuning && (
         <div
           data-stack-pop
-          className="absolute right-3 top-14 z-30 w-72 space-y-3 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 text-xs shadow-xl"
+          className="absolute right-3 top-14 z-30 w-72 space-y-3 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 text-label shadow-xl"
         >
           <NumberKnob
             label={t('stack.knob.dailyHours')}
@@ -1081,7 +1082,7 @@ export function TaskStackView({
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div className="flex min-w-0 flex-[3] flex-col overflow-y-auto border-r border-[var(--color-border)]">
           {listIds.length === 0 ? (
-            <div className="px-4 py-8 text-center text-xs text-[var(--color-fg-dim)]">
+            <div className="px-4 py-8 text-center text-label text-[var(--color-fg-dim)]">
               {isLive ? t('stack.clearHint') : t('stack.legEnded')}
             </div>
           ) : (
@@ -1181,7 +1182,7 @@ export function TaskStackView({
               {versionRows.map((v) => (
                 <div
                   key={v.version}
-                  className="flex items-baseline gap-2 rounded px-2 py-1 text-xs hover:bg-[var(--color-bg-hover)]"
+                  className="flex items-baseline gap-2 rounded px-2 py-1 text-label hover:bg-[var(--color-bg-hover)]"
                 >
                   <span className="font-mono text-[var(--color-fg)]">{v.version}</span>
                   <span className="text-[var(--color-fg-dim)]">{fmtDayTime(v.at)}</span>
@@ -1221,7 +1222,7 @@ export function TaskStackView({
               <SectionTitle>{t('stack.rollupHeading')}</SectionTitle>
               <div className="space-y-1">
                 {goalRollup.map((g) => (
-                  <div key={g.goalId} className="flex items-baseline gap-2 px-2 text-xs">
+                  <div key={g.goalId} className="flex items-baseline gap-2 px-2 text-label">
                     <span className="min-w-0 flex-1 truncate">{g.title}</span>
                     <span className="shrink-0 text-[var(--color-fg-dim)]">
                       {formatDurationMin(Math.round(g.min))}
@@ -1238,7 +1239,7 @@ export function TaskStackView({
           {shown.closedAt !== undefined && onAskAgent && (
             <button
               onClick={() => onAskAgent(t('agent.ask.leg', { v: shown.version, name: shown.name ? `「${shown.name}」` : '' }))}
-              className="inline-flex items-center gap-1 rounded-md border border-[var(--color-border)] px-2 py-1 text-xs text-[var(--color-fg-dim)] hover:border-[var(--color-accent)]/60 hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+              className="inline-flex items-center gap-1 rounded-md border border-[var(--color-border)] px-2 py-1 text-label text-[var(--color-fg-dim)] hover:border-[var(--color-accent)]/60 hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
             >
               <MessageCircle size={12} />
               {t('stack.askDebrief')}
@@ -1375,7 +1376,7 @@ function DailyInputBars({
               key={n}
               onClick={() => onWindow(n)}
               className={clsx(
-                'rounded px-1.5 py-0.5 text-[10px] tabular-nums transition-colors',
+                'rounded px-1.5 py-0.5 text-micro tabular-nums transition-colors',
                 n === windowDays
                   ? 'bg-[var(--color-bg-hover)] text-[var(--color-fg)]'
                   : 'text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]',
@@ -1420,7 +1421,7 @@ function DailyInputBars({
                 x={PAD_L - 5}
                 y={sy(h) + 3}
                 textAnchor="end"
-                className="fill-[var(--color-fg-dim)] text-[9px]"
+                className="fill-[var(--color-fg-dim)] text-micro"
               >
                 {h}
               </text>
@@ -1491,7 +1492,7 @@ function DailyInputBars({
                   x={x + barW / 2}
                   y={H - 6}
                   textAnchor="middle"
-                  className="fill-[var(--color-fg-dim)] text-[9px]"
+                  className="fill-[var(--color-fg-dim)] text-micro"
                 >
                   {fmtDay(d.dayMs)}
                 </text>
@@ -1501,7 +1502,7 @@ function DailyInputBars({
         })}
       </svg>
 
-      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--color-fg-dim)]">
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-[var(--color-fg-dim)]">
         <span className="flex items-center gap-1">
           <span
             className="inline-block h-2 w-2 rounded-[2px]"
@@ -1524,7 +1525,7 @@ function DailyInputBars({
             <button
               onClick={onAdoptAverage}
               {...tip(t('stack.dailyAdoptTip'))}
-              className="rounded border border-[var(--color-border)] px-1.5 py-0.5 text-[10px] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+              className="rounded border border-[var(--color-border)] px-1.5 py-0.5 text-micro transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
             >
               {t('stack.dailyAdopt', { h: avgStackH.toFixed(1) })}
             </button>
@@ -1583,7 +1584,6 @@ const BAR_GAP = 3;
 /** The month band's label: font size and the inset from each end of a bar
  *  piece. Shared by the text-flow measurement and the render, which must agree
  *  or the name would be split for one width and drawn in another. */
-const LABEL_PX = 10;
 const LABEL_PAD = 6;
 /** A past projection's line, and the current one's. The whole point of the band
  *  is where these stand and how they moved, so they are the boldest marks on
@@ -1687,7 +1687,7 @@ function LegMonthBand({
     const el = gridRef.current;
     if (!el) return;
     setGridW(el.clientWidth);
-    setLabelFont(`${LABEL_PX}px ${getComputedStyle(el).fontFamily}`);
+    setLabelFont(`${textPx('micro')}px ${getComputedStyle(el).fontFamily}`);
     const ro = new ResizeObserver(() => setGridW(el.clientWidth));
     ro.observe(el);
     return () => ro.disconnect();
@@ -1735,7 +1735,7 @@ function LegMonthBand({
           </button>
           <button
             onClick={onThisMonth}
-            className="min-w-[5.5rem] rounded px-1.5 py-0.5 text-center text-[11px] tabular-nums text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+            className="min-w-[5.5rem] rounded px-1.5 py-0.5 text-center text-caption tabular-nums text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
             {...tip(t('stack.monthToday'))}
           >
             {dfFormat(monthStartMs, 'yyyy-MM', { locale })}
@@ -1752,7 +1752,7 @@ function LegMonthBand({
 
       <div className="grid grid-cols-7 pb-0.5">
         {dayNames.map((d, i) => (
-          <div key={i} className="text-center text-[9px] uppercase text-[var(--color-fg-dim)]">
+          <div key={i} className="text-center text-micro uppercase text-[var(--color-fg-dim)]">
             {d}
           </div>
         ))}
@@ -1794,7 +1794,7 @@ function LegMonthBand({
                     >
                       <span
                         className={clsx(
-                          'text-[9px] tabular-nums',
+                          'text-micro tabular-nums',
                           isToday
                             ? 'font-semibold text-[var(--color-accent)]'
                             : isThisMonth
@@ -1838,13 +1838,13 @@ function LegMonthBand({
       </div>
 
       {visible.length === 0 ? (
-        <div className="pt-1.5 text-center text-[11px] text-[var(--color-fg-dim)]">
+        <div className="pt-1.5 text-center text-caption text-[var(--color-fg-dim)]">
           {t('stack.monthEmpty')}
         </div>
       ) : (
         // Three colours carrying three different facts need saying once, in
         // words, where they're used — a legend beats a tooltip nobody hovers.
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1.5 text-[10px] text-[var(--color-fg-dim)]">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1.5 text-micro text-[var(--color-fg-dim)]">
           {(['pace', 'scope', 'earlier'] as const).map((c) => (
             <span key={c} className="flex items-center gap-1">
               <span
@@ -2017,7 +2017,6 @@ function LegBar({
         >
           <span
             className="truncate leading-none text-[var(--color-fg)]"
-            style={{ fontSize: LABEL_PX }}
           >
             {labelPiece}
           </span>
@@ -2126,9 +2125,9 @@ function LegNameDialog({
     >
       <div className="space-y-3 px-4 py-3">
         {mode === 'close' && draft && (
-          <div className="whitespace-pre-wrap break-words text-sm leading-relaxed">{draft}</div>
+          <div className="whitespace-pre-wrap break-words text-body leading-relaxed">{draft}</div>
         )}
-        <div className="text-xs leading-relaxed text-[var(--color-fg-dim)]">{summary}</div>
+        <div className="text-label leading-relaxed text-[var(--color-fg-dim)]">{summary}</div>
         {mode === 'rename' && (
           <>
             <textarea
@@ -2166,9 +2165,9 @@ function LegNameDialog({
               // keeps an absurdly long name from pushing 收兵 and 取消 off the
               // bottom of the dialog; the effect above turns scrolling back on at
               // exactly that point and not one pixel earlier.
-              className="max-h-[40vh] w-full resize-none overflow-y-hidden rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-sm leading-relaxed outline-none focus:border-[var(--color-accent)]"
+              className="max-h-[40vh] w-full resize-none overflow-y-hidden rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-body leading-relaxed outline-none focus:border-[var(--color-accent)]"
             />
-            <div className="text-[11px] leading-snug text-[var(--color-fg-dim)]">
+            <div className="text-caption leading-snug text-[var(--color-fg-dim)]">
               {t('stack.nameHint')}
             </div>
           </>
@@ -2176,7 +2175,7 @@ function LegNameDialog({
         <div className="flex justify-end gap-2 pt-1">
           <button
             onClick={onCancel}
-            className="rounded-md border border-[var(--color-border)] px-3 py-1 text-xs text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+            className="rounded-md border border-[var(--color-border)] px-3 py-1 text-label text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
           >
             {t('common.cancel')}
           </button>
@@ -2185,7 +2184,7 @@ function LegNameDialog({
             // No field to land in when confirming 收兵, so land here: Enter
             // confirms, Esc (the Modal's) backs out.
             autoFocus={mode === 'close'}
-            className="rounded-md border border-[var(--color-accent)] px-3 py-1 text-xs text-[var(--color-accent)] transition-colors hover:bg-[var(--color-bg-hover)]"
+            className="rounded-md border border-[var(--color-accent)] px-3 py-1 text-label text-[var(--color-accent)] transition-colors hover:bg-[var(--color-bg-hover)]"
           >
             {t(mode === 'close' ? 'stack.muster' : 'common.save')}
           </button>
@@ -2198,17 +2197,17 @@ function LegNameDialog({
 function Stat({ label, value, ...rest }: { label: string; value: string } & Record<string, unknown>) {
   return (
     <div className="flex flex-col leading-tight" {...rest}>
-      <span className="text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)]">
+      <span className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
         {label}
       </span>
-      <span className="text-sm">{value}</span>
+      <span className="text-body">{value}</span>
     </div>
   );
 }
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mb-1.5 text-[11px] uppercase tracking-wide text-[var(--color-fg-dim)]">
+    <div className="mb-1.5 text-caption uppercase tracking-wide text-[var(--color-fg-dim)]">
       {children}
     </div>
   );
@@ -2250,7 +2249,7 @@ function NumberKnob({
           className="w-16 rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1.5 py-0.5 text-right"
         />
       </div>
-      <div className="mt-0.5 text-[10px] leading-snug text-[var(--color-fg-dim)]">{hint}</div>
+      <div className="mt-0.5 text-micro leading-snug text-[var(--color-fg-dim)]">{hint}</div>
     </div>
   );
 }
@@ -2374,7 +2373,7 @@ const StackRow = memo(function StackRow({
         {/* Struck through when finished — the ONLY thing that marks it out.
          *  Hue and depth stay with the palette like every other row. */}
         <div
-          className={clsx('max-w-full truncate text-sm', done && 'line-through')}
+          className={clsx('max-w-full truncate text-body', done && 'line-through')}
           style={titleColor ? { color: titleColor } : undefined}
         >
           {task.title}
@@ -2384,7 +2383,7 @@ const StackRow = memo(function StackRow({
          *  the progress bar (S7) and the detail page holds the figures, while
          *  a goal title is long and was being squeezed into a corner by
          *  numbers you could already read off the bar. */}
-        <div className="mt-1 flex items-center gap-2 text-[11px] text-[var(--color-fg-dim)]">
+        <div className="mt-1 flex items-center gap-2 text-caption text-[var(--color-fg-dim)]">
           <StatusBadge status={task.status} />
           {goalTitle && <span className="min-w-0 flex-1 truncate">{goalTitle}</span>}
         </div>
@@ -2446,7 +2445,7 @@ const StackRow = memo(function StackRow({
           <button
             key={row.task.id}
             onClick={() => onOpenTask(row.task.id)}
-            className="flex w-full items-center gap-2 py-1 pr-4 text-left text-[11px] transition-colors hover:bg-[var(--color-bg-hover)]"
+            className="flex w-full items-center gap-2 py-1 pr-4 text-left text-caption transition-colors hover:bg-[var(--color-bg-hover)]"
             style={{ paddingLeft: 42 + row.depth * 14, backgroundImage: rowTint ?? undefined }}
           >
             <StatusBadge status={row.task.status} />
@@ -2465,7 +2464,7 @@ const StackRow = memo(function StackRow({
               {row.task.title}
             </span>
             {row.task.id === activeTimerTaskId && (
-              <span className="shrink-0 text-[10px] text-[var(--color-accent)]">●</span>
+              <span className="shrink-0 text-micro text-[var(--color-accent)]">●</span>
             )}
             <span className="shrink-0 tabular-nums text-[var(--color-fg-dim)]">
               {formatDurationMs(row.spentMs)} /{' '}
@@ -2582,7 +2581,7 @@ function Burndown({
                 x={PAD_L - 6}
                 y={sy(min) + 3}
                 textAnchor="end"
-                className="fill-[var(--color-fg-dim)] text-[9px]"
+                className="fill-[var(--color-fg-dim)] text-micro"
               >
                 {i === 0 ? '0' : t('stack.days', { n: i })}
               </text>
@@ -2596,7 +2595,7 @@ function Burndown({
             x={sx(ms)}
             y={H - 8}
             textAnchor="middle"
-            className="fill-[var(--color-fg-dim)] text-[9px]"
+            className="fill-[var(--color-fg-dim)] text-micro"
           >
             {fmtDay(ms)}
           </text>

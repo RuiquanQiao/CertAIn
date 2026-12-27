@@ -94,7 +94,7 @@ function CrashCard({
     });
   };
   const ghostBtn =
-    'flex items-center gap-1 rounded-md border border-[var(--color-border)] px-2.5 py-1 text-xs text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]';
+    'flex items-center gap-1 rounded-md border border-[var(--color-border)] px-2.5 py-1 text-label text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]';
   return (
     <div
       role="alert"
@@ -104,14 +104,14 @@ function CrashCard({
       )}
     >
       <AlertTriangle size={22} className="text-[var(--color-blocked)]" />
-      <div className="text-sm text-[var(--color-fg)]">{t('error.crashed', { name })}</div>
-      <div className="max-w-[560px] break-words font-mono text-xs text-[var(--color-fg-dim)]">
+      <div className="text-body text-[var(--color-fg)]">{t('error.crashed', { name })}</div>
+      <div className="max-w-[560px] break-words font-mono text-label text-[var(--color-fg-dim)]">
         {error.name}: {error.message}
       </div>
       <div className="flex flex-wrap justify-center gap-2">
         <button
           onClick={onRetry}
-          className="flex items-center gap-1 rounded-md bg-[var(--color-accent)] px-2.5 py-1 text-xs font-medium text-white hover:opacity-90"
+          className="flex items-center gap-1 rounded-md bg-[var(--color-accent)] px-2.5 py-1 text-label font-medium text-white hover:opacity-90"
         >
           <RotateCcw size={12} />
           {t('error.retry')}
@@ -127,7 +127,7 @@ function CrashCard({
           </button>
         )}
       </div>
-      <div className="max-w-[560px] text-[11px] text-[var(--color-fg-dim)]">{t('error.hint')}</div>
+      <div className="max-w-[560px] text-caption text-[var(--color-fg-dim)]">{t('error.hint')}</div>
     </div>
   );
 }

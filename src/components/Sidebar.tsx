@@ -113,7 +113,7 @@ export function Sidebar({
   // changes between states.
   const itemCls = (extra?: string) =>
     clsx(
-      'flex h-8 w-full items-center gap-2.5 overflow-hidden rounded-md px-2.5 text-sm transition-colors',
+      'flex h-8 w-full items-center gap-2.5 overflow-hidden rounded-md px-2.5 text-body transition-colors',
       collapsed && 'justify-center',
       extra,
     );
@@ -131,10 +131,10 @@ export function Sidebar({
       <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-[var(--color-border)] px-3">
         {!collapsed && (
           <div className="min-w-0">
-            <div className="text-sm font-semibold tracking-wide">
+            <div className="text-body font-semibold tracking-wide">
               Cert<span className="text-[var(--color-accent)]">AI</span>n
             </div>
-            <div className="text-xs text-[var(--color-fg-dim)] mt-0.5 truncate">
+            <div className="text-label text-[var(--color-fg-dim)] mt-0.5 truncate">
               {t('sidebar.version', { v: '0.1', n: taskCount })}
             </div>
           </div>

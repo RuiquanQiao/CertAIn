@@ -150,7 +150,7 @@ export function DateTimePicker({
           'inline-flex items-center gap-1.5 rounded-md border border-transparent transition-all w-full text-left',
           'hover:bg-[var(--color-bg-hover)] hover:border-[var(--color-border)]',
           open && 'bg-[var(--color-bg-hover)] border-[var(--color-border)]',
-          size === 'sm' ? 'px-1.5 py-0.5 text-xs' : 'px-2 py-1 text-sm',
+          size === 'sm' ? 'px-1.5 py-0.5 text-label' : 'px-2 py-1 text-body',
           value === undefined ? 'text-[var(--color-fg-dim)]' : 'text-[var(--color-fg)]',
         )}
       >
@@ -191,7 +191,7 @@ export function DateTimePicker({
             >
               <ChevronLeft size={14} />
             </button>
-            <div className="text-sm font-medium">{fmt(month, 'yearMonth')}</div>
+            <div className="text-body font-medium">{fmt(month, 'yearMonth')}</div>
             <button
               onClick={() => setMonth(addMonths(month, 1))}
               className="p-1 rounded hover:bg-[var(--color-bg-hover)] text-[var(--color-fg-dim)]"
@@ -204,7 +204,7 @@ export function DateTimePicker({
             {weekdays.map((w) => (
               <div
                 key={w}
-                className="text-center text-[10px] text-[var(--color-fg-dim)] py-0.5"
+                className="text-center text-micro text-[var(--color-fg-dim)] py-0.5"
               >
                 {w}
               </div>
@@ -221,7 +221,7 @@ export function DateTimePicker({
                   key={d.toISOString()}
                   onClick={() => commit(d)}
                   className={clsx(
-                    'h-7 rounded-md text-xs transition-colors',
+                    'h-7 rounded-md text-label transition-colors',
                     selected
                       ? 'bg-[var(--color-accent)] text-white font-semibold'
                       : today
@@ -241,7 +241,7 @@ export function DateTimePicker({
           <div className="mt-3 flex items-center gap-2">
             {showTime && (
               <>
-                <span className="text-xs text-[var(--color-fg-dim)]">{t('datepicker.time')}</span>
+                <span className="text-label text-[var(--color-fg-dim)]">{t('datepicker.time')}</span>
                 <div className="flex items-center gap-1 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-1">
                   <NumStepper
                     value={hour}
@@ -264,14 +264,14 @@ export function DateTimePicker({
             )}
             <button
               onClick={commitToday}
-              className="ml-auto text-xs px-2 py-1 rounded-md hover:bg-[var(--color-bg-hover)] text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]"
+              className="ml-auto text-label px-2 py-1 rounded-md hover:bg-[var(--color-bg-hover)] text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]"
             >
               {t('common.today')}
             </button>
             {allowClear && (
               <button
                 onClick={clear}
-                className="text-xs px-2 py-1 rounded-md hover:bg-[var(--color-bg-hover)] text-[var(--color-fg-dim)] hover:text-[var(--color-blocked)]"
+                className="text-label px-2 py-1 rounded-md hover:bg-[var(--color-bg-hover)] text-[var(--color-fg-dim)] hover:text-[var(--color-blocked)]"
               >
                 {t('common.clear')}
               </button>
@@ -324,7 +324,7 @@ function NumStepper({
         const dir = e.deltaY < 0 ? 1 : -1;
         void onChange(Math.max(min, Math.min(max, value + dir * step)));
       }}
-      className="bg-transparent outline-none text-sm text-center tabular-nums"
+      className="bg-transparent outline-none text-body text-center tabular-nums"
       style={{ width }}
     />
   );

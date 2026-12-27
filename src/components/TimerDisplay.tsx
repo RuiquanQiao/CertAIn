@@ -22,7 +22,7 @@ export function TimerDisplay({
   return (
     <span
       className={clsx(
-        'font-mono tabular-nums text-[var(--color-accent)] text-[10px]',
+        'font-mono tabular-nums text-[var(--color-accent)] text-micro',
         className,
       )}
     >

@@ -165,7 +165,7 @@ export function TaskCalendarView({
           </button>
           <button
             onClick={() => setAnchor(new Date())}
-            className="text-xs text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] px-2"
+            className="text-label text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] px-2"
           >
             {t('common.today')}
           </button>
@@ -175,12 +175,12 @@ export function TaskCalendarView({
           >
             <ChevronRight size={16} />
           </button>
-          <div className="ml-3 text-sm">
+          <div className="ml-3 text-body">
             {fmt(weekStart, 'fullDate')} — {fmt(weekEnd, 'monthDay')}
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <div className="text-xs text-[var(--color-fg-dim)]">{t('calendar.hint')}</div>
+          <div className="text-label text-[var(--color-fg-dim)]">{t('calendar.hint')}</div>
           <div className="relative" ref={paletteRef}>
             <button
               onClick={() => setPaletteOpen((o) => !o)}
@@ -195,7 +195,7 @@ export function TaskCalendarView({
               <Palette size={15} />
             </button>
             {paletteOpen && (
-              <div className="absolute right-0 top-full mt-1 z-50 w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 shadow-xl text-xs">
+              <div className="absolute right-0 top-full mt-1 z-50 w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 shadow-xl text-label">
                 <ColorSchemePalette
                   scheme={scheme}
                   onChange={(patch) => updateAppPrefs({ calendar: patch })}
@@ -223,7 +223,7 @@ export function TaskCalendarView({
               <div
                 key={d.toISOString()}
                 className={clsx(
-                  'text-center py-2 border-b border-[var(--color-border)] text-xs',
+                  'text-center py-2 border-b border-[var(--color-border)] text-label',
                   isToday
                     ? 'text-[var(--color-accent)] font-semibold'
                     : 'text-[var(--color-fg-dim)]',
@@ -231,7 +231,7 @@ export function TaskCalendarView({
                 style={isToday ? { background: TODAY_HEADER_BG } : undefined}
               >
                 <div>{format(d, 'EEE', { locale })}</div>
-                <div className="text-base text-[var(--color-fg)] mt-0.5">
+                <div className="text-heading text-[var(--color-fg)] mt-0.5">
                   {format(d, 'd', { locale })}
                 </div>
               </div>
@@ -285,7 +285,7 @@ function BlockRow({
   const hoursLabel = `${String(block.startHour).padStart(2, '0')}–${String(block.endHour).padStart(2, '0')}`;
   return (
     <>
-      <div className="text-[10px] text-[var(--color-fg-dim)] text-right pr-2 pt-2 border-r border-[var(--color-border)] border-b">
+      <div className="text-micro text-[var(--color-fg-dim)] text-right pr-2 pt-2 border-r border-[var(--color-border)] border-b">
         <div className="font-medium">{t(block.labelKey)}</div>
         <div className="tabular-nums opacity-70">{hoursLabel}</div>
       </div>
@@ -437,7 +437,7 @@ function DeadlineCard({
       }
       onClick={() => onSelect(task.id)}
       className={clsx(
-        'rounded px-1.5 py-1 text-xs border',
+        'rounded px-1.5 py-1 text-label border',
         // Dashed border on mission = "external / locked"; solid on
         // self-imposed = "you can move me".
         isMission ? 'border-dashed cursor-pointer' : 'cursor-grab active:cursor-grabbing',
@@ -458,7 +458,7 @@ function DeadlineCard({
           {task.title}
         </span>
       </div>
-      <div className="mt-0.5 text-[10px] text-[var(--color-fg-dim)] tabular-nums">
+      <div className="mt-0.5 text-micro text-[var(--color-fg-dim)] tabular-nums">
         ddl {format(task.deadline!, 'HH:mm')}
       </div>
     </div>
@@ -524,7 +524,7 @@ function PlanningTray({
       <button
         onClick={() => setCollapsed((c) => !c)}
         className={clsx(
-          'flex w-full items-center gap-1 text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] transition-colors',
+          'flex w-full items-center gap-1 text-micro uppercase tracking-wide text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] transition-colors',
           !collapsed && 'mb-1.5',
         )}
         {...tip(t(collapsed ? 'calendar.trayExpand' : 'calendar.trayCollapse'))}
@@ -536,7 +536,7 @@ function PlanningTray({
         {t('calendar.toPlan', { n: tray.length })}
       </button>
       {collapsed ? null : tray.length === 0 ? (
-        <div className="text-xs text-[var(--color-fg-dim)] py-1">{t('calendar.trayEmpty')}</div>
+        <div className="text-label text-[var(--color-fg-dim)] py-1">{t('calendar.trayEmpty')}</div>
       ) : (
         <div className="flex flex-wrap gap-1.5">
           {tray.map((task) => {
@@ -551,7 +551,7 @@ function PlanningTray({
                   e.dataTransfer.effectAllowed = 'move';
                 }}
                 onClick={() => onSelect(task.id)}
-                className="flex items-center gap-1.5 px-2 py-1 rounded bg-[var(--color-bg)] border text-xs cursor-grab active:cursor-grabbing hover:opacity-90"
+                className="flex items-center gap-1.5 px-2 py-1 rounded bg-[var(--color-bg)] border text-label cursor-grab active:cursor-grabbing hover:opacity-90"
                 style={{
                   borderColor: color
                     ? `color-mix(in srgb, ${color} 45%, transparent)`
@@ -561,7 +561,7 @@ function PlanningTray({
                 <StatusBadge status={task.status} />
                 <span style={color ? { color } : undefined}>{task.title}</span>
                 {task.deadline !== undefined && (
-                  <span className="text-[10px] text-[var(--color-fg-dim)] tabular-nums">
+                  <span className="text-micro text-[var(--color-fg-dim)] tabular-nums">
                     {format(task.deadline, 'MM-dd HH:mm')}
                   </span>
                 )}

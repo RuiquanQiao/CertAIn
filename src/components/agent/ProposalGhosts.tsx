@@ -80,7 +80,7 @@ export const ProposalGhostLayer = memo(function ProposalGhostLayer({
               onPointerDown={(e) => e.stopPropagation()}
               onClick={() => onToggle(o.opIndex)}
               {...tip(d)}
-              className="absolute -top-6 right-0 max-w-[320px] cursor-pointer truncate rounded-md bg-[var(--color-accent)] px-1.5 py-0.5 text-[11px] text-white shadow"
+              className="absolute -top-6 right-0 max-w-[320px] cursor-pointer truncate rounded-md bg-[var(--color-accent)] px-1.5 py-0.5 text-caption text-white shadow"
               style={{ pointerEvents: 'auto' }}
             >
               <Sparkles size={10} className="mr-1 inline" />
@@ -137,7 +137,7 @@ export const ProposalGhostLayer = memo(function ProposalGhostLayer({
             onClick={() => onToggle(c.opIndex)}
             {...tip(isOff ? t('graph.proposal.include') : t('graph.proposal.exclude'))}
             className={clsx(
-              'absolute flex cursor-pointer gap-1.5 rounded-md px-3 text-[13px] transition-opacity',
+              'absolute flex cursor-pointer gap-1.5 rounded-md px-3 text-body transition-opacity',
               c.isContainer ? 'items-start pt-2' : 'items-center shadow-sm',
               isOff ? 'opacity-35' : 'opacity-95',
             )}
@@ -174,10 +174,10 @@ export const ProposalGhostLayer = memo(function ProposalGhostLayer({
               {op.title}
             </span>
             {bits.length > 0 && (
-              <span className="shrink-0 text-[10px] tabular-nums text-[var(--color-fg-dim)]">{bits.join(' · ')}</span>
+              <span className="shrink-0 text-micro tabular-nums text-[var(--color-fg-dim)]">{bits.join(' · ')}</span>
             )}
             {badges.map((b) => (
-              <span key={b.i} className="shrink-0 rounded bg-[var(--color-accent)]/15 px-1 text-[10px] text-[var(--color-accent)]">
+              <span key={b.i} className="shrink-0 rounded bg-[var(--color-accent)]/15 px-1 text-micro text-[var(--color-accent)]">
                 {b.text}
               </span>
             ))}
@@ -233,7 +233,7 @@ export function ProposalBar({
     <div
       data-graph-node
       onPointerDown={(e) => e.stopPropagation()}
-      className="pointer-events-auto flex items-center gap-2 whitespace-nowrap rounded-lg border border-[var(--color-accent)]/50 bg-[var(--color-bg-elev)] px-3 py-1.5 text-xs shadow-lg"
+      className="pointer-events-auto flex items-center gap-2 whitespace-nowrap rounded-lg border border-[var(--color-accent)]/50 bg-[var(--color-bg-elev)] px-3 py-1.5 text-label shadow-lg"
     >
       <Sparkles size={13} className="shrink-0 text-[var(--color-accent)]" />
       <span className="text-[var(--color-fg)]" {...tip(t('graph.proposal.hint'))}>

@@ -187,7 +187,7 @@ export function SettingsModal({
                   }
                   {...tip(modulePitch(m, prefs.language))}
                   className={clsx(
-                    'flex items-center gap-1.5 rounded-md border px-2 py-1 text-left text-xs transition-colors disabled:opacity-60',
+                    'flex items-center gap-1.5 rounded-md border px-2 py-1 text-left text-label transition-colors disabled:opacity-60',
                     on
                       ? 'border-[var(--color-accent)]/50 bg-[var(--color-accent)]/10 text-[var(--color-fg)]'
                       : 'border-[var(--color-border)] text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
@@ -206,11 +206,11 @@ export function SettingsModal({
               );
             })}
           </div>
-          <p className="mt-1.5 text-[11px] leading-snug text-[var(--color-fg-dim)]">{t('settings.modules.hint')}</p>
+          <p className="mt-1.5 text-caption leading-snug text-[var(--color-fg-dim)]">{t('settings.modules.hint')}</p>
           {onAskAgent && (
             <button
               onClick={() => onAskAgent(t('settings.modules.askText'))}
-              className="mt-1.5 rounded-md border border-[var(--color-border)] px-3 py-1.5 text-xs text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+              className="mt-1.5 rounded-md border border-[var(--color-border)] px-3 py-1.5 text-label text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
             >
               {t('settings.modules.ask')}
             </button>
@@ -219,7 +219,7 @@ export function SettingsModal({
             <button
               onClick={onReplayOnboarding}
               {...tip(t('settings.modules.replayHint'))}
-              className="ml-1.5 mt-1.5 rounded-md border border-[var(--color-border)] px-3 py-1.5 text-xs text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+              className="ml-1.5 mt-1.5 rounded-md border border-[var(--color-border)] px-3 py-1.5 text-label text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
             >
               {t('settings.modules.replay')}
             </button>
@@ -237,7 +237,7 @@ export function SettingsModal({
               { value: 'off', label: t('settings.gamification.off') },
             ]}
           />
-          <p className="mt-1.5 text-[11px] leading-snug text-[var(--color-fg-dim)]">
+          <p className="mt-1.5 text-caption leading-snug text-[var(--color-fg-dim)]">
             {t('settings.gamification.hint')}
           </p>
         </Section>
@@ -250,7 +250,7 @@ export function SettingsModal({
               ['paceDays', 1, 90],
             ] as const
           ).map(([key, min, max]) => (
-            <div key={key} className="mt-1.5 flex items-center gap-2 text-xs text-[var(--color-fg-dim)]">
+            <div key={key} className="mt-1.5 flex items-center gap-2 text-label text-[var(--color-fg-dim)]">
               <span className="flex-1">{t(`settings.daily.${key}`)}</span>
               <input
                 type="number"
@@ -279,13 +279,13 @@ export function SettingsModal({
             <div className="flex gap-2">
               <button
                 onClick={doExport}
-                className="flex-1 rounded-md border border-[var(--color-border)] px-3 py-1.5 text-xs text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+                className="flex-1 rounded-md border border-[var(--color-border)] px-3 py-1.5 text-label text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
               >
                 {t('settings.export')}
               </button>
               <button
                 onClick={() => fileRef.current?.click()}
-                className="flex-1 rounded-md border border-[var(--color-border)] px-3 py-1.5 text-xs text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+                className="flex-1 rounded-md border border-[var(--color-border)] px-3 py-1.5 text-label text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
               >
                 {t('settings.import')}
               </button>
@@ -297,8 +297,8 @@ export function SettingsModal({
                 onChange={(e) => void doImport(e.target.files?.[0])}
               />
             </div>
-            {note && <div className="text-[10px] text-[var(--color-fg-dim)]">{note}</div>}
-            <div className="text-[10px] leading-snug text-[var(--color-fg-dim)]/80">
+            {note && <div className="text-micro text-[var(--color-fg-dim)]">{note}</div>}
+            <div className="text-micro leading-snug text-[var(--color-fg-dim)]/80">
               {t('settings.backupHint')}
             </div>
           </div>
@@ -308,7 +308,7 @@ export function SettingsModal({
         <div className="pt-2 flex justify-end">
           <button
             onClick={onReset}
-            className="text-xs text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] px-2 py-1 rounded hover:bg-[var(--color-bg-hover)]"
+            className="text-label text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] px-2 py-1 rounded hover:bg-[var(--color-bg-hover)]"
           >
             {t('settings.reset')}
           </button>
@@ -347,7 +347,7 @@ function WeekStartPicker({
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <div className="text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)] mb-2">
+      <div className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)] mb-2">
         {label}
       </div>
       {children}
@@ -371,7 +371,7 @@ function ThemeChoice({
       onClick={onClick}
       {...tip(label)}
       className={clsx(
-        'inline-flex flex-col items-center justify-center gap-1 rounded-md border px-1 py-2 text-[11px] transition-all min-w-0',
+        'inline-flex flex-col items-center justify-center gap-1 rounded-md border px-1 py-2 text-caption transition-all min-w-0',
         active
           ? 'border-[var(--color-accent)] bg-[var(--color-accent)]/10 text-[var(--color-fg)]'
           : 'border-[var(--color-border)] text-[var(--color-fg-dim)] hover:border-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
@@ -410,7 +410,7 @@ function SegmentRow<T extends string>({
           key={o.value}
           onClick={() => onChange(o.value)}
           className={clsx(
-            'flex-1 rounded-md border px-3 py-2 text-xs transition-all flex flex-col items-center gap-1',
+            'flex-1 rounded-md border px-3 py-2 text-label transition-all flex flex-col items-center gap-1',
             value === o.value
               ? 'border-[var(--color-accent)] bg-[var(--color-accent)]/10 text-[var(--color-fg)]'
               : 'border-[var(--color-border)] text-[var(--color-fg-dim)] hover:border-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
@@ -422,7 +422,7 @@ function SegmentRow<T extends string>({
           </span>
           {o.sample && (
             <span
-              className="text-base text-[var(--color-fg)]"
+              className="text-heading text-[var(--color-fg)]"
               style={o.font ? { fontFamily: `var(--app-font-${o.font})` } : undefined}
             >
               {o.sample}

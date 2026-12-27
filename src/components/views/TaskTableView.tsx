@@ -1000,7 +1000,7 @@ export function TaskTableView({
       />
       <div ref={scrollRef} className="flex-1 overflow-auto">
         <table
-          className="text-sm min-w-full [&_th]:border-r [&_th]:border-[var(--color-border)] [&_td]:border-r [&_td]:border-[var(--color-border)] [&_tr>:last-child]:border-r-0"
+          className="text-body min-w-full [&_th]:border-r [&_th]:border-[var(--color-border)] [&_td]:border-r [&_td]:border-[var(--color-border)] [&_tr>:last-child]:border-r-0"
           style={{ width: 'max-content', tableLayout: 'fixed' }}
         >
           <colgroup>
@@ -1249,7 +1249,7 @@ function Th({
   return (
     <th
       className={clsx(
-        'text-left px-3 py-2 text-xs font-medium text-[var(--color-fg-dim)] tracking-wide relative',
+        'text-left px-3 py-2 text-label font-medium text-[var(--color-fg-dim)] tracking-wide relative',
         frozenLeft !== undefined && 'bg-[var(--color-bg)]',
       )}
       style={style}
@@ -1377,13 +1377,13 @@ function ColumnHeaderMenu({
             }
           }}
           placeholder={originalLabel}
-          className="flex-1 bg-transparent outline-none text-sm placeholder:text-[var(--color-fg-dim)]"
+          className="flex-1 bg-transparent outline-none text-body placeholder:text-[var(--color-fg-dim)]"
         />
       </div>
       <button
         data-table-headermenu
         onClick={() => onChange(colKey, { wrap: !isWrapped })}
-        className="w-full text-left px-3 py-1.5 text-sm hover:bg-[var(--color-bg-hover)] flex items-center justify-between"
+        className="w-full text-left px-3 py-1.5 text-body hover:bg-[var(--color-bg-hover)] flex items-center justify-between"
       >
         <span>{t('table.headerMenu.wrap')}</span>
         {isWrapped && <Check size={14} className="text-[var(--color-accent)]" />}
@@ -1391,7 +1391,7 @@ function ColumnHeaderMenu({
       <button
         data-table-headermenu
         onClick={() => onChange(colKey, { frozen: !isFrozen })}
-        className="w-full text-left px-3 py-1.5 text-sm hover:bg-[var(--color-bg-hover)] flex items-center justify-between"
+        className="w-full text-left px-3 py-1.5 text-body hover:bg-[var(--color-bg-hover)] flex items-center justify-between"
       >
         <span>{t('table.headerMenu.freeze')}</span>
         {isFrozen && <Check size={14} className="text-[var(--color-accent)]" />}
@@ -1411,7 +1411,7 @@ function TypeOptionsEditor() {
   const { options, addOption, updateOption, removeOption } = useTaskTypes();
   return (
     <div className="border-t border-[var(--color-border)] mt-1 pt-2 px-2 pb-1">
-      <div className="px-1 mb-1 text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)]">
+      <div className="px-1 mb-1 text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
         {t('table.headerMenu.options')}
       </div>
       <div className="flex flex-col gap-0.5">
@@ -1428,7 +1428,7 @@ function TypeOptionsEditor() {
       <button
         data-table-headermenu
         onClick={() => addOption({ label: '', color: TYPE_COLOR_SWATCHES[0] })}
-        className="mt-1 w-full flex items-center gap-1.5 px-2 py-1 text-xs text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)] rounded transition-colors"
+        className="mt-1 w-full flex items-center gap-1.5 px-2 py-1 text-label text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)] rounded transition-colors"
       >
         <Plus size={12} />
         {t('table.headerMenu.addOption')}
@@ -1444,7 +1444,7 @@ function StatusOptionsEditor() {
   const { options, addOption, updateOption, removeOption } = useTaskStatuses();
   return (
     <div className="border-t border-[var(--color-border)] mt-1 pt-2 px-2 pb-1">
-      <div className="px-1 mb-1 text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)]">
+      <div className="px-1 mb-1 text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
         {t('table.headerMenu.options')}
       </div>
       <div className="flex flex-col gap-0.5">
@@ -1461,7 +1461,7 @@ function StatusOptionsEditor() {
       <button
         data-table-headermenu
         onClick={() => addOption({ label: '', color: STATUS_COLOR_SWATCHES[0] })}
-        className="mt-1 w-full flex items-center gap-1.5 px-2 py-1 text-xs text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)] rounded transition-colors"
+        className="mt-1 w-full flex items-center gap-1.5 px-2 py-1 text-label text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)] rounded transition-colors"
       >
         <Plus size={12} />
         {t('table.headerMenu.addOption')}
@@ -1515,7 +1515,7 @@ function TypeOptionRow({
             }
           }}
           placeholder={t('table.headerMenu.optionPlaceholder')}
-          className="flex-1 min-w-0 bg-transparent outline-none text-xs placeholder:text-[var(--color-fg-dim)]"
+          className="flex-1 min-w-0 bg-transparent outline-none text-label placeholder:text-[var(--color-fg-dim)]"
           style={{ color: option.color }}
         />
         <button
@@ -1869,7 +1869,7 @@ const Row = memo(function Row({
               <>
                 {formatDurationMin(rolledUpEstimateMin)}
                 {hasChildrenEstimate && (
-                  <span className="text-[10px] text-[var(--color-fg-dim)]/70 ml-1">∑</span>
+                  <span className="text-micro text-[var(--color-fg-dim)]/70 ml-1">∑</span>
                 )}
               </>
             ) : (
@@ -1893,7 +1893,7 @@ const Row = memo(function Row({
           >
             {formatDurationMs(rolledUpElapsedMs)}
             {hasChildrenElapsed && (
-              <span className="text-[10px] text-[var(--color-fg-dim)]/70 ml-1">∑</span>
+              <span className="text-micro text-[var(--color-fg-dim)]/70 ml-1">∑</span>
             )}
           </span>
         ) : (
@@ -2131,11 +2131,11 @@ function SortMenu({
 
   return (
     <div className="absolute right-0 top-full mt-1 z-50 min-w-[300px] rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] py-1.5 shadow-xl">
-      <div className="px-3 pb-1 text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)]">
+      <div className="px-3 pb-1 text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
         {t('table.toolbar.sortBy')}
       </div>
       {sorts.length === 0 ? (
-        <div className="px-3 py-1.5 text-xs text-[var(--color-fg-dim)]">
+        <div className="px-3 py-1.5 text-label text-[var(--color-fg-dim)]">
           {t('table.toolbar.noSorts')}
         </div>
       ) : (
@@ -2155,7 +2155,7 @@ function SortMenu({
         </DndContext>
       )}
       {recencyOnly && (
-        <div className="px-3 pt-1 text-[10px] leading-snug text-[var(--color-fg-dim)]">
+        <div className="px-3 pt-1 text-micro leading-snug text-[var(--color-fg-dim)]">
           {t('table.toolbar.sortRecentHint')}
         </div>
       )}
@@ -2163,7 +2163,7 @@ function SortMenu({
         <button
           onClick={addSort}
           disabled={!firstUnused}
-          className="flex w-full items-center gap-1.5 px-3 py-1.5 text-sm text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+          className="flex w-full items-center gap-1.5 px-3 py-1.5 text-body text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
         >
           <Plus size={13} />
           {t('table.toolbar.addSort')}
@@ -2171,7 +2171,7 @@ function SortMenu({
         {sorts.length > 0 && (
           <button
             onClick={() => onChange([])}
-            className="flex w-full items-center gap-1.5 px-3 py-1.5 text-sm text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+            className="flex w-full items-center gap-1.5 px-3 py-1.5 text-body text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
           >
             <Trash2 size={13} />
             {t('table.toolbar.deleteSort')}
@@ -2221,7 +2221,7 @@ function SortRow({
       <SortFieldPicker value={spec.col} options={options} onChange={onField} />
       <button
         onClick={() => onDir(spec.dir === 'asc' ? 'desc' : 'asc')}
-        className="flex shrink-0 items-center gap-1 rounded-md border border-[var(--color-border)] px-2 py-1 text-xs text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+        className="flex shrink-0 items-center gap-1 rounded-md border border-[var(--color-border)] px-2 py-1 text-label text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
       >
         {spec.dir === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />}
         {t(spec.dir === 'asc' ? 'table.toolbar.ascending' : 'table.toolbar.descending')}
@@ -2277,7 +2277,7 @@ function SortFieldPicker({
       <button
         onClick={() => setOpen((o) => !o)}
         className={clsx(
-          'flex w-full items-center gap-1.5 rounded-md border border-[var(--color-border)] px-2 py-1 text-xs transition-colors hover:bg-[var(--color-bg-hover)]',
+          'flex w-full items-center gap-1.5 rounded-md border border-[var(--color-border)] px-2 py-1 text-label transition-colors hover:bg-[var(--color-bg-hover)]',
           open && 'bg-[var(--color-bg-hover)]',
         )}
       >
@@ -2294,7 +2294,7 @@ function SortFieldPicker({
                 if (key !== value) onChange(key);
               }}
               className={clsx(
-                'flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs transition-colors hover:bg-[var(--color-bg-hover)]',
+                'flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-label transition-colors hover:bg-[var(--color-bg-hover)]',
                 key === value && 'bg-[var(--color-bg-hover)]/70',
               )}
             >
@@ -2397,7 +2397,7 @@ function TableToolbar({
               }
             }}
             placeholder={t('table.toolbar.searchPlaceholder')}
-            className="w-40 bg-transparent outline-none text-sm placeholder:text-[var(--color-fg-dim)]"
+            className="w-40 bg-transparent outline-none text-body placeholder:text-[var(--color-fg-dim)]"
           />
           <button
             onClick={() => {
@@ -2423,7 +2423,7 @@ function TableToolbar({
       >
         <ArrowUpDown size={15} />
         {sorts.length > 0 && (
-          <span className="ml-0.5 text-[10px] font-medium tabular-nums">{sorts.length}</span>
+          <span className="ml-0.5 text-micro font-medium tabular-nums">{sorts.length}</span>
         )}
       </button>
 
@@ -2433,7 +2433,7 @@ function TableToolbar({
         onClick={() => setPanel((p) => (p === 'filter' ? null : 'filter'))}
       >
         <ListFilter size={15} />
-        {filterCount > 0 && <span className="ml-0.5 text-[10px] font-medium tabular-nums">{filterCount}</span>}
+        {filterCount > 0 && <span className="ml-0.5 text-micro font-medium tabular-nums">{filterCount}</span>}
       </button>
 
       <button
@@ -2445,7 +2445,7 @@ function TableToolbar({
       </button>
 
       {panel === 'palette' && (
-        <div className="absolute right-0 top-full mt-1 z-50 w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 shadow-xl text-xs">
+        <div className="absolute right-0 top-full mt-1 z-50 w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 shadow-xl text-label">
           <ColorSchemePalette scheme={scheme} onChange={onSchemeChange} onUnify={onUnify} />
         </div>
       )}
@@ -2455,7 +2455,7 @@ function TableToolbar({
       {panel === 'filter' && (
         <div className="absolute right-0 top-full mt-1 z-50 min-w-[230px] rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] py-2 shadow-xl">
           <div className="flex items-center justify-between px-3 pb-1">
-            <span className="text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)]">
+            <span className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
               {t('table.toolbar.filterStatus')}
             </span>
             {filterCount > 0 && (
@@ -2464,7 +2464,7 @@ function TableToolbar({
                   onFilter({ statuses: new Set(), types: new Set() });
                   if (showArchived) onShowArchived();
                 }}
-                className="text-[11px] text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]"
+                className="text-caption text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]"
               >
                 {t('table.toolbar.clear')}
               </button>
@@ -2478,7 +2478,7 @@ function TableToolbar({
                   key={s.id}
                   onClick={() => toggleStatus(s.id)}
                   className={clsx(
-                    'flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-colors',
+                    'flex items-center gap-1 rounded-full border px-2 py-0.5 text-label transition-colors',
                     on
                       ? 'border-[var(--color-accent)] bg-[var(--color-accent)]/10 text-[var(--color-fg)]'
                       : 'border-[var(--color-border)] text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)]',
@@ -2492,7 +2492,7 @@ function TableToolbar({
           </div>
           {typeOptions.length > 0 && (
             <>
-              <div className="px-3 pb-1 text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)]">
+              <div className="px-3 pb-1 text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
                 {t('table.toolbar.filterType')}
               </div>
               <div className="flex flex-wrap gap-1 px-3">
@@ -2503,7 +2503,7 @@ function TableToolbar({
                       key={o.id}
                       onClick={() => toggleType(o.id)}
                       className={clsx(
-                        'flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-colors',
+                        'flex items-center gap-1 rounded-full border px-2 py-0.5 text-label transition-colors',
                         on
                           ? 'border-[var(--color-accent)] bg-[var(--color-accent)]/10'
                           : 'border-[var(--color-border)] text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)]',
@@ -2694,7 +2694,7 @@ function SummaryCell({
         type="button"
         data-table-summary
         onClick={(e) => onOpenMenu(colKey, e.currentTarget.getBoundingClientRect())}
-        className="group/sum w-full flex items-center justify-end gap-1.5 px-3 py-1.5 text-xs hover:bg-[var(--color-bg-hover)] transition-colors cursor-pointer"
+        className="group/sum w-full flex items-center justify-end gap-1.5 px-3 py-1.5 text-label hover:bg-[var(--color-bg-hover)] transition-colors cursor-pointer"
       >
         {agg === 'none' ? (
           <span className="text-[var(--color-fg-dim)] opacity-0 group-hover/sum:opacity-100 transition-opacity">
@@ -2735,14 +2735,14 @@ function SummaryMenu({
         onChange(colKey, agg);
         onClose();
       }}
-      className="w-full text-left px-3 py-1.5 text-sm hover:bg-[var(--color-bg-hover)] flex items-center justify-between gap-4"
+      className="w-full text-left px-3 py-1.5 text-body hover:bg-[var(--color-bg-hover)] flex items-center justify-between gap-4"
     >
       <span>{t(`table.calc.${agg}`)}</span>
       {current === agg && <Check size={14} className="text-[var(--color-accent)]" />}
     </button>
   );
   const Section = ({ label }: { label: string }) => (
-    <div className="px-3 pt-2 pb-0.5 text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)]">
+    <div className="px-3 pt-2 pb-0.5 text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
       {label}
     </div>
   );
@@ -2759,7 +2759,7 @@ function SummaryMenu({
           onChange(colKey, 'none');
           onClose();
         }}
-        className="w-full text-left px-3 py-1.5 text-sm hover:bg-[var(--color-bg-hover)] flex items-center justify-between gap-4"
+        className="w-full text-left px-3 py-1.5 text-body hover:bg-[var(--color-bg-hover)] flex items-center justify-between gap-4"
       >
         <span>{t('table.calc.none')}</span>
         {(current === 'none' || !current) && <Check size={14} className="text-[var(--color-accent)]" />}

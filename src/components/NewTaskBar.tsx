@@ -38,7 +38,7 @@ export function NewTaskBar({
           if (e.key === 'Enter' && !e.nativeEvent.isComposing) void submit();
         }}
         placeholder={t('newTask.placeholder')}
-        className="flex-1 bg-transparent outline-none text-sm placeholder:text-[var(--color-fg-dim)]"
+        className="flex-1 bg-transparent outline-none text-body placeholder:text-[var(--color-fg-dim)]"
       />
       {trailing}
     </div>

@@ -32,7 +32,7 @@ export function DemoBar() {
   };
 
   return (
-    <div className="flex shrink-0 items-center gap-3 border-b border-[var(--color-border)] bg-[var(--color-bg-elev)] px-3 py-1.5 text-xs text-[var(--color-fg-dim)]">
+    <div className="flex shrink-0 items-center gap-3 border-b border-[var(--color-border)] bg-[var(--color-bg-elev)] px-3 py-1.5 text-label text-[var(--color-fg-dim)]">
       <span className="min-w-0 flex-1 leading-snug">{s.note}</span>
       <button
         type="button"

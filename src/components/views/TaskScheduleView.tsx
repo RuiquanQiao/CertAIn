@@ -467,7 +467,7 @@ export function TaskScheduleView({
           </button>
           <button
             onClick={goToday}
-            className="shrink-0 whitespace-nowrap rounded px-2 py-1 text-xs text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+            className="shrink-0 whitespace-nowrap rounded px-2 py-1 text-label text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
           >
             {t('common.today')}
           </button>
@@ -478,7 +478,7 @@ export function TaskScheduleView({
           >
             <ChevronRight size={16} />
           </button>
-          <div className="ml-3 truncate text-sm font-medium">{rangeLabel}</div>
+          <div className="ml-3 truncate text-body font-medium">{rangeLabel}</div>
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
@@ -490,7 +490,7 @@ export function TaskScheduleView({
                 key={key}
                 onClick={() => updateAppPrefs({ scheduleView: { layout: key } })}
                 className={clsx(
-                  'rounded px-1.5 py-0.5 text-xs transition-colors',
+                  'rounded px-1.5 py-0.5 text-label transition-colors',
                   view.layout === key
                     ? 'bg-[var(--color-bg-hover)] text-[var(--color-fg)]'
                     : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
@@ -510,7 +510,7 @@ export function TaskScheduleView({
                 key={n}
                 onClick={() => updateAppPrefs({ scheduleView: { windowDays: n } })}
                 className={clsx(
-                  'rounded px-1.5 py-0.5 text-xs tabular-nums transition-colors',
+                  'rounded px-1.5 py-0.5 text-label tabular-nums transition-colors',
                   windowDays === n
                     ? 'bg-[var(--color-bg-hover)] text-[var(--color-fg)]'
                     : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
@@ -542,7 +542,7 @@ export function TaskScheduleView({
                 onClick={() => updateAppPrefs({ scheduleView: { dayAlign: key } })}
                 aria-pressed={view.dayAlign === key}
                 className={clsx(
-                  'flex items-center gap-1 rounded px-1.5 py-0.5 text-xs transition-colors',
+                  'flex items-center gap-1 rounded px-1.5 py-0.5 text-label transition-colors',
                   view.dayAlign === key
                     ? 'bg-[var(--color-bg-hover)] text-[var(--color-fg)]'
                     : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
@@ -566,7 +566,7 @@ export function TaskScheduleView({
                 key={key}
                 onClick={() => updateAppPrefs({ scheduleView: { rowScale: key } })}
                 className={clsx(
-                  'flex items-center gap-1 rounded px-1.5 py-0.5 text-xs transition-colors',
+                  'flex items-center gap-1 rounded px-1.5 py-0.5 text-label transition-colors',
                   view.rowScale === key
                     ? 'bg-[var(--color-bg-hover)] text-[var(--color-fg)]'
                     : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
@@ -595,7 +595,7 @@ export function TaskScheduleView({
           <button
             onClick={() => updateAppPrefs({ scheduleView: { showTracked: !view.showTracked } })}
             className={clsx(
-              'flex h-7 items-center gap-1 rounded-md px-1.5 text-xs transition-colors',
+              'flex h-7 items-center gap-1 rounded-md px-1.5 text-label transition-colors',
               view.showTracked
                 ? 'bg-[var(--color-accent)]/10 text-[var(--color-accent)]'
                 : 'text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]',
@@ -619,7 +619,7 @@ export function TaskScheduleView({
               <Palette size={15} />
             </button>
             {paletteOpen && (
-              <div className="absolute right-0 top-full z-50 mt-1 w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 text-xs shadow-xl">
+              <div className="absolute right-0 top-full z-50 mt-1 w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 text-label shadow-xl">
                 <ColorSchemePalette
                   scheme={scheme}
                   onChange={(patch) => updateAppPrefs({ schedule: patch })}
@@ -640,7 +640,7 @@ export function TaskScheduleView({
           ) : (
             <button
               onClick={() => setEditorOpen(true)}
-              className="flex h-7 items-center gap-1 rounded-md px-1.5 text-xs text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+              className="flex h-7 items-center gap-1 rounded-md px-1.5 text-label text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
               {...tip(t('schedule.editTip'))}
             >
               <Settings2 size={14} />
@@ -659,13 +659,13 @@ export function TaskScheduleView({
       )}
 
       {!hourly && slots.length === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center text-sm text-[var(--color-fg-dim)]">
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center text-body text-[var(--color-fg-dim)]">
           <div className="max-w-md leading-relaxed">{t('schedule.emptySlots')}</div>
           <button
             onClick={() =>
               updateAppPrefs({ scheduleView: { slots: normaliseSlots(DEFAULT_SCHEDULE_SLOTS) } })
             }
-            className="flex items-center gap-1.5 rounded-md border border-[var(--color-border)] px-2.5 py-1.5 text-xs hover:bg-[var(--color-bg-hover)]"
+            className="flex items-center gap-1.5 rounded-md border border-[var(--color-border)] px-2.5 py-1.5 text-label hover:bg-[var(--color-bg-hover)]"
           >
             <RotateCcw size={13} />
             {t('schedule.restoreDefault')}
@@ -782,10 +782,10 @@ export function TaskScheduleView({
             {showOffGrid && (
               <RowGroup>
                 <div className="sticky left-0 z-20 border-r border-t border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-2">
-                  <div className="text-xs font-medium text-[var(--color-fg-dim)]">
+                  <div className="text-label font-medium text-[var(--color-fg-dim)]">
                     {t('schedule.offGrid')}
                   </div>
-                  <div className="mt-0.5 text-[10px] leading-snug text-[var(--color-fg-dim)]/70">
+                  <div className="mt-0.5 text-micro leading-snug text-[var(--color-fg-dim)]/70">
                     {t('schedule.offGridHint')}
                   </div>
                 </div>
@@ -1042,7 +1042,7 @@ function LogDragLayer({
       )}
       {/* 跟手的影子：和格子里那块长得一样，只是浮起来。 */}
       <div
-        className="absolute flex max-w-[240px] items-start gap-1 rounded-sm border border-[var(--color-border)] bg-[var(--color-bg-elev)] px-1.5 py-0.5 text-[11px] leading-snug text-[var(--color-fg)] shadow-lg"
+        className="absolute flex max-w-[240px] items-start gap-1 rounded-sm border border-[var(--color-border)] bg-[var(--color-bg-elev)] px-1.5 py-0.5 text-caption leading-snug text-[var(--color-fg)] shadow-lg"
         style={{ left: pos.x + 10, top: pos.y - 8, opacity: 0.92 }}
       >
         {log.todo && (
@@ -1108,7 +1108,7 @@ function RowLabel({
           里看见自己利用了多少。`kind` 现在只是一个中性标签。 */}
       {/* 空档：**一行装下**（矮行容不下两行），节次：名字 + 起止/时长/性质两行。 */}
       {isGap ? (
-        <div className="flex items-baseline gap-1 text-[10px] leading-none text-[var(--color-fg-dim)]">
+        <div className="flex items-baseline gap-1 text-micro leading-none text-[var(--color-fg-dim)]">
           {/* The clock range never truncates ("13:2…" told nothing); when the
               132px column is tight the name gives way — it only restates the
               length the range already shows. */}
@@ -1120,7 +1120,7 @@ function RowLabel({
         // 说了多长，每行再印一遍「60 min」是噪音（K7，用户 2026-10-12）。
         <div
           className={clsx(
-            'text-xs leading-snug tabular-nums',
+            'text-label leading-snug tabular-nums',
             isCurrent ? 'font-semibold text-[var(--color-accent)]' : 'text-[var(--color-fg)]',
           )}
         >
@@ -1130,13 +1130,13 @@ function RowLabel({
         <>
           <div
             className={clsx(
-              'text-xs leading-snug',
+              'text-label leading-snug',
               isCurrent ? 'font-semibold text-[var(--color-accent)]' : 'text-[var(--color-fg)]',
             )}
           >
             {label}
           </div>
-          <div className="mt-0.5 text-[10px] text-[var(--color-fg-dim)]">
+          <div className="mt-0.5 text-micro text-[var(--color-fg-dim)]">
             <span className="tabular-nums">{rangeLabel}</span>
             {' · '}
             <span className="tabular-nums">{t('schedule.min', { n: String(row.durationMin) })}</span>
@@ -1177,14 +1177,14 @@ function DayHeader({
     <>
       <div
         className={clsx(
-          'text-xs',
+          'text-label',
           isToday ? 'font-semibold text-[var(--color-accent)]' : 'text-[var(--color-fg-dim)]',
         )}
       >
         {format(day, 'EEE', { locale })}
       </div>
-      <div className="mt-0.5 text-base text-[var(--color-fg)]">{format(day, 'd', { locale })}</div>
-      <div className="tabular-nums text-[10px] text-[var(--color-fg-dim)]">
+      <div className="mt-0.5 text-heading text-[var(--color-fg)]">{format(day, 'd', { locale })}</div>
+      <div className="tabular-nums text-micro text-[var(--color-fg-dim)]">
         {totalMs > 0 ? formatDurationMs(totalMs) : '—'}
         {noteCount > 0 ? ` · ${t('schedule.notes', { n: String(noteCount) })}` : ''}
       </div>
@@ -1527,7 +1527,7 @@ const ScheduleCell = memo(function ScheduleCell({
                 setEditingId(log.id);
               }}
               className={clsx(
-                'min-w-0 rounded-sm px-1 py-0.5 text-left text-[11px] leading-snug whitespace-pre-wrap break-words transition-colors hover:bg-[var(--color-bg-hover)]',
+                'min-w-0 rounded-sm px-1 py-0.5 text-left text-caption leading-snug whitespace-pre-wrap break-words transition-colors hover:bg-[var(--color-bg-hover)]',
                 !dense && 'flex-1',
                 // 勾上 = Notion 那样划掉、变淡。只是用户自己的标记，视图不据此
                 // 统计、不催、不评判（K2）。
@@ -1602,7 +1602,7 @@ const ScheduleCell = memo(function ScheduleCell({
             // 文本光标 + 一层极淡底色。
             // 边框保留为 `border-transparent`：编辑器是同一个盒子、只把边框染成
             // accent，所以按下的那一刻一个像素都不跳（K5）。
-            'flex cursor-text items-start rounded-sm border border-transparent bg-transparent px-1 py-0.5 text-left text-[11px] leading-snug text-[var(--color-fg-dim)]/40 transition-colors hover:bg-[var(--color-fg)]/[0.04] hover:text-[var(--color-fg-dim)]',
+            'flex cursor-text items-start rounded-sm border border-transparent bg-transparent px-1 py-0.5 text-left text-caption leading-snug text-[var(--color-fg-dim)]/40 transition-colors hover:bg-[var(--color-fg)]/[0.04] hover:text-[var(--color-fg-dim)]',
             // 小时行里已经有字：入口铺满整格、垫在字底下，不再另占一行高（`dense`）。
             // （`<button>` 绝对定位时 inset-0 撑不开它，宽高得显式给满。）
             dense && logs.length > 0 ? 'absolute inset-0 h-full w-full' : 'min-h-[1.25rem] w-full flex-1',
@@ -1639,7 +1639,7 @@ const ScheduleCell = memo(function ScheduleCell({
             >
               <button
                 type="button"
-                className="rounded-sm px-1 py-px tabular-nums text-[10px] text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+                className="rounded-sm px-1 py-px tabular-nums text-micro text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
                 {...tip(`${utilLabel} · ${t('schedule.trackedOpen')}`)}
               >
                 {formatDurationMs(trackedMs)}
@@ -1814,17 +1814,17 @@ function NoteEditor({
         }}
         rows={1}
         placeholder={t('schedule.notePlaceholder')}
-        className="min-w-0 flex-1 resize-none bg-transparent px-1 py-0.5 text-[11px] leading-snug text-[var(--color-fg)] outline-none placeholder:text-[var(--color-fg-dim)]/60"
+        className="min-w-0 flex-1 resize-none bg-transparent px-1 py-0.5 text-caption leading-snug text-[var(--color-fg)] outline-none placeholder:text-[var(--color-fg-dim)]/60"
       />
       </div>
       <div className="flex items-center justify-between gap-1 px-1 pb-0.5">
         {/* 语音失败就把原因印在提示这一行（不弹窗）：不说，麦克风按钮只会闪一下、像坏了。 */}
         {micError ? (
-          <div className="min-w-0 text-[9px] leading-snug text-[var(--color-blocked)]">
+          <div className="min-w-0 text-micro leading-snug text-[var(--color-blocked)]">
             {speechErrorText(micError, t)}
           </div>
         ) : (
-          <div className="truncate text-[9px] text-[var(--color-fg-dim)]/70">
+          <div className="truncate text-micro text-[var(--color-fg-dim)]/70">
             {t('schedule.noteHint')}
           </div>
         )}
@@ -1962,7 +1962,7 @@ function ScheduleEditorModal({
 
   return (
     <Modal open title={t('schedule.editTitle')} onClose={onClose} widthClass="w-[720px]">
-      <div className="border-b border-[var(--color-border)] px-4 py-3 text-xs leading-relaxed text-[var(--color-fg-dim)]">
+      <div className="border-b border-[var(--color-border)] px-4 py-3 text-label leading-relaxed text-[var(--color-fg-dim)]">
         {t('schedule.editHint')}
       </div>
       <div className="divide-y divide-[var(--color-border)]/60">
@@ -1976,7 +1976,7 @@ function ScheduleEditorModal({
               onChange={(e) =>
                 patchSlot(slot.id, { label: e.target.value, labelKey: undefined })
               }
-              className="min-w-0 flex-1 rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-1 text-xs text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]"
+              className="min-w-0 flex-1 rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-1 text-label text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]"
               placeholder={t('schedule.newSlot')}
             />
             {/* 原生 time 输入框：外观在 styles.css 里改过，而且**能直接打字**——
@@ -1988,7 +1988,7 @@ function ScheduleEditorModal({
                 const min = parseHHMM(e.target.value);
                 if (min !== null) patchSlot(slot.id, { startMin: min });
               }}
-              className="rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1.5 py-1 font-mono text-xs tabular-nums text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]"
+              className="rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1.5 py-1 font-mono text-label tabular-nums text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]"
             />
             <span className="text-[var(--color-fg-dim)]">–</span>
             <input
@@ -1998,7 +1998,7 @@ function ScheduleEditorModal({
                 const min = parseHHMM(e.target.value);
                 if (min !== null) patchSlot(slot.id, { endMin: min });
               }}
-              className="rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1.5 py-1 font-mono text-xs tabular-nums text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]"
+              className="rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1.5 py-1 font-mono text-label tabular-nums text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]"
             />
             <div className="w-24 shrink-0">
               <Select
@@ -2008,7 +2008,7 @@ function ScheduleEditorModal({
                 onChange={(kind) => patchSlot(slot.id, { kind })}
               />
             </div>
-            <div className="w-14 shrink-0 text-right tabular-nums text-[10px] text-[var(--color-fg-dim)]">
+            <div className="w-14 shrink-0 text-right tabular-nums text-micro text-[var(--color-fg-dim)]">
               {t('schedule.min', { n: String(slotDurationMin(slot)) })}
             </div>
             <button
@@ -2021,7 +2021,7 @@ function ScheduleEditorModal({
           </div>
         ))}
         {draft.length === 0 && (
-          <div className="px-4 py-6 text-center text-xs text-[var(--color-fg-dim)]">
+          <div className="px-4 py-6 text-center text-label text-[var(--color-fg-dim)]">
             {t('schedule.emptySlots')}
           </div>
         )}
@@ -2029,14 +2029,14 @@ function ScheduleEditorModal({
       <div className="flex items-center justify-between gap-2 border-t border-[var(--color-border)] px-4 py-3">
         <button
           onClick={addSlot}
-          className="flex items-center gap-1.5 rounded-md border border-[var(--color-border)] px-2.5 py-1.5 text-xs hover:bg-[var(--color-bg-hover)]"
+          className="flex items-center gap-1.5 rounded-md border border-[var(--color-border)] px-2.5 py-1.5 text-label hover:bg-[var(--color-bg-hover)]"
         >
           <Plus size={13} />
           {t('schedule.addSlot')}
         </button>
         <button
           onClick={() => void restoreDefault()}
-          className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+          className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-label text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
         >
           <RotateCcw size={13} />
           {t('schedule.restoreDefault')}
@@ -2059,7 +2059,7 @@ function HourlyRangeControls({
 }) {
   const t = useT();
   const timeCls =
-    'rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1 py-0.5 font-mono text-[11px] tabular-nums text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]';
+    'rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1 py-0.5 font-mono text-caption tabular-nums text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]';
   return (
     <div className="inline-flex items-center gap-1" {...tip(t('schedule.hourly.rangeTip'))}>
       <input
@@ -2138,9 +2138,9 @@ function NumberInput({
           }
           if (e.key === 'Escape') setDraft(null);
         }}
-        className="w-11 rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1 py-0.5 text-center font-mono text-[11px] tabular-nums text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]"
+        className="w-11 rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1 py-0.5 text-center font-mono text-caption tabular-nums text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]"
       />
-      {suffix && <span className="text-[10px] text-[var(--color-fg-dim)]">{suffix}</span>}
+      {suffix && <span className="text-micro text-[var(--color-fg-dim)]">{suffix}</span>}
     </span>
   );
 }

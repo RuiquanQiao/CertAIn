@@ -49,7 +49,7 @@ export function Modal({
         className={`${widthClass} max-w-[calc(100vw-32px)] max-h-[calc(100vh-48px)] flex flex-col rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-elev)] shadow-2xl overflow-hidden`}
       >
         <div className="flex items-center px-4 py-3 border-b border-[var(--color-border)]">
-          <div className="text-sm font-medium flex-1">{title}</div>
+          <div className="text-body font-medium flex-1">{title}</div>
           <button
             onClick={onClose}
             className="p-1 rounded-md text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]"

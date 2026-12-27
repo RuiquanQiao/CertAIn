@@ -31,7 +31,7 @@ export const TIP_VIEWPORT_MARGIN = 8;
  */
 export const TIP_CARD_BASE =
   'fixed z-[80] px-2 py-1.5 rounded-md border bg-[var(--color-bg-elev)] text-[var(--color-fg)] ' +
-  'text-xs leading-snug shadow-xl max-w-xs whitespace-pre-line';
+  'text-label leading-snug shadow-xl max-w-xs whitespace-pre-line';
 
 /**
  * Collision-aware placement: centre on the anchor, prefer above, drop below

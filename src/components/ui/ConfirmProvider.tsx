@@ -115,9 +115,9 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                 />
               )}
               <div className="min-w-0 flex-1 space-y-2">
-                <div className="text-sm whitespace-pre-line">{pending.message}</div>
+                <div className="text-body whitespace-pre-line">{pending.message}</div>
                 {pending.detail && (
-                  <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-xs text-[var(--color-fg-dim)] whitespace-pre-line break-words">
+                  <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-label text-[var(--color-fg-dim)] whitespace-pre-line break-words">
                     {pending.detail}
                   </div>
                 )}
@@ -126,7 +126,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
             <div className="flex justify-end gap-2 pt-1">
               <button
                 onClick={() => settle(false)}
-                className="rounded-md border border-[var(--color-border)] px-3 py-1.5 text-xs text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+                className="rounded-md border border-[var(--color-border)] px-3 py-1.5 text-label text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
               >
                 {pending.cancelLabel ?? t('common.cancel')}
               </button>
@@ -134,7 +134,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                 ref={confirmBtnRef}
                 onClick={() => settle(true)}
                 className={clsx(
-                  'rounded-md px-3 py-1.5 text-xs font-medium text-white transition-opacity hover:opacity-90',
+                  'rounded-md px-3 py-1.5 text-label font-medium text-white transition-opacity hover:opacity-90',
                   'outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--color-bg-elev)]',
                   pending.danger
                     ? 'bg-[var(--color-blocked)] focus-visible:ring-[var(--color-blocked)]'

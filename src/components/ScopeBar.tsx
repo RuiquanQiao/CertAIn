@@ -21,7 +21,7 @@ export function ScopeBar({
     <div
       role="status"
       data-scope-bar
-      className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-[var(--color-border)] bg-[var(--color-bg-elev)] px-4 py-1.5 text-xs text-[var(--color-fg-dim)]"
+      className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-[var(--color-border)] bg-[var(--color-bg-elev)] px-4 py-1.5 text-label text-[var(--color-fg-dim)]"
     >
       <span>{t(archive ? 'scope.viewing' : 'scope.allArchived', { n: counts.archive })}</span>
       <button

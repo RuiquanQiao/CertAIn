@@ -15,9 +15,9 @@ import { setFolder, useSyncStatus } from '@/lib/library/sync';
 import { FolderPicker } from './FolderPicker';
 
 const button =
-  'whitespace-nowrap rounded-md border border-[var(--color-border)] px-3 py-1.5 text-xs text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-40';
+  'whitespace-nowrap rounded-md border border-[var(--color-border)] px-3 py-1.5 text-label text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-40';
 const field =
-  'min-w-0 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-xs outline-none focus:border-[var(--color-accent)]';
+  'min-w-0 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-label outline-none focus:border-[var(--color-accent)]';
 
 function download(name: string, text: string, type: string) {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -83,17 +83,17 @@ export function LibrarySection() {
               if (!v) e.target.value = nameOf(lib.name);
               else if (v !== nameOf(lib.name)) void run(() => renameLibrary(v));
             }}
-            className="min-w-0 flex-1 rounded bg-transparent px-1 text-sm font-medium outline-none hover:bg-[var(--color-bg-hover)] focus:bg-[var(--color-bg-hover)]"
+            className="min-w-0 flex-1 rounded bg-transparent px-1 text-body font-medium outline-none hover:bg-[var(--color-bg-hover)] focus:bg-[var(--color-bg-hover)]"
           />
           {folders && lib.dir && (
-            <span className="shrink-0 text-[11px] text-[var(--color-fg-dim)]" data-library-state={status.state}>
+            <span className="shrink-0 text-caption text-[var(--color-fg-dim)]" data-library-state={status.state}>
               {t(`library.state.${status.state}`)}
             </span>
           )}
         </div>
         {folders && lib.dir && (
           <>
-            <div className="break-all text-[11px] leading-snug text-[var(--color-fg-dim)]" data-library-dir>{lib.dir}</div>
+            <div className="break-all text-caption leading-snug text-[var(--color-fg-dim)]" data-library-dir>{lib.dir}</div>
             <div className="flex flex-wrap gap-1.5">
               <button className={button} onClick={() => void run(() => revealItemInDir(joinPath(lib.dir!, MANIFEST)))}>
                 {t('library.reveal')}
@@ -108,12 +108,12 @@ export function LibrarySection() {
 
       {others.length > 0 && (
         <div className="space-y-1">
-          <div className="text-[11px] text-[var(--color-fg-dim)]">{t('library.others')}</div>
+          <div className="text-caption text-[var(--color-fg-dim)]">{t('library.others')}</div>
           {others.map((l) => (
             <div key={l.id} className="flex items-center gap-2 rounded-md border border-[var(--color-border)] px-3 py-1.5">
               <div className="min-w-0 flex-1">
-                <div className="truncate text-xs">{nameOf(l.name)}</div>
-                {l.dir && <div className="truncate text-[11px] text-[var(--color-fg-dim)]">{l.dir}</div>}
+                <div className="truncate text-label">{nameOf(l.name)}</div>
+                {l.dir && <div className="truncate text-caption text-[var(--color-fg-dim)]">{l.dir}</div>}
               </div>
               <button className={button} disabled={busy} onClick={() => void run(() => switchLibrary(l.id))}>
                 {t('library.open')}
@@ -146,7 +146,7 @@ export function LibrarySection() {
           />
           {folders && (
             <div className="flex items-center gap-2">
-              <div className="min-w-0 flex-1 break-all text-[11px] leading-snug text-[var(--color-fg-dim)]">
+              <div className="min-w-0 flex-1 break-all text-caption leading-snug text-[var(--color-fg-dim)]">
                 {t('library.willBeAt', { p: joinPath(newParent, folderName(newName.trim() || t('library.name'))) })}
               </div>
               <button type="button" className={button} onClick={() => setPicking('createIn')}>
@@ -159,7 +159,7 @@ export function LibrarySection() {
             role="checkbox"
             aria-checked={keepTypes}
             onClick={() => setKeepTypes((v) => !v)}
-            className="flex items-center gap-1.5 text-xs text-[var(--color-fg-dim)]"
+            className="flex items-center gap-1.5 text-label text-[var(--color-fg-dim)]"
           >
             <span
               className={clsx(
@@ -175,7 +175,7 @@ export function LibrarySection() {
             <button
               type="submit"
               disabled={busy || !newName.trim()}
-              className="rounded-md bg-[var(--color-accent)] px-3 py-1.5 text-xs font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+              className="rounded-md bg-[var(--color-accent)] px-3 py-1.5 text-label font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
             >
               {t('library.createAndOpen')}
             </button>
@@ -233,8 +233,8 @@ export function LibrarySection() {
             }}
           />
         </div>
-        <p className="text-[11px] leading-snug text-[var(--color-fg-dim)]">{t('library.exportHint')}</p>
-        {note && <p role="alert" className="break-words text-xs text-[var(--color-fg)]" data-library-note>{note}</p>}
+        <p className="text-caption leading-snug text-[var(--color-fg-dim)]">{t('library.exportHint')}</p>
+        {note && <p role="alert" className="break-words text-label text-[var(--color-fg)]" data-library-note>{note}</p>}
       </div>
 
       {picking && (

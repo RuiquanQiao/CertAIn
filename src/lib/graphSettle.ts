@@ -1,3 +1,4 @@
+import { textPx } from '@/lib/typeScale';
 import type { Task, TaskRelation, TimeBlock } from '@/types/domain';
 import type { TaskTreeIndex } from './taskTree';
 import {
@@ -28,7 +29,7 @@ export function graphMeasureFont(): string {
     (typeof document !== 'undefined'
       ? getComputedStyle(document.documentElement).getPropertyValue('--app-font').trim()
       : '') || '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
-  return `500 14px ${family}`;
+  return `500 ${textPx('body')}px ${family}`;
 }
 
 /**

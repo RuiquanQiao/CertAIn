@@ -29,7 +29,7 @@ export function ArchiveNotice({
     <div
       role="status"
       data-archive-notice
-      className="pointer-events-auto flex items-center gap-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] py-2 pl-3.5 pr-2 text-sm shadow-2xl"
+      className="pointer-events-auto flex items-center gap-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] py-2 pl-3.5 pr-2 text-body shadow-2xl"
     >
       <span className="whitespace-nowrap">
         {t(action.archived ? 'archive.archivedN' : 'archive.restoredN', { n: action.ids.length })}

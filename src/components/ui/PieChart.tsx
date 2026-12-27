@@ -116,7 +116,7 @@ export function PieChart({
             y={p.labelY}
             textAnchor="middle"
             dominantBaseline="middle"
-            fontSize={11}
+            className="text-caption"
             fontWeight={500}
             fill="white"
             stroke="rgba(0,0,0,0.4)"

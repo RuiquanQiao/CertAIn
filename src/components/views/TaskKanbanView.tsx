@@ -71,14 +71,14 @@ const KanbanCard = memo(function KanbanCard({
         e.dataTransfer.setData('text/task-id', card.id);
         e.dataTransfer.effectAllowed = 'move';
       }}
-      className="group relative rounded-md bg-[var(--color-bg)] border border-[var(--color-border)] px-2.5 py-2 text-sm cursor-grab active:cursor-grabbing hover:border-[var(--color-accent)]/40 [content-visibility:auto] [contain-intrinsic-size:0_52px]"
+      className="group relative rounded-md bg-[var(--color-bg)] border border-[var(--color-border)] px-2.5 py-2 text-body cursor-grab active:cursor-grabbing hover:border-[var(--color-accent)]/40 [content-visibility:auto] [contain-intrinsic-size:0_52px]"
       style={cardBg ? { background: cardBg } : undefined}
     >
       <div className="truncate pr-7" style={titleColor ? { color: titleColor } : undefined}>
         {card.title}
       </div>
       {estimateLabel && (
-        <div className="text-[10px] text-[var(--color-fg-dim)] mt-1">{estimateLabel}</div>
+        <div className="text-micro text-[var(--color-fg-dim)] mt-1">{estimateLabel}</div>
       )}
       <div className="absolute top-1.5 right-1.5">
         <TimerCell taskId={card.id} isActive={isActive} onStart={onStart} onStop={onStop} />
@@ -180,7 +180,7 @@ export function TaskKanbanView({
       {showPalette && (
         <div
           data-board-palette
-          className="absolute right-3 top-10 z-30 w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 shadow-xl text-xs"
+          className="absolute right-3 top-10 z-30 w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 shadow-xl text-label"
         >
           <ColorSchemePalette
             scheme={scheme}
@@ -222,8 +222,8 @@ export function TaskKanbanView({
             >
               <div className="flex items-center gap-2 px-3 py-2.5 border-b border-[var(--color-border)]">
                 <StatusBadge status={col.id} />
-                <span className="text-sm font-medium">{col.label || col.id}</span>
-                <span className="ml-auto text-xs text-[var(--color-fg-dim)]">{colTasks.length}</span>
+                <span className="text-body font-medium">{col.label || col.id}</span>
+                <span className="ml-auto text-label text-[var(--color-fg-dim)]">{colTasks.length}</span>
               </div>
               <div className="flex-1 overflow-auto p-2 space-y-1.5">
                 {colTasks.map((card) => {
@@ -252,7 +252,7 @@ export function TaskKanbanView({
                   );
                 })}
                 {colTasks.length === 0 && (
-                  <div className="text-center text-xs text-[var(--color-fg-dim)] py-4">
+                  <div className="text-center text-label text-[var(--color-fg-dim)] py-4">
                     {t('kanban.dropHere')}
                   </div>
                 )}

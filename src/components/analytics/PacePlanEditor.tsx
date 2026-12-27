@@ -86,11 +86,11 @@ export function PacePlanEditorModal({
   };
 
   const fieldCls =
-    'rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1.5 py-1 text-xs text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]';
+    'rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1.5 py-1 text-label text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]';
 
   return (
     <Modal open title={t('analytics.plan.title')} onClose={onClose} widthClass="w-[760px]">
-      <div className="space-y-1 border-b border-[var(--color-border)] px-4 py-3 text-xs leading-relaxed text-[var(--color-fg-dim)]">
+      <div className="space-y-1 border-b border-[var(--color-border)] px-4 py-3 text-label leading-relaxed text-[var(--color-fg-dim)]">
         <div>{t('analytics.plan.hint')}</div>
         <div className="tabular-nums text-[var(--color-fg)]">
           {t('analytics.schedule.summary', {
@@ -142,7 +142,7 @@ export function PacePlanEditorModal({
                     key={k}
                     onClick={() => patch(s.id, { kind: k })}
                     className={clsx(
-                      'px-2 py-1 text-[10px] uppercase tracking-wide transition-colors',
+                      'px-2 py-1 text-micro uppercase tracking-wide transition-colors',
                       s.kind === k
                         ? k === 'desk'
                           ? 'bg-[var(--color-accent)]/20 text-[var(--color-accent)]'
@@ -155,7 +155,7 @@ export function PacePlanEditorModal({
                   </button>
                 ))}
               </div>
-              <div className="flex w-[150px] shrink-0 items-center gap-1 text-[11px] text-[var(--color-fg-dim)]">
+              <div className="flex w-[150px] shrink-0 items-center gap-1 text-caption text-[var(--color-fg-dim)]">
                 {desk ? (
                   <>
                     <PctInput
@@ -182,7 +182,7 @@ export function PacePlanEditorModal({
           );
         })}
         {draft.length === 0 && (
-          <div className="px-4 py-6 text-center text-xs text-[var(--color-fg-dim)]">
+          <div className="px-4 py-6 text-center text-label text-[var(--color-fg-dim)]">
             {t('analytics.schedule.empty')}
           </div>
         )}
@@ -190,14 +190,14 @@ export function PacePlanEditorModal({
       <div className="flex items-center justify-between gap-2 border-t border-[var(--color-border)] px-4 py-3">
         <button
           onClick={add}
-          className="flex items-center gap-1.5 rounded-md border border-[var(--color-border)] px-2.5 py-1.5 text-xs hover:bg-[var(--color-bg-hover)]"
+          className="flex items-center gap-1.5 rounded-md border border-[var(--color-border)] px-2.5 py-1.5 text-label hover:bg-[var(--color-bg-hover)]"
         >
           <Plus size={13} />
           {t('analytics.plan.add')}
         </button>
         <button
           onClick={() => void restore()}
-          className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+          className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-label text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
         >
           <RotateCcw size={13} />
           {t('analytics.plan.restore')}

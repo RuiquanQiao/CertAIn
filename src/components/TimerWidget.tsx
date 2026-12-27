@@ -262,7 +262,7 @@ export function TimerWidget({
         </div>
         <button
           onClick={() => task && onSelectTask?.(task.id)}
-          className="flex-1 text-left text-sm font-medium truncate hover:text-[var(--color-accent)]"
+          className="flex-1 text-left text-body font-medium truncate hover:text-[var(--color-accent)]"
           {...tip(task?.title)}
         >
           {task?.title ?? t('common.deletedTask')}
@@ -293,10 +293,10 @@ export function TimerWidget({
         // hero, the current task is the current "lap" below it. (Analog face is
         // a single hand, so it can't show two clocks — session stays digital.)
         <div className="flex flex-col items-center py-4 px-3">
-          <div className="font-mono text-4xl tabular-nums tracking-tight text-[var(--color-fg)]">
+          <div className="font-mono text-display tabular-nums tracking-tight text-[var(--color-fg)]">
             {formatHMS(sessionElapsed)}
           </div>
-          <div className="mt-1 text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)]">
+          <div className="mt-1 text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
             {t('timer.sessionTotal')}
           </div>
 
@@ -316,7 +316,7 @@ export function TimerWidget({
            *  passed, in one chronological column, with NOW ruled across it and
            *  the next couple of beats dimmed below. */}
           <div className="mt-3 w-full border-t border-[var(--color-border)] pt-2">
-            <div className="mb-1 flex items-center justify-between text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)]">
+            <div className="mb-1 flex items-center justify-between text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
               <span>{t('timer.sessionLaps')}</span>
               <span className="tabular-nums">{sessionLaps.length}</span>
             </div>
@@ -341,7 +341,7 @@ export function TimerWidget({
                       void onSwitchToTask?.(lap.taskId);
                     }}
                     className={clsx(
-                      'flex items-baseline justify-between gap-2 text-xs',
+                      'flex items-baseline justify-between gap-2 text-label',
                       isCurrent
                         ? 'text-[var(--color-accent)] font-medium'
                         : 'text-[var(--color-fg-dim)]',
@@ -363,11 +363,11 @@ export function TimerWidget({
           {prefs.face === 'analog' ? (
             <AnalogFace progress={progress} mode={prefs.mode} />
           ) : (
-            <div className="font-mono text-4xl tabular-nums tracking-tight text-[var(--color-fg)]">
+            <div className="font-mono text-display tabular-nums tracking-tight text-[var(--color-fg)]">
               {formatHMS(displayMs)}
             </div>
           )}
-          <div className="mt-2 text-xs text-[var(--color-fg-dim)] flex items-center gap-2">
+          <div className="mt-2 text-label text-[var(--color-fg-dim)] flex items-center gap-2">
             {prefs.face === 'analog' && (
               <span className="font-mono tabular-nums">{formatHMS(displayMs)}</span>
             )}
@@ -392,7 +392,7 @@ export function TimerWidget({
       <div className="px-3 pb-3">
         <button
           onClick={() => void onStop()}
-          className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-md bg-[var(--color-bg)] border border-[var(--color-border)] hover:border-[var(--color-blocked)]/40 hover:text-[var(--color-blocked)] text-sm"
+          className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-md bg-[var(--color-bg)] border border-[var(--color-border)] hover:border-[var(--color-blocked)]/40 hover:text-[var(--color-blocked)] text-body"
         >
           <Square size={11} fill="currentColor" />
           {t('timer.stop')}
@@ -486,7 +486,7 @@ function KdaRow({
         onBump(field, -1);
       }}
       {...tip(t(`timer.kda.${field}`))}
-      className="rounded-md border border-transparent px-1.5 py-0.5 font-mono text-sm tabular-nums leading-none transition-colors hover:border-[var(--color-border)] hover:bg-[var(--color-bg-hover)]"
+      className="rounded-md border border-transparent px-1.5 py-0.5 font-mono text-body tabular-nums leading-none transition-colors hover:border-[var(--color-border)] hover:bg-[var(--color-bg-hover)]"
       style={{ color: tone }}
     >
       {value}
@@ -494,7 +494,7 @@ function KdaRow({
   );
   return (
     <div className="mt-2 flex w-full items-center gap-1.5">
-      <span className="text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)]">
+      <span className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
         {t('timer.kda.label')}
       </span>
       <span className="ml-auto flex items-center">
@@ -746,7 +746,7 @@ function SettingsPanel({
 
       {/* Mode — three peers now, so it stacks full-width instead of inline. */}
       <div className="space-y-1.5">
-        <div className="text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)]">
+        <div className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
           {t('timer.mode')}
         </div>
         <Segmented<TimerMode>
@@ -763,7 +763,7 @@ function SettingsPanel({
           }}
         />
         {mode === 'session' && (
-          <div className="text-[10px] leading-snug text-[var(--color-fg-dim)]/80">
+          <div className="text-micro leading-snug text-[var(--color-fg-dim)]/80">
             {t('timer.sessionHint')}
           </div>
         )}
@@ -772,7 +772,7 @@ function SettingsPanel({
       {/* Duration (pomodoro presets) */}
       {mode === 'pomodoro' && (
         <div className="space-y-1.5">
-          <div className="text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)]">
+          <div className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
             {t('timer.duration')}
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -784,7 +784,7 @@ function SettingsPanel({
                   setCustomOpen(false);
                 }}
                 className={clsx(
-                  'px-2 py-1 rounded-md text-xs border transition-colors',
+                  'px-2 py-1 rounded-md text-label border transition-colors',
                   isPresetSelected(p.minutes)
                     ? 'border-[var(--color-accent)] bg-[var(--color-accent)]/10 text-[var(--color-fg)]'
                     : 'border-[var(--color-border)] text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:border-[var(--color-fg-dim)]',
@@ -796,7 +796,7 @@ function SettingsPanel({
             <button
               onClick={() => setCustomOpen((o) => !o)}
               className={clsx(
-                'px-2 py-1 rounded-md text-xs border transition-colors',
+                'px-2 py-1 rounded-md text-label border transition-colors',
                 customOpen ||
                   !POMODORO_PRESETS.some((p) => p.minutes === pomodoroMinutes)
                   ? 'border-[var(--color-accent)] bg-[var(--color-accent)]/10 text-[var(--color-fg)]'
@@ -820,9 +820,9 @@ function SettingsPanel({
                   const n = Math.max(1, Math.min(240, parseInt(e.target.value, 10) || 1));
                   onChangePomodoroMinutes(n);
                 }}
-                className="w-16 bg-[var(--color-bg)] border border-[var(--color-border)] rounded-md px-2 py-1 text-sm outline-none focus:border-[var(--color-accent)]"
+                className="w-16 bg-[var(--color-bg)] border border-[var(--color-border)] rounded-md px-2 py-1 text-body outline-none focus:border-[var(--color-accent)]"
               />
-              <span className="text-xs text-[var(--color-fg-dim)]">{t('common.minutes')}</span>
+              <span className="text-label text-[var(--color-fg-dim)]">{t('common.minutes')}</span>
             </div>
           )}
         </div>
@@ -876,7 +876,7 @@ function MatchTimelineSettings({
       <div className="flex items-center justify-between gap-2">
         <button
           onClick={onToggleOpen}
-          className="flex min-w-0 items-center gap-1 text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]"
+          className="flex min-w-0 items-center gap-1 text-micro uppercase tracking-wide text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]"
         >
           <ChevronRight
             size={11}
@@ -893,23 +893,23 @@ function MatchTimelineSettings({
           onChange={(v) => onChange({ enabled: v === 'on' })}
         />
       </div>
-      <div className="text-[10px] leading-snug text-[var(--color-fg-dim)]/80">
+      <div className="text-micro leading-snug text-[var(--color-fg-dim)]/80">
         {t('match.settings.hint')}
       </div>
 
       {open && (
         <div className="space-y-2.5 pt-1">
-          <div className="text-[10px] leading-snug text-[var(--color-fg-dim)]/70">
+          <div className="text-micro leading-snug text-[var(--color-fg-dim)]/70">
             {t('match.settings.patchHint')}
           </div>
 
           {/* Pre-game phases */}
           <div className="space-y-1">
             <div className="flex items-baseline justify-between">
-              <span className="text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)]">
+              <span className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
                 {t('match.settings.preGame')}
               </span>
-              <span className="font-mono text-[10px] tabular-nums text-[var(--color-fg-dim)]">
+              <span className="font-mono text-micro tabular-nums text-[var(--color-fg-dim)]">
                 {t('match.settings.gameStart', { t: formatGameClock(gameStartSec * 1000) })}
               </span>
             </div>
@@ -943,7 +943,7 @@ function MatchTimelineSettings({
 
           {/* Objectives */}
           <div className="space-y-1">
-            <div className="text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)]">
+            <div className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
               {t('match.settings.milestones')}
             </div>
             {[...match.milestones]
@@ -989,7 +989,7 @@ function MatchTimelineSettings({
                 customized: false,
               })
             }
-            className="w-full rounded-md border border-[var(--color-border)] py-1 text-[10px] text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+            className="w-full rounded-md border border-[var(--color-border)] py-1 text-micro text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
           >
             {t('match.settings.reset')}
           </button>
@@ -1065,7 +1065,7 @@ function EditorRow({
         value={label}
         placeholder={labelFallback}
         onChange={(e) => onLabel(e.target.value)}
-        className="min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 py-0.5 text-[11px] outline-none placeholder:text-[var(--color-fg-dim)] hover:border-[var(--color-border)] focus:border-[var(--color-accent)]"
+        className="min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 py-0.5 text-caption outline-none placeholder:text-[var(--color-fg-dim)] hover:border-[var(--color-border)] focus:border-[var(--color-accent)]"
       />
       <ClockInput
         seconds={timeSec}
@@ -1141,7 +1141,7 @@ function ClockInput({
         if (e.key === 'Escape') setDraft(null);
       }}
       className={clsx(
-        'shrink-0 rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1 py-0.5 text-center font-mono text-[10px] tabular-nums outline-none focus:border-[var(--color-accent)]',
+        'shrink-0 rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1 py-0.5 text-center font-mono text-micro tabular-nums outline-none focus:border-[var(--color-accent)]',
         className,
       )}
       {...tip(tipText)}
@@ -1154,7 +1154,7 @@ function AddRowButton({ onClick }: { onClick: () => void }) {
   return (
     <button
       onClick={onClick}
-      className="flex w-full items-center justify-center gap-1 rounded border border-dashed border-[var(--color-border)] py-0.5 text-[10px] text-[var(--color-fg-dim)] transition-colors hover:border-[var(--color-fg-dim)] hover:text-[var(--color-fg)]"
+      className="flex w-full items-center justify-center gap-1 rounded border border-dashed border-[var(--color-border)] py-0.5 text-micro text-[var(--color-fg-dim)] transition-colors hover:border-[var(--color-fg-dim)] hover:text-[var(--color-fg)]"
     >
       <Plus size={10} />
       {t('match.settings.add')}
@@ -1165,7 +1165,7 @@ function AddRowButton({ onClick }: { onClick: () => void }) {
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <div className="text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)] shrink-0">
+      <div className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)] shrink-0">
         {label}
       </div>
       {children}
@@ -1197,7 +1197,7 @@ function Segmented<T extends string>({
           key={o.value}
           onClick={() => onChange(o.value)}
           className={clsx(
-            'px-2 py-0.5 text-xs rounded text-center',
+            'px-2 py-0.5 text-label rounded text-center',
             full && 'flex-1',
             value === o.value
               ? 'bg-[var(--color-bg-hover)] text-[var(--color-fg)]'

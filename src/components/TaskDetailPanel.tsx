@@ -563,7 +563,7 @@ export function TaskDetailPanel({
               if (viaParent) {
                 return (
                   <span
-                    className="flex h-7 items-center gap-1.5 rounded px-2 text-xs text-[var(--color-accent)]/70"
+                    className="flex h-7 items-center gap-1.5 rounded px-2 text-label text-[var(--color-accent)]/70"
                     {...tip(t('stack.viaParentTip'))}
                   >
                     <ArrowUpFromLine size={14} strokeWidth={3.2} />
@@ -575,7 +575,7 @@ export function TaskDetailPanel({
                 <button
                   onClick={() => onToggleStack(task.id)}
                   className={clsx(
-                    'flex h-7 items-center gap-1.5 rounded px-2 text-xs transition-colors',
+                    'flex h-7 items-center gap-1.5 rounded px-2 text-label transition-colors',
                     isMember
                       ? 'text-[var(--color-accent)] hover:bg-[var(--color-bg-hover)]'
                       : 'text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]',
@@ -595,7 +595,7 @@ export function TaskDetailPanel({
             onClick={() => onToggleArchive(task.id)}
             aria-label={t(task.archivedAt !== undefined ? 'archive.restore' : 'archive.archive')}
             className={clsx(
-              'flex h-7 items-center gap-1.5 whitespace-nowrap rounded px-2 text-xs transition-colors hover:bg-[var(--color-bg-hover)]',
+              'flex h-7 items-center gap-1.5 whitespace-nowrap rounded px-2 text-label transition-colors hover:bg-[var(--color-bg-hover)]',
               task.archivedAt !== undefined
                 ? 'text-[var(--color-accent)]'
                 : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
@@ -628,7 +628,7 @@ export function TaskDetailPanel({
             </button>
             {menuOpen && (
               <div className="absolute right-0 top-full z-50 mt-1 max-h-[60vh] w-[320px] overflow-auto rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 shadow-xl">
-                <div className="mb-2 text-[11px] uppercase tracking-wide text-[var(--color-fg-dim)]">
+                <div className="mb-2 text-caption uppercase tracking-wide text-[var(--color-fg-dim)]">
                   {t(F.history.labelKey)}
                 </div>
                 <HistoryList estimates={estimates} delays={delays} timeBlocks={timeBlocks} />
@@ -731,19 +731,19 @@ export function TaskDetailPanel({
                     (e.target as HTMLInputElement).blur();
                   }
                 }}
-                className="bg-transparent outline-none text-sm w-24 border border-[var(--color-accent)] rounded px-1 py-0.5 -mx-1"
+                className="bg-transparent outline-none text-body w-24 border border-[var(--color-accent)] rounded px-1 py-0.5 -mx-1"
               />
             ) : (
               <span
                 onClick={() => setEditingEstimate(true)}
                 {...tip(hasChildrenEstimate ? t('detail.estimateRollup') : t('table.dblEdit'))}
-                className="cursor-text text-sm tabular-nums text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] rounded px-1 py-0.5 -mx-1"
+                className="cursor-text text-body tabular-nums text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] rounded px-1 py-0.5 -mx-1"
               >
                 {rolledUpEstimateMin > 0 ? (
                   <>
                     {formatDurationMin(rolledUpEstimateMin)}
                     {hasChildrenEstimate && (
-                      <span className="text-[10px] text-[var(--color-fg-dim)]/70 ml-1">∑</span>
+                      <span className="text-micro text-[var(--color-fg-dim)]/70 ml-1">∑</span>
                     )}
                   </>
                 ) : (
@@ -755,7 +755,7 @@ export function TaskDetailPanel({
              *  it usually takes, and what nine in ten finish within. */}
             {!editingEstimate && rolledUpEstimateMin > 0 && !isTerminalStatus(task.status) && (
               <span
-                className="ml-1.5 whitespace-nowrap text-[11px] tabular-nums text-[var(--color-fg-dim)]/80"
+                className="ml-1.5 whitespace-nowrap text-caption tabular-nums text-[var(--color-fg-dim)]/80"
                 {...tip(
                   `${t('detail.range', { a: formatDurationMin(range.p50), b: formatDurationMin(range.p90) })} ${
                     spread.sampleCount ? t('detail.rangeMine', { n: spread.sampleCount }) : t('detail.rangeDefault')
@@ -787,7 +787,7 @@ export function TaskDetailPanel({
                 rollupTitle={hasChildrenElapsed ? t('detail.actualRollup') : undefined}
               />
             ) : (
-              <span className="text-sm text-[var(--color-fg-dim)]">—</span>
+              <span className="text-body text-[var(--color-fg-dim)]">—</span>
             )}
           </Field>
           <Field label={t(F.deadline.labelKey)}>
@@ -809,21 +809,21 @@ export function TaskDetailPanel({
             />
           </Field>
           <Field label={t(F.startedAt.labelKey)}>
-            <span className="text-xs text-[var(--color-fg-dim)]">
+            <span className="text-label text-[var(--color-fg-dim)]">
               {startedAt !== null
                 ? format(startedAt, 'yyyy-MM-dd HH:mm')
                 : t('deadline.empty')}
             </span>
           </Field>
           <Field label={t(F.completedAt.labelKey)}>
-            <span className="text-xs text-[var(--color-fg-dim)]">
+            <span className="text-label text-[var(--color-fg-dim)]">
               {task.completedAt
                 ? format(task.completedAt, 'yyyy-MM-dd HH:mm')
                 : t('deadline.notCompleted')}
             </span>
           </Field>
           <Field label={t(F.createdAt.labelKey)}>
-            <span className="text-xs text-[var(--color-fg-dim)]">
+            <span className="text-label text-[var(--color-fg-dim)]">
               {format(task.createdAt, 'yyyy-MM-dd HH:mm')}
             </span>
           </Field>
@@ -832,7 +832,7 @@ export function TaskDetailPanel({
         {/* A goal: how far along, in hours — and when it won't make it, the
          *  three ways out, one tap each (docs/ai-agent.md 2.3). */}
         {goalProgress && !isTerminalStatus(task.status) && (
-          <div className="space-y-1.5 rounded-md border border-[var(--color-border)] px-3 py-2 text-xs">
+          <div className="space-y-1.5 rounded-md border border-[var(--color-border)] px-3 py-2 text-label">
             <div className="flex items-center gap-2">
               <span className="text-[var(--color-fg-dim)]">
                 {t('detail.goalProgress', {
@@ -983,7 +983,7 @@ function CompletionNote({ task, onSaved }: { task: Task; onSaved: () => Promise<
     await onSaved();
   };
   return (
-    <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--color-fg-dim)]">
+    <div className="flex flex-wrap items-center gap-1.5 text-label text-[var(--color-fg-dim)]">
       <span>{t('detail.completion.ask')}</span>
       {(['faster', 'asExpected', 'slower'] as const).map((p) => (
         <button
@@ -1018,7 +1018,7 @@ function CompletionNote({ task, onSaved }: { task: Task; onSaved: () => Promise<
 }
 
 function Section({ children }: { children: React.ReactNode }) {
-  return <dl className="grid grid-cols-[80px_1fr] gap-y-1.5 gap-x-3 text-sm">{children}</dl>;
+  return <dl className="grid grid-cols-[80px_1fr] gap-y-1.5 gap-x-3 text-body">{children}</dl>;
 }
 
 /** Actual-time value. Static when nothing relevant is running; when the timed
@@ -1038,11 +1038,11 @@ function ActualValue({
   rollupTitle: string | undefined;
 }) {
   const mark = showRollupMark ? (
-    <span className="text-[10px] text-[var(--color-fg-dim)]/70 ml-1">∑</span>
+    <span className="text-micro text-[var(--color-fg-dim)]/70 ml-1">∑</span>
   ) : null;
   if (liveStartedAt === null) {
     return (
-      <span className="tabular-nums text-sm text-[var(--color-fg-dim)]" {...tip(rollupTitle)}>
+      <span className="tabular-nums text-body text-[var(--color-fg-dim)]" {...tip(rollupTitle)}>
         {formatDurationMs(baseMs)}
         {mark}
       </span>
@@ -1068,7 +1068,7 @@ function TickingActual({
   const now = useNow(1000);
   const liveMs = baseMs + Math.max(0, now - startedAt);
   return (
-    <span className="tabular-nums text-sm text-[var(--color-fg-dim)]" {...tip(title)}>
+    <span className="tabular-nums text-body text-[var(--color-fg-dim)]" {...tip(title)}>
       {formatDurationMs(liveMs)}
       {mark}
     </span>
@@ -1078,7 +1078,7 @@ function TickingActual({
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <>
-      <dt className="text-[var(--color-fg-dim)] text-xs pt-1">{label}</dt>
+      <dt className="text-[var(--color-fg-dim)] text-label pt-1">{label}</dt>
       <dd className="flex items-center">{children}</dd>
     </>
   );
@@ -1086,10 +1086,10 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 function SectionHeader({ children, count }: { children: React.ReactNode; count?: number }) {
   return (
-    <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-[var(--color-fg-dim)] mt-1 mb-1.5">
+    <div className="flex items-center gap-1.5 text-caption uppercase tracking-wide text-[var(--color-fg-dim)] mt-1 mb-1.5">
       <span>{children}</span>
       {count !== undefined && count > 0 && (
-        <span className="px-1 rounded bg-[var(--color-bg-hover)] text-[10px]">{count}</span>
+        <span className="px-1 rounded bg-[var(--color-bg-hover)] text-micro">{count}</span>
       )}
     </div>
   );
@@ -1159,13 +1159,13 @@ function HistoryList({
   }, [estimates, delays, timeBlocks, t]);
 
   if (events.length === 0) {
-    return <div className="text-xs text-[var(--color-fg-dim)]">{t('detail.history.empty')}</div>;
+    return <div className="text-label text-[var(--color-fg-dim)]">{t('detail.history.empty')}</div>;
   }
   return (
-    <ol className="space-y-1 text-xs">
+    <ol className="space-y-1 text-label">
       {events.map((ev) => (
         <li key={ev.key} className="flex items-baseline gap-2 text-[var(--color-fg-dim)]">
-          <span className="w-20 shrink-0 text-[10px]">
+          <span className="w-20 shrink-0 text-micro">
             {formatDistanceToNow(ev.at, { addSuffix: true })}
           </span>
           <span>{ev.node}</span>
@@ -1334,10 +1334,10 @@ function BlockTypePicker({
           }
         }}
         placeholder={t('detail.block.picker.placeholder')}
-        className="w-full rounded-t-md border-b border-[var(--color-border)] bg-transparent px-2.5 py-1.5 text-xs outline-none placeholder:text-[var(--color-fg-dim)]"
+        className="w-full rounded-t-md border-b border-[var(--color-border)] bg-transparent px-2.5 py-1.5 text-label outline-none placeholder:text-[var(--color-fg-dim)]"
       />
       <div className="max-h-[260px] overflow-auto py-1">
-        <div className="px-2 pb-0.5 pt-0.5 text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)]">
+        <div className="px-2 pb-0.5 pt-0.5 text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
           {t('detail.block.picker.group')}
         </div>
         {filtered.map((opt, i) => {
@@ -1348,7 +1348,7 @@ function BlockTypePicker({
               onMouseEnter={() => setActive(i)}
               onClick={() => onPick(opt)}
               className={clsx(
-                'flex w-full items-center gap-2 px-2 py-1 text-left text-[13px]',
+                'flex w-full items-center gap-2 px-2 py-1 text-left text-body',
                 i === active
                   ? 'bg-[var(--color-bg-hover)] text-[var(--color-fg)]'
                   : 'text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]/60',
@@ -1357,7 +1357,7 @@ function BlockTypePicker({
               <Icon size={14} className="shrink-0 text-[var(--color-fg-dim)]" />
               <span className="flex-1 truncate">{t(opt.labelKey)}</span>
               {opt.hint && (
-                <span className="shrink-0 font-mono text-[10px] text-[var(--color-fg-dim)]">
+                <span className="shrink-0 font-mono text-micro text-[var(--color-fg-dim)]">
                   {opt.hint}
                 </span>
               )}
@@ -1365,7 +1365,7 @@ function BlockTypePicker({
           );
         })}
         {filtered.length === 0 && (
-          <div className="px-2.5 py-2 text-xs text-[var(--color-fg-dim)]">
+          <div className="px-2.5 py-2 text-label text-[var(--color-fg-dim)]">
             {t('detail.block.picker.empty')}
           </div>
         )}
@@ -1427,7 +1427,7 @@ function BlockActionMenu({
             key={it.id}
             onClick={it.action}
             className={clsx(
-              'flex w-full items-center gap-2 px-2.5 py-1 text-left text-[13px]',
+              'flex w-full items-center gap-2 px-2.5 py-1 text-left text-body',
               it.danger
                 ? 'text-[var(--color-blocked)] hover:bg-[var(--color-blocked)]/10'
                 : 'text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]',
@@ -1885,15 +1885,8 @@ function NotesEditor({
 // `.notion-h1/h2/h3`, which mirrors the Notion app). Typora's default GitHub
 // theme is the same shape one size up — 2.25 / 1.75 / 1.5em, bold, lh 1.4.
 //
-// This used to read `1.875rem / 1.5rem / 1.25rem`: the right ratios against the
-// WRONG base. `rem` is the 16px root, but notes body text is 0.875rem (14px),
-// so H1 came out 2.14× its own body instead of 1.875× — and at weight 700 with
-// nothing above it. Too big, too heavy, too cramped.
-
-/** Notes body text size, in rem. Every heading is a ratio of THIS, never of the
- *  16px root — that's the whole point. Keep in step with
- *  `:where(textarea.note-block-input)` / `.markdown-body` in `styles.css`. */
-const NOTE_BODY_REM = 0.875;
+// The base is the notes' own body text (`--text-body`), never the 16px root:
+// measured from the root, an H1 came out 2.14× its body, not 1.875×.
 
 /** Per level: `ratio` × body = font size; `marginEm` × that = the gap above.
  *  Clean fractions stepping down — 15/8, 3/2, 5/4, 9/8 — and every one of them
@@ -1981,7 +1974,7 @@ function NoteBlock({
   // markdown↔textarea swap (their boxes already line up).
   const marker = parseEditableMarker(block.text);
   const heading = marker?.kind === 'heading' ? HEADING_SCALE[marker.level] : undefined;
-  const headingRem = heading ? NOTE_BODY_REM * heading.ratio : 0;
+  const headingSize = heading ? `calc(var(--text-body) * ${heading.ratio})` : '';
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
     transition,
@@ -1994,15 +1987,15 @@ function NoteBlock({
     // it introduces stays close, the block it follows gets pushed away. On the
     // ROW (not the content) so the gutter buttons travel with it and idle ↔
     // editing stay pixel-identical.
-    marginTop: heading && !first ? `${headingRem * heading.marginEm}rem` : undefined,
+    marginTop: heading && !first ? `calc(${headingSize} * ${heading.marginEm})` : undefined,
   };
   // Applied to BOTH the editing textarea and the idle markdown so the block
   // grows the instant `# ` is recognised. Done as an INLINE style on purpose:
-  // Tailwind v4's `text-3xl` lives in a cascade layer, which loses to the
+  // a Tailwind size class lives in a cascade layer, which loses to the
   // unlayered `textarea.note-block-input` font rule in styles.css — only an
   // inline style reliably wins on the editing <textarea>.
   const headingStyle: React.CSSProperties | undefined = heading
-    ? { fontSize: `${headingRem}rem`, fontWeight: 600, lineHeight: 1.3 }
+    ? { fontSize: headingSize, fontWeight: 600, lineHeight: 1.3 }
     : undefined;
   // Notion-style hint shown in an empty heading block while editing.
   const headingPlaceholder =
@@ -2386,7 +2379,7 @@ function AIEstimateButton({
         onClick={run}
         disabled={!available || busy}
         className={clsx(
-          'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] transition-colors',
+          'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-caption transition-colors',
           available
             ? 'border-[var(--color-accent)]/40 text-[var(--color-accent)] hover:bg-[var(--color-accent)]/10 disabled:opacity-50'
             : 'border-[var(--color-border)] text-[var(--color-fg-dim)] cursor-not-allowed',
@@ -2397,7 +2390,7 @@ function AIEstimateButton({
         {t('detail.ai.button')}
       </button>
       {proposal?.text && proposal.status !== 'rejected' && (
-        <div className="markdown-body w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)]/60 px-3 py-2 text-[12px] leading-relaxed text-[var(--color-fg)]">
+        <div className="markdown-body w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)]/60 px-3 py-2 text-label leading-relaxed text-[var(--color-fg)]">
           <ReactMarkdown
             remarkPlugins={[remarkGfm, remarkMath]}
             rehypePlugins={[rehypeKatex]}
@@ -2407,7 +2400,7 @@ function AIEstimateButton({
           </ReactMarkdown>
           {proposal.usage && (
             <div
-              className="mt-1.5 inline-flex items-center gap-1 rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1.5 py-0.5 text-[10px] text-[var(--color-fg-dim)] tabular-nums"
+              className="mt-1.5 inline-flex items-center gap-1 rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1.5 py-0.5 text-micro text-[var(--color-fg-dim)] tabular-nums"
               {...tip(tokensBreakdown(t, proposal.usage))}
             >
               {t('agent.tokensChip', { n: formatTokens(proposal.usage.total) })}
@@ -2417,7 +2410,7 @@ function AIEstimateButton({
       )}
       {proposal && !proposal.text && proposal.usage && proposal.status !== 'rejected' && (
         <div
-          className="inline-flex items-center gap-1 rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1.5 py-0.5 text-[10px] text-[var(--color-fg-dim)] tabular-nums"
+          className="inline-flex items-center gap-1 rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1.5 py-0.5 text-micro text-[var(--color-fg-dim)] tabular-nums"
           {...tip(tokensBreakdown(t, proposal.usage))}
         >
           {t('agent.tokensChip', { n: formatTokens(proposal.usage.total) })}
@@ -2434,7 +2427,7 @@ function AIEstimateButton({
         />
       )}
       {error && (
-        <div className="text-[10px] text-[var(--color-blocked)] max-w-[260px] leading-tight">
+        <div className="text-micro text-[var(--color-blocked)] max-w-[260px] leading-tight">
           {error}
         </div>
       )}

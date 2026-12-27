@@ -101,7 +101,7 @@ export function UserProfileModal({
               <button
                 onClick={runConsolidate}
                 disabled={consolidating}
-                className="-mt-1 flex items-center gap-1 rounded-md border border-[var(--color-accent)]/40 px-1.5 py-0.5 text-[11px] text-[var(--color-accent)] hover:bg-[var(--color-accent)]/10 disabled:opacity-50"
+                className="-mt-1 flex items-center gap-1 rounded-md border border-[var(--color-accent)]/40 px-1.5 py-0.5 text-caption text-[var(--color-accent)] hover:bg-[var(--color-accent)]/10 disabled:opacity-50"
                 {...tip(t('profile.memoryConsolidateHint'))}
               >
                 {consolidating ? <Loader2 size={11} className="animate-spin" /> : <Sparkles size={11} />}
@@ -114,24 +114,24 @@ export function UserProfileModal({
             onChange={(e) => setMemory(e.target.value)}
             placeholder={t('profile.memoryPlaceholder')}
             rows={6}
-            className="w-full resize-y rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-sm leading-relaxed outline-none focus:border-[var(--color-accent)] placeholder:text-[var(--color-fg-dim)]"
+            className="w-full resize-y rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-body leading-relaxed outline-none focus:border-[var(--color-accent)] placeholder:text-[var(--color-fg-dim)]"
           />
-          <div className="mt-1 text-[10px] text-[var(--color-fg-dim)]">{t('profile.memoryHint')}</div>
+          <div className="mt-1 text-micro text-[var(--color-fg-dim)]">{t('profile.memoryHint')}</div>
           {consolidateError && (
-            <div className="mt-1 text-[10px] text-[var(--color-blocked)]">{consolidateError}</div>
+            <div className="mt-1 text-micro text-[var(--color-blocked)]">{consolidateError}</div>
           )}
           {cleaned !== null && (
             <div className="mt-2 rounded-lg border border-[var(--color-accent)]/40 bg-[var(--color-accent)]/5 p-2.5">
-              <div className="mb-1 text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)]">
+              <div className="mb-1 text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
                 {t('profile.memoryCleanedPreview')}
               </div>
-              <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words text-xs leading-relaxed">
+              <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words text-label leading-relaxed">
                 {cleaned}
               </pre>
               <div className="mt-2 flex items-center justify-end gap-2">
                 <button
                   onClick={() => setCleaned(null)}
-                  className="rounded-md px-2 py-1 text-xs text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+                  className="rounded-md px-2 py-1 text-label text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
                 >
                   {t('profile.memoryDiscard')}
                 </button>
@@ -140,7 +140,7 @@ export function UserProfileModal({
                     setMemory(cleaned);
                     setCleaned(null);
                   }}
-                  className="rounded-md bg-[var(--color-accent)] px-2.5 py-1 text-xs font-medium text-white hover:opacity-90"
+                  className="rounded-md bg-[var(--color-accent)] px-2.5 py-1 text-label font-medium text-white hover:opacity-90"
                 >
                   {t('profile.memoryApplyCleaned')}
                 </button>
@@ -175,7 +175,7 @@ export function UserProfileModal({
           {totalSessionCount === 0 ? (
             <EmptyHint>{t('profile.emptyRhythm')}</EmptyHint>
           ) : (
-            <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2.5 text-sm">
+            <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2.5 text-body">
               {peakHourList ? t('profile.peakHours', { list: peakHourList }) : t('profile.notEnoughData')}
             </div>
           )}
@@ -189,7 +189,7 @@ export function UserProfileModal({
 
 function Heading({ children }: { children: React.ReactNode }) {
   return (
-    <div className="text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)] mb-2">
+    <div className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)] mb-2">
       {children}
     </div>
   );
@@ -198,16 +198,16 @@ function Heading({ children }: { children: React.ReactNode }) {
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2.5">
-      <div className="text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)]">{label}</div>
-      <div className="mt-0.5 text-xl font-semibold tabular-nums">{value}</div>
-      {sub && <div className="text-[10px] text-[var(--color-fg-dim)] mt-0.5">{sub}</div>}
+      <div className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">{label}</div>
+      <div className="mt-0.5 text-title font-semibold tabular-nums">{value}</div>
+      {sub && <div className="text-micro text-[var(--color-fg-dim)] mt-0.5">{sub}</div>}
     </div>
   );
 }
 
 function EmptyHint({ children }: { children: React.ReactNode }) {
   return (
-    <div className="rounded-lg border border-dashed border-[var(--color-border)] px-3 py-2.5 text-xs text-[var(--color-fg-dim)]">
+    <div className="rounded-lg border border-dashed border-[var(--color-border)] px-3 py-2.5 text-label text-[var(--color-fg-dim)]">
       {children}
     </div>
   );
@@ -232,10 +232,10 @@ function BiasRow({ label, stats }: { label: string; stats: BiasStats }) {
   return (
     <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2.5">
       <div className="flex items-center justify-between mb-2">
-        <div className="text-xs text-[var(--color-fg-dim)]">
+        <div className="text-label text-[var(--color-fg-dim)]">
           {label} · {t('profile.samples', { n: stats.sampleCount })}
         </div>
-        <div className={clsx('text-xs font-medium', directionColor)}>
+        <div className={clsx('text-label font-medium', directionColor)}>
           {biasPctDelta(stats.avgRatio)} {direction}
         </div>
       </div>
@@ -250,7 +250,7 @@ function BiasRow({ label, stats }: { label: string; stats: BiasStats }) {
           }}
         />
       </div>
-      <div className="mt-2 flex items-baseline justify-between text-[11px] text-[var(--color-fg-dim)]">
+      <div className="mt-2 flex items-baseline justify-between text-caption text-[var(--color-fg-dim)]">
         <span>
           {t('profile.overrunRate')}{' '}
           <span className="text-[var(--color-fg)] font-medium tabular-nums">
@@ -283,7 +283,7 @@ function TrendBadge({ signal }: { signal: TrendSignal }) {
       <Minus size={13} className="text-[var(--color-fg-dim)]" />
     );
   return (
-    <div className="flex items-start gap-2 rounded-lg bg-[var(--color-accent)]/8 border border-[var(--color-accent)]/25 px-3 py-2 text-xs leading-snug">
+    <div className="flex items-start gap-2 rounded-lg bg-[var(--color-accent)]/8 border border-[var(--color-accent)]/25 px-3 py-2 text-label leading-snug">
       <Target size={13} className="text-[var(--color-accent)] shrink-0 mt-0.5" />
       <div className="flex-1">{text}</div>
       <div className="shrink-0 mt-0.5">{icon}</div>

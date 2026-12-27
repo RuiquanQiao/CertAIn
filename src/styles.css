@@ -4,6 +4,39 @@
  * no spacing). Imported once at the app entry; bundle cost ~25 KB CSS. */
 @import "katex/dist/katex.min.css";
 
+/* ── Type scale ────────────────────────────────────────────────────────────
+   Every font size in the app is one of these, chosen by what the text is FOR.
+   Tailwind's own sizes are switched off, and typeScale.test.ts fails on a size
+   written anywhere else. Code that needs a number (canvas measuring) asks
+   `textPx()` in lib/typeScale.ts, which reads it from here.
+   Settings → Font size scales the whole table. */
+@theme {
+  --text-*: initial;
+  /* ticks on charts and timelines, counts inside dense nodes */
+  --text-micro: calc(10px * var(--type-scale));
+  /* secondary lines: times, hints, notes under a control */
+  --text-caption: calc(11px * var(--type-scale));
+  /* controls: buttons, menus, chips, table cells */
+  --text-label: calc(12px * var(--type-scale));
+  --text-label--line-height: calc(4 / 3);
+  /* what the user works on: titles of tasks, fields, inputs */
+  --text-body: calc(14px * var(--type-scale));
+  --text-body--line-height: calc(10 / 7);
+  /* text that is read at length: the conversation */
+  --text-prose: calc(15px * var(--type-scale));
+  --text-prose--line-height: 1.7;
+  /* headings: a section, a page or a key figure, the running clock */
+  --text-heading: calc(16px * var(--type-scale));
+  --text-heading--line-height: 1.5;
+  --text-title: calc(20px * var(--type-scale));
+  --text-title--line-height: 1.4;
+  --text-display: calc(36px * var(--type-scale));
+  --text-display--line-height: calc(10 / 9);
+}
+html { --type-scale: 1; }
+html[data-font-size="sm"] { --type-scale: calc(13 / 14); }
+html[data-font-size="lg"] { --type-scale: calc(16 / 14); }
+
 @theme {
   /* Dark palette (default). Light overrides live below via [data-theme="..."]. */
   --color-bg: #0f0f10;
@@ -94,7 +127,7 @@ html, body, #root {
 body {
   margin: 0;
   font-family: var(--app-font, var(--app-font-sans));
-  font-size: var(--app-font-size, 14px);
+  font-size: var(--text-body);
   background: var(--color-bg);
   color: var(--color-fg);
   -webkit-font-smoothing: antialiased;
@@ -103,10 +136,6 @@ body {
 html[data-font="sans"]  { --app-font: var(--app-font-sans); }
 html[data-font="serif"] { --app-font: var(--app-font-serif); }
 html[data-font="mono"]  { --app-font: var(--app-font-mono); }
-
-html[data-font-size="sm"] { --app-font-size: 13px; }
-html[data-font-size="md"] { --app-font-size: 14px; }
-html[data-font-size="lg"] { --app-font-size: 16px; }
 
 button {
   font-family: inherit;
@@ -251,7 +280,7 @@ input::-webkit-datetime-edit-minute-field:focus {
    theme's bg-elev/border palette so it reads as "of the same paper" rather
    than an iframe full of generic prose. */
 .markdown-body {
-  font-size: 0.875rem;
+  font-size: var(--text-body);
   line-height: 1.55;
   color: var(--color-fg);
   word-wrap: break-word;
@@ -280,14 +309,15 @@ input::-webkit-datetime-edit-minute-field:focus {
   margin: 0.9em 0 0.35em;
   line-height: 1.3;
 }
-.markdown-body h1 { font-size: 1.25rem; }
-.markdown-body h2 { font-size: 1.1rem; }
-.markdown-body h3 { font-size: 1rem; }
+.markdown-body h1 { font-size: 1.43em; }
+.markdown-body h2 { font-size: 1.26em; }
+.markdown-body h3 { font-size: 1.14em; }
 /* A heading outranks the text under it — always. This was 0.9rem AND dim,
    i.e. smaller and fainter than the 0.875rem body it introduces, which read as
    LESS important than a plain paragraph. Keep the ladder strictly descending
-   and every rung above body: 1.25 > 1.1 > 1 > 0.95 > 0.875. */
-.markdown-body h4 { font-size: 0.95rem; }
+   and every rung above body. In `em`, so the ladder follows whatever size
+   the text around it has. */
+.markdown-body h4 { font-size: 1.08em; }
 .markdown-body ul,
 .markdown-body ol {
   margin: 0.4em 0;
@@ -322,7 +352,7 @@ input::-webkit-datetime-edit-minute-field:focus {
   border: none;
   padding: 0;
   border-radius: 0;
-  font-size: 0.8rem;
+  font-size: 0.92em;
 }
 .markdown-body blockquote {
   margin: 0.5em 0;
@@ -403,7 +433,7 @@ textarea.note-title-input {
   border: none;
   outline: none;
   overflow: hidden;
-  font-size: 1.6rem;
+  font-size: calc(var(--text-body) * 1.83);
   font-weight: 700;
   line-height: 1.25;
   color: var(--color-fg);
@@ -433,13 +463,13 @@ textarea.note-block-input {
   word-break: break-word;
 }
 /* Font size/weight live at ZERO specificity (:where) so a heading block's
-   Tailwind `text-3xl font-bold` classes win on the editing <textarea> too —
+   size and weight classes win on the editing <textarea> too —
    otherwise the higher-specificity `textarea.note-block-input` rule would pin
    every heading to body size while editing. Plain blocks fall back to these. */
 :where(textarea.note-block-input) {
   font-family: inherit;
   font-weight: inherit;
-  font-size: 0.875rem;
+  font-size: var(--text-body);
   line-height: 1.55;
 }
 textarea.note-block-input::placeholder {

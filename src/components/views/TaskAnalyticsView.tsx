@@ -1389,7 +1389,7 @@ function BlockControls({
       {menuOpen && (
         <div
           className={clsx(
-            'pointer-events-auto absolute left-0 top-8 z-30 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] text-sm shadow-lg',
+            'pointer-events-auto absolute left-0 top-8 z-30 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] text-body shadow-lg',
             // Wider when the options menu also carries the colour palette —
             // the sliders need the same room they get in the other views.
             menuOpen === 'options' && usesChartScheme(block) ? 'w-56' : 'w-48',
@@ -1521,7 +1521,7 @@ function MenuInsert({ onSelect }: { onSelect: (kind: BlockKind) => void }) {
   const kinds = game ? allKinds : allKinds.filter((k) => !GAME_ONLY_KINDS.has(k.kind));
   return (
     <div className="p-1">
-      <div className="text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)] px-2 pt-1 pb-1">
+      <div className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)] px-2 pt-1 pb-1">
         {t('analytics.block.addBlock')}
       </div>
       {kinds.map((k) => (
@@ -1599,7 +1599,7 @@ function MenuOptions({
     <div className="p-1">
       {variants && (
         <>
-          <div className="text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)] px-2 pt-1 pb-1">
+          <div className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)] px-2 pt-1 pb-1">
             {t('analytics.block.variant')}
           </div>
           {variants.map((v) => {
@@ -1615,7 +1615,7 @@ function MenuOptions({
                 )}
               >
                 {v.label}
-                {isCurrent && <span className="ml-2 text-xs">✓</span>}
+                {isCurrent && <span className="ml-2 text-label">✓</span>}
               </button>
             );
           })}
@@ -1624,7 +1624,7 @@ function MenuOptions({
       )}
       {usesChartScheme(block) && (
         <>
-          <div className="text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)] px-2 pt-1 pb-1">
+          <div className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)] px-2 pt-1 pb-1">
             {t('graph.palette')}
           </div>
           <div className="px-2 pb-2">
@@ -1676,7 +1676,7 @@ function BlockInsertGap({ onInsert }: { onInsert: (kind: BlockKind) => void }) {
       {open && (
         <div
           ref={ref}
-          className="absolute right-full top-8 mr-1 z-20 w-48 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] shadow-lg text-sm"
+          className="absolute right-full top-8 mr-1 z-20 w-48 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] shadow-lg text-body"
         >
           <MenuInsert
             onSelect={(kind) => {
@@ -1866,7 +1866,7 @@ function JournalBlock({ ctx }: { ctx: RenderCtx }) {
 
   return (
     <section className="space-y-2">
-      <h2 className="text-sm font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
+      <h2 className="text-body font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
         {t('analytics.journal.title')}
       </h2>
       {journals.length === 0 ? (
@@ -1875,18 +1875,18 @@ function JournalBlock({ ctx }: { ctx: RenderCtx }) {
         <div className="space-y-3">
           {groups.map(([day, entries]) => (
             <div key={day} className="space-y-1.5">
-              <div className="text-xs font-medium text-[var(--color-fg-dim)] tabular-nums">
+              <div className="text-label font-medium text-[var(--color-fg-dim)] tabular-nums">
                 {format(day, 'M/d EEE', { locale })}
               </div>
               <ul className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] divide-y divide-[var(--color-border)]">
                 {entries.map((e) => (
                   <li key={e.id} className="group/j flex items-start gap-2 p-3">
                     {periodLabel(e.period) && (
-                      <span className="shrink-0 rounded px-1.5 py-0.5 text-[10px] uppercase tracking-wide bg-[var(--color-accent)]/15 text-[var(--color-accent)]">
+                      <span className="shrink-0 rounded px-1.5 py-0.5 text-micro uppercase tracking-wide bg-[var(--color-accent)]/15 text-[var(--color-accent)]">
                         {periodLabel(e.period)}
                       </span>
                     )}
-                    <span className="flex-1 text-sm leading-relaxed whitespace-pre-wrap break-words">
+                    <span className="flex-1 text-body leading-relaxed whitespace-pre-wrap break-words">
                       {e.text}
                     </span>
                     <button
@@ -1966,10 +1966,10 @@ function TypeBreakdownBlock({ ctx, variant }: { ctx: RenderCtx; variant: Breakdo
   return (
     <section className="space-y-2">
       <header className="flex items-center justify-between">
-        <h2 className="text-sm font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
+        <h2 className="text-body font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
           {t('analytics.typeBreakdown.title')}
         </h2>
-        <span className="text-xs text-[var(--color-fg-dim)] tabular-nums">
+        <span className="text-label text-[var(--color-fg-dim)] tabular-nums">
           {t('analytics.todayTotal', { dur: formatDurationMs(totalDurMs) })}
         </span>
       </header>
@@ -2025,7 +2025,7 @@ function TypeLegend({ ctx }: { ctx: RenderCtx }) {
         const color = opt?.color ?? 'var(--color-fg-dim)';
         const pct = (b.durMs / totalDurMs) * 100;
         return (
-          <li key={b.typeId} className="flex items-center gap-2 text-sm">
+          <li key={b.typeId} className="flex items-center gap-2 text-body">
             <span
               className="inline-block h-2.5 w-2.5 rounded-full shrink-0"
               style={{ background: color }}
@@ -2051,10 +2051,10 @@ function GoalBreakdownBlock({ ctx, variant }: { ctx: RenderCtx; variant: Breakdo
   return (
     <section className="space-y-2">
       <header className="flex items-center justify-between">
-        <h2 className="text-sm font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
+        <h2 className="text-body font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
           {t('analytics.goalBreakdown.title')}
         </h2>
-        <span className="text-xs text-[var(--color-fg-dim)] tabular-nums">
+        <span className="text-label text-[var(--color-fg-dim)] tabular-nums">
           {t('analytics.todayTotal', { dur: formatDurationMs(goalTotal) })}
         </span>
       </header>
@@ -2121,7 +2121,7 @@ function GoalLegend({
       {byGoal.map((g) => {
         const pct = total > 0 ? (g.durMs / total) * 100 : 0;
         return (
-          <li key={g.task.id} className="flex items-center gap-2 text-sm">
+          <li key={g.task.id} className="flex items-center gap-2 text-body">
             {/* Swatch = the mark itself: depth-tinted body, hue ring — so the
              *  legend shows the exact fill AND the type it belongs to. */}
             <span
@@ -2200,7 +2200,7 @@ function HistoryWindowControls({
             key={n}
             onClick={() => onSetWindow(n)}
             className={clsx(
-              'px-1.5 py-0.5 rounded text-[11px] tabular-nums transition-colors',
+              'px-1.5 py-0.5 rounded text-caption tabular-nums transition-colors',
               n === windowDays
                 ? 'bg-[var(--color-bg-hover)] text-[var(--color-accent)] font-medium'
                 : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
@@ -2218,7 +2218,7 @@ function HistoryWindowControls({
           className="inline-flex items-center gap-1 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-0.5"
           {...tip(t('analytics.timeHistory.seriesHint'))}
         >
-          <span className="px-1 text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)]">
+          <span className="px-1 text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
             {t('analytics.timeHistory.seriesLabel')}
           </span>
           {HISTORY_SERIES_PRESETS.map((n) => (
@@ -2226,7 +2226,7 @@ function HistoryWindowControls({
               key={n}
               onClick={() => onSetSeriesN(n)}
               className={clsx(
-                'px-1.5 py-0.5 rounded text-[11px] tabular-nums transition-colors',
+                'px-1.5 py-0.5 rounded text-caption tabular-nums transition-colors',
                 n === seriesN
                   ? 'bg-[var(--color-bg-hover)] text-[var(--color-accent)] font-medium'
                   : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
@@ -2309,7 +2309,7 @@ function DailyBars({
       <div className="flex gap-2">
         {/* Y axis — ticks aligned to the gridlines. */}
         <div
-          className="relative shrink-0 text-[9px] text-[var(--color-fg-dim)] tabular-nums"
+          className="relative shrink-0 text-micro text-[var(--color-fg-dim)] tabular-nums"
           style={{ height: HISTORY_ROW_H, width: yGutterPx }}
         >
           {ticks.map((v) => (
@@ -2384,7 +2384,7 @@ function DailyBars({
       <div className="mt-1 flex gap-2">
         <div className="shrink-0" style={{ width: yGutterPx }} />
         <div
-          className="flex-1 min-w-0 flex px-4 text-[9px] text-[var(--color-fg-dim)] tabular-nums"
+          className="flex-1 min-w-0 flex px-4 text-micro text-[var(--color-fg-dim)] tabular-nums"
           style={{ gap: 'min(2px, 1%)' }}
         >
           {days.map((d, i) => (
@@ -2619,10 +2619,10 @@ function TimeHistoryBlock({
   return (
     <section className="space-y-2">
       <header className="flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
+        <h2 className="text-body font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
           {title}
         </h2>
-        <span className="text-[11px] text-[var(--color-fg-dim)] tabular-nums">
+        <span className="text-caption text-[var(--color-fg-dim)] tabular-nums">
           {spanText} · {formatDurationMs(windowMs)}
         </span>
       </header>
@@ -2640,7 +2640,7 @@ function TimeHistoryBlock({
 
       <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)]/40 p-3">
         {windowMs === 0 ? (
-          <div className="py-10 text-center text-sm text-[var(--color-fg-dim)]">
+          <div className="py-10 text-center text-body text-[var(--color-fg-dim)]">
             {t('analytics.timeHistory.emptyRange')}
           </div>
         ) : (
@@ -2668,7 +2668,7 @@ function TimeHistoryBlock({
                 const pct = windowMs > 0 ? (s.total / windowMs) * 100 : 0;
                 const isOther = s.id === '__other__';
                 return (
-                  <li key={s.id} className="flex items-start gap-2 text-sm">
+                  <li key={s.id} className="flex items-start gap-2 text-body">
                     <span
                       className="mt-1.5 inline-block h-2.5 w-2.5 rounded-full shrink-0"
                       style={{
@@ -2706,7 +2706,7 @@ function TimeHistoryBlock({
             {seriesN !== HISTORY_TOP_N && series.length > HISTORY_TOP_N && (
               <button
                 onClick={() => onSetSeriesN(HISTORY_TOP_N)}
-                className="mt-2 text-[11px] text-[var(--color-fg-dim)] underline decoration-dotted underline-offset-2 hover:text-[var(--color-fg)] transition-colors"
+                className="mt-2 text-caption text-[var(--color-fg-dim)] underline decoration-dotted underline-offset-2 hover:text-[var(--color-fg)] transition-colors"
               >
                 {t('analytics.timeHistory.collapse', { n: HISTORY_TOP_N })}
               </button>
@@ -2940,10 +2940,10 @@ function CompletionHistoryBlock({
   return (
     <section className="space-y-2">
       <header className="flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
+        <h2 className="text-body font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
           {t(filter === 'goals' ? 'analytics.completionHistory.titleGoals' : 'analytics.completionHistory.title')}
         </h2>
-        <span className="text-[11px] text-[var(--color-fg-dim)] tabular-nums">
+        <span className="text-caption text-[var(--color-fg-dim)] tabular-nums">
           {filter === 'goals'
             ? t('analytics.completionHistory.countGoals', {
                 n: String(totalCount),
@@ -2967,7 +2967,7 @@ function CompletionHistoryBlock({
             key={s}
             onClick={() => onSetScale(s)}
             className={clsx(
-              'px-2 py-0.5 rounded text-[11px] transition-colors',
+              'px-2 py-0.5 rounded text-caption transition-colors',
               s === scale
                 ? 'bg-[var(--color-bg-hover)] text-[var(--color-accent)] font-medium'
                 : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
@@ -2992,7 +2992,7 @@ function CompletionHistoryBlock({
             >
               <ChevronLeft size={14} />
             </button>
-            <div className="text-xs font-medium tabular-nums text-[var(--color-fg)]">
+            <div className="text-label font-medium tabular-nums text-[var(--color-fg)]">
               {bucketLabel}
               <span className="ml-2 text-[var(--color-fg-dim)]">· {current.items.length}</span>
             </div>
@@ -3029,14 +3029,14 @@ function CompletionHistoryBlock({
                       />
                     </span>
                     <span
-                      className="min-w-0 flex-1 truncate text-sm"
+                      className="min-w-0 flex-1 truncate text-body"
                       style={title ? { color: title } : undefined}
                       {...tip(task.title)}
                     >
                       {task.title}
                     </span>
                     {goal && (
-                      <span className="shrink-0 rounded px-1.5 py-0.5 text-[10px] uppercase tracking-wide bg-[var(--color-accent)]/15 text-[var(--color-accent)]">
+                      <span className="shrink-0 rounded px-1.5 py-0.5 text-micro uppercase tracking-wide bg-[var(--color-accent)]/15 text-[var(--color-accent)]">
                         {t('analytics.completionHistory.goalTag')}
                       </span>
                     )}
@@ -3044,7 +3044,7 @@ function CompletionHistoryBlock({
                      *  over the subtree, so a parent row owns its children's
                      *  time the same way the indentation says it does. */}
                     <span
-                      className="shrink-0 text-[11px] tabular-nums text-[var(--color-fg-dim)]"
+                      className="shrink-0 text-caption tabular-nums text-[var(--color-fg-dim)]"
                       {...tip(t('analytics.completionHistory.timeHint'))}
                     >
                       {dayMs > 0 ? formatDurationMs(dayMs) : '—'}
@@ -3055,7 +3055,7 @@ function CompletionHistoryBlock({
               })}
             </ul>
             <div className="flex-1 min-w-0 space-y-2 sm:border-l sm:border-[var(--color-border)] sm:pl-3">
-              <div className="text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)]">
+              <div className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
                 {t('analytics.completionHistory.byType')}
               </div>
               <div className="flex h-2.5 w-full overflow-hidden rounded-full border border-[var(--color-border)] bg-[var(--color-bg-elev)]">
@@ -3071,7 +3071,7 @@ function CompletionHistoryBlock({
                 {typeRows.map((r) => {
                   const pct = (r.count / current.items.length) * 100;
                   return (
-                    <li key={r.tid} className="flex items-center gap-2 text-xs">
+                    <li key={r.tid} className="flex items-center gap-2 text-label">
                       <span
                         className="inline-block h-2 w-2 rounded-full shrink-0"
                         style={{ background: r.color }}
@@ -3098,7 +3098,7 @@ function TodayTasksBlock({ ctx, variant }: { ctx: RenderCtx; variant: TasksVaria
   const { t, byTask, totalDurMs } = ctx;
   return (
     <section className="space-y-2">
-      <h2 className="text-sm font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
+      <h2 className="text-body font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
         {t('analytics.todayTasks.title', { n: byTask.length })}
       </h2>
       {byTask.length === 0 ? (
@@ -3114,12 +3114,12 @@ function TodayTasksBlock({ ctx, variant }: { ctx: RenderCtx; variant: TasksVaria
                   style={{ background: fill, boxShadow: `inset 0 0 0 1px ${hue}` }}
                 />
                 <span
-                  className="truncate text-sm flex-1"
+                  className="truncate text-body flex-1"
                   style={title ? { color: title } : undefined}
                 >
                   {task.title}
                 </span>
-                <span className="text-xs text-[var(--color-fg-dim)] tabular-nums shrink-0">
+                <span className="text-label text-[var(--color-fg-dim)] tabular-nums shrink-0">
                   {formatDurationMs(durMs)} · {pct.toFixed(0)}%
                 </span>
               </li>
@@ -3144,7 +3144,7 @@ function TodayTasksBlock({ ctx, variant }: { ctx: RenderCtx; variant: TasksVaria
             {byTask.map(({ task, durMs, hue, fill, title }) => {
               const pct = totalDurMs > 0 ? (durMs / totalDurMs) * 100 : 0;
               return (
-                <li key={task.id} className="flex items-center gap-2 text-sm">
+                <li key={task.id} className="flex items-center gap-2 text-body">
                   <span
                     className="inline-block h-2 w-2 rounded-full shrink-0"
                     style={{ background: fill, boxShadow: `inset 0 0 0 1px ${hue}` }}
@@ -3155,7 +3155,7 @@ function TodayTasksBlock({ ctx, variant }: { ctx: RenderCtx; variant: TasksVaria
                   >
                     {task.title}
                   </span>
-                  <span className="text-[var(--color-fg-dim)] tabular-nums ml-auto text-xs">
+                  <span className="text-[var(--color-fg-dim)] tabular-nums ml-auto text-label">
                     {formatDurationMs(durMs)} · {pct.toFixed(0)}%
                   </span>
                 </li>
@@ -3198,19 +3198,19 @@ function ScheduleBlock({ ctx }: { ctx: RenderCtx }) {
   return (
     <section className="space-y-2">
       <header className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
+        <h2 className="text-body font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
           {t('analytics.schedule.title')}
         </h2>
         <button
           onClick={() => setEditorOpen(true)}
-          className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+          className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-label text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
           {...tip(t('analytics.schedule.editTip'))}
         >
           <Settings2 size={13} />
           {t('analytics.schedule.edit')}
         </button>
       </header>
-      <div className="text-xs text-[var(--color-fg-dim)] tabular-nums">
+      <div className="text-label text-[var(--color-fg-dim)] tabular-nums">
         {t('analytics.schedule.summary', {
           desk: minToHm(pace.deskMin),
           work: minToHm(pace.workTargetMin),
@@ -3228,7 +3228,7 @@ function ScheduleBlock({ ctx }: { ctx: RenderCtx }) {
               return (
                 <li
                   key={`gap-${row.startMin}`}
-                  className="flex items-center gap-3 px-3 py-1 text-xs text-[var(--color-fg-dim)]"
+                  className="flex items-center gap-3 px-3 py-1 text-label text-[var(--color-fg-dim)]"
                 >
                   <span className="tabular-nums min-w-24 shrink-0 whitespace-nowrap">
                     {minToHHMM(row.startMin)} – {minToHHMM(row.endMin)}
@@ -3247,7 +3247,7 @@ function ScheduleBlock({ ctx }: { ctx: RenderCtx }) {
               <li
                 key={seg.id}
                 className={clsx(
-                  'flex items-center gap-3 px-3 py-2 text-sm',
+                  'flex items-center gap-3 px-3 py-2 text-body',
                   isCurrent && 'bg-[var(--color-bg-hover)]/40',
                 )}
               >
@@ -3256,7 +3256,7 @@ function ScheduleBlock({ ctx }: { ctx: RenderCtx }) {
                 </span>
                 <span
                   className={clsx(
-                    'shrink-0 rounded px-1.5 py-0.5 text-[10px] uppercase tracking-wide',
+                    'shrink-0 rounded px-1.5 py-0.5 text-micro uppercase tracking-wide',
                     desk
                       ? 'bg-[var(--color-accent)]/15 text-[var(--color-accent)]'
                       : 'bg-[var(--color-fg-dim)]/15 text-[var(--color-fg-dim)]',
@@ -3269,7 +3269,7 @@ function ScheduleBlock({ ctx }: { ctx: RenderCtx }) {
                 </span>
                 {desk && (
                   <span
-                    className="shrink-0 text-xs text-[var(--color-fg-dim)] tabular-nums"
+                    className="shrink-0 text-label text-[var(--color-fg-dim)] tabular-nums"
                     {...tip(t('analytics.schedule.strictTip'))}
                   >
                     {t('analytics.schedule.strictOf', {
@@ -3279,7 +3279,7 @@ function ScheduleBlock({ ctx }: { ctx: RenderCtx }) {
                   </span>
                 )}
                 {isCurrent && (
-                  <span className="shrink-0 text-[10px] text-[var(--color-accent)] uppercase tracking-wide">
+                  <span className="shrink-0 text-micro text-[var(--color-accent)] uppercase tracking-wide">
                     {t('analytics.schedule.now')}
                   </span>
                 )}
@@ -3830,10 +3830,10 @@ function RankClimbBlock({
   return (
     <section className="space-y-2">
       <header className="flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
+        <h2 className="text-body font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
           {t('analytics.rank.title')}
         </h2>
-        <span className="text-[11px] text-[var(--color-fg-dim)] tabular-nums">
+        <span className="text-caption text-[var(--color-fg-dim)] tabular-nums">
           {t('analytics.rank.record', { w: ladder.wins, l: ladder.losses })}
           {ladder.winRate !== null && ` · ${(ladder.winRate * 100).toFixed(0)}%`}
         </span>
@@ -3850,8 +3850,8 @@ function RankClimbBlock({
         <div className="min-w-0 flex-1">
           {placing ? (
             <>
-              <div className="text-base font-medium">{t('analytics.rank.placements')}</div>
-              <div className="mt-1 text-xs text-[var(--color-fg-dim)] tabular-nums">
+              <div className="text-heading font-medium">{t('analytics.rank.placements')}</div>
+              <div className="mt-1 text-label text-[var(--color-fg-dim)] tabular-nums">
                 {t('analytics.rank.placementsLeft', {
                   done: played,
                   total: played + ladder.placementsLeft,
@@ -3861,10 +3861,10 @@ function RankClimbBlock({
           ) : (
             <>
               <div className="flex items-baseline gap-2">
-                <span className="text-base font-medium" style={{ color: pos.tier.color }}>
+                <span className="text-heading font-medium" style={{ color: pos.tier.color }}>
                   {formatRank(pos, t)}
                 </span>
-                <span className="text-sm tabular-nums text-[var(--color-fg-dim)]">
+                <span className="text-body tabular-nums text-[var(--color-fg-dim)]">
                   {pos.displayLp} LP
                 </span>
               </div>
@@ -3886,7 +3886,7 @@ function RankClimbBlock({
                   }}
                 />
               </div>
-              <div className="mt-1 text-[11px] text-[var(--color-fg-dim)] tabular-nums">
+              <div className="mt-1 text-caption text-[var(--color-fg-dim)] tabular-nums">
                 {toNext !== null
                   ? t('analytics.rank.toNext', {
                       tier: t(rankTierKey(TIERS[pos.tierIndex + 1]!.key)),
@@ -3942,7 +3942,7 @@ function RankClimbBlock({
           )}
           {Math.abs(ladder.streak) >= 2 && (
             <span
-              className="text-[11px] tabular-nums"
+              className="text-caption tabular-nums"
               style={{ color: ladder.streak > 0 ? RANK_WIN_COLOR : RANK_LOSS_COLOR }}
             >
               {t(ladder.streak > 0 ? 'analytics.rank.winStreak' : 'analytics.rank.lossStreak', {
@@ -3961,7 +3961,7 @@ function RankClimbBlock({
               key={n}
               onClick={() => onSetWindow(n)}
               className={clsx(
-                'px-1.5 py-0.5 rounded text-[11px] tabular-nums transition-colors',
+                'px-1.5 py-0.5 rounded text-caption tabular-nums transition-colors',
                 n === windowGames
                   ? 'bg-[var(--color-bg-hover)] text-[var(--color-accent)] font-medium'
                   : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
@@ -3971,7 +3971,7 @@ function RankClimbBlock({
             </button>
           ))}
         </div>
-        <span className="text-[11px] text-[var(--color-fg-dim)] tabular-nums truncate">
+        <span className="text-caption text-[var(--color-fg-dim)] tabular-nums truncate">
           {shown.length > 0
             ? t('analytics.rank.rangeLabel', { from: start + 1, to: end, total })
             : ''}
@@ -3993,7 +3993,7 @@ function RankClimbBlock({
       {/* ── The climb ────────────────────────────────────────────────── */}
       <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)]/40 p-3">
         {shown.length === 0 ? (
-          <div className="py-10 text-center text-sm text-[var(--color-fg-dim)]">
+          <div className="py-10 text-center text-body text-[var(--color-fg-dim)]">
             {t('analytics.rank.emptyCurve')}
           </div>
         ) : (
@@ -4005,7 +4005,7 @@ function RankClimbBlock({
                 this one always earns its space. The tier NAME still rides
                 inside the plot, on its own band line. */}
             <div
-              className="relative shrink-0 text-[9px] tabular-nums text-[var(--color-fg-dim)]"
+              className="relative shrink-0 text-micro tabular-nums text-[var(--color-fg-dim)]"
               style={{ height: RANK_CHART_H, width: yGutterPx }}
             >
               {grid.map((g) => (
@@ -4082,7 +4082,7 @@ function RankClimbBlock({
               {gutterLabels.map((g) => (
                 <span
                   key={g.key}
-                  className="pointer-events-none absolute left-0 rounded-sm px-1 text-[9px] font-medium leading-none tracking-wide"
+                  className="pointer-events-none absolute left-0 rounded-sm px-1 text-micro font-medium leading-none tracking-wide"
                   style={{
                     bottom: `${pctOf(g.lp)}%`,
                     transform: 'translateY(50%)',
@@ -4115,7 +4115,7 @@ function RankClimbBlock({
                           {p.deltaLp} LP
                         </span>
                         {p.shielded && (
-                          <span className="ml-1.5 text-[10px] text-[var(--color-fg-dim)]">
+                          <span className="ml-1.5 text-micro text-[var(--color-fg-dim)]">
                             {t('analytics.rank.shielded')}
                           </span>
                         )}
@@ -4162,7 +4162,7 @@ function RankClimbBlock({
                 i % dayLabelStride === 0 || i === dayGroups.length - 1 ? (
                   <span
                     key={d.dayStart}
-                    className="absolute top-0 -translate-x-1/2 whitespace-nowrap text-center text-[9px] leading-tight text-[var(--color-fg-dim)] tabular-nums"
+                    className="absolute top-0 -translate-x-1/2 whitespace-nowrap text-center text-micro leading-tight text-[var(--color-fg-dim)] tabular-nums"
                     style={{ left: `${d.centerPct}%` }}
                   >
                     {format(d.dayStart, 'M/d', { locale })}
@@ -4193,7 +4193,7 @@ function RankClimbBlock({
       {/* ── The record: the one place a verdict is ever entered ─────────── */}
       <div className="space-y-1.5">
         <div className="flex items-baseline justify-between gap-2">
-          <h3 className="text-[11px] uppercase tracking-wide text-[var(--color-fg-dim)]">
+          <h3 className="text-caption uppercase tracking-wide text-[var(--color-fg-dim)]">
             {t(
               isCurrentBucket
                 ? recordScale === 'week'
@@ -4202,7 +4202,7 @@ function RankClimbBlock({
                 : 'analytics.rank.recordTitle',
             )}
           </h3>
-          <span className="text-[10px] text-[var(--color-fg-dim)] tabular-nums">
+          <span className="text-micro text-[var(--color-fg-dim)] tabular-nums">
             {t('analytics.rank.modeHint', {
               remake: rankPrefs.remakeMaxMin,
               aram: rankPrefs.aramMaxMin,
@@ -4223,7 +4223,7 @@ function RankClimbBlock({
                 key={sc}
                 onClick={() => onSetRecordScale(sc)}
                 className={clsx(
-                  'px-2 py-0.5 rounded text-[11px] transition-colors',
+                  'px-2 py-0.5 rounded text-caption transition-colors',
                   sc === recordScale
                     ? 'bg-[var(--color-bg-hover)] text-[var(--color-accent)] font-medium'
                     : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
@@ -4247,7 +4247,7 @@ function RankClimbBlock({
             <button
               onClick={() => setBucketBack(0)}
               {...tip(t('analytics.rank.recordNow'))}
-              className="rounded px-2 py-0.5 text-center text-[11px] tabular-nums text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+              className="rounded px-2 py-0.5 text-center text-caption tabular-nums text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
             >
               <span className="text-[var(--color-fg)]">{bucketLabel}</span>
               {(todayWins > 0 || todayLosses > 0) && (
@@ -4276,7 +4276,7 @@ function RankClimbBlock({
           <button
             onClick={() => void addManualGame()}
             {...tip(t('analytics.rank.addGameTip'))}
-            className="ml-auto inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+            className="ml-auto inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-caption text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
           >
             <Plus size={12} />
             {t('analytics.rank.addGame')}
@@ -4292,7 +4292,7 @@ function RankClimbBlock({
               {todayRows.map((r) => {
                 const open = expandedSessions.has(r.id);
                 return (
-                  <li key={r.id} className="px-3 py-2 text-sm">
+                  <li key={r.id} className="px-3 py-2 text-body">
                     <div className="flex items-center gap-2">
                       {r.manual ? (
                         <>
@@ -4323,7 +4323,7 @@ function RankClimbBlock({
                               })
                             }
                             {...tip(t('analytics.rank.manualModeTip'))}
-                            className="shrink-0 rounded px-1.5 py-0.5 text-[10px] uppercase tracking-wide transition-opacity hover:opacity-75"
+                            className="shrink-0 rounded px-1.5 py-0.5 text-micro uppercase tracking-wide transition-opacity hover:opacity-75"
                             style={{
                               color:
                                 r.kind === 'ranked' ? 'var(--color-accent)' : 'var(--color-fg-dim)',
@@ -4332,7 +4332,7 @@ function RankClimbBlock({
                           >
                             {modeLabel(r.kind)}
                           </button>
-                          <span className="shrink-0 text-[11px] text-[var(--color-fg-dim)]">
+                          <span className="shrink-0 text-caption text-[var(--color-fg-dim)]">
                             {t('analytics.rank.manualTag')}
                           </span>
                           {editingTitleId === r.id ? (
@@ -4345,7 +4345,7 @@ function RankClimbBlock({
                                 if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur();
                                 else if (e.key === 'Escape') setEditingTitleId(null);
                               }}
-                              className="min-w-0 flex-1 rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1.5 py-0.5 text-sm outline-none focus:border-[var(--color-accent)]"
+                              className="min-w-0 flex-1 rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1.5 py-0.5 text-body outline-none focus:border-[var(--color-accent)]"
                             />
                           ) : (
                             <button
@@ -4380,11 +4380,11 @@ function RankClimbBlock({
                         >
                           {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
                         </button>
-                        <span className="shrink-0 whitespace-nowrap text-[11px] tabular-nums text-[var(--color-fg-dim)] min-w-[6.5rem]">
+                        <span className="shrink-0 whitespace-nowrap text-caption tabular-nums text-[var(--color-fg-dim)] min-w-[6.5rem]">
                           {format(r.startedAt, 'M/d HH:mm', { locale })}
                         </span>
                         <span
-                          className="shrink-0 rounded px-1.5 py-0.5 text-[10px] uppercase tracking-wide"
+                          className="shrink-0 rounded px-1.5 py-0.5 text-micro uppercase tracking-wide"
                           style={{
                             color:
                               r.kind === 'ranked' ? 'var(--color-accent)' : 'var(--color-fg-dim)',
@@ -4393,7 +4393,7 @@ function RankClimbBlock({
                         >
                           {modeLabel(r.kind)}
                         </span>
-                        <span className="shrink-0 text-[11px] tabular-nums text-[var(--color-fg-dim)]">
+                        <span className="shrink-0 text-caption tabular-nums text-[var(--color-fg-dim)]">
                           {formatDurationMs(r.durationMs)}
                         </span>
                         <Tooltip
@@ -4418,7 +4418,7 @@ function RankClimbBlock({
                             {r.goalTitle}
                             {/* "+N" says there IS more behind the toggle. */}
                             {r.goalGroups.length > 1 && (
-                              <span className="ml-1.5 text-[10px] tabular-nums text-[var(--color-fg-dim)]">
+                              <span className="ml-1.5 text-micro tabular-nums text-[var(--color-fg-dim)]">
                                 +{r.goalGroups.length - 1}
                               </span>
                             )}
@@ -4493,8 +4493,8 @@ function RankClimbBlock({
                       )}
                     </div>
                     {open && !r.manual && (
-                      <div className="mt-1.5 ml-7 border-l border-[var(--color-border)] pl-3 text-xs">
-                        <div className="mb-1 text-[10px] tabular-nums text-[var(--color-fg-dim)]">
+                      <div className="mt-1.5 ml-7 border-l border-[var(--color-border)] pl-3 text-label">
+                        <div className="mb-1 text-micro tabular-nums text-[var(--color-fg-dim)]">
                           {format(r.startedAt, 'HH:mm', { locale })}
                           {' → '}
                           {format(r.startedAt + r.durationMs, 'HH:mm', { locale })}
@@ -4515,7 +4515,7 @@ function RankClimbBlock({
             Shown while something is still unjudged, and only then; a finished
             day shouldn't be lectured. */}
         {todayUnjudged > 0 && isCurrentBucket && (
-          <p className="text-[10px] leading-relaxed text-[var(--color-fg-dim)]">
+          <p className="text-micro leading-relaxed text-[var(--color-fg-dim)]">
             {t(
               recordScale === 'week' ? 'analytics.rank.weekNote' : 'analytics.rank.todayNote',
               { n: todayUnjudged },
@@ -4666,7 +4666,7 @@ function RankActivityGrid({
   return (
     <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3">
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="text-[11px] uppercase tracking-wide text-[var(--color-fg-dim)]">
+        <h3 className="text-caption uppercase tracking-wide text-[var(--color-fg-dim)]">
           {t('analytics.rank.activityTitle')}
         </h3>
         <div className="flex items-center gap-1">
@@ -4700,7 +4700,7 @@ function RankActivityGrid({
               key={n}
               onClick={() => onSetWeeks(n)}
               className={clsx(
-                'px-1.5 py-0.5 rounded text-[10px] tabular-nums transition-colors',
+                'px-1.5 py-0.5 rounded text-micro tabular-nums transition-colors',
                 n === weeks
                   ? 'bg-[var(--color-bg-hover)] text-[var(--color-accent)] font-medium'
                   : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
@@ -4720,7 +4720,7 @@ function RankActivityGrid({
             {monthTicks.map((m, i) => (
               <div
                 key={i}
-                className="text-[9px] text-[var(--color-fg-dim)] leading-none"
+                className="text-micro text-[var(--color-fg-dim)] leading-none"
                 style={{ width: HEAT_CELL }}
               >
                 {m ?? ''}
@@ -4733,7 +4733,7 @@ function RankActivityGrid({
               {dayLabels.map((d, i) => (
                 <div
                   key={i}
-                  className="text-[8px] leading-none text-[var(--color-fg-dim)] text-right pr-0.5"
+                  className="text-micro leading-none text-[var(--color-fg-dim)] text-right pr-0.5"
                   style={{ height: HEAT_CELL, lineHeight: `${HEAT_CELL}px` }}
                 >
                   {i % 2 === 1 ? d : ''}
@@ -4781,7 +4781,7 @@ function RankActivityGrid({
         </div>
       </div>
 
-      <div className="mt-2 flex items-center justify-between gap-2 text-[10px] text-[var(--color-fg-dim)] tabular-nums">
+      <div className="mt-2 flex items-center justify-between gap-2 text-micro text-[var(--color-fg-dim)] tabular-nums">
         <span>
           {t('analytics.rank.activityTotals', {
             n: totalGames,
@@ -4878,11 +4878,11 @@ function RankTypeSplit({
 
   return (
     <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3">
-      <h3 className="text-[11px] uppercase tracking-wide text-[var(--color-fg-dim)]">
+      <h3 className="text-caption uppercase tracking-wide text-[var(--color-fg-dim)]">
         {t('analytics.rank.typeSplitTitle')}
       </h3>
       {rows.length === 0 ? (
-        <div className="py-6 text-center text-xs text-[var(--color-fg-dim)]">
+        <div className="py-6 text-center text-label text-[var(--color-fg-dim)]">
           {t('analytics.rank.typeSplitEmpty')}
         </div>
       ) : (
@@ -4891,7 +4891,7 @@ function RankTypeSplit({
             const rate = r.wins / r.games;
             return (
               <li key={r.typeId} className="space-y-1">
-                <div className="flex items-baseline gap-2 text-xs">
+                <div className="flex items-baseline gap-2 text-label">
                   <span
                     className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
                     style={{ background: r.color }}
@@ -4960,7 +4960,7 @@ function RankVerdictButton({
   return (
     <button
       onClick={onClick}
-      className="rounded px-2 py-0.5 text-[11px] border transition-colors hover:bg-[var(--color-bg-hover)]"
+      className="rounded px-2 py-0.5 text-caption border transition-colors hover:bg-[var(--color-bg-hover)]"
       style={{
         color: active ? 'var(--color-bg-elev)' : color,
         borderColor: `color-mix(in srgb, ${color} ${active ? 100 : 45}%, transparent)`,
@@ -4993,7 +4993,7 @@ function RankKdaCells({
         onBump(field, -1);
       }}
       {...tip(t(`timer.kda.${field}`))}
-      className="rounded border border-transparent px-1 font-mono text-[11px] tabular-nums transition-colors hover:border-[var(--color-border)] hover:bg-[var(--color-bg-hover)]"
+      className="rounded border border-transparent px-1 font-mono text-caption tabular-nums transition-colors hover:border-[var(--color-border)] hover:bg-[var(--color-bg-hover)]"
       style={{ color: tone }}
     >
       {counts[field]}
@@ -5002,9 +5002,9 @@ function RankKdaCells({
   return (
     <span className="shrink-0 flex items-center">
       {cell('kills', 'var(--color-fg)')}
-      <span className="text-[10px] text-[var(--color-fg-dim)] opacity-50">/</span>
+      <span className="text-micro text-[var(--color-fg-dim)] opacity-50">/</span>
       {cell('deaths', 'var(--color-blocked)')}
-      <span className="text-[10px] text-[var(--color-fg-dim)] opacity-50">/</span>
+      <span className="text-micro text-[var(--color-fg-dim)] opacity-50">/</span>
       {cell('assists', 'var(--color-fg-dim)')}
     </span>
   );
@@ -5014,7 +5014,7 @@ function RankKdaCells({
 
 function EmptyState({ text }: { text: string }) {
   return (
-    <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-6 text-center text-sm text-[var(--color-fg-dim)]">
+    <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-6 text-center text-body text-[var(--color-fg-dim)]">
       {text}
     </div>
   );
@@ -5047,12 +5047,12 @@ function PaceCard({
   return (
     <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-4 space-y-2">
       <div className="flex items-baseline justify-between">
-        <h3 className="text-sm font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
+        <h3 className="text-body font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
           {title}
         </h3>
-        <div className="text-2xl tabular-nums font-medium" style={{ color: fillColor }}>
+        <div className="text-title tabular-nums font-medium" style={{ color: fillColor }}>
           {minToHm(actualMin)}
-          <span className="text-sm text-[var(--color-fg-dim)] ml-1">
+          <span className="text-body text-[var(--color-fg-dim)] ml-1">
             / {minToHm(targetMin)}
           </span>
         </div>
@@ -5070,7 +5070,7 @@ function PaceCard({
           />
         )}
       </div>
-      <div className="text-xs text-[var(--color-fg-dim)]">{subtitle}</div>
+      <div className="text-label text-[var(--color-fg-dim)]">{subtitle}</div>
     </div>
   );
 }
@@ -5196,7 +5196,7 @@ function GoalsBlock({ ctx }: { ctx: RenderCtx }) {
 
   return (
     <section className="space-y-2">
-      <h2 className="text-sm font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
+      <h2 className="text-body font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
         {t('analytics.goals.title')}
       </h2>
 
@@ -5209,18 +5209,18 @@ function GoalsBlock({ ctx }: { ctx: RenderCtx }) {
             if (e.key === 'Enter' && !e.nativeEvent.isComposing) void submitNew();
           }}
           placeholder={t('analytics.goals.titlePlaceholder')}
-          className="flex-1 min-w-[12rem] bg-transparent text-sm outline-none placeholder:text-[var(--color-fg-dim)]"
+          className="flex-1 min-w-[12rem] bg-transparent text-body outline-none placeholder:text-[var(--color-fg-dim)]"
         />
         <input
           type="date"
           value={newDate}
           onChange={(e) => setNewDate(e.target.value)}
-          className="bg-transparent text-xs tabular-nums outline-none text-[var(--color-fg-dim)] focus:text-[var(--color-fg)]"
+          className="bg-transparent text-label tabular-nums outline-none text-[var(--color-fg-dim)] focus:text-[var(--color-fg)]"
         />
         <button
           onClick={() => void submitNew()}
           disabled={!newTitle.trim() || busy}
-          className="inline-flex items-center gap-1 rounded-md bg-[var(--color-accent)] px-2 py-1 text-xs font-medium text-white hover:opacity-90 disabled:opacity-40"
+          className="inline-flex items-center gap-1 rounded-md bg-[var(--color-accent)] px-2 py-1 text-label font-medium text-white hover:opacity-90 disabled:opacity-40"
         >
           <Plus size={12} />
           {t('analytics.goals.add')}
@@ -5259,7 +5259,7 @@ function GoalsBlock({ ctx }: { ctx: RenderCtx }) {
                         void store.updateTask(g.id, { title: v }).then(() => onChange());
                       }
                     }}
-                    className="flex-1 bg-transparent text-sm font-medium outline-none focus:bg-[var(--color-bg-hover)] rounded px-1 -mx-1"
+                    className="flex-1 bg-transparent text-body font-medium outline-none focus:bg-[var(--color-bg-hover)] rounded px-1 -mx-1"
                   />
                   {aiAvailable && (
                     <>
@@ -5297,7 +5297,7 @@ function GoalsBlock({ ctx }: { ctx: RenderCtx }) {
                     </>
                   )}
                 </div>
-                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption">
                   <input
                     type="date"
                     defaultValue={g.deadline !== undefined ? format(g.deadline, 'yyyy-MM-dd') : ''}
@@ -5387,7 +5387,7 @@ function GoalsBlock({ ctx }: { ctx: RenderCtx }) {
       >
         <div className="flex flex-col gap-3 p-4">
           {actionBusy && !actionState && action && (
-            <div className="flex items-center gap-2 text-sm text-[var(--color-fg-dim)]">
+            <div className="flex items-center gap-2 text-body text-[var(--color-fg-dim)]">
               <Loader2 size={14} className="animate-spin" />
               {t(
                 action.mode === 'evaluate'
@@ -5397,7 +5397,7 @@ function GoalsBlock({ ctx }: { ctx: RenderCtx }) {
             </div>
           )}
           {actionState?.text && actionState.status !== 'rejected' && (
-            <div className="markdown-body w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)]/60 px-3 py-2 text-[12px] leading-relaxed text-[var(--color-fg)]">
+            <div className="markdown-body w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)]/60 px-3 py-2 text-label leading-relaxed text-[var(--color-fg)]">
               <ReactMarkdown
                 remarkPlugins={[remarkGfm, remarkMath]}
                 rehypePlugins={[rehypeKatex]}
@@ -5420,7 +5420,7 @@ function GoalsBlock({ ctx }: { ctx: RenderCtx }) {
             />
           )}
           {actionError && (
-            <div className="text-xs text-[var(--color-blocked)]">{actionError}</div>
+            <div className="text-label text-[var(--color-blocked)]">{actionError}</div>
           )}
         </div>
       </Modal>
@@ -5444,7 +5444,7 @@ function PaceTrendBlock({ ctx }: { ctx: RenderCtx }) {
   if (acceleration.length === 0) {
     return (
       <section className="space-y-2">
-        <h2 className="text-sm font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
+        <h2 className="text-body font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
           {t('analytics.paceTrend.title')}
         </h2>
         <EmptyState text={t('analytics.paceTrend.empty')} />
@@ -5463,7 +5463,7 @@ function PaceTrendBlock({ ctx }: { ctx: RenderCtx }) {
   };
   return (
     <section className="space-y-2">
-      <h2 className="text-sm font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
+      <h2 className="text-body font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
         {t('analytics.paceTrend.title')}
       </h2>
       <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)]/40">
@@ -5481,14 +5481,14 @@ function PaceTrendBlock({ ctx }: { ctx: RenderCtx }) {
                 className="h-2 w-2 rounded-full shrink-0"
                 style={{ background: dotColor }}
               />
-              <span className="flex-1 text-sm font-medium truncate">{label}</span>
-              <span className="text-[11px] text-[var(--color-fg-dim)] tabular-nums">
+              <span className="flex-1 text-body font-medium truncate">{label}</span>
+              <span className="text-caption text-[var(--color-fg-dim)] tabular-nums">
                 {t('analytics.paceTrend.samples', { n: String(row.samples.length) })}
               </span>
               {ts ? (
                 <span
                   className={clsx(
-                    'inline-flex items-center gap-1 text-[11px] tabular-nums',
+                    'inline-flex items-center gap-1 text-caption tabular-nums',
                     trendColour[ts.kind],
                   )}
                   {...tip(t(`analytics.paceTrend.${ts.kind}Tooltip`, {
@@ -5502,7 +5502,7 @@ function PaceTrendBlock({ ctx }: { ctx: RenderCtx }) {
                 </span>
               ) : (
                 <span
-                  className="text-[11px] text-[var(--color-fg-dim)] tabular-nums"
+                  className="text-caption text-[var(--color-fg-dim)] tabular-nums"
                   {...tip(t('analytics.paceTrend.needMore'))}
                 >
                   —
@@ -5532,7 +5532,7 @@ function AccuracyTrendBlock({ ctx }: { ctx: RenderCtx }) {
   const points = useMemo(() => accuracyByMonth(samples), [samples]);
   const spread = useMemo(() => ratioQuantiles(samples), [samples]);
   const title = (
-    <h2 className="text-sm font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
+    <h2 className="text-body font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
       {t('analytics.accuracy.title')}
     </h2>
   );
@@ -5559,12 +5559,12 @@ function AccuracyTrendBlock({ ctx }: { ctx: RenderCtx }) {
     <section className="space-y-2">
       {title}
       <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)]/40 px-3 py-2.5">
-        <div className="mb-1 text-[11px] leading-snug text-[var(--color-fg-dim)]">{t('analytics.accuracy.desc')}</div>
+        <div className="mb-1 text-caption leading-snug text-[var(--color-fg-dim)]">{t('analytics.accuracy.desc')}</div>
         <svg viewBox={`0 0 ${W} ${H}`} className="h-[120px] w-full" role="img" aria-label={t('analytics.accuracy.title')}>
           {ticks.map((v) => (
             <g key={v}>
               <line x1={PAD.l} x2={W - PAD.r} y1={y(v)} y2={y(v)} stroke="var(--color-border)" strokeWidth={1} strokeDasharray={v === 0 ? undefined : '2 3'} />
-              <text x={PAD.l - 4} y={y(v) + 3} textAnchor="end" fontSize={9} fill="var(--color-fg-dim)">
+              <text x={PAD.l - 4} y={y(v) + 3} textAnchor="end" className="text-micro" fill="var(--color-fg-dim)">
                 {pct(v)}
               </text>
             </g>
@@ -5593,14 +5593,14 @@ function AccuracyTrendBlock({ ctx }: { ctx: RenderCtx }) {
                 )}
               />
               {(points.length <= 12 || i % Math.ceil(points.length / 12) === 0 || i === points.length - 1) && (
-                <text x={x(i)} y={H - 6} textAnchor="middle" fontSize={9} fill="var(--color-fg-dim)">
+                <text x={x(i)} y={H - 6} textAnchor="middle" className="text-micro" fill="var(--color-fg-dim)">
                   {month(p.at)}
                 </text>
               )}
             </g>
           ))}
         </svg>
-        <div className="mt-1 space-y-0.5 text-xs">
+        <div className="mt-1 space-y-0.5 text-label">
           {prev && (
             <div className={clsx(last.medianError < prev.medianError ? 'text-[var(--color-done)]' : 'text-[var(--color-fg-dim)]')}>
               {t('analytics.accuracy.delta', { a: pct(prev.medianError), b: pct(last.medianError) })}
@@ -5698,7 +5698,7 @@ function TokenUsageBlock({
   if (records !== null && records.length === 0) {
     return (
       <section className="space-y-2">
-        <h2 className="text-sm font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
+        <h2 className="text-body font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
           {t('analytics.tokenUsage.title')}
         </h2>
         <EmptyState text={t('analytics.tokenUsage.empty')} />
@@ -5735,10 +5735,10 @@ function TokenUsageBlock({
   return (
     <section className="space-y-2">
       <header className="flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
+        <h2 className="text-body font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
           {t('analytics.tokenUsage.title')}
         </h2>
-        <span className="text-[11px] text-[var(--color-fg-dim)] tabular-nums">
+        <span className="text-caption text-[var(--color-fg-dim)] tabular-nums">
           {spanText} · {formatTokens(windowTotal)}
         </span>
       </header>
@@ -5754,7 +5754,7 @@ function TokenUsageBlock({
 
       <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)]/40 p-3">
         {/* Legend */}
-        <div className="mb-2 flex items-center gap-3 text-[10px] text-[var(--color-fg-dim)]">
+        <div className="mb-2 flex items-center gap-3 text-micro text-[var(--color-fg-dim)]">
           <span className="inline-flex items-center gap-1">
             <span className="h-2 w-2 rounded-sm" style={{ background: PROMPT_COLOR }} />
             {t('analytics.tokenUsage.legendPrompt')}
@@ -5769,7 +5769,7 @@ function TokenUsageBlock({
           </span>
         </div>
         {windowTotal === 0 ? (
-          <div className="py-10 text-center text-sm text-[var(--color-fg-dim)]">
+          <div className="py-10 text-center text-body text-[var(--color-fg-dim)]">
             {t('analytics.tokenUsage.emptyRange')}
           </div>
         ) : (

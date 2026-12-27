@@ -94,7 +94,7 @@ export function CascadeOffer({ dailyHours, onChange }: { dailyHours: number; onC
   };
 
   return (
-    <div className="pointer-events-auto w-[420px] max-w-[calc(100vw-2rem)] rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] px-3 py-2.5 text-sm shadow-2xl">
+    <div className="pointer-events-auto w-[420px] max-w-[calc(100vw-2rem)] rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] px-3 py-2.5 text-body shadow-2xl">
       {offer ? (
         <>
           <div className="flex items-start gap-2">
@@ -109,7 +109,7 @@ export function CascadeOffer({ dailyHours, onChange }: { dailyHours: number; onC
               <X size={13} />
             </button>
           </div>
-          <ul className="my-1.5 ml-6 space-y-0.5 text-xs">
+          <ul className="my-1.5 ml-6 space-y-0.5 text-label">
             {offer.shifts.map((s) => (
               <li key={s.taskId} className="flex items-center gap-2">
                 <span className="min-w-0 flex-1 truncate">{offer.titles.get(s.taskId)}</span>
@@ -124,13 +124,13 @@ export function CascadeOffer({ dailyHours, onChange }: { dailyHours: number; onC
           <div className="flex justify-end gap-2">
             <button
               onClick={() => setOffer(null)}
-              className="rounded-md px-2.5 py-1 text-xs text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+              className="rounded-md px-2.5 py-1 text-label text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
             >
               {t('cascade.dismiss')}
             </button>
             <button
               onClick={() => void apply()}
-              className="rounded-md bg-[var(--color-accent)] px-2.5 py-1 text-xs font-medium text-white hover:opacity-90"
+              className="rounded-md bg-[var(--color-accent)] px-2.5 py-1 text-label font-medium text-white hover:opacity-90"
             >
               {t('cascade.apply')}
             </button>
@@ -138,7 +138,7 @@ export function CascadeOffer({ dailyHours, onChange }: { dailyHours: number; onC
         </>
       ) : (
         done && (
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex items-center gap-2 text-label">
             <span className="text-[var(--color-done)]">{t('cascade.done', { n: done.n })}</span>
             <button
               onClick={() => void revert()}

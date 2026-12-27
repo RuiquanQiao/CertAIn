@@ -169,20 +169,20 @@ export function DayPartPanel({
     >
       <div className="flex items-baseline justify-between gap-1">
         <span
-          className="text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)]"
+          className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]"
           style={frame ? { color: frame } : undefined}
         >
           {t(DAY_PART_LABEL_KEY[summary.key])}
         </span>
         {!empty && (
-          <span className="font-mono text-[10px] tabular-nums text-[var(--color-fg-dim)]">
+          <span className="font-mono text-micro tabular-nums text-[var(--color-fg-dim)]">
             {formatDurationMs(summary.totalMs)}
           </span>
         )}
       </div>
       {squandered ? (
         <div className="pointer-events-none absolute inset-0 grid place-items-center">
-          <span className="text-[11px] tracking-[0.15em] text-[var(--color-fg-dim)]/55">
+          <span className="text-caption tracking-[0.15em] text-[var(--color-fg-dim)]/55">
             {t('dayParts.squandered')}
           </span>
         </div>
@@ -310,7 +310,7 @@ function MainTaskLine({
         )}
         {/* name, laid over the bar */}
         <span
-          className="relative block truncate px-1 text-[11px] leading-tight"
+          className="relative block truncate px-1 text-caption leading-tight"
           style={{ color: nameColor }}
         >
           {slice.title}
@@ -319,7 +319,7 @@ function MainTaskLine({
       {/* Fixed-width, right-aligned duration column so every bar in the panel
        *  ends at the same x — bars stay the same length regardless of how wide
        *  the number is. */}
-      <span className="w-10 shrink-0 text-right font-mono text-[9px] tabular-nums text-[var(--color-fg-dim)]">
+      <span className="w-10 shrink-0 text-right font-mono text-micro tabular-nums text-[var(--color-fg-dim)]">
         {formatDurationMs(slice.ms)}
       </span>
     </div>
@@ -339,11 +339,11 @@ function DayPartCard({
   const t = useT();
   return (
     <div className="w-60">
-      <div className="mb-1 flex items-baseline justify-between gap-2 border-b border-[var(--color-border)] pb-1 text-[10px] text-[var(--color-fg-dim)]">
+      <div className="mb-1 flex items-baseline justify-between gap-2 border-b border-[var(--color-border)] pb-1 text-micro text-[var(--color-fg-dim)]">
         <span>{t(DAY_PART_LABEL_KEY[summary.key])}</span>
         <span className="font-mono tabular-nums">{formatDurationMs(summary.totalMs)}</span>
       </div>
-      <SessionTree groups={groups} onSelectTask={onSelectTask} className="text-[11px]" />
+      <SessionTree groups={groups} onSelectTask={onSelectTask} className="text-caption" />
     </div>
   );
 }

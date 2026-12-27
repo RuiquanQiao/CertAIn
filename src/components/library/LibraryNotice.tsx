@@ -13,7 +13,7 @@ export function LibraryNotice() {
     <div
       role="alert"
       data-library-notice={s.state}
-      className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-bg-elev)] px-4 py-2 text-xs"
+      className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-bg-elev)] px-4 py-2 text-label"
     >
       <TriangleAlert size={14} className="shrink-0 text-[#f59e0b]" />
       <span className="min-w-0 flex-1 basis-64 break-words">

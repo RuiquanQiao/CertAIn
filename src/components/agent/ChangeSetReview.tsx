@@ -72,7 +72,7 @@ type UpdateOp = Extract<ChangeOp, { kind: 'updateTask' }>;
 function Why({ text, indent }: { text?: string; indent?: number }) {
   if (!text) return null;
   return (
-    <div className="text-[11px] leading-snug text-[var(--color-fg-dim)]" style={{ paddingLeft: indent ?? 0 }}>
+    <div className="text-caption leading-snug text-[var(--color-fg-dim)]" style={{ paddingLeft: indent ?? 0 }}>
       ↳ {text}
     </div>
   );
@@ -288,22 +288,22 @@ export function ChangeSetReview({
     return (
       <div key={id}>
         <div
-          className={clsx('flex items-start gap-2 py-1 text-sm', isOff && 'opacity-40')}
+          className={clsx('flex items-start gap-2 py-1 text-body', isOff && 'opacity-40')}
           style={{ paddingLeft: depth * 18 }}
         >
           {tick(!isOff, () => toggle(i), isOff ? t('agent.include') : t('agent.exclude'))}
-          {n !== null && <span className="mt-px w-4 shrink-0 text-right text-[11px] tabular-nums text-[var(--color-fg-dim)]">{n}.</span>}
+          {n !== null && <span className="mt-px w-4 shrink-0 text-right text-caption tabular-nums text-[var(--color-fg-dim)]">{n}.</span>}
           <span className={clsx('min-w-0 flex-1 leading-snug', kids.length > 0 && 'font-medium', isOff && 'line-through')}>
             {!c.parentRef && '⭐ '}
             {c.title}
             {follows && (
-              <span className="ml-1.5 text-[11px] text-[var(--color-fg-dim)]">
+              <span className="ml-1.5 text-caption text-[var(--color-fg-dim)]">
                 {t('agent.plan.after', { t: follows.map((f) => titleOf(f)).join('、') })}
               </span>
             )}
           </span>
           {bits.length > 0 && (
-            <span className="mt-px shrink-0 text-[11px] tabular-nums text-[var(--color-fg-dim)]">{bits.join(' · ')}</span>
+            <span className="mt-px shrink-0 text-caption tabular-nums text-[var(--color-fg-dim)]">{bits.join(' · ')}</span>
           )}
         </div>
         {!isOff && <Why text={c.why} indent={depth * 18 + (applied === null ? 24 : 0) + (n !== null ? 24 : 0)} />}
@@ -324,7 +324,7 @@ export function ChangeSetReview({
         >
           {collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
         </button>
-        <span className="text-xs font-medium text-[var(--color-fg-dim)]">
+        <span className="text-label font-medium text-[var(--color-fg-dim)]">
           {t('agent.proposedChanges', { n: shown.length })}
         </span>
         <span className="ml-auto flex items-center gap-2">
@@ -332,7 +332,7 @@ export function ChangeSetReview({
             <button
               onClick={onUndo}
               disabled={busy}
-              className="flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-40"
+              className="flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-caption text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-40"
               {...tip(t('agent.undoHint'))}
             >
               <Undo2 size={12} />
@@ -340,15 +340,15 @@ export function ChangeSetReview({
             </button>
           )}
           {applied === 'accepted' && (
-            <span className="text-[11px] text-[var(--color-done)]">
+            <span className="text-caption text-[var(--color-done)]">
               {t(autoApplied ? 'agent.autoApplied' : 'agent.applied')}
             </span>
           )}
           {applied === 'rejected' && (
-            <span className="text-[11px] text-[var(--color-fg-dim)]">{t('agent.rejected')}</span>
+            <span className="text-caption text-[var(--color-fg-dim)]">{t('agent.rejected')}</span>
           )}
           {applied === 'undone' && (
-            <span className="text-[11px] text-[var(--color-fg-dim)]">{t('agent.undone')}</span>
+            <span className="text-caption text-[var(--color-fg-dim)]">{t('agent.undone')}</span>
           )}
         </span>
       </div>
@@ -357,7 +357,7 @@ export function ChangeSetReview({
         <>
           {setup && (
             <div className={clsx('border-b border-[var(--color-border)] px-3 py-2', off.has(setupIdx) && 'opacity-40')}>
-              <div className="mb-1.5 flex items-center gap-2 text-xs font-medium text-[var(--color-fg-dim)]">
+              <div className="mb-1.5 flex items-center gap-2 text-label font-medium text-[var(--color-fg-dim)]">
                 <LayoutGrid size={13} className="text-[var(--color-accent)]" />
                 {t('agent.setup.title')}
               </div>
@@ -368,7 +368,7 @@ export function ChangeSetReview({
                   const why = setup.reasons?.find((r) => r.key === v)?.why ?? modulePitch(m, prefs.language);
                   const on = !moduleOff.has(v);
                   return (
-                    <div key={v} className={clsx('flex items-start gap-2 py-1 text-sm', !on && 'opacity-40')}>
+                    <div key={v} className={clsx('flex items-start gap-2 py-1 text-body', !on && 'opacity-40')}>
                       {tick(
                         on,
                         () =>
@@ -391,17 +391,17 @@ export function ChangeSetReview({
                         ) : (
                           <span className="font-medium">{t(m.labelKey)}</span>
                         )}
-                        <span className="ml-2 text-[12px] leading-snug text-[var(--color-fg-dim)]">{why}</span>
+                        <span className="ml-2 text-label leading-snug text-[var(--color-fg-dim)]">{why}</span>
                       </div>
                     </div>
                   );
                 })}
               {setup.gamification !== undefined && (
-                <div className="py-1 text-[12px] text-[var(--color-fg-dim)]">
+                <div className="py-1 text-label text-[var(--color-fg-dim)]">
                   {t(setup.gamification ? 'agent.setup.gameOn' : 'agent.setup.gameOff')}
                 </div>
               )}
-              <div className="mt-1 text-[11px] text-[var(--color-fg-dim)]">{t('agent.setup.note')}</div>
+              <div className="mt-1 text-caption text-[var(--color-fg-dim)]">{t('agent.setup.note')}</div>
             </div>
           )}
 
@@ -412,14 +412,14 @@ export function ChangeSetReview({
                 const numbered = ordered.length > 1 && ordered.some((k) => (plan.index.predecessorsOf.get(k) ?? []).length > 0);
                 return (
                   <div key={anchor || '_top'} className="mb-1 last:mb-0">
-                    <div className="mb-0.5 text-[11px] text-[var(--color-fg-dim)]">
+                    <div className="mb-0.5 text-caption text-[var(--color-fg-dim)]">
                       {anchor ? (
                         <>
                           {t('agent.plan.into')}{' '}
                           <button
                             disabled={!onSelectTask}
                             onClick={() => onSelectTask?.(anchor)}
-                            className="rounded border border-[var(--color-border)] bg-[var(--color-bg-elev)] px-1 font-mono text-[11px] text-[var(--color-fg)] enabled:hover:border-[var(--color-accent)]/60"
+                            className="rounded border border-[var(--color-border)] bg-[var(--color-bg-elev)] px-1 font-mono text-caption text-[var(--color-fg)] enabled:hover:border-[var(--color-accent)]/60"
                           >
                             {pathOf(anchor)}
                           </button>
@@ -441,11 +441,11 @@ export function ChangeSetReview({
             const date = (ms?: number) => (ms && ms > 0 ? localDateString(ms) : '—');
             return (
               <div key={`cascade-${origin}`} className="border-b border-[var(--color-border)] px-3 py-2">
-                <div className="mb-1 flex items-center gap-2 text-xs font-medium text-[var(--color-fg-dim)]">
+                <div className="mb-1 flex items-center gap-2 text-label font-medium text-[var(--color-fg-dim)]">
                   <CalendarClock size={13} className="text-[var(--color-doing)]" />
                   {t('agent.cascade.title')}
                 </div>
-                <div className="mb-1 text-sm leading-snug">
+                <div className="mb-1 text-body leading-snug">
                   {t(followers.length ? 'agent.cascade.head' : 'agent.cascade.headAlone', {
                     t: titleOf(origin),
                     d: date(head?.deadline),
@@ -459,7 +459,7 @@ export function ChangeSetReview({
                   const before = o.deadlineBefore ?? tasksById.get(o.taskId)?.deadline;
                   return (
                     <div key={i} className={clsx('py-0.5', isOff && 'opacity-40')}>
-                      <div className="flex items-start gap-2 text-sm">
+                      <div className="flex items-start gap-2 text-body">
                         {tick(!isOff, () => toggle(i), isOff ? t('agent.include') : t('agent.exclude'))}
                         <button
                           type="button"
@@ -469,7 +469,7 @@ export function ChangeSetReview({
                         >
                           {titleOf(o.taskId)}
                         </button>
-                        <span className="mt-px shrink-0 font-mono text-[11px] tabular-nums">
+                        <span className="mt-px shrink-0 font-mono text-caption tabular-nums">
                           <span className="text-[var(--color-fg-dim)] line-through">{date(before)}</span>
                           {' → '}
                           <span className="text-[var(--color-doing)]">{date(o.deadline)}</span>
@@ -494,7 +494,7 @@ export function ChangeSetReview({
                 const details = describeOpDetails(op, existing, typeLabel);
                 const canOpen = !!(target?.isExisting && onSelectTask);
                 return (
-                  <li key={i} className={clsx('flex flex-col gap-1 px-3 py-2 text-sm', isOff && 'opacity-40')}>
+                  <li key={i} className={clsx('flex flex-col gap-1 px-3 py-2 text-body', isOff && 'opacity-40')}>
                     <div className="flex items-start gap-2">
                       {tick(!isOff, () => toggle(i), isOff ? t('agent.include') : t('agent.exclude'))}
                       <Icon size={13} className={clsx('mt-1 shrink-0', verbStyle[d.verb])} />
@@ -505,7 +505,7 @@ export function ChangeSetReview({
                           onClick={() => canOpen && onSelectTask!(target.ref)}
                           {...tip(canOpen ? t('agent.openTask') : undefined)}
                           className={clsx(
-                            'min-w-0 max-w-full truncate rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] px-1.5 py-0.5 text-left font-mono text-[12px] text-[var(--color-fg)]',
+                            'min-w-0 max-w-full truncate rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] px-1.5 py-0.5 text-left font-mono text-label text-[var(--color-fg)]',
                             canOpen
                               ? 'cursor-pointer hover:border-[var(--color-accent)]/60 hover:bg-[var(--color-bg-hover)]'
                               : 'cursor-default',
@@ -519,7 +519,7 @@ export function ChangeSetReview({
                     </div>
                     {!isOff && <Why text={op.why} indent={applied === null ? 36 : 20} />}
                     {details && details.length > 0 && (
-                      <div className="ml-9 flex max-w-full flex-col gap-px overflow-x-auto rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] py-1 font-mono text-[11px] leading-snug">
+                      <div className="ml-9 flex max-w-full flex-col gap-px overflow-x-auto rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] py-1 font-mono text-caption leading-snug">
                         {details.map((ln, k) => (
                           <div
                             key={k}
@@ -551,7 +551,7 @@ export function ChangeSetReview({
                 <button
                   onClick={onShowInGraph}
                   disabled={busy}
-                  className="mr-auto flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-xs text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-40"
+                  className="mr-auto flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-label text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-40"
                 >
                   <Network size={13} />
                   {t('agent.showInGraph')}
@@ -560,7 +560,7 @@ export function ChangeSetReview({
               <button
                 onClick={onReject}
                 disabled={busy}
-                className="flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-xs text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-40"
+                className="flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-label text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-40"
               >
                 <X size={13} />
                 {t('agent.reject')}
@@ -568,7 +568,7 @@ export function ChangeSetReview({
               <button
                 onClick={() => onApply(chosen)}
                 disabled={busy || chosen.length === 0}
-                className="flex items-center gap-1 whitespace-nowrap rounded-md bg-[var(--color-accent)] px-2.5 py-1 text-xs font-medium text-white hover:opacity-90 disabled:opacity-40"
+                className="flex items-center gap-1 whitespace-nowrap rounded-md bg-[var(--color-accent)] px-2.5 py-1 text-label font-medium text-white hover:opacity-90 disabled:opacity-40"
               >
                 <Check size={13} />
                 {t('agent.accept', { n: shownChosen })}
@@ -578,14 +578,14 @@ export function ChangeSetReview({
 
           {applied === 'accepted' && createdIds && createdIds.length > 0 && onShowTasks && channels.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 px-3 py-2">
-              <span className="mr-1 text-[11px] text-[var(--color-fg-dim)]">{t('agent.handoff.label')}</span>
+              <span className="mr-1 text-caption text-[var(--color-fg-dim)]">{t('agent.handoff.label')}</span>
               {channels.map((ch) => {
                 const Icon = ch.icon;
                 return (
                   <button
                     key={ch.key}
                     onClick={() => onShowTasks(ch.key, createdIds)}
-                    className="flex items-center gap-1 rounded-md border border-[var(--color-border)] px-2 py-0.5 text-xs text-[var(--color-fg)] hover:border-[var(--color-accent)]/60 hover:bg-[var(--color-bg-hover)]"
+                    className="flex items-center gap-1 rounded-md border border-[var(--color-border)] px-2 py-0.5 text-label text-[var(--color-fg)] hover:border-[var(--color-accent)]/60 hover:bg-[var(--color-bg-hover)]"
                   >
                     <Icon size={12} />
                     {t(ch.labelKey)}

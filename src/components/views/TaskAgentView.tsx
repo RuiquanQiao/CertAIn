@@ -730,7 +730,7 @@ export function TaskAgentView({
       <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-[var(--color-border)] bg-[var(--color-bg)]">
         <div className="flex items-center gap-2 min-w-0">
           <Sparkles size={16} className="text-[var(--color-accent)] shrink-0" />
-          <span className="text-sm font-medium">{t('agent.title')}</span>
+          <span className="text-body font-medium">{t('agent.title')}</span>
           {canUseClaude() ? (
             <div data-ai-switch className="min-w-0">
               <Select
@@ -748,7 +748,7 @@ export function TaskAgentView({
               />
             </div>
           ) : available && (
-            <span className="text-[11px] text-[var(--color-fg-dim)] truncate">· {aiProvider.describe()}</span>
+            <span className="text-caption text-[var(--color-fg-dim)] truncate">· {aiProvider.describe()}</span>
           )}
         </div>
         <div className="flex items-center gap-1 shrink-0">
@@ -759,7 +759,7 @@ export function TaskAgentView({
                 setSpeakReplies((v) => !v);
               }}
               className={clsx(
-                'flex items-center gap-1 rounded-md px-2 py-1 text-xs transition-colors',
+                'flex items-center gap-1 rounded-md px-2 py-1 text-label transition-colors',
                 speakReplies
                   ? 'text-[var(--color-accent)] bg-[var(--color-accent)]/10'
                   : 'text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]',
@@ -772,7 +772,7 @@ export function TaskAgentView({
           {messages.length > 0 && (
             <button
               onClick={clearChat}
-              className="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+              className="flex items-center gap-1 rounded-md px-2 py-1 text-label text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
               {...tip(t('agent.clear'))}
             >
               <Trash2 size={13} />
@@ -781,7 +781,7 @@ export function TaskAgentView({
           {onMinimize && (
             <button
               onClick={onMinimize}
-              className="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+              className="flex items-center gap-1 rounded-md px-2 py-1 text-label text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
               {...tip(t('agent.minimise'))}
             >
               <Minimize2 size={13} />
@@ -790,7 +790,7 @@ export function TaskAgentView({
           {onMaximize && (
             <button
               onClick={onMaximize}
-              className="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+              className="flex items-center gap-1 rounded-md px-2 py-1 text-label text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
               {...tip(t('agent.maximise'))}
             >
               <Maximize2 size={13} />
@@ -802,7 +802,7 @@ export function TaskAgentView({
       {/* Message stream */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
         {!available && (
-          <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] px-3 py-2.5 text-xs text-[var(--color-fg-dim)] leading-relaxed">
+          <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] px-3 py-2.5 text-label text-[var(--color-fg-dim)] leading-relaxed">
             {aiSource === 'claude' ? t(`ai.claude.${claudeState()}Help`) : t('agent.notConfigured')}
           </div>
         )}
@@ -810,8 +810,8 @@ export function TaskAgentView({
         {visible.length === 0 && available && loaded && !onboarding && (
           <div className="flex h-full min-h-[40vh] flex-col items-center justify-center gap-2 text-center text-[var(--color-fg-dim)]">
             <Sparkles size={28} className="opacity-50" />
-            <div className="text-sm">{t('agent.emptyTitle')}</div>
-            <div className="text-xs max-w-md">{t('agent.emptyHint')}</div>
+            <div className="text-body">{t('agent.emptyTitle')}</div>
+            <div className="text-label max-w-md">{t('agent.emptyHint')}</div>
           </div>
         )}
 
@@ -826,7 +826,7 @@ export function TaskAgentView({
             {(m.content || m.images?.length || m.attachments?.length) && (
               <div
                 className={clsx(
-                  'max-w-[80%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed break-words',
+                  'max-w-[80%] rounded-2xl px-3.5 py-2 text-body leading-relaxed break-words',
                   m.role === 'user'
                     // User bubble keeps whitespace-pre-wrap so what they typed
                     // (line breaks, leading spaces) renders as-is.
@@ -855,12 +855,12 @@ export function TaskAgentView({
                     {m.attachments.map((a, j) => (
                       <div
                         key={j}
-                        className="flex items-center gap-2 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)]/40 px-2 py-1 text-[12px]"
+                        className="flex items-center gap-2 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)]/40 px-2 py-1 text-label"
                         {...tip(a.text === undefined ? t('agent.attach.binaryHint') : undefined)}
                       >
                         <FileText size={14} className="shrink-0 text-[var(--color-fg-dim)]" />
                         <span className="truncate">{a.name}</span>
-                        <span className="ml-auto shrink-0 text-[10px] tabular-nums text-[var(--color-fg-dim)]">
+                        <span className="ml-auto shrink-0 text-micro tabular-nums text-[var(--color-fg-dim)]">
                           {prettyBytes(a.size)}
                           {a.text === undefined && ` · ${t('agent.attach.binaryTag')}`}
                         </span>
@@ -904,7 +904,7 @@ export function TaskAgentView({
                   <button
                     key={r}
                     onClick={() => void send(r)}
-                    className="rounded-full border border-[var(--color-accent)]/50 bg-[var(--color-accent)]/8 px-2.5 py-1 text-left text-xs text-[var(--color-fg)] transition-colors hover:bg-[var(--color-accent)]/15"
+                    className="rounded-full border border-[var(--color-accent)]/50 bg-[var(--color-accent)]/8 px-2.5 py-1 text-left text-label text-[var(--color-fg)] transition-colors hover:bg-[var(--color-accent)]/15"
                   >
                     {r}
                   </button>
@@ -912,7 +912,7 @@ export function TaskAgentView({
               </div>
             )}
             {(m.at !== undefined || m.tokens) && (
-              <span className="flex items-center gap-1.5 text-[10px] text-[var(--color-fg-dim)] tabular-nums px-1">
+              <span className="flex items-center gap-1.5 text-micro text-[var(--color-fg-dim)] tabular-nums px-1">
                 {m.at !== undefined && <span>{formatMessageTime(m.at)}</span>}
                 {m.tokens && (
                   <span
@@ -933,8 +933,8 @@ export function TaskAgentView({
         {showWelcome && (
           <div className="mx-auto flex min-h-[40vh] max-w-lg flex-col items-center justify-center gap-3 text-center">
             <Sparkles size={28} className="text-[var(--color-accent)]" />
-            <div className="text-base font-medium text-[var(--color-fg)]">{t('agent.welcome.title')}</div>
-            <div className="text-sm leading-relaxed text-[var(--color-fg-dim)]">{t('agent.welcome.body')}</div>
+            <div className="text-heading font-medium text-[var(--color-fg)]">{t('agent.welcome.title')}</div>
+            <div className="text-body leading-relaxed text-[var(--color-fg-dim)]">{t('agent.welcome.body')}</div>
             {available && (
               <div className="mt-1 flex flex-col items-stretch gap-1.5 self-stretch">
                 {(['student', 'learn', 'procrastinate'] as const).map((k) => (
@@ -942,7 +942,7 @@ export function TaskAgentView({
                     key={k}
                     onClick={() => void send(t(`agent.welcome.starter.${k}`))}
                     disabled={busy}
-                    className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] px-3 py-2 text-left text-sm text-[var(--color-fg)] transition-colors hover:border-[var(--color-accent)]/60 hover:bg-[var(--color-bg-hover)] disabled:opacity-40"
+                    className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] px-3 py-2 text-left text-body text-[var(--color-fg)] transition-colors hover:border-[var(--color-accent)]/60 hover:bg-[var(--color-bg-hover)] disabled:opacity-40"
                   >
                     {t(`agent.welcome.starter.${k}`)}
                   </button>
@@ -957,7 +957,7 @@ export function TaskAgentView({
                   replay: undefined,
                 })
               }
-              className="mt-1 text-xs text-[var(--color-fg-dim)] underline-offset-2 hover:text-[var(--color-fg)] hover:underline"
+              className="mt-1 text-label text-[var(--color-fg-dim)] underline-offset-2 hover:text-[var(--color-fg)] hover:underline"
             >
               {t(appPrefs.replay ? 'agent.welcome.restore' : 'agent.welcome.skip')}
             </button>
@@ -972,7 +972,7 @@ export function TaskAgentView({
          *  shows it's live). */}
         {busy && streamText && (
           <div className="flex flex-col gap-0.5 items-start">
-            <div className="max-w-[80%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap bg-[var(--color-bg-elev)] text-[var(--color-fg)] border border-[var(--color-border)]">
+            <div className="max-w-[80%] rounded-2xl px-3.5 py-2 text-body leading-relaxed break-words whitespace-pre-wrap bg-[var(--color-bg-elev)] text-[var(--color-fg)] border border-[var(--color-border)]">
               {streamText}
               <span className="ml-0.5 inline-block h-3.5 w-1.5 -mb-0.5 bg-[var(--color-fg-dim)]" />
             </div>
@@ -980,7 +980,7 @@ export function TaskAgentView({
         )}
 
         {busy && !streamText && (
-          <div className="flex items-center gap-2 text-xs text-[var(--color-fg-dim)]">
+          <div className="flex items-center gap-2 text-label text-[var(--color-fg-dim)]">
             <Loader2 size={14} className="animate-spin" />
             {t('agent.thinking')}
           </div>
@@ -1021,13 +1021,13 @@ export function TaskAgentView({
          *  the app — they appear once the first conversation is done. */}
         {available && !onboarding && (
           <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] text-[var(--color-fg-dim)]">{t('agent.chips.label')}</span>
+            <span className="text-caption text-[var(--color-fg-dim)]">{t('agent.chips.label')}</span>
             {(['morning', 'evening', 'audit'] as const).map((k) => (
               <button
                 key={k}
                 onClick={() => void send(t(`agent.ask.${k}`))}
                 disabled={busy}
-                className="rounded-full border border-[var(--color-border)] px-2 py-0.5 text-[11px] text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-40"
+                className="rounded-full border border-[var(--color-border)] px-2 py-0.5 text-caption text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-40"
               >
                 {t(`agent.chips.${k}`)}
               </button>
@@ -1036,13 +1036,13 @@ export function TaskAgentView({
         )}
         {available && !onboarding && (
           <div className="mb-2 flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] text-[var(--color-fg-dim)]">{t('agent.reflect.label')}</span>
+            <span className="text-caption text-[var(--color-fg-dim)]">{t('agent.reflect.label')}</span>
             {(['morning', 'afternoon', 'evening'] as const).map((p) => (
               <button
                 key={p}
                 onClick={() => startReflect(p)}
                 disabled={busy}
-                className="rounded-full border border-[var(--color-border)] px-2 py-0.5 text-[11px] text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-40"
+                className="rounded-full border border-[var(--color-border)] px-2 py-0.5 text-caption text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-40"
               >
                 {t(`agent.reflect.${p}Chip`)}
               </button>
@@ -1055,7 +1055,7 @@ export function TaskAgentView({
               onClick={() => setGlobalEstimate((v) => !v)}
               disabled={busy}
               className={clsx(
-                'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] transition-colors disabled:opacity-40',
+                'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-caption transition-colors disabled:opacity-40',
                 globalEstimate
                   ? 'border-[var(--color-accent)] bg-[var(--color-accent)]/15 text-[var(--color-accent)]'
                   : 'border-[var(--color-border)] text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]',
@@ -1087,12 +1087,12 @@ export function TaskAgentView({
             {attachments.map((a, i) => (
               <div
                 key={i}
-                className="flex items-center gap-2 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] px-2 py-1 text-[12px]"
+                className="flex items-center gap-2 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] px-2 py-1 text-label"
                 {...tip(a.text === undefined ? t('agent.attach.binaryHint') : undefined)}
               >
                 <FileText size={14} className="shrink-0 text-[var(--color-fg-dim)]" />
                 <span className="truncate">{a.name}</span>
-                <span className="shrink-0 text-[10px] tabular-nums text-[var(--color-fg-dim)]">
+                <span className="shrink-0 text-micro tabular-nums text-[var(--color-fg-dim)]">
                   {prettyBytes(a.size)}
                   {a.text === undefined && ` · ${t('agent.attach.binaryTag')}`}
                 </span>
@@ -1108,12 +1108,12 @@ export function TaskAgentView({
           </div>
         )}
         {pickError && (
-          <div className="mb-1.5 text-[11px] text-[var(--color-blocked)] leading-snug">
+          <div className="mb-1.5 text-caption text-[var(--color-blocked)] leading-snug">
             {pickError}
           </div>
         )}
         {micError && (
-          <div className="mb-1.5 text-[11px] text-[var(--color-blocked)] leading-snug">
+          <div className="mb-1.5 text-caption text-[var(--color-blocked)] leading-snug">
             {speechErrorText(micError, t)}
           </div>
         )}
@@ -1187,7 +1187,7 @@ export function TaskAgentView({
             // `field-sizing: content` grows the textarea with what's typed
             // (up to max-h-40, then it scrolls). `min-h` keeps the single-row
             // resting height; `overflow-y-auto` shows the scrollbar past the cap.
-            className="flex-1 resize-none bg-transparent py-1 text-sm outline-none placeholder:text-[var(--color-fg-dim)] min-h-[1.5rem] max-h-40 overflow-y-auto [field-sizing:content] disabled:opacity-50"
+            className="flex-1 resize-none bg-transparent py-1 text-body outline-none placeholder:text-[var(--color-fg-dim)] min-h-[1.5rem] max-h-40 overflow-y-auto [field-sizing:content] disabled:opacity-50"
           />
           {busy && abortRef.current ? (
             <button

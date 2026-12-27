@@ -636,7 +636,7 @@ export function App() {
               ) : KEEP_ALIVE_VIEWS.has(view) ? null : (
                 <div className="flex h-full items-center justify-center text-[var(--color-fg-dim)] flex-col gap-2">
                   <div>{t('app.viewTodo', { view })}</div>
-                  <div className="text-xs">{t('app.relationCount', { n: relations.length })}</div>
+                  <div className="text-label">{t('app.relationCount', { n: relations.length })}</div>
                 </div>
               )}
             </>

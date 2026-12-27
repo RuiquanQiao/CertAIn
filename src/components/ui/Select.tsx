@@ -170,7 +170,7 @@ export function Select<T extends string | number>({
         onKeyDown={onKeyDown}
         className={clsx(
           'flex w-full items-center rounded-md border bg-[var(--color-bg)] text-left',
-          compact ? 'gap-1 px-1 py-0.5 text-[10px]' : 'gap-2 px-3 py-2 text-sm',
+          compact ? 'gap-1 px-1 py-0.5 text-micro' : 'gap-2 px-3 py-2 text-body',
           'outline-none transition-colors',
           disabled
             ? 'opacity-50 cursor-not-allowed border-[var(--color-border)]'
@@ -217,14 +217,14 @@ export function Select<T extends string | number>({
                   onPointerEnter={() => setActiveIdx(i)}
                   onClick={() => commit(i)}
                   className={clsx(
-                    'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm text-left transition-colors',
+                    'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-body text-left transition-colors',
                     i === activeIdx && 'bg-[var(--color-bg-hover)]',
                   )}
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{o.label}</span>
                     {o.hint && (
-                      <span className="block truncate text-[11px] text-[var(--color-fg-dim)]">
+                      <span className="block truncate text-caption text-[var(--color-fg-dim)]">
                         {o.hint}
                       </span>
                     )}

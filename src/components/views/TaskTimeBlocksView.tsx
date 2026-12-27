@@ -347,7 +347,7 @@ export function TaskTimeBlocksView({
           </button>
           <button
             onClick={() => setAnchor(new Date())}
-            className="text-xs px-2 py-1 rounded text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]"
+            className="text-label px-2 py-1 rounded text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]"
           >
             {t('common.today')}
           </button>
@@ -357,12 +357,12 @@ export function TaskTimeBlocksView({
           >
             <ChevronRight size={16} />
           </button>
-          <div className="ml-3 text-sm font-medium">
+          <div className="ml-3 text-body font-medium">
             {fmt(weekStart, 'fullDate')} — {fmt(weekEnd, 'monthDay')}
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <div className="text-xs text-[var(--color-fg-dim)]">
+          <div className="text-label text-[var(--color-fg-dim)]">
             {t(
               mode === 'dayParts'
                 ? 'dayParts.summary'
@@ -385,7 +385,7 @@ export function TaskTimeBlocksView({
                 key={key}
                 onClick={() => updateAppPrefs({ timeBlocksMode: key })}
                 className={clsx(
-                  'flex items-center gap-1 rounded px-1.5 py-0.5 text-xs transition-colors',
+                  'flex items-center gap-1 rounded px-1.5 py-0.5 text-label transition-colors',
                   mode === key
                     ? 'bg-[var(--color-bg-hover)] text-[var(--color-fg)]'
                     : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
@@ -411,10 +411,10 @@ export function TaskTimeBlocksView({
               <Palette size={15} />
             </button>
             {paletteOpen && (
-              <div className="absolute right-0 top-full mt-1 z-50 w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 shadow-xl text-xs">
+              <div className="absolute right-0 top-full mt-1 z-50 w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 shadow-xl text-label">
                 {mode === 'dayParts' && (
                   <div className="mb-3 space-y-1.5 border-b border-[var(--color-border)] pb-3">
-                    <div className="text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)]">
+                    <div className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
                       {t('dayParts.bounds')}
                     </div>
                     {/* Outer bound: where the morning panel is painted from
@@ -461,7 +461,7 @@ export function TaskTimeBlocksView({
                         })
                       }
                     />
-                    <div className="text-[10px] leading-snug text-[var(--color-fg-dim)]/80">
+                    <div className="text-micro leading-snug text-[var(--color-fg-dim)]/80">
                       {t('dayParts.boundsHint')}
                     </div>
                   </div>
@@ -526,7 +526,7 @@ export function TaskTimeBlocksView({
             {Array.from({ length: DAY_HOURS }).map((_, h) => (
               <div
                 key={h}
-                className="absolute right-1 text-[10px] text-[var(--color-fg-dim)] tabular-nums"
+                className="absolute right-1 text-micro text-[var(--color-fg-dim)] tabular-nums"
                 style={{ top: h * HOUR_PX + 2 }}
               >
                 {String(h).padStart(2, '0')}:00
@@ -586,7 +586,7 @@ function BoundInput({
     setDraft(null);
   };
   return (
-    <label className="flex items-center gap-2 text-[11px] text-[var(--color-fg-dim)]">
+    <label className="flex items-center gap-2 text-caption text-[var(--color-fg-dim)]">
       <span className="w-14 shrink-0">{label}</span>
       <input
         type="number"
@@ -646,16 +646,16 @@ function DayHeader({
     <>
       <div
         className={clsx(
-          'text-xs',
+          'text-label',
           isToday ? 'text-[var(--color-accent)] font-semibold' : 'text-[var(--color-fg-dim)]',
         )}
       >
         {format(day, 'EEE', { locale })}
       </div>
-      <div className="text-base mt-0.5 text-[var(--color-fg)]">
+      <div className="text-heading mt-0.5 text-[var(--color-fg)]">
         {format(day, 'd', { locale })}
       </div>
-      <div className="text-[10px] text-[var(--color-fg-dim)] tabular-nums">
+      <div className="text-micro text-[var(--color-fg-dim)] tabular-nums">
         {totalMs > 0 ? formatDurationMs(totalMs) : '—'}
       </div>
     </>
@@ -1070,7 +1070,7 @@ function SessionFrame({
         {/* Ordinal tab — which sitting of the day this is (↑ = a session carried
          *  over from the previous day). Neutral dark chip so it stays legible
          *  over any type colour (the frame border already carries the type hue). */}
-        <div className="pointer-events-none absolute left-0 top-0 z-10 rounded-br-sm bg-black/55 px-1 text-[9px] font-semibold leading-tight text-white">
+        <div className="pointer-events-none absolute left-0 top-0 z-10 rounded-br-sm bg-black/55 px-1 text-micro font-semibold leading-tight text-white">
           {ordinal ?? '↑'}
         </div>
       </div>
@@ -1208,7 +1208,7 @@ function BlockChip({
       // frame so the whole session reads as one click target.
       tabIndex={onSelect ? undefined : -1}
       className={clsx(
-        'absolute text-left text-[11px] overflow-hidden transition-shadow hover:z-10 hover:brightness-110',
+        'absolute text-left text-caption overflow-hidden transition-shadow hover:z-10 hover:brightness-110',
         !onSelect && 'pointer-events-none',
         insetClass,
         roundedClass,
@@ -1235,7 +1235,7 @@ function BlockChip({
         </div>
       )}
       {showTime && (
-        <div className="text-[10px] text-[var(--color-fg-dim)] mt-0.5 tabular-nums truncate">
+        <div className="text-micro text-[var(--color-fg-dim)] mt-0.5 tabular-nums truncate">
           {startedAtIsInDay ? format(b.startedAt, 'HH:mm') : '↑'}
           {' → '}
           {isOpen ? '…' : endedAtIsInDay ? format(b.endedAt!, 'HH:mm') : '↓'}
@@ -1435,17 +1435,17 @@ function TimeBlockInspector({
       onClose={onClose}
       widthClass="w-[860px]"
     >
-      <div className="px-4 py-3 text-xs text-[var(--color-fg-dim)] border-b border-[var(--color-border)]">
+      <div className="px-4 py-3 text-label text-[var(--color-fg-dim)] border-b border-[var(--color-border)]">
         {items === null
           ? '…'
           : t('timeBlocks.inspector.total', { n: String(items.length) })}
       </div>
       {items === null ? null : items.length === 0 ? (
-        <div className="px-4 py-8 text-center text-sm text-[var(--color-fg-dim)]">
+        <div className="px-4 py-8 text-center text-body text-[var(--color-fg-dim)]">
           {t('timeBlocks.inspector.empty')}
         </div>
       ) : (
-        <table className="w-full text-xs">
+        <table className="w-full text-label">
           <thead className="sticky top-0 bg-[var(--color-bg-elev)] text-[var(--color-fg-dim)]">
             <tr className="border-b border-[var(--color-border)]">
               <th className="text-left font-normal px-3 py-2">{t('timeBlocks.inspector.col.task')}</th>
@@ -1584,7 +1584,7 @@ function TimeBlockInspector({
                     {formatDurationMs(durMs)}
                   </td>
                   <td className="px-3 py-1.5 text-[var(--color-fg-dim)]">{b.source}</td>
-                  <td className="px-3 py-1.5 font-mono text-[10px] text-[var(--color-fg-dim)] truncate max-w-[120px]">
+                  <td className="px-3 py-1.5 font-mono text-micro text-[var(--color-fg-dim)] truncate max-w-[120px]">
                     {b.id}
                   </td>
                   <td className="px-3 py-1.5 text-right whitespace-nowrap">

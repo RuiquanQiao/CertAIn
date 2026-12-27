@@ -50,7 +50,7 @@ export function StatusPicker({
           'inline-flex items-center gap-1.5 rounded-md border border-transparent transition-all',
           'hover:bg-[var(--color-bg-hover)] hover:border-[var(--color-border)]',
           open && 'bg-[var(--color-bg-hover)] border-[var(--color-border)]',
-          size === 'sm' ? 'px-1.5 py-0.5 text-xs' : 'px-2 py-1 text-sm',
+          size === 'sm' ? 'px-1.5 py-0.5 text-label' : 'px-2 py-1 text-body',
         )}
       >
         <span
@@ -75,7 +75,7 @@ export function StatusPicker({
                   if (s.id !== value) await onChange(s.id);
                 }}
                 className={clsx(
-                  'flex w-full items-center gap-2 px-2 py-1.5 rounded-md text-sm transition-colors',
+                  'flex w-full items-center gap-2 px-2 py-1.5 rounded-md text-body transition-colors',
                   'hover:bg-[var(--color-bg-hover)]',
                   isCurrent && 'bg-[var(--color-bg-hover)]/70',
                 )}

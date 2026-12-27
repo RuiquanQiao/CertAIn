@@ -880,7 +880,7 @@ export function TaskSwimlaneView({
     <div className="flex h-full flex-col">
       {/* Toolbar */}
       <div className="flex items-center gap-2 border-b border-[var(--color-border)] px-4 py-1.5">
-        <span className="hidden truncate text-[11px] text-[var(--color-fg-dim)] md:inline">
+        <span className="hidden truncate text-caption text-[var(--color-fg-dim)] md:inline">
           {t('swimlane.dragHint')}
         </span>
         <div ref={toolbarRef} className="relative ml-auto flex items-center gap-1">
@@ -899,7 +899,7 @@ export function TaskSwimlaneView({
           >
             <ListFilter size={15} />
             {filterCount > 0 && (
-              <span className="ml-0.5 text-[10px] font-medium tabular-nums">{filterCount}</span>
+              <span className="ml-0.5 text-micro font-medium tabular-nums">{filterCount}</span>
             )}
           </button>
           <button
@@ -919,7 +919,7 @@ export function TaskSwimlaneView({
               <Minus size={11} />
             </button>
             <span
-              className="min-w-[3.5rem] px-1 text-center text-[10px] tabular-nums text-[var(--color-fg-dim)]"
+              className="min-w-[3.5rem] px-1 text-center text-micro tabular-nums text-[var(--color-fg-dim)]"
               {...tip(t('swimlane.zoomSpan'))}
             >
               {spanLabel}
@@ -937,7 +937,7 @@ export function TaskSwimlaneView({
           {panel === 'filter' && (
             <div className="absolute right-0 top-full z-50 mt-1 min-w-[230px] rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] py-2 shadow-xl">
               <div className="flex items-center justify-between px-3 pb-1">
-                <span className="text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)]">
+                <span className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
                   {t('table.toolbar.filterStatus')}
                 </span>
                 {filterCount > 0 && (
@@ -946,7 +946,7 @@ export function TaskSwimlaneView({
                       setFilter(EMPTY_FILTER());
                       if (showArchived) onShowArchived();
                     }}
-                    className="text-[11px] text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]"
+                    className="text-caption text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]"
                   >
                     {t('table.toolbar.clear')}
                   </button>
@@ -967,7 +967,7 @@ export function TaskSwimlaneView({
                         })
                       }
                       className={clsx(
-                        'flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-colors',
+                        'flex items-center gap-1 rounded-full border px-2 py-0.5 text-label transition-colors',
                         on
                           ? 'border-[var(--color-accent)] bg-[var(--color-accent)]/10 text-[var(--color-fg)]'
                           : 'border-[var(--color-border)] text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)]',
@@ -981,7 +981,7 @@ export function TaskSwimlaneView({
               </div>
               {typeOptions.length > 0 && (
                 <>
-                  <div className="px-3 pb-1 text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)]">
+                  <div className="px-3 pb-1 text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
                     {t('table.toolbar.filterType')}
                   </div>
                   <div className="flex flex-wrap gap-1 px-3">
@@ -999,7 +999,7 @@ export function TaskSwimlaneView({
                             })
                           }
                           className={clsx(
-                            'flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-colors',
+                            'flex items-center gap-1 rounded-full border px-2 py-0.5 text-label transition-colors',
                             on
                               ? 'border-[var(--color-accent)] bg-[var(--color-accent)]/10 text-[var(--color-fg)]'
                               : 'border-[var(--color-border)] text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)]',
@@ -1018,7 +1018,7 @@ export function TaskSwimlaneView({
           )}
 
           {panel === 'palette' && (
-            <div className="absolute right-0 top-full z-50 mt-1 w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 text-xs shadow-xl">
+            <div className="absolute right-0 top-full z-50 mt-1 w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 text-label shadow-xl">
               <div className="space-y-3">
                 <PaletteRow
                   label={t('graph.palette.titleColor')}
@@ -1032,7 +1032,7 @@ export function TaskSwimlaneView({
                   options={['type', 'status', 'mono'] as GraphBlockColor[]}
                   onChange={(v) => updateAppPrefs({ swimlane: { blockColor: v } })}
                 />
-                <div className="text-[10px] leading-snug text-[var(--color-fg-dim)]">
+                <div className="text-micro leading-snug text-[var(--color-fg-dim)]">
                   {t('swimlane.depthNote')}
                 </div>
               </div>
@@ -1042,7 +1042,7 @@ export function TaskSwimlaneView({
       </div>
 
       {bars.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center px-8 text-center text-sm text-[var(--color-fg-dim)]">
+        <div className="flex flex-1 items-center justify-center px-8 text-center text-body text-[var(--color-fg-dim)]">
           {t('swimlane.empty')}
         </div>
       ) : (
@@ -1054,7 +1054,7 @@ export function TaskSwimlaneView({
                 {monthSpans.map((m) => (
                   <div
                     key={m.startIdx}
-                    className="overflow-hidden whitespace-nowrap border-r border-[var(--color-border)]/40 px-1 text-[10px] leading-5 text-[var(--color-fg-dim)]"
+                    className="overflow-hidden whitespace-nowrap border-r border-[var(--color-border)]/40 px-1 text-micro leading-5 text-[var(--color-fg-dim)]"
                     style={{ width: m.len * dayW }}
                   >
                     {m.label}
@@ -1069,7 +1069,7 @@ export function TaskSwimlaneView({
                     <div
                       key={i}
                       className={clsx(
-                        'shrink-0 text-center text-[10px] leading-5 tabular-nums',
+                        'shrink-0 text-center text-micro leading-5 tabular-nums',
                         isToday
                           ? 'rounded-sm bg-[var(--color-accent)] font-semibold text-white'
                           : dow === 0 || dow === 6
@@ -1248,7 +1248,7 @@ export function TaskSwimlaneView({
                         <Star size={10} className="shrink-0 fill-current text-[#f59e0b]" />
                         <span
                           className={clsx(
-                            'truncate text-[12px] font-medium',
+                            'truncate text-label font-medium',
                             terminal && 'line-through',
                           )}
                           style={titleColor ? { color: titleColor } : undefined}
@@ -1256,7 +1256,7 @@ export function TaskSwimlaneView({
                           {g.title}
                         </span>
                       </div>
-                      <div className="flex min-w-0 items-center gap-2 truncate text-[9px] tabular-nums text-[var(--color-fg-dim)] leading-3">
+                      <div className="flex min-w-0 items-center gap-2 truncate text-micro tabular-nums text-[var(--color-fg-dim)] leading-3">
                         {bar.progress !== null && <span>{Math.round(bar.progress * 100)}%</span>}
                         {daysLeft !== null &&
                           (daysLeft < 0 ? (
@@ -1283,12 +1283,12 @@ export function TaskSwimlaneView({
                     {/* drag delta bubble (dragged bar) + cascade bubble (each
                      *  pushed bar shows how many days it's being deferred) */}
                     {geom.dragging && drag!.deltaDays !== 0 && (
-                      <span className="absolute -top-4 right-0 rounded bg-[var(--color-accent)] px-1 py-0.5 text-[9px] font-medium text-white">
+                      <span className="absolute -top-4 right-0 rounded bg-[var(--color-accent)] px-1 py-0.5 text-micro font-medium text-white">
                         {drag!.deltaDays > 0 ? `+${drag!.deltaDays}d` : `${drag!.deltaDays}d`}
                       </span>
                     )}
                     {pushed && (
-                      <span className="absolute -top-4 right-0 rounded bg-[var(--color-accent)]/80 px-1 py-0.5 text-[9px] font-medium text-white">
+                      <span className="absolute -top-4 right-0 rounded bg-[var(--color-accent)]/80 px-1 py-0.5 text-micro font-medium text-white">
                         +{geom.pushShift}d
                       </span>
                     )}
@@ -1319,7 +1319,7 @@ export function TaskSwimlaneView({
        *  answer at a glance: today's settlement line + one progress card per
        *  live goal (intrinsic progress, not invested time — 安全感来源于
        *  实实在在的进度). Always visible, zero clicks. */}
-      <div className="shrink-0 space-y-2 border-t border-[var(--color-border)] px-4 py-2.5 text-xs">
+      <div className="shrink-0 space-y-2 border-t border-[var(--color-border)] px-4 py-2.5 text-label">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {settlement.todayTotalMin > 0 ? (
             <>
@@ -1381,7 +1381,7 @@ export function TaskSwimlaneView({
                 >
                   <div className="flex items-center gap-1">
                     <Star size={9} className="shrink-0 fill-current text-[#f59e0b]" />
-                    <span className="truncate text-[11px] font-medium">{g.title}</span>
+                    <span className="truncate text-caption font-medium">{g.title}</span>
                     {p !== null && (
                       <span className="ml-auto shrink-0 tabular-nums text-[var(--color-fg-dim)]">
                         {Math.round(p * 100)}%
@@ -1396,14 +1396,14 @@ export function TaskSwimlaneView({
                   </div>
                   {/* The same progress in hours — "done Xh of Yh" (2.3 进度分数化). */}
                   {p !== null && bar.estimateMin > 0 && (
-                    <div className="mt-0.5 text-[10px] tabular-nums text-[var(--color-fg-dim)]">
+                    <div className="mt-0.5 text-micro tabular-nums text-[var(--color-fg-dim)]">
                       {t('detail.goalProgress', {
                         a: formatDurationMin(Math.round(p * bar.estimateMin)),
                         b: formatDurationMin(Math.round(bar.estimateMin)),
                       })}
                     </div>
                   )}
-                  <div className="mt-1 flex items-center gap-1.5 text-[10px] tabular-nums text-[var(--color-fg-dim)]">
+                  <div className="mt-1 flex items-center gap-1.5 text-micro tabular-nums text-[var(--color-fg-dim)]">
                     <span className={clsx('h-1.5 w-1.5 shrink-0 rounded-full', dotColor)} />
                     {daysLeft === null ? (
                       <span>{t('swimlane.noDeadline')}</span>
@@ -1447,14 +1447,14 @@ function PaletteRow<V extends string>({
   const t = useT();
   return (
     <div className="flex flex-col gap-1">
-      <div className="text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)]">{label}</div>
+      <div className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">{label}</div>
       <div className="flex items-center gap-0.5 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] p-0.5">
         {options.map((opt) => (
           <button
             key={opt}
             onClick={() => onChange(opt)}
             className={clsx(
-              'flex-1 rounded py-1 text-[11px] transition-colors',
+              'flex-1 rounded py-1 text-caption transition-colors',
               value === opt
                 ? 'bg-[var(--color-accent)]/15 font-medium text-[var(--color-accent)]'
                 : 'text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]',

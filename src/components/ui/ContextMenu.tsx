@@ -172,7 +172,7 @@ export function ContextMenu({
               entry.onSelect();
             }}
             className={clsx(
-              'flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm transition-colors',
+              'flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-body transition-colors',
               entry.disabled
                 ? 'cursor-not-allowed text-[var(--color-fg-dim)] opacity-50'
                 : entry.danger
@@ -190,7 +190,7 @@ export function ContextMenu({
               ))}
             <span className="flex-1 truncate whitespace-nowrap">{entry.label}</span>
             {entry.hint && (
-              <span className="shrink-0 whitespace-nowrap text-[11px] text-[var(--color-fg-dim)]">
+              <span className="shrink-0 whitespace-nowrap text-caption text-[var(--color-fg-dim)]">
                 {entry.hint}
               </span>
             )}

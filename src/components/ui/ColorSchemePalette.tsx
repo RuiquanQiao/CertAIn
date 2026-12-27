@@ -61,7 +61,7 @@ export function ColorSchemePalette({
         <button
           onClick={onUnify}
           {...tip(t('palette.unifyHint'))}
-          className="flex w-full items-center justify-center gap-1.5 rounded-md border border-[var(--color-border)] py-1.5 text-[11px] text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+          className="flex w-full items-center justify-center gap-1.5 rounded-md border border-[var(--color-border)] py-1.5 text-caption text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
         >
           <Link2 size={12} />
           {t('palette.unify')}
@@ -90,14 +90,14 @@ function DepthBounds({
     `color-mix(in srgb, var(--color-fg) ${Math.round(a * 100)}%, transparent)`;
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)]">
+      <div className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
         {t('graph.palette.depthRange')}
       </div>
       <div
         className="h-3 w-full rounded"
         style={{ background: `linear-gradient(to right, ${swatch(min)}, ${swatch(max)})` }}
       />
-      <label className="flex items-center gap-2 text-[10px] text-[var(--color-fg-dim)]">
+      <label className="flex items-center gap-2 text-micro text-[var(--color-fg-dim)]">
         <span className="w-8 shrink-0">{t('graph.palette.depthLightest')}</span>
         <input
           type="range"
@@ -109,7 +109,7 @@ function DepthBounds({
         />
         <span className="w-8 shrink-0 text-right tabular-nums">{pctMin}%</span>
       </label>
-      <label className="flex items-center gap-2 text-[10px] text-[var(--color-fg-dim)]">
+      <label className="flex items-center gap-2 text-micro text-[var(--color-fg-dim)]">
         <span className="w-8 shrink-0">{t('graph.palette.depthDeepest')}</span>
         <input
           type="range"
@@ -139,14 +139,14 @@ function Row<V extends string>({
   const t = useT();
   return (
     <div className="flex flex-col gap-1">
-      <div className="text-[10px] uppercase tracking-wide text-[var(--color-fg-dim)]">{label}</div>
+      <div className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">{label}</div>
       <div className="flex items-center gap-0.5 rounded-md border border-[var(--color-border)] p-0.5 bg-[var(--color-bg)]">
         {options.map((opt) => (
           <button
             key={opt}
             onClick={() => onChange(opt)}
             className={clsx(
-              'flex-1 text-[11px] py-1 rounded transition-colors',
+              'flex-1 text-caption py-1 rounded transition-colors',
               value === opt
                 ? 'bg-[var(--color-accent)]/15 text-[var(--color-accent)] font-medium'
                 : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]',

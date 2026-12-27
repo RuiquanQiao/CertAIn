@@ -121,7 +121,7 @@ export function RelationCell({
             onShowMore?.();
           }}
           {...tip(t('relation.moreTooltip', { n: String(overflow) }))}
-          className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] text-[var(--color-fg-dim)] border border-[var(--color-border)] bg-[var(--color-bg)] hover:text-[var(--color-accent)] hover:border-[var(--color-accent)]/60"
+          className="inline-flex items-center px-1.5 py-0.5 rounded text-caption text-[var(--color-fg-dim)] border border-[var(--color-border)] bg-[var(--color-bg)] hover:text-[var(--color-accent)] hover:border-[var(--color-accent)]/60"
         >
           +{overflow}
         </button>
@@ -132,7 +132,7 @@ export function RelationCell({
             e.stopPropagation();
             setOpen((o) => !o);
           }}
-          className={`inline-flex items-center gap-0.5 px-1 py-0.5 rounded text-[11px] text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)] transition-opacity ${
+          className={`inline-flex items-center gap-0.5 px-1 py-0.5 rounded text-caption text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)] transition-opacity ${
             alwaysShowAdd ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'
           }`}
         >
@@ -150,7 +150,7 @@ export function RelationCell({
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             placeholder={t('relation.searchPlaceholder')}
-            className="w-full bg-transparent outline-none px-2 py-1.5 text-sm border-b border-[var(--color-border)] placeholder:text-[var(--color-fg-dim)]"
+            className="w-full bg-transparent outline-none px-2 py-1.5 text-body border-b border-[var(--color-border)] placeholder:text-[var(--color-fg-dim)]"
             onKeyDown={async (e) => {
               if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
                 if (candidates[0]) {
@@ -167,7 +167,7 @@ export function RelationCell({
           />
           <div className="max-h-56 overflow-auto py-1">
             {candidates.length === 0 && !showCreate && (
-              <div className="px-2 py-1.5 text-xs text-[var(--color-fg-dim)]">{t('relation.noCandidates')}</div>
+              <div className="px-2 py-1.5 text-label text-[var(--color-fg-dim)]">{t('relation.noCandidates')}</div>
             )}
             {candidates.map((t) => (
               <button
@@ -177,7 +177,7 @@ export function RelationCell({
                   setOpen(false);
                   setFilter('');
                 }}
-                className="flex items-center gap-2 w-full px-2 py-1 text-sm text-left hover:bg-[var(--color-bg-hover)]"
+                className="flex items-center gap-2 w-full px-2 py-1 text-body text-left hover:bg-[var(--color-bg-hover)]"
               >
                 <StatusBadge status={t.status} />
                 <span className="truncate">{t.title}</span>
@@ -190,7 +190,7 @@ export function RelationCell({
                   setOpen(false);
                   setFilter('');
                 }}
-                className="flex items-center gap-2 w-full px-2 py-1 text-sm text-left text-[var(--color-accent)] hover:bg-[var(--color-bg-hover)] border-t border-[var(--color-border)]"
+                className="flex items-center gap-2 w-full px-2 py-1 text-body text-left text-[var(--color-accent)] hover:bg-[var(--color-bg-hover)] border-t border-[var(--color-border)]"
               >
                 <Plus size={12} />
                 <span className="truncate">{t('relation.create', { title: trimmedFilter })}</span>

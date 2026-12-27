@@ -20,7 +20,7 @@ export function RelationChip({
       className={clsx(
         'group/chip inline-flex items-center gap-1 max-w-full pl-1.5 pr-1 py-0.5 rounded',
         'bg-[var(--color-bg)] border border-[var(--color-border)]',
-        'text-xs hover:border-[var(--color-accent)]/60',
+        'text-label hover:border-[var(--color-accent)]/60',
         task.status === 'done' && 'opacity-60',
       )}
     >

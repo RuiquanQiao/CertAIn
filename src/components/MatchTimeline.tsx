@@ -165,19 +165,19 @@ export function MatchClockStrip({ timeline }: { timeline: MatchTimeline }) {
           {/* Before kickoff the big number counts DOWN to game clock 0, so the
            *  label has to say which of the two it is — "赛前 6:59" would read as
            *  "you've been here 6:59". */}
-          <span className="text-[9px] uppercase tracking-wide text-[var(--color-fg-dim)]">
+          <span className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
             {started ? t('match.gameClock') : t('match.untilStart')}
           </span>
           <span
             className={clsx(
-              'font-mono text-base tabular-nums leading-none',
+              'font-mono text-heading tabular-nums leading-none',
               started ? 'text-[var(--color-fg)]' : 'text-[var(--color-fg-dim)]',
             )}
           >
             {formatGameClock(started ? timeline.gameMs : -timeline.gameMs)}
           </span>
           {timeline.current && (
-            <span className="ml-auto flex min-w-0 items-center gap-1 text-[10px] text-[var(--color-fg-dim)]">
+            <span className="ml-auto flex min-w-0 items-center gap-1 text-micro text-[var(--color-fg-dim)]">
               {(() => {
                 const CurIcon = matchIcon(timeline.current.kind);
                 return (
@@ -206,7 +206,7 @@ export function MatchClockStrip({ timeline }: { timeline: MatchTimeline }) {
         </div>
 
         {timeline.next && NextIcon && (
-          <div className="mt-1 flex items-center gap-1 text-[10px]">
+          <div className="mt-1 flex items-center gap-1 text-micro">
             <span className="uppercase tracking-wide text-[var(--color-fg-dim)]">
               {t('match.next')}
             </span>
@@ -284,18 +284,18 @@ export function MatchTimelineCard({ timeline }: { timeline: MatchTimeline }) {
   // rule already prints one screenful lower. Two clocks reading 20:04 in one
   // small card is just a thing to double-check.
   return (
-    <div className="w-56 text-[11px]">
+    <div className="w-56 text-caption">
       {timeline.entries.length === 0 ? (
         <div className="py-1 text-[var(--color-fg-dim)]">{t('match.card.empty')}</div>
       ) : (
         <div className="space-y-px">
           {clipped > 0 && (
-            <div className="pb-0.5 text-[10px] text-[var(--color-fg-dim)]/70">
+            <div className="pb-0.5 text-micro text-[var(--color-fg-dim)]/70">
               {t('match.card.earlier', { n: clipped })}
             </div>
           )}
           {shownPast.map(row)}
-          <div className="flex items-center gap-1.5 py-0.5 text-[10px] font-medium text-[var(--color-accent)]">
+          <div className="flex items-center gap-1.5 py-0.5 text-micro font-medium text-[var(--color-accent)]">
             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-accent)]" />
             <span className="uppercase tracking-wide">{t('match.now')}</span>
             <span className="h-px flex-1 bg-[var(--color-accent)]/40" />
@@ -303,7 +303,7 @@ export function MatchTimelineCard({ timeline }: { timeline: MatchTimeline }) {
           </div>
           {shownFuture.map(row)}
           {moreAfter && (
-            <div className="pt-0.5 text-[10px] text-[var(--color-fg-dim)]/50">
+            <div className="pt-0.5 text-micro text-[var(--color-fg-dim)]/50">
               {t('match.card.later')}
             </div>
           )}

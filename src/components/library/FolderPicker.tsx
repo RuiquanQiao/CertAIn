@@ -6,7 +6,7 @@ import { tip } from '@/components/ui/tip';
 import { Modal } from '@/components/ui/Modal';
 
 const btn =
-  'whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40';
+  'whitespace-nowrap rounded-md px-3 py-1.5 text-label font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40';
 
 /** The app's own folder chooser. `library` picks a folder that holds a library;
  *  `place` picks where one should be put. */
@@ -75,16 +75,16 @@ export function FolderPicker({
             placeholder={t('library.pick.path')}
             onChange={(e) => setTyped(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && void go(typed.trim())}
-            className="min-w-0 flex-1 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-xs outline-none focus:border-[var(--color-accent)]"
+            className="min-w-0 flex-1 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-label outline-none focus:border-[var(--color-accent)]"
           />
         </div>
-        {failed && <div className="text-xs text-[var(--color-danger,#ef4444)]">{t('library.pick.unreadable')}</div>}
+        {failed && <div className="text-label text-[var(--color-danger,#ef4444)]">{t('library.pick.unreadable')}</div>}
         <div className="h-64 overflow-y-auto rounded-md border border-[var(--color-border)] p-1">
           {list?.folders.map((f) => (
             <button
               key={f.path}
               onClick={() => void go(f.path)}
-              className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs transition-colors hover:bg-[var(--color-bg-hover)]"
+              className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-label transition-colors hover:bg-[var(--color-bg-hover)]"
             >
               {f.library ? (
                 <BookOpen size={14} className="shrink-0 text-[var(--color-accent)]" />
@@ -96,12 +96,12 @@ export function FolderPicker({
             </button>
           ))}
           {list && list.folders.length === 0 && (
-            <div className="px-2 py-6 text-center text-xs text-[var(--color-fg-dim)]">{t('library.pick.none')}</div>
+            <div className="px-2 py-6 text-center text-label text-[var(--color-fg-dim)]">{t('library.pick.none')}</div>
           )}
         </div>
         <div className="flex items-center justify-end gap-2 pt-1">
           {mode === 'library' && list?.path && !list.library && (
-            <span className="mr-auto text-xs text-[var(--color-fg-dim)]">{t('library.pick.notLibrary')}</span>
+            <span className="mr-auto text-label text-[var(--color-fg-dim)]">{t('library.pick.notLibrary')}</span>
           )}
           <button onClick={onClose} className={`${btn} text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)]`}>
             {t('common.cancel')}

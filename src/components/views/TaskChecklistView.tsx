@@ -215,7 +215,7 @@ export function TaskChecklistView({
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-3 border-b border-[var(--color-border)] px-4 py-2">
         <ListChecks size={15} className="text-[var(--color-fg-dim)]" />
-        <span className="text-sm font-medium">{t('view.checklist')}</span>
+        <span className="text-body font-medium">{t('view.checklist')}</span>
         <button
           onClick={() => {
             const next = !hideDone;
@@ -227,7 +227,7 @@ export function TaskChecklistView({
             }
           }}
           className={clsx(
-            'ml-auto flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs transition-colors',
+            'ml-auto flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-label transition-colors',
             hideDone
               ? 'border-[var(--color-accent)]/50 bg-[var(--color-accent)]/10 text-[var(--color-fg)]'
               : 'border-[var(--color-border)] text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
@@ -241,7 +241,7 @@ export function TaskChecklistView({
         <AddRow depth={0} placeholder={t('checklist.addRootPlaceholder')} onSubmit={(title) => void addTask(title, null)} />
         {rows}
         {roots.length === 0 && (
-          <div className="mt-10 text-center text-sm text-[var(--color-fg-dim)]">{t('checklist.empty')}</div>
+          <div className="mt-10 text-center text-body text-[var(--color-fg-dim)]">{t('checklist.empty')}</div>
         )}
       </div>
     </div>
@@ -318,16 +318,16 @@ const Row = memo(function Row({
       <button
         onClick={() => onSelect(task.id)}
         className={clsx(
-          'min-w-0 flex-1 truncate text-left text-sm',
+          'min-w-0 flex-1 truncate text-left text-body',
           depth === 0 && 'font-medium',
           (done || dropped) && 'text-[var(--color-fg-dim)] line-through',
         )}
       >
         {task.title}
       </button>
-      {kidsLabel && <span className="shrink-0 text-[11px] tabular-nums text-[var(--color-fg-dim)]">{kidsLabel}</span>}
-      {estimate && <span className="shrink-0 text-[11px] tabular-nums text-[var(--color-fg-dim)]">{estimate}</span>}
-      {deadline && <span className="shrink-0 text-[11px] tabular-nums text-[var(--color-fg-dim)]">{deadline}</span>}
+      {kidsLabel && <span className="shrink-0 text-caption tabular-nums text-[var(--color-fg-dim)]">{kidsLabel}</span>}
+      {estimate && <span className="shrink-0 text-caption tabular-nums text-[var(--color-fg-dim)]">{estimate}</span>}
+      {deadline && <span className="shrink-0 text-caption tabular-nums text-[var(--color-fg-dim)]">{deadline}</span>}
       <button
         onClick={() => onAddChild(task.id)}
         className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-[var(--color-fg-dim)] opacity-0 hover:text-[var(--color-fg)] group-hover:opacity-100"
@@ -378,7 +378,7 @@ function AddRow({
           if (!value.trim()) onDone?.();
         }}
         placeholder={placeholder}
-        className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[var(--color-fg-dim)]/70"
+        className="min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-[var(--color-fg-dim)]/70"
       />
     </div>
   );
