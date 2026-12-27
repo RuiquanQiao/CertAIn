@@ -6,7 +6,7 @@ Tauri 2 + React + Vite + Dexie(IndexedDB)桌面应用。各视图 / Agent / UI �
 
 用户日常用的是**安装版**(桌面图标 `CertAIn`,装在 `%LOCALAPPDATA%\CertAIn\app.exe`),不是 `npm run tauri:dev`,也不是浏览器预览。安装版是打包时的快照,不会自己更新。
 
-- **每次改完代码、测试/类型检查通过后,不用问,直接跑 `npm run app:update`**(`scripts/update-app.ps1`):打包 → 优雅关闭正在运行的 App → 把数据库备份到 `.backups/<时间戳>/` 并校验哈希 → 静默安装 → 原来开着就重新打开。任何一步失败都会中止,已安装的版本不受影响。
+- **每次改完代码、测试/类型检查通过后,不用问,直接跑 `npm run app:update`**(`scripts/update-app.ps1`):打包 → 优雅关闭正在运行的 App → 把数据库备份到 `.backups/<时间戳>/` 并校验哈希 → 静默安装 → 原来开着就重新打开 → 只留最近 5 份数据备份(`scripts/prune-backups.ps1`,用户 2026-12-28 定;只认时间戳命名的文件夹)。任何一步失败都会中止,已安装的版本不受影响。
 - 这条授权覆盖脚本的写入位置:`%LOCALAPPDATA%\CertAIn\`(程序本体)和项目内的 `.backups/`(已 gitignore)。**其他工作目录外的写入仍然要先在对话里问。**
 - **例外,必须先停下来跟用户说清楚、等他说"好":**
   - 改了 `src/db/dexie-store.ts` 的 schema(新增 `this.version(n)` / upgrade 函数),因为装上去就会迁移他的真实数据;

@@ -11,6 +11,7 @@
 #   3. back up the installed app's data into .backups/<timestamp>/ and verify hashes
 #   4. silent per-user install over the old version (data folder is untouched by it)
 #   5. reopen the app if it was open before
+#   6. keep the newest 5 data backups, delete older ones (scripts/prune-backups.ps1)
 #
 # The installed app's data lives in the WebView2 origin http://tauri.localhost,
 # i.e. %LOCALAPPDATA%\ai.certain.app\EBWebView\Default\IndexedDB\http_tauri.localhost_0...
@@ -106,4 +107,9 @@ if (-not (Test-Path $installed) -or (Get-Item $installed).LastWriteTime -lt $run
 
 # ── 5. reopen ───────────────────────────────────────────────────────────────
 if ($wasRunning) { [void](Start-Unpackaged "`"$installed`""); Step 'reopened CertAIn' }
+# ── 6. prune old backups ────────────────────────────────────────────────────
+# Last, so it only ever runs once the new version is in and its backup verified.
+# A failure here is not a failed update.
+try { & (Join-Path $PSScriptRoot 'prune-backups.ps1') -Dir (Join-Path $root '.backups') -Keep 5 }
+catch { Write-Warning "old backups not pruned: $_" }
 Step "done - installed $($setup.Name)"
