@@ -205,7 +205,7 @@ export async function runAgentLoop(opts: RunAgentOptions): Promise<AgentRunResul
       signal,
       onContentDelta: opts.onStreamDelta,
     });
-    messages.push({ role: 'assistant', content: res.content, toolCalls: res.toolCalls });
+    messages.push({ role: 'assistant', content: res.content, toolCalls: res.toolCalls, ...(res.reasoning !== undefined ? { reasoning: res.reasoning } : {}) });
     text = res.content;
     if (res.usage) {
       usage = usage ? addUsage(usage, res.usage) : { ...res.usage };

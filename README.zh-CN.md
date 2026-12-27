@@ -176,18 +176,18 @@ npm run tauri:build    # 安装包在 src-tauri/target/release/bundle/ 下
 
 ### 接入 AI（可选）
 
-**用您自己的 Claude。** 如果计算机上已安装并登录 [Claude Code](https://code.claude.com/docs/en/setup)，桌面版会直接使用它：无需密钥，用量计入您的 Claude 订阅额度。可在对话顶部或设置中切换 Claude Code 与 API。
+**用您自己的 Claude。** 如果计算机上已安装并登录 [Claude Code](https://code.claude.com/docs/en/setup)，桌面版会直接使用它：无需密钥，用量计入您的 Claude 订阅额度。可通过发送按钮旁的菜单或在设置中切换 Claude Code 与 API。
 
 **使用 API。** 在项目根目录建 `.env.local`，任何 OpenAI 兼容的接口都可以：
 
 ```bash
-# 最简单：DeepSeek（文字 + 工具调用）
+# 最简单：DeepSeek（V4.1 Flash 或 V4 Pro）
 VITE_DEEPSEEK_API_KEY=sk-...
 
 # 或任何 OpenAI 兼容的服务商（要发截图就选支持图片的模型）
 VITE_AI_BASE_URL=https://api.openai.com/v1
 VITE_AI_API_KEY=sk-...
-VITE_AI_MODEL=gpt-4o-mini
+VITE_AI_MODEL=gpt-4o-mini   # 初始模型；其余模型可在应用内选择
 
 # 可选：用 Tavily 做联网搜索（不配则抓取 DuckDuckGo 的 HTML 页面）
 VITE_TAVILY_API_KEY=tvly-...

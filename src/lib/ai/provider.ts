@@ -128,6 +128,8 @@ export interface ChatMessage {
   attachments?: ChatAttachment[];
   /** Tool calls the assistant requested (assistant messages only). */
   toolCalls?: ToolCall[];
+  /** What the model thought before those calls (within one run only). */
+  reasoning?: string;
   /** Which tool call this message answers (tool messages only). */
   toolCallId?: string;
   /** Wall-clock ms when this message was created. Set by the agent UI for
@@ -186,6 +188,8 @@ export interface ChatResult {
   /** Token counts reported by the provider for this single call.
    *  `undefined` when the provider doesn't report them. */
   usage?: TokenUsage;
+  /** What a thinking model thought; to be handed back with its tool calls. */
+  reasoning?: string;
 }
 
 /** A whole turn, tools included, for a provider that runs the loop itself. */

@@ -216,9 +216,9 @@ test('the model menu: model, effort, plan usage; and the floating window fits it
   await page.locator('[data-model-menu]').click();
   await expect(page.getByText('已用 93%')).toBeVisible();
   await page.screenshot({ path: '.cache/playwright/chat-model.png' });
-  await page.getByRole('button', { name: '很高' }).click();
-  await page.getByRole('menuitemradio', { name: 'Sonnet' }).click();
-  await expect(page.locator('[data-model-menu]')).toHaveText('Sonnet很高');
+  await page.getByRole('radio', { name: '很高' }).click();
+  await page.getByRole('radio', { name: 'Sonnet' }).click();
+  await expect(page.locator('[data-model-menu]')).toHaveText('Claude CodeSonnet很高');
   await say(page, '二');
   await expect.poll(() => page.evaluate(() => (window as any).startedWith)).toEqual({ model: 'sonnet', effort: 'xhigh', web: true });
   await page.getByRole('button', { name: '缩小为悬浮框' }).click();

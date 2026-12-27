@@ -176,18 +176,18 @@ npm run tauri:build    # installer under src-tauri/target/release/bundle/
 
 ### Connect an AI (optional)
 
-**Your own Claude.** If [Claude Code](https://code.claude.com/docs/en/setup) is installed and signed in on your computer, the desktop app uses it: no key needed, and usage counts toward your Claude plan. Switch between Claude Code and an API at the top of the chat or in Settings.
+**Your own Claude.** If [Claude Code](https://code.claude.com/docs/en/setup) is installed and signed in on your computer, the desktop app uses it: no key needed, and usage counts toward your Claude plan. Switch between Claude Code and an API from the button beside Send, or in Settings.
 
 **An API.** Create `.env.local` in the project root. Any OpenAI-compatible endpoint works:
 
 ```bash
-# Simplest: DeepSeek (text + tool calling)
+# Simplest: DeepSeek (V4.1 Flash or V4 Pro)
 VITE_DEEPSEEK_API_KEY=sk-...
 
 # Or any OpenAI-compatible provider (pick a vision model to send screenshots)
 VITE_AI_BASE_URL=https://api.openai.com/v1
 VITE_AI_API_KEY=sk-...
-VITE_AI_MODEL=gpt-4o-mini
+VITE_AI_MODEL=gpt-4o-mini   # the one to start with; the app lists the rest
 
 # Optional: Tavily for web search (otherwise DuckDuckGo's HTML page is used)
 VITE_TAVILY_API_KEY=tvly-...

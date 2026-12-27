@@ -23,11 +23,22 @@ import { formatAttachmentsForPrompt } from '@/lib/agent/attachments';
  */
 type WireUsage = Parameters<typeof parseWireUsage>[0];
 
+/** Read at every call, so a change in the menu counts from the next one. */
+export interface ApiOptions {
+  model: string;
+  /** '' = the model's default, 'none' = no thinking. */
+  effort?: string;
+  /** The model cannot look at pictures. */
+  noImages?: boolean;
+  /** It thinks before answering, unless told not to. */
+  thinks?: boolean;
+}
+
 export class OpenAICompatProvider implements AIProvider {
   constructor(
     private readonly baseUrl: string,
     private readonly apiKey: string,
-    private readonly model: string,
+    private readonly options: () => ApiOptions,
   ) {}
 
   isAvailable(): boolean {
@@ -35,7 +46,7 @@ export class OpenAICompatProvider implements AIProvider {
   }
 
   describe(): string {
-    return this.model || 'AI';
+    return this.options().model || 'AI';
   }
 
   async chat({
@@ -56,10 +67,12 @@ export class OpenAICompatProvider implements AIProvider {
     }
 
     const stream = typeof onContentDelta === 'function';
+    const { model, effort, noImages, thinks } = this.options();
     const body: Record<string, unknown> = {
-      model: this.model,
-      messages: messages.map(toWireMessage),
+      model,
+      messages: messages.map((m) => toWireMessage(m, noImages, thinks)),
       temperature: 0.4,
+      ...(effort ? { reasoning_effort: effort } : {}),
     };
     if (stream) {
       body.stream = true;
@@ -104,6 +117,7 @@ export class OpenAICompatProvider implements AIProvider {
       choices?: Array<{
         message?: {
           content?: string | null;
+          reasoning_content?: string | null;
           tool_calls?: Array<{
             id?: string;
             function?: { name?: string; arguments?: string };
@@ -121,7 +135,7 @@ export class OpenAICompatProvider implements AIProvider {
     // OpenAI-compatible endpoints report token usage in the top-level `usage`
     // block. Some local / proxy backends omit it — `parseWireUsage` then
     // returns undefined so the UI hides the chip.
-    return { content: msg?.content?.trim() ?? '', toolCalls, usage: parseWireUsage(data.usage) };
+    return { content: msg?.content?.trim() ?? '', toolCalls, usage: parseWireUsage(data.usage), reasoning: msg?.reasoning_content ?? undefined };
   }
 
   /**
@@ -139,6 +153,7 @@ export class OpenAICompatProvider implements AIProvider {
     const decoder = new TextDecoder();
     let buffer = '';
     let content = '';
+    let reasoning: string | undefined;
     const toolAcc = new Map<number, { id?: string; name?: string; args: string }>();
     let usage: TokenUsage | undefined;
 
@@ -148,6 +163,7 @@ export class OpenAICompatProvider implements AIProvider {
         choices?: Array<{
           delta?: {
             content?: string | null;
+            reasoning_content?: string | null;
             tool_calls?: Array<{
               index?: number;
               id?: string;
@@ -163,6 +179,7 @@ export class OpenAICompatProvider implements AIProvider {
         return; // ignore keep-alive / malformed lines
       }
       const delta = chunk.choices?.[0]?.delta;
+      if (typeof delta?.reasoning_content === 'string') reasoning = (reasoning ?? '') + delta.reasoning_content;
       if (delta?.content) {
         content += delta.content;
         onContentDelta(delta.content);
@@ -209,12 +226,12 @@ export class OpenAICompatProvider implements AIProvider {
         name: tc.name ?? '',
         arguments: parseArgs(tc.args),
       }));
-    return { content: content.trim(), toolCalls, usage };
+    return { content: content.trim(), toolCalls, usage, reasoning };
   }
 }
 
 /** Convert our internal message into the OpenAI wire shape. */
-function toWireMessage(m: ChatMessage): Record<string, unknown> {
+function toWireMessage(m: ChatMessage, noImages?: boolean, thinks?: boolean): Record<string, unknown> {
   if (m.role === 'tool') {
     return { role: 'tool', tool_call_id: m.toolCallId, content: m.content };
   }
@@ -234,6 +251,9 @@ function toWireMessage(m: ChatMessage): Record<string, unknown> {
           : '（无内容）';
     }
     const out: Record<string, unknown> = { role: 'assistant', content: content || null };
+    // A thinking model must be given back what it thought before each tool
+    // call; DeepSeek refuses the request (400) without it.
+    if (hasToolCalls && (thinks || m.reasoning !== undefined)) out.reasoning_content = m.reasoning ?? '';
     if (hasToolCalls) {
       out.tool_calls = m.toolCalls!.map((tc) => ({
         id: tc.id,
@@ -254,6 +274,9 @@ function toWireMessage(m: ChatMessage): Record<string, unknown> {
     const text = attachmentPrefix
       ? attachmentPrefix + (m.content ? `\n\n${m.content}` : '')
       : m.content;
+    if (noImages && m.images?.length) {
+      return { role: 'user', content: `${text}\n\n（附有 ${m.images.length} 张图片，当前模型不支持查看图片）`.trim() };
+    }
     if (m.images && m.images.length > 0) {
       const parts: Array<Record<string, unknown>> = [];
       if (text) parts.push({ type: 'text', text });

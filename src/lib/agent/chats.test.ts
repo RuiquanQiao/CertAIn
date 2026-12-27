@@ -11,12 +11,12 @@ vi.mock('@/db', () => ({
   },
 }));
 vi.mock('@/lib/ai', () => ({
-  aiProvider: {
+  currentAi: () => ({
     isAvailable: () => true,
     describe: () => 'fake',
     chat: async () => ({ message: { role: 'assistant', content: '摘要' } }),
     run: (o: ToolRun) => (asked.push(o.messages), answer(o)),
-  },
+  }),
 }));
 const {
   activeChat, ask, chatList, deleteChat, draftOf, emptyDraft, forkChat, loadChats, messagesOf, newChat, openChat, queueOf,

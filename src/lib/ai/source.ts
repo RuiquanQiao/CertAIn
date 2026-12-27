@@ -22,14 +22,14 @@ const changed = () => {
   version++;
   listeners.forEach((l) => l());
 };
-const read = (key: string): string => {
+export const readSetting = (key: string): string => {
   try {
     return window.localStorage.getItem(key) ?? '';
   } catch {
     return '';
   }
 };
-const write = (key: string, value: string) => {
+export const writeSetting = (key: string, value: string) => {
   try {
     window.localStorage.setItem(key, value);
   } catch {
@@ -42,11 +42,11 @@ const write = (key: string, value: string) => {
 export const canUseClaude = (): boolean => isTauri();
 export const claudeState = (): ClaudeState => (canUseClaude() ? state : 'missing');
 export const claudePlan = () => plan;
-export const claudeModel = () => read(MODEL_KEY);
-export const setClaudeModel = (m: string) => write(MODEL_KEY, m);
+export const claudeModel = () => readSetting(MODEL_KEY);
+export const setClaudeModel = (m: string) => writeSetting(MODEL_KEY, m);
 const EFFORT_KEY = 'certain.ai.claudeEffort';
-export const claudeEffort = () => read(EFFORT_KEY);
-export const setClaudeEffort = (e: string) => write(EFFORT_KEY, e);
+export const claudeEffort = () => readSetting(EFFORT_KEY);
+export const setClaudeEffort = (e: string) => writeSetting(EFFORT_KEY, e);
 export const CLAUDE_MODELS = ['', 'opus', 'sonnet', 'haiku'] as const;
 export const CLAUDE_EFFORTS = ['', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
 
@@ -66,11 +66,11 @@ export function setClaudeUsage(windows: Record<string, { utilization?: number; r
   );
   changed();
 }
-export const setAiSource = (s: AiSource) => write(SOURCE_KEY, s);
+export const setAiSource = (s: AiSource) => writeSetting(SOURCE_KEY, s);
 
 export function aiSource(): AiSource {
   if (!canUseClaude()) return 'api';
-  const picked = read(SOURCE_KEY);
+  const picked = readSetting(SOURCE_KEY);
   if (picked === 'claude' || picked === 'api') return picked;
   return state === 'ready' || state === 'unknown' ? 'claude' : 'api';
 }

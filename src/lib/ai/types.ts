@@ -28,16 +28,3 @@ export interface EstimateContext {
     trend: string | null;
   };
 }
-
-export interface EstimateResult {
-  /** Predicted duration in whole minutes. */
-  minutes: number;
-  /** 1–2 sentence Chinese explanation of how the AI arrived at this. */
-  rationale: string;
-}
-
-export interface AIEstimator {
-  /** Returns false if not configured (e.g. no API key) — UI hides AI controls. */
-  isAvailable(): boolean;
-  estimate(ctx: EstimateContext): Promise<EstimateResult>;
-}

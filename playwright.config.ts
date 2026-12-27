@@ -41,6 +41,8 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,
     timeout: 120_000,
+    // Never the developer's own key: the API is stood in for (e2e/fakeClaude.ts).
+    env: { VITE_AI_API_KEY: '', VITE_AI_BASE_URL: '', VITE_AI_MODEL: '', VITE_DEEPSEEK_API_KEY: 'test-key', VITE_DEEPSEEK_MODEL: 'deepseek-v4-flash' },
     stdout: 'ignore',
     stderr: 'ignore',
   },

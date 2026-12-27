@@ -4,6 +4,8 @@ import clsx from 'clsx';
 import {
   draftIsEmpty, draftOf, emptyDraft, messagesOf, queueOf, runOf, send, setDraft, stopReply, unqueue,
 } from '@/lib/agent/chats';
+import { apiModel, shortName } from '@/lib/ai/api';
+import { useAiSource } from '@/lib/ai/source';
 import type { TaskTreeIndex } from '@/lib/taskTree';
 import type { Task } from '@/types/domain';
 import { speechErrorText, useSpeechRecognition } from '@/hooks/useSpeechRecognition';
@@ -168,7 +170,8 @@ export function Composer({
   const btn =
     'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:pointer-events-none disabled:opacity-40';
   const extras = draft.quotes.length + draft.images.length + draft.attachments.length > 0;
-  const problem = notice ?? (mic.error ? speechErrorText(mic.error, t) : null);
+  const blind = useAiSource() === 'api' && draft.images.length > 0 && apiModel().images === false;
+  const problem = notice ?? (mic.error ? speechErrorText(mic.error, t) : blind ? t('ai.noImages', { m: shortName(apiModel()) }) : null);
 
   return (
     <div className="relative">

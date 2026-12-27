@@ -1,0 +1,63 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { OpenAICompatProvider, type ApiOptions } from './openaiProvider';
+import { runAgent } from '@/lib/agent/loop';
+
+const sse = (...deltas: unknown[]) =>
+  new Response(deltas.map((delta) => `data: ${JSON.stringify({ choices: [{ delta }] })}\n\n`).join('') + 'data: [DONE]\n\n');
+const provider = (o: ApiOptions) => new OpenAICompatProvider('https://x.test/v1', 'k', () => o);
+
+function answers(...replies: Response[]) {
+  const sent: any[] = [];
+  vi.stubGlobal('fetch', async (_: string, init: RequestInit) => (sent.push(JSON.parse(init.body as string)), replies.shift()!));
+  return sent;
+}
+afterEach(() => vi.unstubAllGlobals());
+
+const call = { index: 0, id: 'c1', function: { name: 'nothing_like_this', arguments: '{}' } };
+
+describe('the API provider', () => {
+  it('hands a thinking model its thoughts back with the tool call (DeepSeek refuses otherwise)', async () => {
+    const sent = answers(sse({ reasoning_content: '先' }, { reasoning_content: '查' }, { tool_calls: [call] }), sse({ content: '好了' }));
+    const res = await runAgent({
+      provider: provider({ model: 'm', thinks: true }),
+      messages: [{ role: 'user', content: '你好' }],
+      ctx: { ops: [], replies: [] } as any,
+      onStreamDelta: () => {},
+    });
+    expect(res.text).toBe('好了');
+    expect(sent[1].messages.find((m: any) => m.tool_calls).reasoning_content).toBe('先查');
+  });
+
+  it('sends the thoughts even when there were none, but never to a model that does not think', async () => {
+    const messages = [
+      { role: 'user' as const, content: 'a' },
+      { role: 'assistant' as const, content: '', toolCalls: [{ id: 'c1', name: 'f', arguments: {} }] },
+      { role: 'tool' as const, content: 'r', toolCallId: 'c1' },
+    ];
+    const reply = () => new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }));
+    const sent = answers(reply(), reply());
+    await provider({ model: 'm', thinks: true }).chat({ messages });
+    await provider({ model: 'm' }).chat({ messages });
+    expect(sent[0].messages[1].reasoning_content).toBe('');
+    expect(sent[1].messages[1]).not.toHaveProperty('reasoning_content');
+  });
+
+  it('asks with the model and effort picked at that moment', async () => {
+    const reply = () => new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }));
+    const sent = answers(reply(), reply());
+    const picked: ApiOptions = { model: 'a' };
+    const p = provider(picked);
+    await p.chat({ messages: [{ role: 'user', content: 'x' }] });
+    Object.assign(picked, { model: 'b', effort: 'none' });
+    await p.chat({ messages: [{ role: 'user', content: 'x' }] });
+    expect(sent[0].model).toBe('a');
+    expect(sent[0]).not.toHaveProperty('reasoning_effort');
+    expect(sent[1]).toMatchObject({ model: 'b', reasoning_effort: 'none' });
+  });
+
+  it('tells a model that cannot see that there were pictures', async () => {
+    const sent = answers(new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] })));
+    await provider({ model: 'm', noImages: true }).chat({ messages: [{ role: 'user', content: '看', images: ['data:image/png;base64,AA'] }] });
+    expect(sent[0].messages[0].content).toBe('看\n\n（附有 1 张图片，当前模型不支持查看图片）');
+  });
+});

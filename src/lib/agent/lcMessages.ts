@@ -66,7 +66,9 @@ export function fromLangChain(m: BaseMessage): ChatMessage {
   const original = m.additional_kwargs?.[ORIGINAL] as ChatMessage | undefined;
   if (original) return original;
   if (AIMessage.isInstance(m)) {
+    const reasoning = m.additional_kwargs?.reasoning_content;
     return {
+      ...(typeof reasoning === 'string' ? { reasoning } : {}),
       role: 'assistant',
       content: textOf(m.content),
       toolCalls: (m.tool_calls ?? []).map((c) => ({ id: c.id ?? '', name: c.name, arguments: c.args })),

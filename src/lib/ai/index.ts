@@ -1,48 +1,15 @@
-import { DeepSeekEstimator } from './deepseek';
+import { API_KEY, API_URL, apiEffort, apiModel } from './api';
 import { OpenAICompatProvider } from './openaiProvider';
-import type { AIEstimator } from './types';
 import { ClaudeCodeProvider } from './claudeCode';
 import { aiSource, claudeEffort, claudeModel, claudeState } from './source';
 import type { AIProvider, ChatMessage, ChatResult, TokenUsage, ToolDef, ToolRun, ToolRunResult } from './provider';
 import { store } from '@/db';
 
-const apiKey = (import.meta.env.VITE_DEEPSEEK_API_KEY as string | undefined) ?? '';
-const model =
-  (import.meta.env.VITE_DEEPSEEK_MODEL as string | undefined) ?? 'deepseek-v4-flash';
-
-/**
- * The active AI estimator. Swap implementation here when adding other providers
- * (Claude, GPT, local). All UI talks to the AIEstimator interface — never the
- * concrete class — so a provider change is one line.
- */
-export const aiEstimator: AIEstimator = new DeepSeekEstimator(apiKey, model);
-
-/**
- * The multimodal chat provider that powers the Agent view (text + images +
- * tool calling). Configure with VITE_AI_BASE_URL / VITE_AI_API_KEY /
- * VITE_AI_MODEL — any OpenAI-compatible endpoint works (OpenAI, Qwen-VL,
- * Gemini-compat, …). Swap the concrete class here for a non-OpenAI-shaped
- * provider (e.g. Claude).
- *
- * Fallback: if VITE_AI_* isn't set but a DeepSeek key exists, reuse it so the
- * agent works out-of-the-box for text + tool calling. Images need a
- * vision-capable model, so set VITE_AI_* to one when you want screenshots.
- */
-const explicitAiKey = import.meta.env.VITE_AI_API_KEY as string | undefined;
-const deepseekKey = import.meta.env.VITE_DEEPSEEK_API_KEY as string | undefined;
-const useDeepSeekFallback = !explicitAiKey && !!deepseekKey;
-const agentApiKey = explicitAiKey ?? deepseekKey ?? '';
-const agentBaseUrl =
-  (import.meta.env.VITE_AI_BASE_URL as string | undefined) ??
-  (useDeepSeekFallback ? 'https://api.deepseek.com/v1' : 'https://api.openai.com/v1');
-const agentModel =
-  (import.meta.env.VITE_AI_MODEL as string | undefined) ??
-  (useDeepSeekFallback ? 'deepseek-chat' : 'gpt-4o-mini');
-const baseAiProvider: AIProvider = new OpenAICompatProvider(
-  agentBaseUrl,
-  agentApiKey,
-  agentModel,
-);
+/** The user's own API (api.ts): any OpenAI-compatible endpoint. */
+const baseAiProvider: AIProvider = new OpenAICompatProvider(API_URL, API_KEY, () => {
+  const m = apiModel();
+  return { model: m.id, effort: apiEffort(), noImages: m.images === false, thinks: m.efforts.length > 0 };
+});
 
 /**
  * Persist every model call's token cost to IndexedDB so the Analytics
@@ -69,20 +36,22 @@ class LoggingProvider implements AIProvider {
     signal?: AbortSignal;
     onContentDelta?: (delta: string) => void;
   }): Promise<ChatResult> {
+    const model = this.inner.describe(); // what is asked, not what is picked by the time it answers
     const res = await this.inner.chat(opts);
-    await this.log(res.usage);
+    await this.log(res.usage, model);
     return res;
   }
   get run(): AIProvider['run'] {
     const { inner } = this;
     if (!inner.run) return undefined;
     return async (o: ToolRun): Promise<ToolRunResult> => {
+      const model = inner.describe();
       const res = await inner.run!(o);
-      await this.log(res.usage);
+      await this.log(res.usage, model);
       return res;
     };
   }
-  private async log(usage: TokenUsage | undefined): Promise<void> {
+  private async log(usage: TokenUsage | undefined, model: string): Promise<void> {
     if (!usage || !(usage.total > 0)) return;
     try {
       await store.recordTokenUsage({
@@ -91,7 +60,7 @@ class LoggingProvider implements AIProvider {
         completion: usage.completion,
         total: usage.total,
         ...(usage.cached !== undefined ? { cached: usage.cached } : {}),
-        model: this.inner.describe(),
+        model,
       });
     } catch {
       /* swallow — analytics logging is best-effort */
@@ -114,10 +83,14 @@ export const aiProvider: AIProvider = {
     return active().run;
   },
 };
+/** The one in use now, for work that must finish where it began. */
+export function currentAi(): AIProvider {
+  return active();
+}
 function active(): AIProvider {
   return aiSource() === 'claude' ? claudeProvider : apiProvider;
 }
 
 export { buildEstimateContext } from './context';
-export type { AIEstimator, EstimateContext, EstimateResult, HistoryItem } from './types';
+export type { EstimateContext, HistoryItem } from './types';
 export type { AIProvider, ChatMessage, ToolCall, ToolDef, ChatResult } from './provider';

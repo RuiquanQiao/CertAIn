@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { store } from '@/db';
-import { aiProvider } from '@/lib/ai';
+import { currentAi } from '@/lib/ai';
 import { aiErrorText } from '@/lib/ai/errors';
 import type { ChatAttachment, ChatMessage, ChatMention, ChatStep, TokenUsage } from '@/lib/ai/provider';
 import { slotLabelOf } from '@/lib/schedule';
@@ -418,6 +418,9 @@ export function withReferences(m: ChatMessage): ChatMessage {
 async function reply(id: string, global: boolean): Promise<void> {
   const e = env!;
   const { t, prefs } = e;
+  // The service this reply started on finishes it, whatever is picked meanwhile.
+  const ai = currentAi();
+  const named = ai.run ? undefined : ai.describe();
   const run: Run = { startedAt: Date.now(), text: '', steps: [], abort: new AbortController() };
   runs.set(id, run);
   changed();
@@ -456,7 +459,7 @@ async function reply(id: string, global: boolean): Promise<void> {
     if (history.length - summarized > SUMMARY_TRIGGER) {
       try {
         const upTo = history.length - SUMMARY_KEEP;
-        summary = await summarizeConversation(aiProvider, summary, history.slice(summarized, upTo).map(withReferences), run.abort.signal);
+        summary = await summarizeConversation(ai, summary, history.slice(summarized, upTo).map(withReferences), run.abort.signal);
         summarized = upTo;
         setBody(id, { summary, summarized });
       } catch {
@@ -469,7 +472,7 @@ async function reply(id: string, global: boolean): Promise<void> {
       (prefs.onboarded ? '' : `\n\n${buildOnboardingPrompt()}`) +
       (summary.trim() ? `\n\n=== 这段对话更早部分的摘要 ===\n${summary.trim()}` : '');
     const result = await runAgent({
-      provider: aiProvider,
+      provider: ai,
       messages: stampMessageTimes([
         { role: 'system', content: system },
         ...history.slice(summarized).slice(-SEND_WINDOW).map(withReferences),
@@ -495,7 +498,7 @@ async function reply(id: string, global: boolean): Promise<void> {
     const { ops } = result;
     const extra = {
       ...(result.usage ? { tokens: result.usage } : {}),
-      ...(result.model ? { model: result.model } : {}),
+      ...(result.model ?? named ? { model: result.model ?? named } : {}),
       ...(ctx.replies.length ? { replies: [...ctx.replies] } : {}),
     };
     if (ops.length && global) {

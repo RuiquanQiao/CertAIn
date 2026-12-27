@@ -4,7 +4,22 @@ import type { Page } from '@playwright/test';
 
 export type Status = { installed: boolean; loggedIn: boolean; plan: string | null };
 
+/** The API, stood in for: what DeepSeek lists, and an answer that names the
+ *  model and the effort it was asked with. */
+export async function fakeApi(page: Page, asked: any[] = [], extra: unknown[] = []) {
+  const model = (id: string, name: string, input: string[]) => ({ id, name, input_modalities: input, effort: { supported_levels: ['low', 'high', 'max'], default_level: 'high' } });
+  await page.route('https://api.deepseek.com/**', async (r) => {
+    if (r.request().url().endsWith('/models'))
+      return r.fulfill({ json: { data: [model('deepseek-flash', 'DeepSeek-V4.1-Flash', ['text', 'image']), model('deepseek-v4-pro', 'DeepSeek-V4-Pro', ['text']), ...extra] } });
+    const body = r.request().postDataJSON();
+    asked.push(body);
+    const chunk = (delta: unknown) => `data: ${JSON.stringify({ choices: [{ delta }] })}\n\n`;
+    return r.fulfill({ contentType: 'text/event-stream', body: `${chunk({ reasoning_content: '想' })}${chunk({ content: `API 已回答：${body.model}` })}data: [DONE]\n\n` });
+  });
+}
+
 export async function open(page: Page, status: Status, lang: 'zh' | 'en' = 'zh') {
+  await fakeApi(page);
   await page.addInitScript(({ status, lang }) => {
     if (!localStorage.getItem('certain.appPrefs.v1'))
       localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded: true, language: lang, modules: { views: ['table', 'agent'] } }));
