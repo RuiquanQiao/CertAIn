@@ -2,6 +2,7 @@ import { textPx } from '@/lib/typeScale';
 import { tip } from '@/components/ui/tip';
 import { DEMO } from '@/demo/demo';
 import { ContextMenu } from '@/components/ui/ContextMenu';
+import type { TodayControl } from '@/hooks/useToday';
 import { taskMenuEntries } from '@/components/ui/taskMenu';
 import {
   memo,
@@ -236,6 +237,7 @@ export function TaskGraphView({
   onStopTimer,
   onToggleStack,
   onToggleArchive,
+  today,
   stackMemberOf,
   onStackIds,
 }: {
@@ -274,6 +276,7 @@ export function TaskGraphView({
   onToggleStack: (taskId: string) => void;
   /** Archive a task with its subtree, or bring it back (`lib/taskScope.ts`). */
   onToggleArchive: (taskId: string) => void;
+  today: TodayControl;
   /** The stack member a task belongs to — itself if it was the one pushed, else
    *  the ancestor that was, else undefined. */
   stackMemberOf: (taskId: string) => string | undefined;
@@ -3791,6 +3794,7 @@ export function TaskGraphView({
                 isTimerActive: menu.id === activeTimerTaskId,
                 hasParent: index.parentOf.has(menu.id),
                 stackMember: stackMemberOf(menu.id),
+                today,
                 onOpen: () => onSelect(menu.id),
                 onAddChild: () => setAddingChildFor(menu.id),
                 onToggleTimer: () =>

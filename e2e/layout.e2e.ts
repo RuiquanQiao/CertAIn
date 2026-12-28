@@ -29,16 +29,18 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { TaskStore } from '../src/db/store';
 
-type ViewKey = 'analytics' | 'schedule' | 'graph';
+type ViewKey = 'analytics' | 'schedule' | 'graph' | 'today' | 'swimlane';
 type Lang = 'zh' | 'en';
 
-const VIEWS: ViewKey[] = ['analytics', 'schedule', 'graph'];
+const VIEWS: ViewKey[] = ['analytics', 'schedule', 'graph', 'today', 'swimlane'];
 const LANGS: Lang[] = ['zh', 'en'];
 /** Per view, a label that MUST be among the measured ones (see the guard). */
 const MUST_MEASURE: Record<ViewKey, RegExp> = {
   analytics: /^\d{1,2}\/\d{1,2} \d{2}:\d{2}$/, // a game's start, "11/13 15:30"
   schedule: /^\d{2}:\d{2}–\d{2}:\d{2}$/, // a row's range, "07:40–07:50"
   graph: /\d{1,2}\/\d{1,2}/, // a week-header date
+  today: /^\d+(h|m)/, // an estimate, "1h30m"
+  swimlane: /\d+(h|m)|%/, // a bar's time or progress
 };
 /** Narrow = half of a laptop screen; wide = the user's usual maximised window. */
 const SIZES = [

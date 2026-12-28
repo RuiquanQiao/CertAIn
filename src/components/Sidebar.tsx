@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   BarChart3,
   Calendar,
+  CalendarCheck,
   CalendarClock,
   ChevronLeft,
   ChevronRight,
@@ -38,6 +39,7 @@ const VIEWS: Array<{
   labelKey: string;
   icon: React.ComponentType<{ size?: number }>;
 }> = [
+  { key: 'today', labelKey: 'view.today', icon: CalendarCheck },
   { key: 'checklist', labelKey: 'view.checklist', icon: ListChecks },
   { key: 'table', labelKey: 'view.table', icon: LayoutList },
   { key: 'calendar', labelKey: 'view.calendar', icon: Calendar },

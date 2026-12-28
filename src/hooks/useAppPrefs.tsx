@@ -123,10 +123,12 @@ export function migrateAppPrefs(stored: unknown): AppPrefs {
     scheme: (parsed as { timetable?: AppPrefs['schedule'] }).timetable,
     view: (parsed as { timetableView?: AppPrefs['scheduleView'] }).timetableView,
   };
+  const beforeToday = Array.isArray(parsed.sidebarOrder) && !parsed.sidebarOrder.includes('today');
   return {
     ...DEFAULT_APP_PREFS,
     ...parsed,
     weekStartsOn,
+    dayStartHour: Number.isInteger(parsed.dayStartHour) && parsed.dayStartHour! >= 0 && parsed.dayStartHour! <= 12 ? parsed.dayStartHour! : DEFAULT_APP_PREFS.dayStartHour,
     timeBlocksMode,
     dayPartBounds: normaliseBounds({
       ...DEFAULT_APP_PREFS.dayPartBounds,
@@ -181,10 +183,16 @@ export function migrateAppPrefs(stored: unknown): AppPrefs {
     gamification: typeof parsed.gamification === 'boolean' ? parsed.gamification : true,
     // Same rule for modules: stored prefs without them belong to someone who
     // already had every view, so they keep every view and skip the setup chat.
+    // A stored order without `today` was written before that view existed: it is
+    // switched on once, at the top, for whoever has already set the app up. The
+    // order written next names it, so switching it off again sticks.
     modules: {
-      views: normaliseViews(Array.isArray(parsed.modules?.views) ? parsed.modules.views : ALL_VIEWS),
+      views: normaliseViews([
+        ...(beforeToday && parsed.onboarded !== false ? ['today'] : []),
+        ...(Array.isArray(parsed.modules?.views) ? parsed.modules.views : ALL_VIEWS),
+      ]),
     },
-    sidebarOrder: normaliseOrder(Array.isArray(parsed.sidebarOrder) ? parsed.sidebarOrder : []),
+    sidebarOrder: normaliseOrder([...(beforeToday ? ['today'] : []), ...(Array.isArray(parsed.sidebarOrder) ? parsed.sidebarOrder : [])]),
     onboarded: typeof parsed.onboarded === 'boolean' ? parsed.onboarded : true,
     replay:
       parsed.replay && Array.isArray(parsed.replay.views) && typeof parsed.replay.since === 'number'

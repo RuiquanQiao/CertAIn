@@ -52,7 +52,7 @@ The only thing you know for sure at the start is what you want. CertAIn hands yo
 | **1. Break it down** | A vague big thing with no first step | Every task the goal needs, and which must come first |
 | **2. Estimate** | Not starting because you can't tell how big it is | A time on every task, adjusted by how long your past tasks really took |
 | **3. Place it** | A goal with no end in sight | A date on the timeline, checked against the hours left; you're told at once if it can't hold |
-| **4. Settle the day** | Going to bed sure you got nothing done | How far each goal moved today, even when nothing was finished |
+| **4. Settle the day** | Going to bed sure you got nothing done | Which of today's tasks are finished. All of them? Then the day is done |
 | **5. Re-plan** | Pushing twenty deadlines back by hand after one slips | Every dependent date moved for you, in one approval |
 
 Then it loops back to step 3. Each day's real hours feed the next estimate, so the longer you use CertAIn, the more its dates can be trusted, and Analytics shows that accuracy improving month by month. A later date is treated as a better forecast, not a failure.
@@ -100,10 +100,11 @@ Every view looks at the same tasks from a different angle.
 
 | View | What it answers |
 |---|---|
-| ✅ **Checklist** | What to tick off today — big things with their small things nested, in the order to do them |
+| ☀️ **Today** | Up to three concrete tasks, each with what counts as done. Finish them and the day is done |
+| ✅ **Checklist** | What to tick off — big things with their small things nested, in the order to do them |
 | 🕸️ **Graph** | What contains what, and which must come before which, laid out on a time axis |
 | 📋 **Table** | Every task with estimate, actual time, deadline and status; tree rows that fold |
-| 🎯 **Goal lanes** | When each goal lands, and how far along it is today |
+| 🎯 **Goal lanes** | When each larger goal lands, and how far along it is |
 | 🗂️ **Board** | To-do, in progress, on hold, done |
 | 📅 **Calendar** | Deadlines by day |
 | ⏱️ **Time blocks** | Where the hours actually went, recorded by the built-in timer |
@@ -115,7 +116,7 @@ Every view looks at the same tasks from a different angle.
 
 <img src=".github/assets/table.png" alt="Table view: each goal row sums its subtasks' estimated and actual time (marked with a sigma); subtasks show type, deadline and status" width="100%" />
 
-#### Goal lanes — every goal on one timeline, and how today moved it
+#### Goal lanes — every larger goal on one timeline
 
 <img src=".github/assets/goal-lanes.png" alt="Goal lanes: three goal bars on a calendar strip, each showing percent done, days left and hours done of hours estimated" width="100%" />
 <img src=".github/assets/pace-cards.png" alt="Today's pace cards: time invested today, and per goal a progress bar, hours done of hours estimated, days left and today's gain" width="100%" />

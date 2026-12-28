@@ -452,6 +452,7 @@ async function reply(id: string, global: boolean): Promise<void> {
         versionGapMs: prefs.stackTuning.versionGapMin * 60_000,
         paceDays: prefs.daily.paceDays,
         deviationDays: prefs.daily.deviationDays,
+        dayStartHour: prefs.dayStartHour,
       },
       scheduleSlots: prefs.scheduleView.slots, slotLabel: (s) => slotLabelOf(s, t),
     });

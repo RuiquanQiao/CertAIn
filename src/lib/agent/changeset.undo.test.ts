@@ -23,6 +23,9 @@ vi.mock('@/db', () => {
       async getTask(i: string) {
         return db.tasks.get(i);
       },
+      async listTasks() {
+        return [...db.tasks.values()];
+      },
       async createTask(input: Omit<Task, 'id' | 'createdAt' | 'updatedAt'>) {
         const t = { ...input, id: id(), createdAt: 0, updatedAt: 0 } as Task;
         db.tasks.set(t.id, t);
@@ -108,6 +111,25 @@ describe('undoChangeSet', () => {
     expect(db.estimates.size).toBe(0);
     expect(db.delays.size).toBe(0);
     expect(db.journals.size).toBe(0);
+  });
+
+  it('puts tasks into today, never a fourth, and takes them back out', async () => {
+    for (const x of ['p', 'q']) db.tasks.set(x, { id: x, title: x, status: 'todo', createdAt: 0, updatedAt: 0, plannedFor: [{ day: 5, at: 1 }] });
+    const { idMap, undo } = await applyChangeSetWithUndo([
+      { kind: 'createTask', tempId: 'n', title: '新任务', doneWhen: '已提交' },
+      { kind: 'todayAdd', taskId: 'n', day: 5 },
+      { kind: 'todayAdd', taskId: 'goal', day: 5 },
+    ]);
+    expect(db.tasks.get(idMap.get('n')!)).toMatchObject({ doneWhen: '已提交', plannedFor: [{ day: 5 }] });
+    expect(db.tasks.get('goal')!.plannedFor).toBeUndefined();
+    const second = await applyChangeSetWithUndo([{ kind: 'todayRemove', taskId: 'p', day: 5 }, { kind: 'todayAdd', taskId: 'goal', day: 5 }]);
+    expect(db.tasks.get('p')!.plannedFor).toBeUndefined();
+    expect(db.tasks.get('goal')!.plannedFor).toMatchObject([{ day: 5 }]);
+    await undoChangeSet(second.undo);
+    expect(db.tasks.get('p')!.plannedFor).toEqual([{ day: 5, at: 1 }]);
+    expect(db.tasks.get('goal')!.plannedFor).toBeUndefined();
+    await undoChangeSet(undo);
+    expect(db.tasks.size).toBe(3);
   });
 
   it('restores a field that was empty before to empty', async () => {

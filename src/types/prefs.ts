@@ -430,6 +430,9 @@ export interface AppPrefs {
   language: Language;
   /** Which weekday a week starts on. See `WeekStartDay`. */
   weekStartsOn: WeekStartDay;
+  /** The hour a new day begins in the Today view (0 = midnight). Before it, the
+   *  evening before is still "today". */
+  dayStartHour: number;
   /** Time Blocks view: how the week's blocks are grouped.
    *   - `blocks`   loose individual blocks on the hour grid
    *   - `sessions` blocks wrapped into continuous-session frames
@@ -513,6 +516,7 @@ export const DEFAULT_APP_PREFS: AppPrefs = {
   // Blocks behaviour. Users on a Sunday-first locale (US) can flip in
   // settings.
   weekStartsOn: 1,
+  dayStartHour: 5,
   timeBlocksMode: 'blocks',
   dayPartBounds: DEFAULT_DAY_PART_BOUNDS,
   graph: DEFAULT_GRAPH_PREFS,

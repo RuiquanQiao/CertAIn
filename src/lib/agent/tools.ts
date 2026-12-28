@@ -13,12 +13,13 @@ import type {
   ViewKey,
 } from '@/types/domain';
 import { isOutOfPlay, isTerminalStatus } from '@/types/domain';
-import { rollupSum, type TaskTreeIndex } from '@/lib/taskTree';
+import { isGoalTask, rollupSum, type TaskTreeIndex } from '@/lib/taskTree';
 import type { ToolCall, ToolDef } from '@/lib/ai/provider';
 import { makeRefTitleResolver, type ChangeOp } from './changeset';
 import { fetchUrl, webSearch } from './webTools';
 import { MODULES, describeModules, isViewKey, normaliseViews } from '@/lib/modules';
 import { computeDayDigest, computeMorningBrief, goalOf, type DayDigest } from '@/lib/daily';
+import { LONG_PICK_MIN, MAX_PICKS, carriedOver, dayResult, isPicked, picksOf, planDayOf } from '@/lib/today';
 import { planCascade } from '@/lib/cascade';
 import { statusName, subtreeIds, tally, tallyText } from './taskStats';
 import {
@@ -61,6 +62,8 @@ export interface ToolTuning {
   paceDays: number;
   /** Short days in a row before a goal counts as falling behind. */
   deviationDays: number;
+  /** The hour a new day begins (`AppPrefs.dayStartHour`). */
+  dayStartHour: number;
 }
 
 export const DEFAULT_TOOL_TUNING: ToolTuning = {
@@ -69,6 +72,7 @@ export const DEFAULT_TOOL_TUNING: ToolTuning = {
   versionGapMs: DEFAULT_VERSION_GAP_MS,
   paceDays: 7,
   deviationDays: 3,
+  dayStartHour: 5,
 };
 
 /** Mutable per-run context the tools read from and write proposals into. */
@@ -274,6 +278,17 @@ function describeStack(ctx: ToolContext, version?: string) {
   };
 }
 
+/** A day's picks in the Today view, as the assistant reads them. */
+function picksJson(ctx: ToolContext, day: number) {
+  const r = dayResult(ctx.tasks, day, ctx.tuning.dayStartHour);
+  return {
+    items: r.picks.map((t) => ({ id: t.id, title: t.title, status: t.status, doneWhen: t.doneWhen ?? null })),
+    done: r.done,
+    total: r.total,
+    allDone: r.complete,
+  };
+}
+
 /** A goal's day as plain JSON for the model. */
 function goalJson(ctx: ToolContext, g: DayDigest['goals'][number]) {
   return {
@@ -285,7 +300,6 @@ function goalJson(ctx: ToolContext, g: DayDigest['goals'][number]) {
     progressPct: g.estimateMin > 0 ? Math.round((g.doneMin / g.estimateMin) * 100) : null,
     remainingMin: r0(g.remainingMin),
     todayMin: r0(g.todayMin),
-    todayShare: g.todayFrac > 0 ? `≈1/${Math.max(1, Math.round(1 / g.todayFrac))}` : null,
     daysLeft: g.daysLeft ?? null,
     neededPerDayMin: g.neededPerDayMin !== undefined ? r0(g.neededPerDayMin) : null,
     recentPerDayMin: r0(g.recentPerDayMin),
@@ -319,7 +333,7 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: 'list_tasks',
     description:
-      '列出当前所有任务（精简：id/标题/状态/类型/估时/父任务），按父子层级缩进。估时有两个数：`估Nm` = 叶子任务自己的估时；有子任务的写成 `自估Nm·合计Mm`——**合计是 app 替你加好的（自己 + 全部子孙），不用你算**。整棵都已完成/放弃的子树默认折叠成一行（标明折叠了几个子任务）；需要看里面时传 rootId 只列那一棵，或 expandDone=true 全部展开。第一行的各状态数量由 app 统计，始终准确；任务很多时下层会收起并注明数量，**不要自己数行数**。先用它了解现状再做改动。',
+      '列出当前所有任务（精简：id/标题/状态/类型/估时/父任务），按父子层级缩进。估时有两个数：`估Nm` = 叶子任务自己的估时；有子任务的写成 `自估Nm·合计Mm`——**合计是 app 替你加好的（自己 + 全部子孙），不用你算**。整棵都已完成/放弃的子树默认折叠成一行（标明折叠了几个子任务）；需要看里面时传 rootId 只列那一棵，或 expandDone=true 全部展开。带「⭐目标」的是含子任务的顶层任务，其余顶层任务是独立任务，属正常情况。第一行的各状态数量由 app 统计，始终准确；任务很多时下层会收起并注明数量，**不要自己数行数**。先用它了解现状再做改动。',
     parameters: {
       type: 'object',
       properties: {
@@ -365,11 +379,15 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: 'create_task',
     description:
-      '提议新建一个任务。返回它的 tempId，可作为后续 create_task 的 parentRef 或 link_* 的引用，从而一次性搭出任务树。多步骤的主题/项目要先建一个统领性父任务，再把各步骤用 parentRef 挂为它的子任务——不要建一排平铺任务、更不要用名字前缀（如「【X】」）假装分组。注意：这只是提议，需用户采纳后才真正创建。',
+      '提议新建一个任务。返回它的 tempId，可作为后续 create_task 的 parentRef 或 link_* 的引用，从而一次性搭出任务树。几小时内能做完的一件事就建一个独立任务，不需要父任务；确实需要多步的项目才先建统领性父任务，再把各步骤用 parentRef 挂为子任务。不要用名字前缀（如「【X】」）假装分组。注意：这只是提议，需用户采纳后才真正创建。',
     parameters: {
       type: 'object',
       properties: {
         title: { type: 'string' },
+        doneWhen: {
+          type: 'string',
+          description: '完成标准：做到什么就算完，一句话、能检查（如「习题全部做完并核对答案」）。凡是真正要动手做的任务都填；纯统领的父任务可空。',
+        },
         status: { type: 'string', enum: STATUSES },
         type: { type: 'string', description: '类型标签（见系统提示里的可用类型），可空' },
         estimateMinutes: {
@@ -384,7 +402,7 @@ export const TOOL_DEFS: ToolDef[] = [
         parentRef: {
           type: 'string',
           description:
-            '父任务的 id 或另一个 create_task 返回的 tempId，可空。注意：**没有父任务的顶层任务就是「目标」**（用户的大事）——除非用户明确要建一件独立的大事，否则新任务都应该挂进某个父任务，不要制造顶层散件。',
+            '父任务的 id 或另一个 create_task 返回的 tempId，可空：独立任务不填。确实属于某个已有目标或本次新建的项目时才填，不要为了归类而新建父任务。',
         },
         description: { type: 'string' },
         ref: {
@@ -401,14 +419,14 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: 'outline_plan',
     description:
-      '搭建成体系的多步骤主题/项目之前，**先用它把你打算怎么拆解写成缩进大纲**（父任务 + 有序子任务 + 估时 + 依赖），提交审视。它会回一份自检清单——你据此修订后再用 create_task / link_* 落成提议。这是"先草拟、自我检查、再动手"的强制一步，专治平铺任务和名字前缀分组。轻量的单个任务不必用。',
+      '搭建成体系的多步骤主题/项目之前，**先用它把你打算怎么拆解写成缩进大纲**（父任务 + 有序子任务 + 估时 + 依赖），提交审视。它会回一份自检清单——你据此修订后再用 create_task / link_* 落成提议。这是"先草拟、自我检查、再动手"的强制一步，确保每个子任务都是做完能检查的结果。几小时内能做完的单个任务不必用。',
     parameters: {
       type: 'object',
       properties: {
         outline: {
           type: 'string',
           description:
-            '缩进大纲：第一行是统领父任务，下面缩进列出各子任务（**估时标在子任务上**，父任务自己没活就不标——合计由 app 自动算），如「系统学习 AI Agent\\n  - Agent 核心概念 (估180m)\\n  - ReAct 与 Tool Use (估240m, 在概念之后)」',
+            '缩进大纲：第一行是统领父任务，下面缩进列出各子任务（**估时标在子任务上**，父任务自己没活就不标——合计由 app 自动算），如「通过机器学习期末考试\\n  - 做完近三年真题 (估240m, 完成标准：全部作答并核对答案)\\n  - 重做错题 (估120m, 在真题之后)」',
         },
       },
       required: ['outline'],
@@ -446,12 +464,16 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: 'update_task',
     description:
-      '提议修改一个已存在任务的字段（标题/状态/类型/估时/截止/描述/可行性）。仅传需要改的字段。注意：如果只是想往任务里加进度清单（轻量步骤的 checkbox），请用 update_progress 而不是 description，避免覆盖用户笔记的其它部分。对「目标」（无父任务的顶层任务）评估或调整 deadline 后，**必须**同回合用 feasibilityVerdict + feasibilityNote 给出/更新可行性判断——目标不能停留在 unknown。',
+      '提议修改一个已存在任务的字段（标题/状态/类型/估时/截止/描述/可行性）。仅传需要改的字段。注意：如果只是想往任务里加进度清单（轻量步骤的 checkbox），请用 update_progress 而不是 description，避免覆盖用户笔记的其它部分。对「⭐目标」（有子任务的顶层任务）评估或调整 deadline 后，**必须**同回合用 feasibilityVerdict + feasibilityNote 给出/更新可行性判断——目标不能停留在 unknown。',
     parameters: {
       type: 'object',
       properties: {
         taskId: { type: 'string' },
         title: { type: 'string' },
+        doneWhen: {
+          type: 'string',
+          description: '完成标准：做到什么就算完，一句话、能检查（如「习题全部做完并核对答案」）。凡是真正要动手做的任务都填；纯统领的父任务可空。',
+        },
         status: { type: 'string', enum: STATUSES },
         type: { type: 'string' },
         estimateMinutes: {
@@ -602,7 +624,7 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: 'get_day_summary',
     description:
-      '某一天的结算数据（app 已经算好，直接用，不要自己重算）：当天总投入、按任务的时长、当天完成了哪些任务、每个⭐目标当天推进了多少（todayShare ≈1/N）、目标的总进度/剩余/截止/每天需要多少/最近每天实际多少/连续几天不够（shortDaysInARow）/state（ahead 正常、behind 连续偏离且按最近节奏赶不上、late 已过截止、undated 没截止、unsized 没估时）/建议的新截止（suggestedDeadline），以及征程（stack）这一程的进度。晚间结算、复盘、判断要不要后挪都先调它。',
+      '某一天的结算数据（app 已经算好，直接用，不要自己重算）：当天总投入、按任务的时长、当天完成了哪些任务、「今天」选定的事各自是否完成（picks）、各目标的总进度/剩余/截止/每天需要多少/最近每天实际多少/连续几天不够（shortDaysInARow）/state（ahead 正常、behind 连续偏离且按最近节奏赶不上、late 已过截止、undated 没截止、unsized 没估时）/建议的新截止（suggestedDeadline），以及征程（stack）这一程的进度。晚间结算、复盘、判断要不要后挪都先调它。',
     parameters: {
       type: 'object',
       properties: {
@@ -614,8 +636,22 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: 'get_today_plan',
     description:
-      '晨间简报的数据：今天该做的具体任务（app 按「栈里的 > 进行中的 > 各目标为了按期完成今天需要推进的下一步」挑好，带剩余估时），这些做完 ≈ 推进几分之一件大事，以及哪些目标在掉队。早上用户问今天做什么、或要你出晨间简报时调它。',
+      '今天的安排：用户在「今天」里已选定的事（picks，最多三件）、上次未完成的（unfinishedLastTime）、可供挑选的候选（candidates：栈里的 > 进行中的 > 为按期完成该做的下一步，带剩余估时），以及哪些目标可能赶不上。早上用户问今天做什么、或要你出晨间简报时调它。',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'update_today',
+    description:
+      '提议把任务加入或移出「今天」（用户采纳后生效）。一天最多三件，全部做完即「今日已完成」，其余时间归用户自由安排。只放几小时内能做完、有完成标准（doneWhen）的具体任务；太大的先拆出一步。可以引用本轮新建任务的 ref。',
+    parameters: {
+      type: 'object',
+      properties: {
+        add: { type: 'array', items: { type: 'string' }, description: '加入今天的任务 id 或 ref' },
+        remove: { type: 'array', items: { type: 'string' }, description: '移出今天的任务 id' },
+        why: WHY,
+      },
+      additionalProperties: false,
+    },
   },
   {
     name: 'get_time_blocks',
@@ -683,7 +719,7 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: 'audit_tasks',
     description:
-      '任务体检：app 扫全库，列出孤立的顶层散件（没父任务、没子任务、没先后的小任务——可能该挂进某个目标）、没估时的未完成叶子任务、没截止日期的目标、可行性未评估的目标、截止日期早于前置任务的、栈里没估时的。用户说「帮我看看/体检/查漏」时先调它，再用 update_task / link_* 出一张补全提议（以改字段、连线为主，少建新任务）。',
+      '任务体检：app 扫全库，列出进行中或今天要做却没写完成标准的任务、单件估时过长该拆小的任务、没估时的未完成叶子任务、没截止日期的目标、可行性未评估的目标、截止日期早于前置任务的、栈里没估时的。用户说「帮我看看/体检/查漏」时先调它，再用 update_task / link_* 出一张补全提议（以改字段、连线为主，少建新任务）。',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
@@ -866,16 +902,17 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
           return x && (rootArg || x.archivedAt === undefined) ? [x] : [];
         }));
       let hiddenTasks = 0;
+      const planDay = planDayOf(ctx.now(), ctx.tuning.dayStartHour);
       const lines: string[] = [];
       const walk = (id: string, depth: number) => {
         const t = byId.get(id)!;
         if (t.archivedAt !== undefined) archivedShown++;
         const bits: string[] = [t.status];
         if (t.archivedAt !== undefined) bits.push('已归档');
-        // Goals are DERIVED: any parentless (depth-0) task is a goal — the
-        // user's anchor. Flag them loudly so the agent plans against the
-        // right deadlines without a separate list call.
-        if (depth === 0) bits.push('⭐目标');
+        // Goals are DERIVED (`isGoalTask`): top-level and holding other tasks.
+        // A top-level task on its own is just a task and gets no flag.
+        if (isGoalTask(t, ctx.index)) bits.push('⭐目标');
+        if (isPicked(t, planDay)) bits.push('今天');
         const tl = typeLabel(t.type);
         if (tl) bits.push(tl);
         // Own estimate and subtree total, both spelled out. A parent shows the
@@ -918,7 +955,7 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
       const all = tally(rootArg ? subtreeIds(rootArg, ctx.index).flatMap((id) => byId.get(id) ?? []) : ctx.tasks.filter((x) => x.archivedAt === undefined));
       const header =
         (rootArg ? `此任务及其子孙共 ${all.total} 个` : `共 ${all.total} 个当前任务`) +
-        `：${tallyText(all, statusLabel)}。按父子层级缩进（顶格=根任务，缩进=子任务，[id] 标题；⭐目标=无父任务的顶层大事，用户的锚点）` +
+        `：${tallyText(all, statusLabel)}。按父子层级缩进（顶格=根任务，缩进=子任务，[id] 标题；⭐目标=含子任务的顶层任务，其余顶层为独立任务）` +
         (foldedTasks > 0 ? `；${foldedTasks} 个已完成的子任务折叠在所属行里（rootId / expandDone 可展开）` : '') +
         (hiddenTasks > 0 ? `；任务较多，${hiddenTasks} 个未逐一列出，已在所属行注明数量（用 rootId 看某一棵）` : '') +
         (!rootArg && archivedCount > archivedShown ? `；另有 ${archivedCount - archivedShown} 个已归档任务未列出（用户已收起，不要主动提起；search_tasks 可查到）` : '') +
@@ -981,12 +1018,12 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
       const names = (ids: string[]) =>
         ids.map((x) => ({ id: x, title: byId.get(x)?.title ?? x }));
       const parentId = ctx.index.parentOf.get(t.id);
-      const isGoal = parentId === undefined; // 目标 = 无父任务的顶层任务
       return JSON.stringify({
         id: t.id,
         title: t.title,
         status: t.status,
-        isGoal,
+        isGoal: isGoalTask(t, ctx.index),
+        doneWhen: t.doneWhen ?? null,
         type: typeLabel(t.type),
         /** ONLY this task's own share of the work — never includes children. */
         estimateOwnMin: t.estimateMinutes ?? null,
@@ -1007,7 +1044,7 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
         completedAt: t.completedAt ? new Date(t.completedAt).toISOString() : null,
         /** What the user said about how it went when they finished it. */
         completionNote: t.completionNote ?? null,
-        feasibility: isGoal ? t.goalFeasibility?.verdict ?? 'unknown' : undefined,
+        feasibility: isGoalTask(t, ctx.index) ? t.goalFeasibility?.verdict ?? 'unknown' : undefined,
         description: t.description ?? null,
         parent: parentId ? names([parentId]) : [],
         children: names(ctx.index.childrenOf.get(t.id) ?? []),
@@ -1045,10 +1082,10 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
         deadline: deadline && deadline > 0 ? deadline : undefined,
         parentRef: typeof a.parentRef === 'string' ? a.parentRef : undefined,
         description: typeof a.description === 'string' ? a.description : undefined,
+        ...(typeof a.doneWhen === 'string' && a.doneWhen.trim() ? { doneWhen: a.doneWhen.trim() } : {}),
         ...why,
       });
-      const goalNote = typeof a.parentRef === 'string' && a.parentRef ? '' : '（顶层任务 = ⭐目标）';
-      return `已加入提议：新建「${title}」(tempId=${tempId})${goalNote}`;
+      return `已加入提议：新建「${title}」(tempId=${tempId})`;
     }
     case 'outline_plan': {
       // No state change — the value is forcing the model to articulate the
@@ -1059,9 +1096,9 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
       if (!outline) return '错误：outline 不能为空。先写出缩进大纲再提交。';
       return [
         '已收到草稿。落成 create_task 之前，对照下面逐条自检并修订：',
-        '1. 有没有一个统领性的父任务（名字就是这个主题本身）？所有步骤都要用 parentRef 挂在它下面，绝不平铺。',
+        '1. 有没有一个统领性的父任务（名字就是这个主题本身）？所有步骤都要用 parentRef 挂在它下面。',
         '2. 名字里有没有用前缀（如「【AI Agent】」）假装分组？有就删掉——分组只靠父子层级。',
-        '3. 粒度对吗？半小时内的小步骤（读一节、写一段）应进父/子任务的 Progress（update_progress），值得独立成行的才 create_task。',
+        '3. 粒度对吗？半小时内的小步骤（读一节、写一段）应进父/子任务的 Progress（update_progress），值得独立成行的才 create_task。每个子任务是「做完能检查的结果」吗？如果是章节或知识点，改写成结果，并给 doneWhen。',
         '4. 子任务之间该有的先后，都用 link_precedes 串起来了吗？',
         '5. 每个**子任务**给了现实的估时吗？（参考系统提示里的估算校准，别盲目乐观）估时要落在最细的那一层——拆到位了，每个数才好估。',
         '6. 父任务的估时**只写它自己那部分活**了吗？纯统领的父任务（自己没活，全靠子任务完成）应当留空。**别把子任务的时间加进父任务**——合计由 app 自动累加，你不必也不该操这个心。',
@@ -1104,6 +1141,7 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
       if (typeof a.estimateMinutes === 'number' && a.estimateMinutes > 0)
         op.estimateMinutes = Math.round(a.estimateMinutes);
       if (typeof a.description === 'string') op.description = a.description;
+      if (typeof a.doneWhen === 'string') op.doneWhen = a.doneWhen.trim();
       const deadline = parseDeadline(a.deadlineIso);
       if (Number.isNaN(deadline)) return `错误：deadlineIso 无法解析（${a.deadlineIso}）`;
       if (deadline !== undefined) op.deadline = deadline; // 0 = clear, >0 = set
@@ -1241,20 +1279,43 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
         date: localDateString(day),
         isToday: day === startOfDay(now).getTime(),
         totalMin: r0(d.totalMin),
-        share: d.oneOverN ? `≈1/${d.oneOverN} 件大事` : null,
-        clearConscience: d.clearConscience,
+        picks: picksJson(ctx, toDayKey(day)),
         completed: d.completed.map((c) => ({ id: c.taskId, title: c.title, goal: goalTitle(c.goalId) })),
         perTask: d.perTask.slice(0, 20).map((p) => ({ id: p.taskId, title: p.title, minutes: r0(p.minutes), goal: goalTitle(p.goalId) })),
         goals: d.goals.filter((g) => g.state !== 'unsized' || g.todayMin > 0).map((g) => goalJson(ctx, g)),
         stack: describeStack(ctx),
         note:
           d.totalMin === 0
-            ? '这一天没有任何执行记录。如实说，别编造；可以问问他做了什么没计时的。'
-            : '先赏后罚：先说做成了什么，再温和地说还差什么。延期 = 预测更新，不是失败，不要用「落后/逾期/失败」这类字眼。',
+            ? '这一天没有计时记录。没有计时不等于没做事：以 picks 和 completed 为准，别编造。'
+            : '先说完成了哪些具体的事（completed、picks）；时长只是记录，不用它评价这一天，也不折算成推进了多少。延期 = 预测更新，不是失败，不要用「落后/逾期/失败」这类字眼。',
       });
+    }
+    case 'update_today': {
+      const day = planDayOf(ctx.now(), ctx.tuning.dayStartHour);
+      const ids = (k: string) => (Array.isArray(a[k]) ? [...new Set((a[k] as unknown[]).filter((x): x is string => typeof x === 'string'))] : []);
+      const isNew = (id: string) => ctx.ops.some((o) => o.kind === 'createTask' && o.tempId === id);
+      const missing = [...ids('add'), ...ids('remove')].filter((id) => !byId.has(id) && !isNew(id));
+      if (missing.length) return `错误：未找到任务 ${missing.join('、')}`;
+      // What today would hold with everything proposed so far this turn.
+      const held = new Set(picksOf(ctx.tasks, day).map((x) => x.id));
+      for (const o of ctx.ops) {
+        if (o.kind === 'todayAdd') held.add(o.taskId);
+        if (o.kind === 'todayRemove') held.delete(o.taskId);
+      }
+      const remove = ids('remove').filter((id) => held.has(id));
+      for (const id of remove) held.delete(id);
+      const add = ids('add').filter((id) => !held.has(id));
+      if (add.length + remove.length === 0) return '无需改动：这些任务已是所要求的状态。';
+      const ended = add.filter((id) => byId.has(id) && isOutOfPlay(byId.get(id)!));
+      if (ended.length) return `错误：已完成、已放弃或已归档的任务不能加入今天：${ended.map(titleOfRef).join('、')}`;
+      if (held.size + add.length > MAX_PICKS) return `错误：一天最多 ${MAX_PICKS} 件，今天已有 ${held.size} 件（${[...held].map(titleOfRef).join('、')}）。请挑最要紧的，或先移出一件。`;
+      for (const id of remove) ctx.ops.push({ kind: 'todayRemove', taskId: id, day, ...why });
+      for (const id of add) ctx.ops.push({ kind: 'todayAdd', taskId: id, day, ...why });
+      return `已加入提议：加入今天 ${add.map(titleOfRef).join('、') || '无'}；移出今天 ${remove.map(titleOfRef).join('、') || '无'}`;
     }
     case 'get_today_plan': {
       const now = ctx.now();
+      const planDay = planDayOf(now, ctx.tuning.dayStartHour);
       const d = digestOf(ctx);
       const brief = computeMorningBrief({
         tasks: ctx.tasks,
@@ -1267,23 +1328,24 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
       });
       return JSON.stringify({
         date: localDateString(now),
-        items: brief.items.map((i) => ({
+        picks: picksJson(ctx, planDay),
+        unfinishedLastTime: carriedOver(ctx.tasks, planDay).map((x) => ({ id: x.id, title: x.title, doneWhen: x.doneWhen ?? null })),
+        candidates: brief.items.filter((i) => !isPicked(byId.get(i.taskId)!, planDay)).map((i) => ({
           id: i.taskId,
           title: i.title,
-          goal: byId.get(i.goalId)?.title,
+          goal: i.goalId === i.taskId ? undefined : byId.get(i.goalId)?.title,
+          doneWhen: byId.get(i.taskId)?.doneWhen ?? null,
           minutes: r0(i.minutes),
           minutesIsGuess: i.imputed,
           because: { stack: '在栈里', doing: '上次做到一半', deadline: '目标为按期完成今天要推进' }[i.because],
         })),
-        totalMin: r0(brief.totalMin),
-        ifAllDone: brief.oneOverN ? `≈1/${brief.oneOverN} 件大事` : null,
-        dailyHours: ctx.tuning.dailyHours,
         fallingBehind: d.goals.filter((g) => g.state === 'behind' || g.state === 'late').map((g) => goalJson(ctx, g)),
         stack: describeStack(ctx),
+        maxPicks: MAX_PICKS,
         note:
-          brief.items.length === 0
-            ? '没有能挑出来的任务（可能没有带截止日期的目标，或者都没拆到能做的一步）。建议他给一个目标定截止、或拆出第一步。'
-            : 'totalMin 超过 dailyHours 就直说今天排满了，挑最要紧的；minutesIsGuess=true 的是没估时、按默认值算的。',
+          (dayResult(ctx.tasks, planDay, ctx.tuning.dayStartHour).complete
+            ? '今天选定的事已全部完成：告诉他今日已完成、其余时间自由安排，不要再推荐任务，除非他主动要求。'
+            : '候选是给你挑的，不要全部塞给用户：最多三件，各需几小时以内，用 update_today 提议。') + 'minutesIsGuess=true 的是没估时、按默认值算的。',
       });
     }
     case 'get_time_blocks': {
@@ -1421,11 +1483,12 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
       const t0 = ctx.now();
       const open = (t: Task) => !isOutOfPlay(t);
       const kids = (id: string) => ctx.index.childrenOf.get(id) ?? [];
-      const hasLinks = (id: string) =>
-        (ctx.index.predecessorsOf.get(id) ?? []).length + (ctx.index.successorsOf.get(id) ?? []).length > 0;
       const goals = ctx.index.rootIds.map((id) => byId.get(id)!).filter((t) => t && open(t));
-      const loose = goals.filter((g) => kids(g.id).length === 0 && !hasLinks(g.id) && (g.estimateMinutes ?? 0) < 600);
-      const realGoals = goals.filter((g) => !loose.includes(g));
+      const realGoals = goals.filter((g) => isGoalTask(g, ctx.index));
+      const leaf = (t: Task) => open(t) && kids(t.id).every((k) => !open(byId.get(k)!));
+      const planDay = planDayOf(t0, ctx.tuning.dayStartHour);
+      const noDoneWhen = ctx.tasks.filter((t) => leaf(t) && !t.doneWhen && (t.status === 'doing' || isPicked(t, planDay)));
+      const tooLong = ctx.tasks.filter((t) => leaf(t) && (t.estimateMinutes ?? 0) > LONG_PICK_MIN);
       const leavesNoEstimate = ctx.tasks.filter(
         (t) => open(t) && kids(t.id).every((k) => !open(byId.get(k)!)) && !(t.estimateMinutes && t.estimateMinutes > 0) && rollupSum(t.id, ctx.ownEstimate, ctx.index) === 0,
       );
@@ -1448,7 +1511,8 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
         arr.slice(0, 40).map((t) => `[${t.id}] ${t.title}${extra ? extra(t) : ''}`);
       return JSON.stringify({
         note: 'items 只列前面一部分，count 才是总数。',
-        looseTopLevel: { hint: '没有父任务、没有子任务、没有先后的小件——多半该挂进某个目标（link_subtask）', items: list(loose), count: loose.length },
+underwayWithoutDoneWhen: { hint: '进行中或今天要做、但没写完成标准的任务——问他做到什么算完，用 update_task 的 doneWhen 补上', items: list(noDoneWhen), count: noDoneWhen.length },
+        tooLongForOneSitting: { hint: '单件估时超过 5 小时、又没有拆开的任务——拆成几小时内能做完的具体任务', items: list(tooLong, (t) => `（估${t.estimateMinutes}m）`), count: tooLong.length },
         leavesWithoutEstimate: {
           hint: '没估时的未完成任务——先 get_calibration 再按用户偏差补估时',
           items: list(leavesNoEstimate, (t) => {

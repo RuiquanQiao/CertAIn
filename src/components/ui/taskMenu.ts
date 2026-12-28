@@ -3,6 +3,8 @@ import {
   ArchiveRestore,
   ArrowDownToLine,
   ArrowUpFromLine,
+  CalendarCheck,
+  CalendarX,
   PanelRight,
   Play,
   Plus,
@@ -10,7 +12,8 @@ import {
   Trash2,
   Unlink,
 } from 'lucide-react';
-import type { Task } from '@/types/domain';
+import { isOutOfPlay, type Task } from '@/types/domain';
+import type { TodayControl } from '@/hooks/useToday';
 import type { ContextMenuEntry } from './ContextMenu';
 
 /**
@@ -27,6 +30,7 @@ export function taskMenuEntries({
   isTimerActive,
   hasParent,
   stackMember,
+  today,
   onOpen,
   onAddChild,
   onToggleTimer,
@@ -43,6 +47,8 @@ export function taskMenuEntries({
    *  pushed, an ancestor's id when it's on the stack through one, `undefined`
    *  when it isn't on the stack. */
   stackMember: string | undefined;
+  /** Today's picks (`lib/today.ts`) and how to add or take off this task. */
+  today: TodayControl;
   onOpen: () => void;
   onAddChild: () => void;
   onToggleTimer: () => void;
@@ -70,6 +76,13 @@ export function taskMenuEntries({
       onSelect: onToggleTimer,
     },
     { key: 'sep-stack', separator: true },
+    {
+      key: 'today',
+      label: t(today.ids.has(task.id) ? 'today.remove' : today.full ? 'today.full' : 'today.add'),
+      icon: today.ids.has(task.id) ? CalendarX : CalendarCheck,
+      disabled: !today.ids.has(task.id) && (today.full || isOutOfPlay(task)),
+      onSelect: () => today.toggle(task.id),
+    },
     {
       // The whole point of picking a task up is that it costs one click from
       // wherever you already are — so this row is in every view's menu, not

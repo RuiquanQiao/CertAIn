@@ -164,6 +164,15 @@ export function SettingsModal({
           />
         </Section>
 
+        {/* When Today turns over (lib/today.ts) */}
+        <Section label={t('settings.dayStart')}>
+          <Select<number>
+            value={prefs.dayStartHour}
+            onChange={(v) => onChange({ dayStartHour: v })}
+            options={Array.from({ length: 13 }, (_, h) => ({ value: h, label: `${String(h).padStart(2, '0')}:00` }))}
+          />
+        </Section>
+
         {/* Modules (docs/ai-agent.md C0): which views this user has. Off only
          *  hides a view — its data stays. The assistant is always on. */}
         <Section label={t('settings.modules')}>

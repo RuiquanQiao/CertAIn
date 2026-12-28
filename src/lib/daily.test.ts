@@ -24,7 +24,7 @@ const block = (taskId: string, start: number, minutes: number): TimeBlock => ({
 });
 
 describe('computeDayDigest', () => {
-  it("settles the day the swimlane's way: today's minutes over each goal's estimate", () => {
+  it('reports the day as finished tasks and recorded time, never as a score', () => {
     const tasks = [
       task('A'),
       task('a1', { estimateMinutes: 600 }),
@@ -38,12 +38,9 @@ describe('computeDayDigest', () => {
     expect(d.totalMin).toBe(180);
     const A = d.goals.find((g) => g.goalId === 'A')!;
     expect(A.todayMin).toBe(120);
-    expect(A.todayFrac).toBeCloseTo(120 / 1200);
     // done task counts its estimate; the 2h on a1 count too
     expect(A.doneMin).toBe(600 + 120);
-    expect(d.frac).toBeCloseTo(0.1 + 60 / 1200);
-    expect(d.oneOverN).toBe(7);
-    expect(d.clearConscience).toBe(true);
+    for (const k of ['frac', 'oneOverN', 'clearConscience']) expect(d).not.toHaveProperty(k);
     expect(d.completed.map((c) => c.taskId)).toEqual(['a2']);
   });
 
@@ -100,6 +97,6 @@ describe('computeMorningBrief', () => {
     ]);
     expect(brief.items[0]).toMatchObject({ imputed: true, minutes: 45 });
     // s2 must follow s1 → not doable yet; s3 is, but the need is covered.
-    expect(brief.fracIfDone).toBeCloseTo(300 / 900);
+    expect(brief.totalMin).toBe(345);
   });
 });

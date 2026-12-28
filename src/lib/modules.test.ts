@@ -24,6 +24,16 @@ describe('modules', () => {
     expect(migrated.modules.views).toEqual(['checklist', 'graph', 'agent']);
   });
 
+  it('switches Today on once for someone set up before it existed, and lets them switch it off', () => {
+    const old = { onboarded: true, modules: { views: ['graph', 'agent'] }, sidebarOrder: ['graph', 'agent', 'table'] };
+    const first = migrateAppPrefs(old);
+    expect(first.modules.views).toContain('today');
+    expect(first.sidebarOrder.slice(0, 3)).toEqual(['today', 'graph', 'agent']);
+    const off = migrateAppPrefs({ ...first, modules: { views: ['graph', 'agent'] } });
+    expect(off.modules.views).not.toContain('today');
+    expect(migrateAppPrefs({ ...old, onboarded: false }).modules.views).not.toContain('today');
+  });
+
   it('normalises unknown keys away', () => {
     expect(normaliseViews(['table', 42, 'table', 'x'])).toEqual(['table', 'agent']);
   });

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   BookOpen,
   Brain,
+  CalendarCheck,
   CalendarClock,
   Check,
   ChevronDown,
@@ -239,6 +240,7 @@ export function ChangeSetReview({
     journal: 'text-[var(--color-accent)]',
     memory: 'text-[var(--color-accent)]',
     setup: 'text-[var(--color-accent)]',
+    today: 'text-[var(--color-accent)]',
     stack: 'text-[var(--color-accent)]',
   } as const;
   const VerbIcon = {
@@ -250,6 +252,7 @@ export function ChangeSetReview({
     memory: Brain,
     setup: LayoutGrid,
     stack: Layers,
+    today: CalendarCheck,
   } as const;
 
   const tick = (on: boolean, onClick: () => void, tipText: string) =>
@@ -294,7 +297,7 @@ export function ChangeSetReview({
           {tick(!isOff, () => toggle(i), isOff ? t('agent.include') : t('agent.exclude'))}
           {n !== null && <span className="mt-px w-4 shrink-0 text-right text-caption tabular-nums text-[var(--color-fg-dim)]">{n}.</span>}
           <span className={clsx('min-w-0 flex-1 leading-snug', kids.length > 0 && 'font-medium', isOff && 'line-through')}>
-            {!c.parentRef && '⭐ '}
+            {!c.parentRef && kids.length > 0 && '⭐ '}
             {c.title}
             {follows && (
               <span className="ml-1.5 text-caption text-[var(--color-fg-dim)]">
@@ -306,6 +309,14 @@ export function ChangeSetReview({
             <span className="mt-px shrink-0 text-caption tabular-nums text-[var(--color-fg-dim)]">{bits.join(' · ')}</span>
           )}
         </div>
+        {!isOff && c.doneWhen && (
+          <div
+            className="text-caption text-[var(--color-fg-dim)] [overflow-wrap:anywhere]"
+            style={{ paddingLeft: depth * 18 + (applied === null ? 24 : 0) + (n !== null ? 24 : 0) }}
+          >
+            {t('today.doneWhenIs', { v: c.doneWhen })}
+          </div>
+        )}
         {!isOff && <Why text={c.why} indent={depth * 18 + (applied === null ? 24 : 0) + (n !== null ? 24 : 0)} />}
         {kids.map((k, j) => renderNode(k, depth + 1, ordered ? j + 1 : null))}
       </div>

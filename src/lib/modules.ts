@@ -30,10 +30,19 @@ export interface ModuleInfo {
 /** Catalog order — the sidebar's order until the user drags it (`AppPrefs.sidebarOrder`). */
 export const MODULES: ModuleInfo[] = [
   {
+    key: 'today',
+    labelKey: 'view.today',
+    pitch: {
+      zh: '每天选定最多三件具体的事，全部做完即为今日已完成，其余时间自由安排。',
+      en: 'Up to three concrete things a day; once they are done, so is the day, and the rest of it is free.',
+    },
+    forWhom: '每天很忙却说不出做成了什么、靠坐够时间换心安、做完了也不敢休息的人。',
+  },
+  {
     key: 'checklist',
     labelKey: 'view.checklist',
     pitch: {
-      zh: '一张可以层层展开的勾选清单：大事下面挂着小事，做完一件勾一件。',
+      zh: '可逐层展开的勾选清单：大任务下列出子任务，完成一项勾选一项。',
       en: 'A checklist that unfolds level by level: smaller tasks sit under larger ones, and each is ticked off when done.',
     },
     forWhom: '不想学软件、只想知道"今天该做什么、做完了没有"的人；粗线条的人的首选。',
@@ -87,7 +96,7 @@ export const MODULES: ModuleInfo[] = [
     key: 'swimlane',
     labelKey: 'view.swimlane',
     pitch: {
-      zh: '只放大目标的时间轴：每个目标一条，拖动就是规划，还告诉你今天推进了几分之一件大事。',
+      zh: '大目标的时间轴：每个目标一条，拖动即可规划起止日期。',
       en: 'A timeline of large goals only, one lane per goal: dragging a goal plans it, and the view shows what share of each goal today moved forward.',
     },
     forWhom: '有几个月级别的大目标（学一门技术、做一个项目、备考）的人。',
@@ -145,7 +154,7 @@ export const ALL_VIEWS: ViewKey[] = MODULES.map((m) => m.key);
 export const ALWAYS_ON: ReadonlySet<ViewKey> = new Set<ViewKey>(['agent']);
 
 /** What a user who skips the first conversation gets: the simplest channels. */
-export const BASIC_VIEWS: ViewKey[] = ['checklist', 'table', 'calendar', 'agent'];
+export const BASIC_VIEWS: ViewKey[] = ['today', 'checklist', 'table', 'calendar', 'agent'];
 
 export function isViewKey(v: unknown): v is ViewKey {
   return typeof v === 'string' && (ALL_VIEWS as string[]).includes(v);

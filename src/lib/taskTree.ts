@@ -44,6 +44,18 @@ export function allChildrenOf(id: string, index: TaskTreeIndex): string[] {
   return hidden ? [...shown, ...hidden] : shown;
 }
 
+/**
+ * Is this one of the user's larger goals (docs/ai-agent.md X1)? Top-level, and
+ * holding other tasks, or put on the goal lanes by hand. A single task with no
+ * parent is just a task: most of what gets done is that.
+ */
+export function isGoalTask(task: Task, index: TaskTreeIndex): boolean {
+  return (
+    !index.parentOf.has(task.id) &&
+    (allChildrenOf(task.id, index).length > 0 || task.planStartAt !== undefined || task.swimLane !== undefined)
+  );
+}
+
 export function buildTaskTreeIndex(tasks: Task[], relations: TaskRelation[]): TaskTreeIndex {
   const byId = new Map(tasks.map((t) => [t.id, t] as const));
   const parentOf = new Map<string, string>();

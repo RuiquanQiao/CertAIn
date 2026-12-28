@@ -33,7 +33,7 @@ import type {
 import { STATUS_DONE } from '@/types/domain';
 import type { AnalyticsPrefs, AppPrefs, RankPrefs } from '@/types/prefs';
 import { store } from '@/db';
-import { descendantsOf, rollupSum, type TaskTreeIndex } from '@/lib/taskTree';
+import { descendantsOf, isGoalTask, rollupSum, type TaskTreeIndex } from '@/lib/taskTree';
 import { useNow } from '@/hooks/useNow';
 import { useDateFmt, useT } from '@/lib/i18n';
 import { useTaskTypes } from '@/hooks/useTaskTypes';
@@ -2784,7 +2784,8 @@ function CompletionHistoryBlock({
   // headline count is a recency stat instead: how much landed in the trailing
   // `summarySpanDays` of the current scale.
   const { groups, totalCount, goalCount } = useMemo(() => {
-    const isGoal = (id: string) => !index.parentOf.has(id);
+    const goals = new Set(tasks.filter((x) => isGoalTask(x, index)).map((x) => x.id));
+    const isGoal = (id: string) => goals.has(id);
     const done = tasks.filter(
       (task) =>
         task.status === STATUS_DONE &&
@@ -3009,7 +3010,7 @@ function CompletionHistoryBlock({
           <div className="flex flex-col gap-3 p-3 sm:flex-row">
             <ul className="flex-[1.6] min-w-0 space-y-1">
               {dayRows.map(({ task, depth, hue, fill, title, dayMs, totalMs }) => {
-                const goal = !index.parentOf.has(task.id);
+                const goal = isGoalTask(task, index);
                 return (
                   <li key={task.id} className="flex items-center gap-2.5">
                     {/* Indent = "this one was a subtask of the row above it".
@@ -5104,7 +5105,7 @@ function GoalsBlock({ ctx }: { ctx: RenderCtx }) {
   const { t, tasks, index, now, onChange } = ctx;
   // The list is a plan, so archived goals leave it; the charts sharing
   // `ctx.goalTasks` are records and keep them (V6).
-  const goalTasks = useMemo(() => ctx.goalTasks.filter((g) => g.archivedAt === undefined), [ctx.goalTasks]);
+  const goalTasks = useMemo(() => ctx.goalTasks.filter((g) => g.archivedAt === undefined && isGoalTask(g, index)), [ctx.goalTasks, index]);
   const { options: typeOptions } = useTaskTypes();
   const tasksById = useMemo(() => new Map(tasks.map((tk) => [tk.id, tk] as const)), [tasks]);
   useAiSource();
@@ -5179,11 +5180,12 @@ function GoalsBlock({ ctx }: { ctx: RenderCtx }) {
     const targetAt = newDate ? Date.parse(newDate) : undefined;
     setBusy(true);
     try {
-      // A goal is just a parentless task — creating one here IS creating a
-      // top-level task (visible in table/graph immediately).
+      // A top-level task; the start date is what makes it a goal before it has
+      // any sub-tasks (`isGoalTask`).
       await store.createTask({
         title,
         status: 'todo',
+        planStartAt: startOfDay(Date.now()).getTime(),
         deadline: targetAt !== undefined && Number.isFinite(targetAt) ? targetAt : undefined,
       });
       await onChange();

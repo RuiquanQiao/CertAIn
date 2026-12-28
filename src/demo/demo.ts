@@ -27,7 +27,7 @@ const TYPES_KEY = 'certain.taskTypes.v1';
 
 /** Every view except the assistant, which needs an API key the demo doesn't have. */
 const DEMO_VIEWS = [
-  'agent', 'checklist', 'table', 'graph', 'swimlane', 'timeBlocks',
+  'agent', 'today', 'checklist', 'table', 'graph', 'swimlane', 'timeBlocks',
   'analytics', 'stack', 'kanban', 'calendar', 'schedule',
 ];
 

@@ -15,8 +15,10 @@ import { orderSiblings } from '@/lib/checklist';
  *  - done      → its original estimate (an overrun doesn't inflate progress)
  *  - dropped   → out of scope (numerator and denominator)
  *  - otherwise → time invested, capped at its estimate
- * "Today ≈ 1/N of a big thing" = Σ over goals of (today's minutes on the goal
- * ÷ the goal's total estimate) — the swimlane's settlement line.
+ * Nothing here says how much a day was WORTH. It used to (today's minutes ÷ the
+ * goal's estimate, "≈ 1/N of a big thing"), which paid for slowness: a 3-hour
+ * task done in one hour scored a third of the same task dragged out. Whether a
+ * day was enough is decided by what got finished (`lib/today.ts`).
  */
 
 const DAY_MS = 86_400_000;
@@ -33,8 +35,6 @@ export interface GoalDay {
   remainingMin: number;
   /** Minutes on the goal's subtree today. */
   todayMin: number;
-  /** todayMin ÷ estimateMin — this goal's share of today's "1/N". */
-  todayFrac: number;
   /** Calendar days from today to the deadline day, today counted (1 = due
    *  today). ≤ 0 = the date has passed. Undefined without a deadline. */
   daysLeft?: number;
@@ -75,12 +75,6 @@ export interface DayDigest {
   completed: Array<{ taskId: string; title: string; goalId?: string }>;
   /** Every unfinished goal (parentless task with work in it), most worked today first. */
   goals: GoalDay[];
-  /** Σ todayFrac. */
-  frac: number;
-  /** round(1 / frac) — "≈ 1/N 件大事"; undefined when nothing moved. */
-  oneOverN?: number;
-  /** frac ≥ 1/10 — the swimlane's "问心无愧" line. */
-  clearConscience: boolean;
 }
 
 export interface DigestOptions {
@@ -176,7 +170,6 @@ export function computeDayDigest(opts: DigestOptions): DayDigest {
 
   // ── Per goal ──
   const goals: GoalDay[] = [];
-  let frac = 0;
   for (const gid of index.rootIds) {
     const g = byId.get(gid);
     if (!g || isOutOfPlay(g)) continue;
@@ -213,7 +206,6 @@ export function computeDayDigest(opts: DigestOptions): DayDigest {
         doneMin: 0,
         remainingMin: 0,
         todayMin: 0,
-        todayFrac: 0,
         recentPerDayMin: 0,
         shortDays: 0,
         state: 'unsized',
@@ -221,8 +213,6 @@ export function computeDayDigest(opts: DigestOptions): DayDigest {
       continue;
     }
     const remaining = Math.max(0, est - done);
-    const todayFrac = est > 0 ? todayMin / est : 0;
-    frac += todayFrac;
     let histSum = 0;
     for (const m of history.values()) histSum += m;
     const recent = histSum / paceDays;
@@ -235,7 +225,6 @@ export function computeDayDigest(opts: DigestOptions): DayDigest {
       doneMin: done,
       remainingMin: remaining,
       todayMin,
-      todayFrac,
       recentPerDayMin: recent,
       shortDays: 0,
       state: est <= 0 ? 'unsized' : g.deadline === undefined ? 'undated' : 'ahead',
@@ -288,9 +277,6 @@ export function computeDayDigest(opts: DigestOptions): DayDigest {
     perTask,
     completed,
     goals,
-    frac,
-    oneOverN: frac > 0 ? Math.max(1, Math.round(1 / frac)) : undefined,
-    clearConscience: frac >= 0.1,
   };
 }
 
@@ -312,9 +298,6 @@ export interface MorningBrief {
   items: BriefItem[];
   /** Σ minutes of the items. */
   totalMin: number;
-  /** If every item gets done: Σ over goals of (their minutes ÷ goal estimate). */
-  fracIfDone: number;
-  oneOverN?: number;
 }
 
 /**
@@ -368,7 +351,6 @@ export function computeMorningBrief(opts: {
     return out;
   };
 
-  const goalEst = new Map(digest.goals.map((g) => [g.goalId, g.estimateMin] as const));
   const picked = new Map<string, BriefItem>();
   const add = (id: string, because: BriefItem['because']) => {
     if (picked.has(id)) return;
@@ -399,15 +381,8 @@ export function computeMorningBrief(opts: {
 
   const items = [...picked.values()];
   const totalMin = items.reduce((s, i) => s + i.minutes, 0);
-  let fracIfDone = 0;
-  for (const i of items) {
-    const e = goalEst.get(i.goalId) ?? 0;
-    if (e > 0) fracIfDone += i.minutes / e;
-  }
   return {
     items,
     totalMin,
-    fracIfDone,
-    oneOverN: fracIfDone > 0 ? Math.max(1, Math.round(1 / fracIfDone)) : undefined,
   };
 }

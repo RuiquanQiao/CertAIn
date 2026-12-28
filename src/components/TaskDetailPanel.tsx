@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { format, formatDistanceToNow } from 'date-fns';
 import {
   Archive,
+  CalendarCheck,
   ArrowDownToLine,
   ArrowUpFromLine,
   ChevronsRight,
@@ -30,6 +31,8 @@ import type { LucideIcon } from 'lucide-react';
 import clsx from 'clsx';
 import { nanoid } from 'nanoid';
 import ReactMarkdown from 'react-markdown';
+import type { TodayControl } from '@/hooks/useToday';
+import { DoneWhenInput } from './views/TaskTodayView';
 import { MarkdownLink } from './MarkdownLink';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
@@ -93,7 +96,7 @@ import {
   estimateRange,
   ratioQuantiles,
 } from '@/lib/estimateStats';
-import { isTerminalStatus } from '@/types/domain';
+import { isOutOfPlay, isTerminalStatus } from '@/types/domain';
 import { applyChangeSet, type ChangeOp } from '@/lib/agent/changeset';
 import { useTaskTypes } from '@/hooks/useTaskTypes';
 import { ChangeSetReview } from './agent/ChangeSetReview';
@@ -156,6 +159,7 @@ export function TaskDetailPanel({
   onWidthChange,
   onToggleStack,
   onToggleArchive,
+  today,
   stackMemberOf,
   onAskAgent,
 }: {
@@ -185,6 +189,7 @@ export function TaskDetailPanel({
   onToggleStack?: (taskId: string) => void;
   /** Archive the task with its subtree, or bring it back. */
   onToggleArchive: (taskId: string) => void;
+  today: TodayControl;
   /** The stack member this task belongs to (itself / an ancestor / none). */
   stackMemberOf?: (taskId: string) => string | undefined;
   /** Hand a one-tap question to the assistant (a goal's way-out buttons). */
@@ -591,6 +596,21 @@ export function TaskDetailPanel({
                 </button>
               );
             })()}
+          {(today.ids.has(task.id) || !isOutOfPlay(task)) && (
+            <button
+              onClick={() => today.toggle(task.id)}
+              disabled={!today.ids.has(task.id) && today.full}
+              aria-label={t(today.ids.has(task.id) ? 'today.remove' : 'today.add')}
+              aria-pressed={today.ids.has(task.id)}
+              className={clsx(
+                'flex h-7 w-7 shrink-0 items-center justify-center rounded transition-colors hover:bg-[var(--color-bg-hover)] disabled:opacity-40',
+                today.ids.has(task.id) ? 'text-[var(--color-accent)]' : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
+              )}
+              {...tip(t(today.ids.has(task.id) ? 'today.remove' : today.full ? 'today.full' : 'today.add'))}
+            >
+              <CalendarCheck size={15} />
+            </button>
+          )}
           <button
             onClick={() => onToggleArchive(task.id)}
             aria-label={t(task.archivedAt !== undefined ? 'archive.restore' : 'archive.archive')}
@@ -666,6 +686,16 @@ export function TaskDetailPanel({
             className="note-title-input"
           />
         </div>
+        <Field label={t('today.doneWhen')}>
+          <DoneWhenInput
+            key={`${task.id}:${task.doneWhen ?? ''}`}
+            value={task.doneWhen ?? ''}
+            onCommit={async (v) => {
+              await store.updateTask(task.id, { doneWhen: v || undefined });
+              await reload();
+            }}
+          />
+        </Field>
 
         {/* Meta grid */}
         <Section>

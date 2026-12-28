@@ -2,7 +2,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'rea
 import { Check, ChevronDown, ChevronRight, ListChecks, Plus } from 'lucide-react';
 import clsx from 'clsx';
 import type { Task } from '@/types/domain';
-import { STATUS_DONE, STATUS_TODO } from '@/types/domain';
+import { STATUS_TODO } from '@/types/domain';
 import { store } from '@/db';
 import { useT } from '@/lib/i18n';
 import { formatDurationMin } from '@/lib/duration';
@@ -10,6 +10,7 @@ import { localDateString } from '@/lib/calendarDays';
 import { rollupSum, type TaskTreeIndex } from '@/lib/taskTree';
 import { ancestorsToOpen, orderRoots, orderSiblings } from '@/lib/checklist';
 import { TimerCell } from '../TimerCell';
+import { donePatch } from '@/lib/today';
 import { persistDisposable } from '@/lib/persistedPrefs';
 import { tip } from '@/components/ui/tip';
 
@@ -50,10 +51,7 @@ function writeSet(key: string, s: Set<string>) {
 const isFinished = (t: Task) => t.status === 'done' || t.status === 'dropped';
 
 async function setDone(task: Task, done: boolean) {
-  const patch: Partial<Task> = { status: done ? STATUS_DONE : STATUS_TODO };
-  if (done && !task.completedAt) patch.completedAt = Date.now();
-  if (!done && task.completedAt) patch.completedAt = undefined;
-  await store.updateTask(task.id, patch);
+  await store.updateTask(task.id, donePatch(task, done, Date.now()));
 }
 
 export function TaskChecklistView({

@@ -76,14 +76,16 @@ for (const view of ['checklist', 'table', 'graph', 'calendar', 'kanban', 'swimla
       const { store } = (await import(/* @vite-ignore */ url)) as { store: TaskStore };
       await store.setArchived((await store.listTasks()).map((t) => t.id), Date.now());
     });
+    // The lanes hold goals only; a standalone task is not one.
+    const name = view === 'swimlane' ? 'Goal Alpha' : 'Solo Gamma';
     await page.reload();
     await page.waitForTimeout(1200);
-    await expect(seen(page, 'Solo Gamma')).toHaveCount(0);
+    await expect(seen(page, name)).toHaveCount(0);
     await page.screenshot({ path: `.cache/playwright/archive-${view}-empty.png` });
     await showArchive(page);
     await page.waitForTimeout(800);
     await page.screenshot({ path: `.cache/playwright/archive-${view}-archive.png` });
-    await expect(seen(page, 'Solo Gamma').first()).toBeAttached();
+    await expect(seen(page, name).first()).toBeAttached();
     expect(errors).toEqual([]);
   });
 }
@@ -99,7 +101,7 @@ test('archive · a task made while viewing the archive is shown as current', asy
 
 test('archive · the goal list in statistics drops archived goals', async ({ page }) => {
   await open(page, 'analytics');
-  await expect(page.locator('[data-goal-card]')).toHaveCount(2);
+  await expect(page.locator('[data-goal-card]')).toHaveCount(1); // Goal Alpha; Solo Gamma stands alone
   await page.evaluate(async () => {
     const url = '/src/db/index.ts';
     const { store } = (await import(/* @vite-ignore */ url)) as { store: TaskStore };

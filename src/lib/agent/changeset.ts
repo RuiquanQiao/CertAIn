@@ -3,6 +3,7 @@ import { store } from '@/db';
 import type { JournalPeriod, Task, TaskStatus, ViewKey } from '@/types/domain';
 import { formatDurationMin } from '@/lib/duration';
 import { suppressDeadlineEvents } from '@/lib/deadlineEvents';
+import { MAX_PICKS, picksOf, withPick, withoutPick } from '@/lib/today';
 import { appendMemoryFact, getMemory, setMemory } from './memory';
 
 /** Deadline ms → review-card label; 0 / undefined reads as "cleared". */
@@ -30,11 +31,13 @@ export type ChangeOp = (
       type?: string;
       estimateMinutes?: number;
       description?: string;
+      /** What counts as finished (`Task.doneWhen`). */
+      doneWhen?: string;
       /** Deadline as epoch ms. */
       deadline?: number;
       /** Parent task ref (existing id or another op's tempId). A task created
-       *  WITHOUT a parent is a goal (目标即任务, X1 — goals are derived:
-       *  parentless = goal). */
+       *  without a parent stands on its own; once it holds others it is a goal
+       *  (`isGoalTask`, X1). */
       parentRef?: string;
       /** Where it goes on the relation graph — relative to the parent's
        *  content origin, or absolute for a top-level task. Filled in by code
@@ -52,6 +55,8 @@ export type ChangeOp = (
       type?: string;
       estimateMinutes?: number;
       description?: string;
+      /** New completion criterion; '' clears it. */
+      doneWhen?: string;
       /** New deadline as epoch ms. Pass 0 to clear (matches the panel's
        *  "unset"); any positive value sets it. */
       deadline?: number;
@@ -117,6 +122,13 @@ export type ChangeOp = (
       /** Put a task on the stack (征程, docs/ai-agent.md 2.8) — or take it off. */
       kind: 'stackPush' | 'stackDrop';
       taskId: string;
+    }
+  | {
+      /** Choose a task for a day in the Today view, or take it off
+       *  (`lib/today.ts`). `day` is a day key. */
+      kind: 'todayAdd' | 'todayRemove';
+      taskId: string;
+      day: number;
     }
 ) & {
   /** The assistant's one-line reason for this change (X2: every proposal says
@@ -236,6 +248,7 @@ async function applyOps(ops: ChangeOp[]): Promise<{ idMap: Map<string, string>; 
       type: op.type,
       estimateMinutes: op.estimateMinutes,
       description: op.description,
+      ...(op.doneWhen ? { doneWhen: op.doneWhen } : {}),
       deadline: op.deadline && op.deadline > 0 ? op.deadline : undefined,
       graphX: op.graphX,
       graphY: op.graphY,
@@ -280,6 +293,7 @@ async function applyOps(ops: ChangeOp[]): Promise<{ idMap: Map<string, string>; 
       if (op.type !== undefined) patch.type = op.type;
       if (op.estimateMinutes !== undefined) patch.estimateMinutes = op.estimateMinutes;
       if (op.description !== undefined) patch.description = op.description;
+      if (op.doneWhen !== undefined) patch.doneWhen = op.doneWhen || undefined;
       if (op.planStartAt !== undefined) patch.planStartAt = op.planStartAt;
       if (op.goalFeasibility !== undefined) {
         patch.goalFeasibility = { ...op.goalFeasibility, at: Date.now() };
@@ -333,6 +347,15 @@ async function applyOps(ops: ChangeOp[]): Promise<{ idMap: Map<string, string>; 
     } else if (op.kind === 'setModules') {
       const prev = modulesApplier?.(op);
       if (prev) undo.push({ kind: 'restoreModules', ...prev });
+    } else if (op.kind === 'todayAdd' || op.kind === 'todayRemove') {
+      const id = resolve(op.taskId);
+      const task = await store.getTask(id);
+      if (!task) continue;
+      const add = op.kind === 'todayAdd';
+      // The user may have filled the day by hand since this was proposed.
+      if (add && picksOf(await store.listTasks(), op.day).filter((x) => x.id !== id).length >= MAX_PICKS) continue;
+      if (![...idMap.values()].includes(id)) await snapshot(id, ['plannedFor']);
+      await store.updateTask(id, { plannedFor: add ? withPick(task, op.day, Date.now()) : withoutPick(task, op.day) });
     } else if (op.kind === 'stackPush' || op.kind === 'stackDrop') {
       if (stackApplier && (await stackApplier(op.kind, resolve(op.taskId)))) {
         undo.push({ kind: 'stack', op: op.kind === 'stackPush' ? 'stackDrop' : 'stackPush', taskId: resolve(op.taskId) });
@@ -464,15 +487,19 @@ export function opTaskTarget(op: ChangeOp): { ref: string; isExisting: boolean }
 export function describeOp(
   op: ChangeOp,
   titleOf: (ref: string) => string,
-): { verb: 'create' | 'update' | 'link' | 'journal' | 'memory' | 'progress' | 'setup' | 'stack'; text: string } {
+): { verb: 'create' | 'update' | 'link' | 'journal' | 'memory' | 'progress' | 'setup' | 'stack' | 'today'; text: string } {
   switch (op.kind) {
     case 'stackPush':
       return { verb: 'stack', text: `进栈「${titleOf(op.taskId)}」` };
     case 'stackDrop':
       return { verb: 'stack', text: `出栈「${titleOf(op.taskId)}」` };
+    case 'todayAdd':
+      return { verb: 'today', text: `加入今天「${titleOf(op.taskId)}」` };
+    case 'todayRemove':
+      return { verb: 'today', text: `移出今天「${titleOf(op.taskId)}」` };
     case 'createTask': {
       const bits: string[] = [];
-      if (!op.parentRef) bits.push('⭐ 顶层目标');
+      if (op.doneWhen) bits.push(`完成标准：${op.doneWhen}`);
       if (op.estimateMinutes !== undefined) bits.push(`估时 ${op.estimateMinutes}m`);
       if (op.deadline !== undefined && op.deadline > 0) bits.push(`截止 ${fmtDeadline(op.deadline)}`);
       if (op.parentRef) bits.push(`隶属「${titleOf(op.parentRef)}」`);
@@ -486,6 +513,7 @@ export function describeOp(
       if (op.estimateMinutes !== undefined) bits.push(`估时→${op.estimateMinutes}m`);
       if (op.deadline !== undefined) bits.push(`截止→${fmtDeadline(op.deadline)}`);
       if (op.type !== undefined) bits.push('改类型');
+      if (op.doneWhen !== undefined) bits.push(`完成标准→${op.doneWhen || '清除'}`);
       if (op.description !== undefined) bits.push('改描述');
       if (op.planStartAt !== undefined) bits.push(`着手→${fmtDeadline(op.planStartAt)}`);
       if (op.goalFeasibility !== undefined) bits.push(`可行性→${op.goalFeasibility.verdict}`);
@@ -556,6 +584,7 @@ export function describeOpDetails(
         lines.push({ kind: '+', text: `${label}: ${value}` });
       };
       add('标题', op.title);
+      add('完成标准', op.doneWhen);
       add('状态', op.status);
       add('类型', op.type ? typeLabel(op.type) ?? op.type : undefined);
       add('估时', op.estimateMinutes !== undefined ? formatDurationMin(op.estimateMinutes) : undefined);
@@ -580,6 +609,7 @@ export function describeOpDetails(
         lines.push({ kind: '+', text: `${label}: ${next}` });
       };
       if (op.title !== undefined) change('标题', before?.title, op.title);
+      if (op.doneWhen !== undefined) change('完成标准', before?.doneWhen, op.doneWhen || '清除');
       if (op.status !== undefined) change('状态', before?.status, op.status);
       if (op.type !== undefined) change('类型', typeLabel(before?.type), typeLabel(op.type) ?? op.type);
       if (op.estimateMinutes !== undefined) {
@@ -660,6 +690,8 @@ export function describeOpDetails(
     case 'setModules':
     case 'stackPush':
     case 'stackDrop':
+    case 'todayAdd':
+    case 'todayRemove':
       return null;
   }
   return null;

@@ -110,6 +110,13 @@ export interface Task {
    * of slips is preserved.
    */
   deadline?: number;
+  /** What has to be true for this to count as finished, in the user's words
+   *  ("week 1 exercises done and checked"). Non-indexed — no Dexie migration. */
+  doneWhen?: string;
+  /** The days this was chosen for in the Today view (`lib/today.ts`): `day` is a
+   *  `toDayKey`, `at` when it was chosen. Kept after the day has passed: it is
+   *  the record of what was promised. Non-indexed — no Dexie migration. */
+  plannedFor?: Array<{ day: number; at: number }>;
   /** @deprecated kept for one-shot migration to `deadline`; not written. */
   scheduledStart?: number;
   /** @deprecated kept for one-shot migration to `deadline`; not written. */
@@ -518,6 +525,7 @@ export interface TokenUsageRecord {
 }
 
 export type ViewKey =
+  | 'today'
   | 'checklist'
   | 'table'
   | 'calendar'

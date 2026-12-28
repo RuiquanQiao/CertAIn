@@ -1,3 +1,4 @@
+import { planDayOf } from '@/lib/today';
 import { describe, expect, it } from 'vitest';
 import type { Task, TaskRelation, TimeBlock } from '@/types/domain';
 import { buildTaskTreeIndex } from '@/lib/taskTree';
@@ -83,7 +84,8 @@ describe('daily-loop tools', () => {
     expect(out.totalMin).toBe(90);
     const g = out.goals.find((x: { goalId: string }) => x.goalId === 'G');
     expect(g.todayMin).toBe(90);
-    expect(g.todayShare).toBe('≈1/20');
+    // Minutes are never turned into a share of the goal (2026-12-28).
+    expect(JSON.stringify(out)).not.toMatch(/≈1\/|大事|问心无愧|todayShare/);
     expect(g.shortDaysInARow).toBeGreaterThanOrEqual(3);
     expect(g.state).toBe('behind');
     expect(g.suggestedDeadline).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -92,7 +94,7 @@ describe('daily-loop tools', () => {
   it('get_today_plan picks the next doable step, not one that must wait for it', async () => {
     const { ctx } = setup();
     const out = JSON.parse(await executeTool(call('get_today_plan'), ctx));
-    expect(out.items.map((i: { id: string }) => i.id)).toEqual(['g1']);
+    expect(out.candidates.map((i: { id: string }) => i.id)).toEqual(['g1']);
     expect(out.fallingBehind.length).toBe(1);
   });
 
@@ -112,11 +114,40 @@ describe('daily-loop tools', () => {
     expect(again[0]!.deadline).toBe(today + 6 * D);
   });
 
-  it('audit_tasks finds the loose top-level item and the dated goal never judged', async () => {
+  it('audit_tasks leaves standalone tasks alone and asks for done criteria and smaller pieces', async () => {
     const { ctx } = setup();
     const out = JSON.parse(await executeTool(call('audit_tasks'), ctx));
-    expect(out.looseTopLevel.items.join()).toContain('买牛奶');
+    expect(out).not.toHaveProperty('looseTopLevel');
+    expect(JSON.stringify(out)).not.toContain('挂进');
+    expect(out.goalsWithoutDeadline.items.join()).not.toContain('买牛奶');
+    expect(out.tooLongForOneSitting.count).toBe(3);
     expect(out.goalsNotJudged.items.join()).toContain('期末复习');
+  });
+
+  it('update_today holds three, takes new tasks, and refuses finished ones', async () => {
+    const { ctx, tasks } = setup();
+    await executeTool(call('create_task', { title: '交实验报告', ref: 'lab', doneWhen: '已提交并收到回执' }), ctx);
+    expect(ctx.ops[0]).toMatchObject({ kind: 'createTask', doneWhen: '已提交并收到回执' });
+    expect(await executeTool(call('update_today', { add: ['lab', 'g1'] }), ctx)).toContain('交实验报告');
+    expect(await executeTool(call('update_today', { add: ['g2', 'g3'] }), ctx)).toContain('最多 3 件');
+    await executeTool(call('update_today', { add: ['g2'] }), ctx);
+    expect(ctx.ops.filter((o) => o.kind === 'todayAdd')).toHaveLength(3);
+    tasks.find((t) => t.id === 'loose')!.status = 'done';
+    expect(await executeTool(call('update_today', { remove: ['g1'], add: ['loose'] }), ctx)).toContain('错误');
+  });
+
+  it('once today’s picks are done, the plan says to stop', async () => {
+    const { ctx, tasks } = setup();
+    const day = planDayOf(now, 5);
+    Object.assign(tasks.find((t) => t.id === 'loose')!, { plannedFor: [{ day, at: 1 }], status: 'done', completedAt: now });
+    const plan = JSON.parse(await executeTool(call('get_today_plan'), ctx));
+    expect(plan.picks).toMatchObject({ done: 1, total: 1, allDone: true });
+    expect(plan.note).toContain('不要再推荐任务');
+    const sum = JSON.parse(await executeTool(call('get_day_summary'), ctx));
+    expect(sum.picks.allDone).toBe(true);
+    const list = await executeTool(call('list_tasks'), ctx);
+    expect(list).toMatch(/期末复习 \([^)]*⭐目标/);
+    expect(list).not.toMatch(/买牛奶 \([^)]*⭐目标/);
   });
 
   it('write tools carry the why; suggest_replies and update_stack land on the context', async () => {

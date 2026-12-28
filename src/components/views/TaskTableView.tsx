@@ -66,6 +66,7 @@ import type { TaskTypeOption, TaskStatusOption } from '@/types/domain';
 import { DateTimePicker } from '../ui/DateTimePicker';
 import { ColumnResizer } from '../ui/ColumnResizer';
 import { ContextMenu } from '../ui/ContextMenu';
+import type { TodayControl } from '@/hooks/useToday';
 import { taskMenuEntries } from '../ui/taskMenu';
 import { tip } from '@/components/ui/tip';
 import { loadPersisted, persistPersisted } from '@/lib/persistedPrefs';
@@ -249,6 +250,7 @@ export function TaskTableView({
   onStopTimer,
   onToggleStack,
   onToggleArchive,
+  today,
   stackMemberOf,
   highlight,
 }: {
@@ -278,6 +280,7 @@ export function TaskTableView({
   onToggleStack: (taskId: string) => void;
   /** Archive a task with its subtree, or bring it back (`lib/taskScope.ts`). */
   onToggleArchive: (taskId: string) => void;
+  today: TodayControl;
   /** The stack member a task belongs to (itself / an ancestor / none). */
   stackMemberOf: (taskId: string) => string | undefined;
   /** Tasks to bring into view and light up — the assistant handing over what
@@ -1165,6 +1168,7 @@ export function TaskTableView({
                 isTimerActive: menu.id === activeTimerTaskId,
                 hasParent: index.parentOf.has(menu.id),
                 stackMember: stackMemberOf(menu.id),
+                today,
                 onOpen: () => onSelect(menu.id),
                 onAddChild: () => void createSubtask(menu.id),
                 onToggleTimer: () =>

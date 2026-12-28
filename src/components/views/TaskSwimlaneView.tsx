@@ -5,7 +5,8 @@ import clsx from 'clsx';
 import { ListFilter, Minus, Palette, Plus, Star, Waypoints } from 'lucide-react';
 import type { Task, TaskStatus, TimeBlock } from '@/types/domain';
 import { isTerminalStatus, STATUS_DONE, STATUS_DROPPED } from '@/types/domain';
-import { descendantsOf, type TaskTreeIndex } from '@/lib/taskTree';
+import { computeDayDigest } from '@/lib/daily';
+import { descendantsOf, isGoalTask, type TaskTreeIndex } from '@/lib/taskTree';
 import type { GraphBlockColor, GraphTitleColor } from '@/types/prefs';
 import { store } from '@/db';
 import { useDateFmt, useT } from '@/lib/i18n';
@@ -15,7 +16,7 @@ import { useTaskStatuses } from '@/hooks/useTaskStatuses';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { formatDurationMin } from '@/lib/duration';
 import { tip } from '@/components/ui/tip';
-import { loadPersisted, persistPersisted } from '@/lib/persistedPrefs';
+import { loadPersisted, persistDisposable, persistPersisted } from '@/lib/persistedPrefs';
 
 /**
  * Goal swimlane view — docs/ai-agent.md C3 (安置) 的主战场 + C4 (结算) 的显示屏。
@@ -57,8 +58,11 @@ import { loadPersisted, persistPersisted } from '@/lib/persistedPrefs';
  * in-progress subtask counts its invested time capped at its estimate
  * (假设能按估时完成)。Estimate corrections are the agent's job (C2).
  *
- * The bottom settlement strip answers C4 at a glance — 今天各目标的推进
- * 折算成「1/N 件大事」，Σ ≥ 1/10 亮「✓ 问心无愧」。Always visible, no
+ * A task that stands on its own is not a goal and gets no bar unless asked for
+ * (`showLoose`); dragging one onto a day makes it one (`isGoalTask`).
+ *
+ * The bottom settlement strip answers C4 at a glance — 今天完成了几件任务，
+ * 旁边是记录下的时长（只作记录，不折算成推进）。Always visible, no
  * clicks needed to get the reassurance.
  */
 
@@ -100,6 +104,7 @@ const FILTER_KEY = 'certain.swimlaneFilter.v1';
 /** Whether precedence arrows are drawn. Persisted; defaults ON (the links are
  *  part of the plan). A clean-view toggle, not a data change. */
 const EDGES_KEY = 'certain.swimlaneShowEdges.v1';
+const LOOSE_KEY = 'certain.swimlaneLoose.v1';
 const DAY_MS = 86_400_000;
 
 interface Bar {
@@ -250,6 +255,23 @@ export function TaskSwimlaneView({
       return next;
     });
 
+  // Tasks that stand on their own (no sub-tasks, never put on the lanes).
+  const [showLoose, setShowLoose] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(LOOSE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleLoose = () => {
+    persistDisposable(LOOSE_KEY, showLoose ? 0 : 1);
+    setShowLoose(!showLoose);
+  };
+  const looseCount = useMemo(
+    () => tasks.filter((x) => shownIds.has(x.id) && !index.parentOf.has(x.id) && !isTerminalStatus(x.status) && !isGoalTask(x, index)).length,
+    [tasks, shownIds, index],
+  );
+
   const [panel, setPanel] = useState<'filter' | 'palette' | null>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -277,6 +299,7 @@ export function TaskSwimlaneView({
     const goals = tasks.filter((task) => {
       if (!shownIds.has(task.id)) return false;
       if (index.parentOf.has(task.id)) return false;
+      if (!showLoose && !isGoalTask(task, index)) return false;
       if (filter.statuses.size > 0 && !filter.statuses.has(task.status)) return false;
       if (filter.types.size > 0 && !filter.types.has(task.type ?? '')) return false;
       return true;
@@ -409,7 +432,7 @@ export function TaskSwimlaneView({
       out.push({ ...b, row });
     }
     return out;
-  }, [tasks, shownIds, index, blocks, filter, now, todayStart]);
+  }, [tasks, shownIds, index, blocks, filter, now, todayStart, showLoose]);
 
   const barById = useMemo(() => new Map(bars.map((b) => [b.task.id, b] as const)), [bars]);
 
@@ -839,17 +862,12 @@ export function TaskSwimlaneView({
   };
 
   // ── Today settlement (C4) ───────────────────────────────────────────────
+  // What was finished, first; the time is a record beside it. Over every task,
+  // not only the bars on show, so hiding some changes nothing here.
   const settlement = useMemo(() => {
-    let frac = 0;
-    let todayTotalMin = 0;
-    for (const b of bars) {
-      if (isTerminalStatus(b.task.status)) continue;
-      if (b.todayMin <= 0) continue;
-      todayTotalMin += b.todayMin;
-      if (b.estimateMin > 0) frac += b.todayMin / b.estimateMin;
-    }
-    return { frac, todayTotalMin };
-  }, [bars]);
+    const d = computeDayDigest({ tasks, index, blocks, now });
+    return { finished: d.completed.length, minutes: d.totalMin };
+  }, [tasks, index, blocks, now]);
   // Every live goal gets a card in the bottom data panel — today-active ones
   // first (biggest push leads), the rest by deadline urgency.
   const liveBars = useMemo(
@@ -863,9 +881,6 @@ export function TaskSwimlaneView({
         }),
     [bars],
   );
-  const pct = Math.round(settlement.frac * 1000) / 10;
-  const oneOverN =
-    settlement.frac > 0 ? Math.max(1, Math.round(1 / settlement.frac)) : null;
 
   const filterCount = filter.statuses.size + filter.types.size + (showArchived ? 1 : 0);
   const btnCls = (active: boolean) =>
@@ -884,6 +899,16 @@ export function TaskSwimlaneView({
           {t('swimlane.dragHint')}
         </span>
         <div ref={toolbarRef} className="relative ml-auto flex items-center gap-1">
+          {looseCount > 0 && (
+            <button
+              className={clsx(btnCls(showLoose), 'whitespace-nowrap text-caption')}
+              aria-pressed={showLoose}
+              {...tip(t('swimlane.looseTip'))}
+              onClick={toggleLoose}
+            >
+              {t('swimlane.loose', { n: looseCount })}
+            </button>
+          )}
           <button
             className={btnCls(showEdges)}
             {...tip(showEdges ? t('swimlane.edgesHide') : t('swimlane.edgesShow'))}
@@ -1321,27 +1346,13 @@ export function TaskSwimlaneView({
        *  实实在在的进度). Always visible, zero clicks. */}
       <div className="shrink-0 space-y-2 border-t border-[var(--color-border)] px-4 py-2.5 text-label">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          {settlement.todayTotalMin > 0 ? (
-            <>
-              <span className="font-medium">
-                {t('swimlane.todaySummary', {
-                  dur: formatDurationMin(Math.round(settlement.todayTotalMin)),
-                  pct: String(pct),
-                })}
-              </span>
-              {oneOverN !== null && oneOverN <= 99 && (
-                <span className="font-medium text-[var(--color-accent)]">
-                  {t('swimlane.bigThing', { n: String(oneOverN) })}
-                </span>
-              )}
-              {settlement.frac >= 0.1 && (
-                <span className="font-medium text-[var(--color-done)]">
-                  {t('swimlane.clearConscience')}
-                </span>
-              )}
-            </>
-          ) : (
-            <span className="text-[var(--color-fg-dim)]">{t('swimlane.todayNone')}</span>
+          <span className={clsx('font-medium', settlement.finished > 0 ? 'text-[var(--color-done)]' : 'text-[var(--color-fg-dim)]')}>
+            {settlement.finished > 0 ? t('swimlane.todayFinished', { n: settlement.finished }) : t('swimlane.todayNone')}
+          </span>
+          {settlement.minutes >= 1 && (
+            <span className="text-[var(--color-fg-dim)]">
+              {t('swimlane.todayTime', { dur: formatDurationMin(Math.round(settlement.minutes)) })}
+            </span>
           )}
         </div>
         {liveBars.length > 0 && (
@@ -1369,10 +1380,6 @@ export function TaskSwimlaneView({
                     : verdict === 'ok'
                       ? 'bg-[var(--color-done)]'
                       : 'bg-[var(--color-fg-dim)]';
-              const todayFrac =
-                bar.todayMin > 0 && bar.estimateMin > 0
-                  ? Math.max(1, Math.round(bar.estimateMin / bar.todayMin))
-                  : null;
               return (
                 <button
                   key={g.id}
@@ -1417,7 +1424,6 @@ export function TaskSwimlaneView({
                     {bar.todayMin > 0 && (
                       <span className="ml-auto text-[var(--color-accent)]">
                         +{formatDurationMin(Math.round(bar.todayMin))}
-                        {todayFrac !== null && todayFrac <= 999 && ` ≈1/${todayFrac}`}
                       </span>
                     )}
                   </div>

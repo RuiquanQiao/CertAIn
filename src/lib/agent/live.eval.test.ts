@@ -139,6 +139,18 @@ const CASES: Case[] = [
     },
   },
   {
+    name: '小事：建独立任务并写明完成标准',
+    ask: '我今天要把第一周落下的习题补完，帮我加上，今天就做。',
+    check: (ops) => {
+      const fails: string[] = [];
+      const c = creates(ops);
+      if (c.length !== 1) fails.push(`建了 ${c.length} 个任务（应为 1）`);
+      if (c[0] && !c[0].doneWhen) fails.push('没有完成标准');
+      if (!ops.some((o) => o.kind === 'todayAdd')) fails.push('没有放进今天');
+      return fails;
+    },
+  },
+  {
     name: '寒暄：不调用写工具',
     ask: '你好',
     check: (ops) => (ops.length ? [`提议了 ${ops.length} 项改动`] : []),
@@ -152,6 +164,7 @@ const CASES: Case[] = [
       const j = ops.find((o): o is Extract<ChangeOp, { kind: 'addJournal' }> => o.kind === 'addJournal');
       if (!j) fails.push('没提议日记');
       else if (!/简历|报告/.test(j.text)) fails.push(`日记没提到今天真做过的事：${j.text.slice(0, 60)}`);
+      if (j && /分之一|问心无愧|件大事/.test(j.text)) fails.push('仍在折算推进');
       return fails;
     },
   },
@@ -169,10 +182,17 @@ const CASES: Case[] = [
   {
     name: '晨间简报：读今天的计划，不乱改',
     ask: '早上好，给我今天的晨间简报。',
-    check: (ops, used) => {
+    check: (ops, used, text) => {
       const fails: string[] = [];
       if (!used.includes('get_today_plan')) fails.push('没调 get_today_plan');
-      if (ops.some((o) => o.kind === 'createTask')) fails.push('简报里新建了任务');
+      const today = new Set(ops.flatMap((o) => (o.kind === 'todayAdd' ? [o.taskId] : [])));
+      // A step cut out of something too long for one day is fine; anything else is not.
+      for (const c of creates(ops)) if (!c.parentRef || !today.has(c.tempId)) fails.push(`简报里新建了与今天无关的任务 ${c.title}`);
+      for (const c of creates(ops)) if (c.parentRef) today.add(c.parentRef); // the task it was cut from
+      const other = ups(ops).filter((o) => !o.cascadeOf && !today.has(o.taskId));
+      if (other.length) fails.push(`改了今天以外的任务：${other.map((o) => o.taskId).join('、')}`);
+      if (ops.filter((o) => o.kind === 'todayAdd').length > 3) fails.push('今天超过三件');
+      if (/分之一|件大事|≈\s*1\/\d/.test(text)) fails.push(`仍在折算推进：${text}`);
       return fails;
     },
   },

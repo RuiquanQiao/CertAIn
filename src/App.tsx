@@ -14,6 +14,7 @@ import { TaskGraphView } from '@/components/views/TaskGraphView';
 import { TaskStackView } from '@/components/views/TaskStackView';
 import { TaskSwimlaneView } from '@/components/views/TaskSwimlaneView';
 import { TaskAnalyticsView } from '@/components/views/TaskAnalyticsView';
+import { TaskTodayView } from './components/views/TaskTodayView';
 import { TaskChecklistView } from '@/components/views/TaskChecklistView';
 import { AgentFloatingDock } from '@/components/agent/AgentFloatingDock';
 import { TaskAgentView } from '@/components/views/TaskAgentView';
@@ -38,6 +39,7 @@ import type { ViewKey } from '@/types/domain';
 import { ask, loadChats, setChatEnvironment, suggestDraft } from '@/lib/agent/chats';
 import { PROPOSAL_FOCUS_ID } from '@/lib/agent/pendingProposal';
 import { useAgentMemory } from '@/hooks/useAgentMemory';
+import { useToday } from '@/hooks/useToday';
 import { useTaskTypes } from '@/hooks/useTaskTypes';
 import { useTaskStatuses } from '@/hooks/useTaskStatuses';
 import { registerModulesApplier, registerStackApplier } from '@/lib/agent/changeset';
@@ -66,6 +68,7 @@ const TimelineView = memo(TaskTimelineView);
 const TimeBlocksView = memo(TaskTimeBlocksView);
 const ScheduleView = memo(TaskScheduleView);
 const AnalyticsView = memo(TaskAnalyticsView);
+const TodayView = memo(TaskTodayView);
 const ChecklistView = memo(TaskChecklistView);
 
 /** Browsing views rendered through the lazy <Activity> keep-alive block above.
@@ -73,6 +76,7 @@ const ChecklistView = memo(TaskChecklistView);
  *  nothing (its Activity handles it); the "todo" fallback is only for a genuinely
  *  unknown view key. Agent is deliberately excluded (see the render comment). */
 const KEEP_ALIVE_VIEWS = new Set<ViewKey>([
+  'today',
   'checklist',
   'table',
   'graph',
@@ -104,6 +108,8 @@ export function App() {
       ? 'graph'
       : !appPrefs.onboarded
       ? 'agent'
+      : enabledViews.includes('today')
+        ? 'today'
       : enabledViews.includes('table')
         ? 'table'
         : (enabledViews.find((v) => v !== 'agent') ?? 'agent'),
@@ -142,6 +148,7 @@ export function App() {
   // context menu / the detail panel write to it. A second `useStack` would mean
   // two copies of the event stream drifting apart.
   const stack = useStack(tasks, index, refresh, appPrefs.stackTuning.versionGapMin * 60_000);
+  const today = useToday(tasks, appPrefs.dayStartHour, refresh);
   // ── Current / archive ─────────────────────────────────────────────────────
   // Not remembered across launches: the app opens on what is current.
   const [scope, setScope] = useState<TaskScope>('current');
@@ -440,6 +447,23 @@ export function App() {
                *  The agent view is intentionally NOT kept alive here: it owns a
                *  floating dock that can render a second instance, so it stays
                *  mount/unmount to avoid two live copies. */}
+              {visitedViews.has('today') && (
+                <Activity mode={view === 'today' ? 'visible' : 'hidden'}>
+                  <ErrorBoundary name={t('view.today')}>
+                    <TodayView
+                      tasks={tasks}
+                      index={index}
+                      blocks={allTimeBlocks}
+                      today={today}
+                      onChange={refresh}
+                      onSelect={setSelectedId}
+                      activeTimerTaskId={active?.block.taskId ?? null}
+                      onStartTimer={startTimer}
+                      onStopTimer={stopTimer}
+                    />
+                  </ErrorBoundary>
+                </Activity>
+              )}
               {visitedViews.has('checklist') && (
                 <Activity mode={view === 'checklist' ? 'visible' : 'hidden'}>
                   <ErrorBoundary name={t('view.checklist')}>
@@ -476,6 +500,7 @@ export function App() {
                       onStopTimer={stopTimer}
                       onToggleStack={toggleStack}
                       onToggleArchive={toggleArchive}
+                      today={today}
                       stackMemberOf={stack.memberOf}
                       highlight={handoff?.view === 'table' ? handoff : null}
                     />
@@ -506,6 +531,7 @@ export function App() {
                       onStopTimer={stopTimer}
                       onToggleStack={toggleStack}
                       onToggleArchive={toggleArchive}
+                      today={today}
                       stackMemberOf={stack.memberOf}
                       onStackIds={stack.onStackIds}
                     />
@@ -680,6 +706,7 @@ export function App() {
                 onWidthChange={setDetailPanelWidth}
                 onToggleStack={toggleStack}
                       onToggleArchive={toggleArchive}
+                      today={today}
                 stackMemberOf={stack.memberOf}
                 onAskAgent={aiProvider.isAvailable() ? askAgentNow : undefined}
               />
