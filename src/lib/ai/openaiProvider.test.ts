@@ -4,7 +4,8 @@ import { runAgent } from '@/lib/agent/loop';
 
 const sse = (...deltas: unknown[]) =>
   new Response(deltas.map((delta) => `data: ${JSON.stringify({ choices: [{ delta }] })}\n\n`).join('') + 'data: [DONE]\n\n');
-const provider = (o: ApiOptions) => new OpenAICompatProvider('https://x.test/v1', 'k', () => o);
+type Pick = Omit<ApiOptions, 'url' | 'service' | 'key'>;
+const provider = (o: Pick) => new OpenAICompatProvider(() => ({ url: 'https://x.test/v1', service: 'X', key: async () => 'k', ...o }));
 
 function answers(...replies: Response[]) {
   const sent: any[] = [];
@@ -28,6 +29,18 @@ describe('the API provider', () => {
     expect(sent[1].messages.find((m: any) => m.tool_calls).reasoning_content).toBe('先查');
   });
 
+  it('hands back what the service attached to a tool call (Gemini)', async () => {
+    const extra = { google: { thought_signature: 'sig' } };
+    const sent = answers(sse({ tool_calls: [{ ...call, extra_content: extra }] }), sse({ content: '好了' }));
+    await runAgent({ provider: provider({ model: 'm' }), messages: [{ role: 'user', content: '你好' }], ctx: { ops: [], replies: [] } as any, onStreamDelta: () => {} });
+    expect(sent[1].messages.find((m: any) => m.tool_calls).tool_calls[0].extra_content).toEqual(extra);
+  });
+
+  it('says which service refused, and why', async () => {
+    answers(new Response(JSON.stringify({ error: { message: 'Insufficient Balance' } }), { status: 402 }));
+    await expect(provider({ model: 'm' }).chat({ messages: [{ role: 'user', content: 'x' }] })).rejects.toMatchObject({ status: 402, service: 'X', message: 'Insufficient Balance' });
+  });
+
   it('sends the thoughts even when there were none, but never to a model that does not think', async () => {
     const messages = [
       { role: 'user' as const, content: 'a' },
@@ -45,7 +58,7 @@ describe('the API provider', () => {
   it('asks with the model and effort picked at that moment', async () => {
     const reply = () => new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }));
     const sent = answers(reply(), reply());
-    const picked: ApiOptions = { model: 'a' };
+    const picked: Pick = { model: 'a' };
     const p = provider(picked);
     await p.chat({ messages: [{ role: 'user', content: 'x' }] });
     Object.assign(picked, { model: 'b', effort: 'none' });

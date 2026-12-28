@@ -1,3 +1,6 @@
+import { providers } from '@/lib/ai/api';
+import { openAiSettings } from '@/lib/openAiSettings';
+import { DEMO } from '@/demo/demo';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowDown, Check, Copy, Maximize2, Minimize2, MoreHorizontal, Quote, SquarePen, Trash2, Volume2 } from 'lucide-react';
@@ -364,7 +367,10 @@ export function TaskAgentView({
           <div ref={content} className="mx-auto flex min-h-full w-full max-w-[46rem] flex-col gap-5 px-4 pb-6 pt-6 @2xl:px-6">
             {!available && (
               <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elev)] px-4 py-3 text-body text-[var(--color-fg-dim)]">
-                {aiSource === 'claude' ? t(`ai.claude.${claudeState()}Help`) : t('agent.notConfigured')}
+                {aiSource === 'claude' ? t(`ai.claude.${claudeState()}Help`) : t(providers().length ? 'ai.model.none' : 'agent.notConfigured')}
+                {aiSource === 'api' && !providers().length && !DEMO && (
+                  <button type="button" onClick={openAiSettings} className="mt-2 block text-[var(--color-accent)] hover:underline">{t('ai.provider.add')}</button>
+                )}
               </div>
             )}
 
@@ -487,6 +493,7 @@ export function TaskAgentView({
         <Composer
           chatId={id}
           available={available && ready}
+          blockedText={aiSource === 'api' && providers().length ? 'ai.model.noneShort' : undefined}
           tasks={tasks}
           index={index}
           notice={notice}

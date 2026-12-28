@@ -178,7 +178,9 @@ npm run tauri:build    # installer under src-tauri/target/release/bundle/
 
 **Your own Claude.** If [Claude Code](https://code.claude.com/docs/en/setup) is installed and signed in on your computer, the desktop app uses it: no key needed, and usage counts toward your Claude plan. Switch between Claude Code and an API from the button beside Send, or in Settings.
 
-**An API.** Create `.env.local` in the project root. Any OpenAI-compatible endpoint works:
+**An API.** In Settings → AI service, add one or more services (DeepSeek, Kimi, Qwen, GLM, SiliconFlow, OpenAI, Gemini, OpenRouter, Ollama, or any OpenAI-compatible endpoint), then pick a model beside the message box. Keys are kept in the system credential store.
+
+When building from source, `.env.local` in the project root can set one up in advance:
 
 ```bash
 # Simplest: DeepSeek (V4.1 Flash or V4 Pro)

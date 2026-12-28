@@ -29,6 +29,7 @@ import { useTimerPrefs } from '@/hooks/useTimerPrefs';
 import { useActiveTimer } from '@/hooks/useActiveTimer';
 import { useTimeBlocks } from '@/hooks/useTimeBlocks';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
+import { onOpenAiSettings } from '@/lib/openAiSettings';
 import { SettingsModal } from '@/components/SettingsModal';
 import { UserProfileModal } from '@/components/UserProfileModal';
 import { useT } from '@/lib/i18n';
@@ -124,6 +125,7 @@ export function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [timeBlocksVersion, setTimeBlocksVersion] = useState(0);
   const [showSettings, setShowSettings] = useState(false);
+  useEffect(() => onOpenAiSettings(() => setShowSettings(true)), []);
   const [showProfile, setShowProfile] = useState(false);
   // When true, the agent view is rendered in a draggable floating dock on top
   // of whatever other view the user is browsing. Toggled from the agent

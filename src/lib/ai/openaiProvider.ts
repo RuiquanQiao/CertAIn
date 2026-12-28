@@ -6,25 +6,24 @@ import type {
   ToolCall,
   ToolDef,
 } from './provider';
+import { apiFetch } from './http';
 import { parseWireUsage } from './provider';
 import { formatAttachmentsForPrompt } from '@/lib/agent/attachments';
 
 /**
- * OpenAI-compatible `/chat/completions` provider. Works with any endpoint that
- * speaks the OpenAI wire format — OpenAI itself, Qwen/DashScope, Gemini's
- * OpenAI-compat endpoint, local servers, etc. Pick one by setting:
- *
- *   VITE_AI_BASE_URL   e.g. https://api.openai.com/v1
- *   VITE_AI_API_KEY    your key
- *   VITE_AI_MODEL      e.g. gpt-4o-mini / qwen-vl-max / …
- *
- * Tool calling + vision (image_url parts) ride the same request shape, so the
- * whole agent works against a single multimodal model.
+ * Any endpoint that speaks OpenAI's `/chat/completions` format: the services
+ * the user has added (api.ts). Tool calling and pictures (image_url parts) ride
+ * the same request shape. No temperature is sent: thinking models ignore it,
+ * and some refuse the request over it.
  */
 type WireUsage = Parameters<typeof parseWireUsage>[0];
 
 /** Read at every call, so a change in the menu counts from the next one. */
 export interface ApiOptions {
+  url: string;
+  /** What to call the service in an error. */
+  service: string;
+  key: () => Promise<string>;
   model: string;
   /** '' = the model's default, 'none' = no thinking. */
   effort?: string;
@@ -36,17 +35,16 @@ export interface ApiOptions {
 
 export class OpenAICompatProvider implements AIProvider {
   constructor(
-    private readonly baseUrl: string,
-    private readonly apiKey: string,
-    private readonly options: () => ApiOptions,
+    /** null while no service or model is set up. */
+    private readonly options: () => ApiOptions | null,
   ) {}
 
   isAvailable(): boolean {
-    return !!this.apiKey;
+    return !!this.options();
   }
 
   describe(): string {
-    return this.options().model || 'AI';
+    return this.options()?.model || 'AI';
   }
 
   async chat({
@@ -60,18 +58,13 @@ export class OpenAICompatProvider implements AIProvider {
     signal?: AbortSignal;
     onContentDelta?: (delta: string) => void;
   }): Promise<ChatResult> {
-    if (!this.apiKey) {
-      throw new Error(
-        'AI 未配置：在 .env.local 设置 VITE_AI_API_KEY（可选 VITE_AI_BASE_URL / VITE_AI_MODEL）',
-      );
-    }
-
+    const options = this.options();
+    if (!options) throw new Error('AI not configured'); // the screens ask isAvailable first
     const stream = typeof onContentDelta === 'function';
-    const { model, effort, noImages, thinks } = this.options();
+    const { model, effort, noImages, thinks } = options;
     const body: Record<string, unknown> = {
       model,
       messages: messages.map((m) => toWireMessage(m, noImages, thinks)),
-      temperature: 0.4,
       ...(effort ? { reasoning_effort: effort } : {}),
     };
     if (stream) {
@@ -88,26 +81,13 @@ export class OpenAICompatProvider implements AIProvider {
       body.tool_choice = 'auto';
     }
 
-    let res: Response;
-    try {
-      res = await fetch(`${this.baseUrl.replace(/\/$/, '')}/chat/completions`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${this.apiKey}`,
-        },
-        body: JSON.stringify(body),
-        signal,
-      });
-    } catch (e) {
-      if (e instanceof DOMException && e.name === 'AbortError') throw e;
-      throw new Error(`调用 AI 失败（网络错误）：${e instanceof Error ? e.message : String(e)}`);
-    }
-
-    if (!res.ok) {
-      const text = await res.text().catch(() => '');
-      throw new Error(`AI ${res.status}: ${text.slice(0, 240) || res.statusText}`);
-    }
+    const key = await options.key();
+    const res = await apiFetch(options.service, `${options.url}/chat/completions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(key ? { Authorization: `Bearer ${key}` } : {}) },
+      body: JSON.stringify(body),
+      signal,
+    });
 
     if (stream && res.body) {
       return this.consumeStream(res.body, onContentDelta!);
@@ -121,6 +101,7 @@ export class OpenAICompatProvider implements AIProvider {
           tool_calls?: Array<{
             id?: string;
             function?: { name?: string; arguments?: string };
+            extra_content?: unknown;
           }>;
         };
       }>;
@@ -131,6 +112,7 @@ export class OpenAICompatProvider implements AIProvider {
       id: tc.id ?? `call_${i}`,
       name: tc.function?.name ?? '',
       arguments: parseArgs(tc.function?.arguments),
+      ...(tc.extra_content !== undefined ? { extra: tc.extra_content } : {}),
     }));
     // OpenAI-compatible endpoints report token usage in the top-level `usage`
     // block. Some local / proxy backends omit it — `parseWireUsage` then
@@ -154,7 +136,7 @@ export class OpenAICompatProvider implements AIProvider {
     let buffer = '';
     let content = '';
     let reasoning: string | undefined;
-    const toolAcc = new Map<number, { id?: string; name?: string; args: string }>();
+    const toolAcc = new Map<number, { id?: string; name?: string; args: string; extra?: unknown }>();
     let usage: TokenUsage | undefined;
 
     const handleEvent = (jsonStr: string) => {
@@ -168,6 +150,7 @@ export class OpenAICompatProvider implements AIProvider {
               index?: number;
               id?: string;
               function?: { name?: string; arguments?: string };
+              extra_content?: unknown;
             }>;
           };
         }>;
@@ -187,6 +170,7 @@ export class OpenAICompatProvider implements AIProvider {
       for (const tc of delta?.tool_calls ?? []) {
         const idx = tc.index ?? 0;
         const cur = toolAcc.get(idx) ?? { args: '' };
+        if (tc.extra_content !== undefined) cur.extra = tc.extra_content;
         if (tc.id) cur.id = tc.id;
         if (tc.function?.name) cur.name = tc.function.name;
         if (tc.function?.arguments) cur.args += tc.function.arguments;
@@ -225,6 +209,7 @@ export class OpenAICompatProvider implements AIProvider {
         id: tc.id ?? `call_${i}`,
         name: tc.name ?? '',
         arguments: parseArgs(tc.args),
+        ...(tc.extra !== undefined ? { extra: tc.extra } : {}),
       }));
     return { content: content.trim(), toolCalls, usage, reasoning };
   }
@@ -259,6 +244,7 @@ function toWireMessage(m: ChatMessage, noImages?: boolean, thinks?: boolean): Re
         id: tc.id,
         type: 'function',
         function: { name: tc.name, arguments: JSON.stringify(tc.arguments) },
+        ...(tc.extra !== undefined ? { extra_content: tc.extra } : {}),
       }));
     }
     return out;

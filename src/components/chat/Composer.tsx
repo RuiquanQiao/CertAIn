@@ -4,7 +4,7 @@ import clsx from 'clsx';
 import {
   draftIsEmpty, draftOf, emptyDraft, messagesOf, queueOf, runOf, send, setDraft, stopReply, unqueue,
 } from '@/lib/agent/chats';
-import { apiModel, shortName } from '@/lib/ai/api';
+import { apiPick, shortName } from '@/lib/ai/api';
 import { useAiSource } from '@/lib/ai/source';
 import type { TaskTreeIndex } from '@/lib/taskTree';
 import type { Task } from '@/types/domain';
@@ -13,7 +13,7 @@ import { tip } from '@/components/ui/tip';
 import { useT } from '@/lib/i18n';
 import { CHAT_COMMANDS, type ChatCommand } from './commands';
 import { FileChips, Pictures } from './Attached';
-import { ModelMenu } from './ModelMenu';
+import { AiMenus } from './AiMenus';
 
 /** What is being typed at the caret that a menu can complete: `/…` as the
  *  whole message, or `@…` after a space. */
@@ -27,6 +27,7 @@ const MAX_TASKS = 8;
 export function Composer({
   chatId,
   available,
+  blockedText,
   tasks,
   index,
   notice,
@@ -36,6 +37,8 @@ export function Composer({
 }: {
   chatId: string;
   available: boolean;
+  /** Why it cannot be used, where that is more than "not set up". */
+  blockedText?: string;
   tasks: Task[];
   index: TaskTreeIndex;
   /** A problem to report above the field. */
@@ -170,8 +173,9 @@ export function Composer({
   const btn =
     'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:pointer-events-none disabled:opacity-40';
   const extras = draft.quotes.length + draft.images.length + draft.attachments.length > 0;
-  const blind = useAiSource() === 'api' && draft.images.length > 0 && apiModel().images === false;
-  const problem = notice ?? (mic.error ? speechErrorText(mic.error, t) : blind ? t('ai.noImages', { m: shortName(apiModel()) }) : null);
+  const apiModel = useAiSource() === 'api' ? apiPick() : null;
+  const blind = draft.images.length > 0 && apiModel?.model.images === false;
+  const problem = notice ?? (mic.error ? speechErrorText(mic.error, t) : blind ? t('ai.noImages', { m: shortName(apiModel) }) : null);
 
   return (
     <div className="relative">
@@ -281,7 +285,7 @@ export function Composer({
           value={draft.text}
           disabled={!available}
           aria-label={t('chat.placeholder')}
-          placeholder={t(available ? 'chat.placeholder' : 'agent.placeholderDisabled')}
+          placeholder={t(available ? 'chat.placeholder' : blockedText ?? 'agent.placeholderDisabled')}
           onChange={(e) => {
             setText(e.target.value);
             setCaret(e.target.selectionStart);
@@ -354,7 +358,7 @@ export function Composer({
             </button>
           )}
           <span className="min-w-1 flex-1" />
-          <ModelMenu />
+          <AiMenus />
           {run && draftIsEmpty(draft) ? (
             <button
               type="button"

@@ -71,7 +71,10 @@ export class ProviderChatModel extends BaseChatModel<ProviderChatModelCallOption
     const message = new AIMessage({
       content: res.content,
       tool_calls: res.toolCalls.map((c) => ({ id: c.id, name: c.name, args: c.arguments, type: 'tool_call' })),
-      ...(res.reasoning !== undefined ? { additional_kwargs: { reasoning_content: res.reasoning } } : {}),
+      additional_kwargs: {
+        ...(res.reasoning !== undefined ? { reasoning_content: res.reasoning } : {}),
+        call_extras: Object.fromEntries(res.toolCalls.flatMap((c) => (c.extra !== undefined ? [[c.id, c.extra]] : []))),
+      },
       usage_metadata: res.usage ? toUsageMetadata(res.usage) : undefined,
     });
     return { generations: [{ text: res.content, message }] };

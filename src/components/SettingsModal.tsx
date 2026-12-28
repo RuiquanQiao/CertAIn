@@ -14,7 +14,6 @@ import { useT } from '@/lib/i18n';
 import { localDateString } from '@/lib/calendarDays';
 import { DEMO } from '@/demo/demo';
 import { AiSection } from './AiSection';
-import { canUseClaude } from '@/lib/ai/source';
 import { LibrarySection } from './library/LibrarySection';
 import { Modal } from './ui/Modal';
 import { Select } from './ui/Select';
@@ -77,7 +76,7 @@ export function SettingsModal({
           </Section>
         )}
 
-        {canUseClaude() && (
+        {!DEMO && (
           <Section label={t('ai.title')}>
             <AiSection />
           </Section>

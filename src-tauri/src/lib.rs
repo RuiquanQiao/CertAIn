@@ -1,5 +1,6 @@
 mod claude;
 mod library;
+mod secrets;
 
 use tauri::Manager;
 
@@ -19,6 +20,9 @@ pub fn run() {
       library::library_write,
       library::library_browse,
       library::library_home,
+      secrets::secret_get,
+      secrets::secret_set,
+      secrets::secret_delete,
       claude::claude_status,
       claude::claude_start,
       claude::claude_send,

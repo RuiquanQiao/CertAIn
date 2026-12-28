@@ -32,9 +32,9 @@ function provider() {
       .map((l) => [l.slice(0, l.indexOf('=')).trim(), l.slice(l.indexOf('=') + 1).trim()]),
   ) as Record<string, string>;
   if (env.VITE_AI_API_KEY) {
-    return new OpenAICompatProvider(env.VITE_AI_BASE_URL ?? 'https://api.openai.com/v1', env.VITE_AI_API_KEY, () => ({ model: env.VITE_AI_MODEL ?? 'gpt-4o-mini' }));
+    return new OpenAICompatProvider(() => ({ service: 'API', url: env.VITE_AI_BASE_URL ?? 'https://api.openai.com/v1', key: async () => env.VITE_AI_API_KEY!, model: env.VITE_AI_MODEL ?? 'gpt-4o-mini' }));
   }
-  return new OpenAICompatProvider('https://api.deepseek.com/v1', env.VITE_DEEPSEEK_API_KEY ?? '', () => ({ model: process.env.LIVE_MODEL ?? 'deepseek-flash', thinks: true }));
+  return new OpenAICompatProvider(() => ({ service: 'DeepSeek', url: 'https://api.deepseek.com/v1', key: async () => env.VITE_DEEPSEEK_API_KEY ?? '', model: process.env.LIVE_MODEL ?? 'deepseek-flash', thinks: true }));
 }
 
 const DAY = 86_400_000;

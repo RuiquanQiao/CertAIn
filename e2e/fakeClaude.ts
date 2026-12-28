@@ -18,6 +18,17 @@ export async function fakeApi(page: Page, asked: any[] = [], extra: unknown[] = 
   });
 }
 
+/** Another service, which takes only the key `good`. */
+export async function fakeService(page: Page, host: string, ids: string[], asked: any[] = []) {
+  await page.route(`https://${host}/**`, async (r) => {
+    const key = r.request().headers()['authorization'];
+    if (key !== 'Bearer good') return r.fulfill({ status: 401, json: { error: { message: 'Incorrect API key provided' } } });
+    if (r.request().url().endsWith('/models')) return r.fulfill({ json: { data: ids.map((id) => ({ id })) } });
+    asked.push(r.request().postDataJSON());
+    return r.fulfill({ contentType: 'text/event-stream', body: `data: ${JSON.stringify({ choices: [{ delta: { content: `${host} 已回答` } }] })}\n\ndata: [DONE]\n\n` });
+  });
+}
+
 export async function open(page: Page, status: Status, lang: 'zh' | 'en' = 'zh') {
   await fakeApi(page);
   await page.addInitScript(({ status, lang }) => {
@@ -37,6 +48,13 @@ export async function open(page: Page, status: Status, lang: 'zh' | 'en' = 'zh')
         if (cmd === 'library_home') return 'D:\\Docs';
         if (cmd === 'library_read') return null;
         if (cmd.startsWith('library_')) return null;
+        if (cmd.startsWith('secret_')) {
+          const kept = JSON.parse(localStorage.getItem('test.secrets') ?? '{}');
+          if (cmd === 'secret_get') return kept[a.id] ?? null;
+          if (cmd === 'secret_set') kept[a.id] = a.value;
+          else delete kept[a.id];
+          return void localStorage.setItem('test.secrets', JSON.stringify(kept));
+        }
         if (cmd === 'claude_status') return status;
         if (cmd === 'claude_start') {
           w.startedWith = { model: a.model, effort: a.effort, web: a.web };

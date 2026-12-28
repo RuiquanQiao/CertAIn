@@ -67,11 +67,17 @@ export function fromLangChain(m: BaseMessage): ChatMessage {
   if (original) return original;
   if (AIMessage.isInstance(m)) {
     const reasoning = m.additional_kwargs?.reasoning_content;
+    const extras = (m.additional_kwargs?.call_extras ?? {}) as Record<string, unknown>;
     return {
       ...(typeof reasoning === 'string' ? { reasoning } : {}),
       role: 'assistant',
       content: textOf(m.content),
-      toolCalls: (m.tool_calls ?? []).map((c) => ({ id: c.id ?? '', name: c.name, arguments: c.args })),
+      toolCalls: (m.tool_calls ?? []).map((c) => ({
+        id: c.id ?? '',
+        name: c.name,
+        arguments: c.args,
+        ...(c.id && extras[c.id] !== undefined ? { extra: extras[c.id] } : {}),
+      })),
     };
   }
   if (ToolMessage.isInstance(m)) return { role: 'tool', toolCallId: m.tool_call_id, content: textOf(m.content) };

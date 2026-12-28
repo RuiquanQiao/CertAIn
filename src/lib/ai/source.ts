@@ -22,6 +22,8 @@ const changed = () => {
   version++;
   listeners.forEach((l) => l());
 };
+/** Tell the screens that show the AI in use to look again. */
+export const notifyAi = () => changed();
 export const readSetting = (key: string): string => {
   try {
     return window.localStorage.getItem(key) ?? '';

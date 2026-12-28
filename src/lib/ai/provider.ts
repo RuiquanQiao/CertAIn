@@ -14,6 +14,9 @@ export interface ToolCall {
   name: string;
   /** Parsed JSON arguments (already `JSON.parse`-d from the wire). */
   arguments: Record<string, unknown>;
+  /** What the service attached to the call and wants back with it (Gemini's
+   *  thought signature). */
+  extra?: unknown;
 }
 
 /** Token counts for one model call (provider-reported). All counts are

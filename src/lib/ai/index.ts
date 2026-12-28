@@ -1,15 +1,25 @@
-import { API_KEY, API_URL, apiEffort, apiModel } from './api';
-import { OpenAICompatProvider } from './openaiProvider';
+import { apiEffort, apiPick, providerKey } from './api';
+import { OpenAICompatProvider, type ApiOptions } from './openaiProvider';
 import { ClaudeCodeProvider } from './claudeCode';
 import { aiSource, claudeEffort, claudeModel, claudeState } from './source';
 import type { AIProvider, ChatMessage, ChatResult, TokenUsage, ToolDef, ToolRun, ToolRunResult } from './provider';
 import { store } from '@/db';
 
-/** The user's own API (api.ts): any OpenAI-compatible endpoint. */
-const baseAiProvider: AIProvider = new OpenAICompatProvider(API_URL, API_KEY, () => {
-  const m = apiModel();
-  return { model: m.id, effort: apiEffort(), noImages: m.images === false, thinks: m.efforts.length > 0 };
-});
+/** What to ask the picked model with (api.ts), as things stand now. */
+function apiOptions(): ApiOptions | null {
+  const picked = apiPick();
+  if (!picked) return null;
+  const { provider, model } = picked;
+  return {
+    url: provider.url,
+    service: provider.name,
+    key: () => providerKey(provider),
+    model: model.id,
+    effort: apiEffort(),
+    noImages: model.images === false,
+    thinks: model.efforts.length > 0,
+  };
+}
 
 /**
  * Persist every model call's token cost to IndexedDB so the Analytics
@@ -68,7 +78,7 @@ class LoggingProvider implements AIProvider {
   }
 }
 
-export const apiProvider: AIProvider = new LoggingProvider(baseAiProvider);
+export const apiProvider: AIProvider = new LoggingProvider(new OpenAICompatProvider(apiOptions));
 const claudeProvider: AIProvider = new LoggingProvider(new ClaudeCodeProvider(() => ({ model: claudeModel(), effort: claudeEffort() })));
 
 /** The AI the user has chosen (source.ts), looked up at every call. Components
@@ -83,9 +93,12 @@ export const aiProvider: AIProvider = {
     return active().run;
   },
 };
-/** The one in use now, for work that must finish where it began. */
+/** The one in use now, for work that must finish where it began: another model
+ *  picked meanwhile does not change it. */
 export function currentAi(): AIProvider {
-  return active();
+  if (aiSource() === 'claude') return claudeProvider;
+  const now = apiOptions();
+  return new LoggingProvider(new OpenAICompatProvider(() => now));
 }
 function active(): AIProvider {
   return aiSource() === 'claude' ? claudeProvider : apiProvider;

@@ -178,7 +178,9 @@ npm run tauri:build    # 安装包在 src-tauri/target/release/bundle/ 下
 
 **用您自己的 Claude。** 如果计算机上已安装并登录 [Claude Code](https://code.claude.com/docs/en/setup)，桌面版会直接使用它：无需密钥，用量计入您的 Claude 订阅额度。可通过发送按钮旁的菜单或在设置中切换 Claude Code 与 API。
 
-**使用 API。** 在项目根目录建 `.env.local`，任何 OpenAI 兼容的接口都可以：
+**使用 API。** 在 设置 → AI 服务 中添加一个或多个服务商（DeepSeek、Kimi、通义千问、智谱 GLM、硅基流动、OpenAI、Gemini、OpenRouter、Ollama，或任何兼容 OpenAI 的接口），再在输入框旁选择模型。密钥保存在操作系统的凭据管理器中。
+
+从源码构建时，也可在项目根目录建 `.env.local` 预先配置一个：
 
 ```bash
 # 最简单：DeepSeek（V4.1 Flash 或 V4 Pro）

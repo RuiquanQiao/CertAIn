@@ -2,13 +2,15 @@
  *  tool call, switching to the API. The desktop shell and `claude` are stood in
  *  for by a script that speaks Claude Code's protocol. */
 import { expect, test } from '@playwright/test';
-import { fakeApi, FIRST_REPLY, open, READY, toAgent } from './fakeClaude';
+import { fakeApi, fakeService, FIRST_REPLY, open, READY, toAgent } from './fakeClaude';
 
 test('Claude Code answers, its tool call becomes a proposal, and the API is one click away', async ({ page }) => {
   await open(page, READY);
   await toAgent(page, /AI/);
-  const pick = page.locator('[data-model-menu]');
-  await expect(pick).toHaveText('Claude Code');
+  const run = page.locator('[data-ai-menu=run]');
+  const model = page.locator('[data-ai-menu=model]');
+  await expect(run).toHaveText('Claude Code');
+  await expect(model).toHaveText('账号默认');
   await page.locator('textarea').last().fill('帮我建一个写周报的任务');
   await page.locator('textarea').last().press('Enter');
   await expect(page.getByText('已提议新建「写周报」。')).toBeVisible(FIRST_REPLY);
@@ -21,59 +23,162 @@ test('Claude Code answers, its tool call becomes a proposal, and the API is one 
   expect(w.sent[0].request.systemPrompt).toContain('CertAIn');
   expect(JSON.stringify(w.sent[1])).toContain('帮我建一个写周报的任务');
 
-  await pick.click();
-  await page.getByRole('radio', { name: /DeepSeek API/ }).click();
-  await expect(pick).toHaveText('DeepSeekV4.1 Flash');
+  await run.click();
+  await page.getByRole('radio', { name: /^API/ }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(run).toHaveText('API');
+  await expect(model).toHaveText('V4.1 Flash');
   await page.reload();
   await page.locator('aside').waitFor();
   await toAgent(page, /AI/);
-  await expect(pick).toHaveText('DeepSeekV4.1 Flash');
+  await expect(run).toHaveText('API');
+  await expect(model).toHaveText('V4.1 Flash');
 });
 
-test('the switch: the service first, then only the settings of that service', async ({ page }) => {
+test('what runs and the model are two buttons; models are grouped by service', async ({ page }) => {
   await open(page, READY);
   const asked: any[] = [];
-  await fakeApi(page, asked, [{ id: 'deepseek-v5', name: 'DeepSeek-V5' }]);
+  await fakeApi(page, asked);
+  await fakeService(page, 'api.moonshot.cn', ['kimi-k3', 'kimi-k3-mini', 'moonshot-v1-embedding'], asked);
+  await page.evaluate(() => {
+    localStorage.setItem('certain.ai.source', 'api');
+    localStorage.setItem('certain.ai.providers', JSON.stringify([{ id: 'k1', name: 'Kimi', url: 'https://api.moonshot.cn/v1', preset: 'moonshot' }]));
+    localStorage.setItem('test.secrets', JSON.stringify({ k1: 'good' }));
+  });
+  await page.reload();
   await toAgent(page, /AI/);
-  const pick = page.locator('[data-model-menu]');
-  await pick.click();
-  const menu = page.getByRole('dialog', { name: 'AI 服务' });
-  const service = menu.getByRole('radiogroup', { name: '服务' });
-  await expect(service.getByRole('radio')).toHaveCount(2);
-  await expect(service.getByRole('radio', { name: /Claude Code/ })).toBeChecked();
-  await expect(menu.getByRole('radio', { name: 'Sonnet' })).toBeVisible();
-  await expect(menu.getByRole('radio', { name: /V4 Pro/ })).toBeHidden();
-  await page.screenshot({ path: '.cache/playwright/switch-claude.png' });
-
-  // Switching keeps the menu open, and in place under the pointer.
-  const before = (await service.boundingBox())!;
-  await service.getByRole('radio', { name: /DeepSeek API/ }).click();
-  await expect(menu.getByRole('radio', { name: /V4 Pro/ })).toBeVisible();
-  await expect(menu.getByRole('radio', { name: 'Sonnet' })).toBeHidden();
-  expect((await service.boundingBox())!.y).toBeCloseTo(before.y, 0);
+  const model = page.locator('[data-ai-menu=model]');
+  await page.locator('[data-ai-menu=run]').click();
+  await expect(page.getByRole('dialog', { name: '运行方式' }).getByRole('radio')).toHaveText([/Claude Code.*Max 订阅/, /API.*DeepSeek、Kimi/]);
+  await page.screenshot({ path: '.cache/playwright/menu-run.png' });
+  await page.keyboard.press('Escape');
+  await model.click();
+  const menu = page.getByRole('dialog', { name: '模型' });
+  // No service step: every model is here, under its service; the ones that
+  // cannot chat are left out.
+  await expect(menu.getByRole('radiogroup', { name: '模型' }).getByRole('radio')).toHaveText([/V4.1 Flash/, /V4 Pro/, 'kimi-k3', 'kimi-k3-mini']);
   await menu.getByRole('radio', { name: /V4 Pro/ }).click();
   await menu.getByRole('radio', { name: '最高' }).click();
-  await expect(pick).toHaveText('DeepSeekV4 Pro最高');
-  await page.screenshot({ path: '.cache/playwright/switch-api.png' });
-  await page.keyboard.press('Escape');
-  await expect(menu).toBeHidden();
-  await page.locator('textarea').last().fill('你好');
-  await page.locator('textarea').last().press('Enter');
-  await expect(page.getByText('API 已回答：deepseek-v4-pro')).toBeVisible(FIRST_REPLY);
-  expect(asked[0]).toMatchObject({ model: 'deepseek-v4-pro', reasoning_effort: 'max' });
-
-  // A model that takes no effort has no such setting; the arrow keys choose.
-  await pick.click();
+  await expect(model).toHaveText('V4 Pro最高');
+  await page.screenshot({ path: '.cache/playwright/menu-model.png' });
+  // A service that takes no effort has no such setting. The arrow keys cross groups.
   await menu.getByRole('radio', { name: /V4 Pro/ }).focus();
   await page.keyboard.press('ArrowDown');
-  await expect(menu.getByRole('radio', { name: 'V5' })).toBeFocused();
-  await expect(pick).toHaveText('DeepSeekV5');
-  await expect(menu.getByRole('radiogroup')).toHaveCount(2);
-  // Picked from the service's list, it still counts after a restart.
+  await expect(menu.getByRole('radio', { name: 'kimi-k3', exact: true })).toBeFocused();
+  await expect(menu.getByRole('radiogroup')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await page.locator('textarea').last().fill('你好');
+  await page.locator('textarea').last().press('Enter');
+  await expect(page.getByText('api.moonshot.cn 已回答')).toBeVisible(FIRST_REPLY);
+  expect(asked[0].model).toBe('kimi-k3');
+  // Another service mid-conversation; the conversation goes along.
+  await model.click();
+  await menu.getByRole('radio', { name: /V4 Pro/ }).click();
+  await page.keyboard.press('Escape');
+  await page.locator('textarea').last().fill('再见');
+  await page.locator('textarea').last().press('Enter');
+  await expect(page.getByText('API 已回答：deepseek-v4-pro')).toBeVisible();
+  expect(asked[1]).toMatchObject({ model: 'deepseek-v4-pro', reasoning_effort: 'max' });
+  expect(JSON.stringify(asked[1].messages)).toContain('api.moonshot.cn 已回答');
   await page.reload();
-  await page.locator('aside').waitFor();
   await toAgent(page, /AI/);
-  await expect(pick).toHaveText('DeepSeekV5');
+  await expect(model).toHaveText('V4 Pro最高');
+});
+
+test('services: add, a wrong key, edit, delete; many models are searched', async ({ page }) => {
+  await open(page, READY);
+  await fakeService(page, 'api.openai.com', [...Array.from({ length: 60 }, (_, i) => `gpt-test-${i}`), 'text-embedding-3', 'whisper-1']);
+  await page.evaluate(() => localStorage.setItem('certain.ai.source', 'api'));
+  await page.reload();
+  await toAgent(page, /AI/);
+  const model = page.locator('[data-ai-menu=model]');
+  await model.click();
+  await page.getByRole('button', { name: '管理 API 服务商' }).click();
+  const box = page.locator('[data-api-providers]');
+  await expect(box).toBeInViewport();
+  await expect(box.locator('[data-provider=DeepSeek]')).toContainText('2 个可用模型');
+  await box.getByRole('button', { name: '添加服务商' }).click();
+  const form = box.locator('[data-provider-form]');
+  await form.getByRole('combobox').click();
+  await page.getByRole('option', { name: 'OpenAI', exact: true }).click();
+  await expect(form.getByLabel('接口地址')).toHaveValue('https://api.openai.com/v1');
+  await form.getByRole('button', { name: '测试并保存' }).click();
+  await expect(form.getByRole('alert')).toHaveText('请填写 API 密钥');
+  await form.getByLabel('API 密钥').fill('bad');
+  await form.getByRole('button', { name: '测试并保存' }).click();
+  await expect(form.getByRole('alert')).toContainText('OpenAI 拒绝了 API 密钥');
+  await form.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: '.cache/playwright/provider-form.png' });
+  await form.getByLabel('API 密钥').fill('good');
+  await form.getByLabel('API 密钥').press('Enter');
+  await expect(form).toHaveCount(0);
+  const row = box.locator('[data-provider=OpenAI]');
+  await expect(row).toContainText('60 个可用模型');
+  const kept = await page.evaluate(() => ({ list: localStorage.getItem('certain.ai.providers')!, keys: Object.values(JSON.parse(localStorage.getItem('test.secrets')!)) }));
+  expect(kept.list).not.toContain('good');
+  expect(kept.keys).toEqual(['good']);
+  // Changed: another name; the key stays.
+  await row.getByRole('button', { name: '编辑' }).click();
+  await form.getByLabel('显示名称').fill('公司账号');
+  await form.getByLabel('接口地址').fill('https://elsewhere.test/v1');
+  await form.getByRole('button', { name: '测试并保存' }).click();
+  await expect(form.getByRole('alert')).toContainText('请重新填写 API 密钥');
+  await form.getByLabel('接口地址').fill('https://api.openai.com/v1/chat/completions');
+  await form.getByRole('button', { name: '测试并保存' }).click();
+  await expect(box.locator('[data-provider=公司账号]')).toContainText('60 个可用模型');
+  await page.screenshot({ path: '.cache/playwright/providers.png' });
+  await page.keyboard.press('Escape');
+
+  await model.click();
+  const menu = page.getByRole('dialog', { name: '模型' });
+  await expect(menu.getByLabel('搜索模型')).toBeFocused();
+  await page.keyboard.type('test 42');
+  await expect(menu.getByRole('radiogroup', { name: '模型' }).getByRole('radio')).toHaveText(['gpt-test-42']);
+  await page.keyboard.press('Enter');
+  await expect(model).toHaveText('gpt-test-42');
+  await page.screenshot({ path: '.cache/playwright/menu-search.png' });
+  await page.keyboard.press('Escape');
+  await model.click();
+  await expect(menu.getByRole('radio', { name: 'gpt-test-42' })).toBeInViewport();
+  await menu.getByRole('button', { name: '管理 API 服务商' }).click();
+  await box.locator('[data-provider=公司账号]').getByRole('button', { name: '删除' }).click();
+  await page.getByRole('button', { name: '删除' }).last().click();
+  await expect(box.locator('[data-provider]')).toHaveCount(1);
+  expect(await page.evaluate(() => localStorage.getItem('test.secrets'))).toBe('{}');
+  await page.keyboard.press('Escape');
+  await expect(model).toHaveText('V4.1 Flash');
+});
+
+test('no service yet: the chat says so and leads to adding one, then to a model', async ({ page }) => {
+  // As installed by someone without a `.env.local`.
+  await page.route('**/src/lib/ai/api.ts*', async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ response: res, body: (await res.text()).replace(/test-key/g, '') });
+  });
+  await open(page, { installed: false, loggedIn: false, plan: null });
+  await fakeService(page, 'api.openai.com', ['gpt-a', 'gpt-b']);
+  await toAgent(page, /AI/);
+  await expect(page.getByText('尚未添加 API 服务商。')).toBeVisible();
+  await expect(page.locator('[data-ai-menu=model]')).toHaveText('未配置');
+  await page.screenshot({ path: '.cache/playwright/no-service.png' });
+  await page.getByRole('button', { name: '添加服务商' }).click();
+  const box = page.locator('[data-api-providers]');
+  await box.getByRole('button', { name: '添加服务商' }).click();
+  await box.getByRole('combobox').click();
+  await page.getByRole('option', { name: 'OpenAI', exact: true }).click();
+  await box.getByLabel('API 密钥').fill('good');
+  await box.getByRole('button', { name: '测试并保存' }).click();
+  await expect(box.locator('[data-provider=OpenAI]')).toContainText('2 个可用模型');
+  await page.keyboard.press('Escape');
+  // The app does not guess which model the user wants to pay for.
+  await expect(page.locator('textarea').last()).toHaveAttribute('placeholder', '请先选择模型');
+  await page.screenshot({ path: '.cache/playwright/no-model.png' });
+  await page.locator('[data-ai-menu=model]').click();
+  await page.getByRole('radio', { name: 'gpt-b' }).click();
+  await page.keyboard.press('Escape');
+  await page.locator('textarea').last().fill('你好');
+  await page.locator('textarea').last().press('Enter');
+  await expect(page.getByText('api.openai.com 已回答')).toBeVisible(FIRST_REPLY);
 });
 
 test('stopping ends the process', async ({ page }) => {
@@ -110,16 +215,16 @@ for (const lang of ['zh', 'en'] as const)
       if (name === 'ready') {
         await box.getByRole('radio', { name: 'Sonnet' }).click();
         await expect(box.getByRole('radio', { name: 'Sonnet' })).toBeChecked();
-        await box.getByRole('radio', { name: /DeepSeek API/ }).click();
+        await box.getByRole('radio', { name: /^API/ }).click();
         await box.getByRole('radio', { name: /V4 Pro/ }).click();
-        await box.scrollIntoViewIfNeeded();
+        await box.evaluate((el) => el.scrollIntoView({ block: 'start' }));
         await page.screenshot({ path: `.cache/playwright/ai-api-${lang}.png` });
       }
     });
 
 for (const theme of ['light', 'dark'] as const)
   for (const lang of ['zh', 'en'] as const)
-    test(`the switch fits a small window, ${theme}, ${lang}`, async ({ page }) => {
+    test(`the two buttons and their menus fit the floating window, ${theme}, ${lang}`, async ({ page }) => {
       await page.setViewportSize({ width: 880, height: 560 });
       await open(page, READY, lang);
       await fakeApi(page, [], [{ id: 'long', name: 'An-extraordinarily-long-model-name-without-any-end-2026-12-28-preview', input_modalities: ['text', 'image'] }]);
@@ -131,16 +236,18 @@ for (const theme of ['light', 'dark'] as const)
       await toAgent(page, lang === 'zh' ? /AI 助手/ : /Agent/);
       // The floating window is the narrowest place the button has to fit.
       await page.getByRole('button', { name: lang === 'zh' ? '缩小为悬浮框' : /float/i }).click();
-      await page.locator('[data-model-menu]').click();
+      await page.locator('[data-ai-menu=run]').click();
+      await page.getByRole('radio', { name: /^API/ }).click();
+      await page.locator('[data-ai-menu=model]').click();
       const menu = page.getByRole('dialog');
-      await menu.getByRole('radio', { name: /DeepSeek API/ }).click();
       await menu.getByRole('radio', { name: /extraordinarily/ }).click();
       await page.screenshot({ path: `.cache/playwright/switch-small-${theme}-${lang}.png` });
       const out = await page.evaluate(() => {
         const menu = document.querySelector('[role=dialog]')!;
         const box = menu.getBoundingClientRect();
-        const pick = document.querySelector('[data-model-menu]')!.getBoundingClientRect();
-        return { inside: box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight, sideways: menu.scrollWidth > menu.clientWidth, pick: pick.width > 120 && pick.right <= document.querySelector('[data-chat-composer]')!.getBoundingClientRect().right, page: document.documentElement.scrollWidth > innerWidth };
+        const pick = document.querySelector('[data-ai-menu=model]')!.getBoundingClientRect();
+        const run = document.querySelector('[data-ai-menu=run] span')!;
+        return { run: run.clientWidth > 0 && run.scrollWidth <= run.clientWidth, inside: box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight, sideways: menu.scrollWidth > menu.clientWidth, pick: pick.width > 90 && pick.right <= document.querySelector('[data-chat-composer]')!.getBoundingClientRect().right, page: document.documentElement.scrollWidth > innerWidth };
       });
-      expect(out).toEqual({ inside: true, sideways: false, pick: true, page: false });
+      expect(out).toEqual({ run: true, inside: true, sideways: false, pick: true, page: false });
     });
