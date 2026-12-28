@@ -7,7 +7,7 @@ import { slotLabelOf } from '@/lib/schedule';
 import { speak, speaksReplies } from '@/lib/speech';
 import type { TaskTreeIndex } from '@/lib/taskTree';
 import type { AppPrefs } from '@/types/prefs';
-import type { StackEvent, Task, TaskTypeOption, TimeBlock } from '@/types/domain';
+import type { StackEvent, Task, TaskStatusOption, TaskTypeOption, TimeBlock } from '@/types/domain';
 import { applyChangeSetWithUndo } from './changeset';
 import { buildOnboardingPrompt, buildSystemPrompt, runAgent, stampMessageTimes } from './loop';
 import { summarizeConversation } from './summarize';
@@ -85,6 +85,7 @@ export interface ChatEnvironment {
   blocks: TimeBlock[];
   stackEvents?: StackEvent[];
   typeOptions: TaskTypeOption[];
+  statusOptions?: TaskStatusOption[];
   memory: string;
   prefs: AppPrefs;
   t: (key: string, vars?: Record<string, string | number>) => string;
@@ -443,7 +444,7 @@ async function reply(id: string, global: boolean): Promise<void> {
   let clean = false;
   try {
     const ctx = createToolContext({
-      tasks: e.tasks, index: e.index, typeOptions: e.typeOptions, blocks: e.blocks,
+      tasks: e.tasks, index: e.index, typeOptions: e.typeOptions, statusOptions: e.statusOptions, blocks: e.blocks,
       modules: prefs.modules.views, moduleLabel: (k) => t(k), stackEvents: e.stackEvents,
       tuning: {
         dailyHours: prefs.stackTuning.dailyHours,

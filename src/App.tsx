@@ -39,6 +39,7 @@ import { ask, loadChats, setChatEnvironment, suggestDraft } from '@/lib/agent/ch
 import { PROPOSAL_FOCUS_ID } from '@/lib/agent/pendingProposal';
 import { useAgentMemory } from '@/hooks/useAgentMemory';
 import { useTaskTypes } from '@/hooks/useTaskTypes';
+import { useTaskStatuses } from '@/hooks/useTaskStatuses';
 import { registerModulesApplier, registerStackApplier } from '@/lib/agent/changeset';
 import { aiProvider } from '@/lib/ai';
 import { checkClaude, useAiSource } from '@/lib/ai/source';
@@ -305,9 +306,10 @@ export function App() {
   useEffect(() => void loadChats(), []);
   const { memory } = useAgentMemory();
   const { options: chatTypes } = useTaskTypes();
+  const { options: chatStatuses } = useTaskStatuses();
   useLayoutEffect(() => {
     setChatEnvironment({
-      tasks, index, blocks: allTimeBlocks, stackEvents: stack.events, typeOptions: chatTypes, memory, prefs: appPrefs, t, onChange: refresh,
+      tasks, index, blocks: allTimeBlocks, stackEvents: stack.events, typeOptions: chatTypes, statusOptions: chatStatuses, memory, prefs: appPrefs, t, onChange: refresh,
     });
   });
   // A module setup the user accepted in the chat (docs/ai-agent.md C0) lands

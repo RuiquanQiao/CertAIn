@@ -622,6 +622,7 @@ export const DICT: Record<string, Entry> = {
   'chat.cmd.reviewAfternoon.name': { zh: '下午回顾', en: 'Afternoon review' },
   'chat.cmd.reviewEvening.name': { zh: '晚上回顾', en: 'Evening review' },
   'chat.tool.list_tasks': { zh: '查看任务列表', en: 'Listed tasks' },
+  'chat.tool.get_task_stats': { zh: '统计任务', en: 'Counted tasks' },
   'chat.tool.search_tasks': { zh: '搜索任务', en: 'Searched tasks' },
   'chat.tool.get_task': { zh: '查看任务', en: 'Read task' },
   'chat.tool.create_task': { zh: '提议新建任务', en: 'Proposed a task' },

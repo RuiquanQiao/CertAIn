@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Task, TaskRelation, TaskTypeOption, TimeBlock } from '@/types/domain';
 import type { ChangeOp } from './changeset';
+import { bigLibrary } from './bigLibrary.testdata';
+import { tally } from './taskStats';
 import { buildTaskTreeIndex } from '@/lib/taskTree';
 import { OpenAICompatProvider } from '@/lib/ai/openaiProvider';
 import { buildSystemPrompt, stampMessageTimes } from './loop';
@@ -86,7 +88,9 @@ interface Case {
   ask: string;
   /** Returns a list of failed checks; empty = pass. `used` = every tool the
    *  model called, in order. */
-  check: (ops: ChangeOp[], used: string[]) => string[];
+  check: (ops: ChangeOp[], used: string[], text: string) => string[];
+  /** Asked about the 1,640-task library instead of the small one. */
+  big?: boolean;
 }
 
 const ups = (ops: ChangeOp[]) => ops.filter((o): o is Extract<ChangeOp, { kind: 'updateTask' }> => o.kind === 'updateTask');
@@ -123,6 +127,15 @@ const CASES: Case[] = [
         fails.push('没给目标可行性判断');
       }
       return fails;
+    },
+  },
+  {
+    name: '大库计数：数字准确',
+    big: true,
+    ask: '我现在一共有几个未完成的任务？其中几个在进行中？一句话回答。',
+    check: (_ops, _used, text) => {
+      const c = tally(bigLibrary().tasks);
+      return [c.unfinished, c.byStatus.doing!].filter((n) => !text.replace(/[,，]/g, '').includes(String(n))).map((n) => `没有给出 ${n}：${text.slice(0, 120)}`);
     },
   },
   {
@@ -193,7 +206,7 @@ const CASES: Case[] = [
 describe.runIf(LIVE)('agent live eval', () => {
   for (const c of CASES) {
     it(c.name, async () => {
-      const { tasks, relations, blocks } = library();
+      const { tasks, relations, blocks } = c.big ? { ...bigLibrary(), blocks: [] } : library();
       const ctx = createToolContext({
         tasks,
         index: buildTaskTreeIndex(tasks, relations),
@@ -210,7 +223,7 @@ describe.runIf(LIVE)('agent live eval', () => {
         ctx,
       });
       const used = r.messages.flatMap((m) => (m.role === 'assistant' ? (m.toolCalls ?? []).map((tc) => tc.name) : []));
-      const fails = c.check(r.ops, used);
+      const fails = c.check(r.ops, used, r.text);
       const calls = r.messages.filter((m) => m.role === 'assistant').length;
       const u = r.usage;
       // Tool results that are errors (a rejected argument, a missing field):

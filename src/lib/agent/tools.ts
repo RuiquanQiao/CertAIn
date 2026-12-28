@@ -7,6 +7,7 @@ import type {
   StackEvent,
   Task,
   TaskStatus,
+  TaskStatusOption,
   TaskTypeOption,
   TimeBlock,
   ViewKey,
@@ -19,6 +20,7 @@ import { fetchUrl, webSearch } from './webTools';
 import { MODULES, describeModules, isViewKey, normaliseViews } from '@/lib/modules';
 import { computeDayDigest, computeMorningBrief, goalOf, type DayDigest } from '@/lib/daily';
 import { planCascade } from '@/lib/cascade';
+import { statusName, subtreeIds, tally, tallyText } from './taskStats';
 import {
   MIN_SAMPLES_FOR_RANGE,
   buildEstimationProfile,
@@ -41,6 +43,8 @@ import {
 import type { ScheduleSlot } from '@/lib/schedule';
 import { minutesToHHMM, slotWindowMs } from '@/lib/schedule';
 
+/** Most lines `list_tasks` prints. */
+const LIST_LINES = 300;
 const STATUSES: TaskStatus[] = ['todo', 'doing', 'onhold', 'done', 'dropped'];
 const PERIODS: JournalPeriod[] = ['morning', 'afternoon', 'evening'];
 const DAY_MS = 86_400_000;
@@ -72,6 +76,8 @@ export interface ToolContext {
   tasks: Task[];
   index: TaskTreeIndex;
   typeOptions: TaskTypeOption[];
+  /** The user's statuses, for the names they gave them. */
+  statusOptions: TaskStatusOption[];
   /** Time blocks — powers `get_today_blocks` for the daily reflection. */
   blocks: TimeBlock[];
   /** taskId → task, built once per run (tools look up titles a lot). */
@@ -110,6 +116,7 @@ export function createToolContext(init: {
   tasks: Task[];
   index: TaskTreeIndex;
   typeOptions: TaskTypeOption[];
+  statusOptions?: TaskStatusOption[];
   blocks?: TimeBlock[];
   modules?: ViewKey[];
   moduleLabel?: (labelKey: string) => string;
@@ -129,6 +136,7 @@ export function createToolContext(init: {
     tasks: init.tasks,
     index: init.index,
     typeOptions: init.typeOptions,
+    statusOptions: init.statusOptions ?? [],
     blocks: init.blocks ?? [],
     byId: new Map(init.tasks.map((t) => [t.id, t] as const)),
     ownEstimate,
@@ -311,7 +319,7 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: 'list_tasks',
     description:
-      '列出当前所有任务（精简：id/标题/状态/类型/估时/父任务），按父子层级缩进。估时有两个数：`估Nm` = 叶子任务自己的估时；有子任务的写成 `自估Nm·合计Mm`——**合计是 app 替你加好的（自己 + 全部子孙），不用你算**。整棵都已完成/放弃的子树默认折叠成一行（标明折叠了几个子任务）；需要看里面时传 rootId 只列那一棵，或 expandDone=true 全部展开。先用它了解现状再做改动。',
+      '列出当前所有任务（精简：id/标题/状态/类型/估时/父任务），按父子层级缩进。估时有两个数：`估Nm` = 叶子任务自己的估时；有子任务的写成 `自估Nm·合计Mm`——**合计是 app 替你加好的（自己 + 全部子孙），不用你算**。整棵都已完成/放弃的子树默认折叠成一行（标明折叠了几个子任务）；需要看里面时传 rootId 只列那一棵，或 expandDone=true 全部展开。第一行的各状态数量由 app 统计，始终准确；任务很多时下层会收起并注明数量，**不要自己数行数**。先用它了解现状再做改动。',
     parameters: {
       type: 'object',
       properties: {
@@ -322,8 +330,21 @@ export const TOOL_DEFS: ToolDef[] = [
     },
   },
   {
+    name: 'get_task_stats',
+    description:
+      '任务数量统计，由 app 对全库准确计数（与列表是否截断无关）：各状态数量、未完成数、过期未完成、7 天内到期、没估时、按⭐目标和按类型的分布。凡是「有几个 / 还剩多少 / 完成了几成」的问题都用它（或 list_tasks 第一行的数字），**绝不自己数**。默认只算当前任务，已归档的单独给出。',
+    parameters: {
+      type: 'object',
+      properties: {
+        rootId: { type: 'string', description: '只统计这个任务及其子孙（可空=全部）' },
+        typeLabel: { type: 'string', description: '只统计这个类型（可空）' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'search_tasks',
-    description: '按标题关键字搜索任务，返回匹配项的 id 与标题。',
+    description: '按标题关键字搜索任务。total 是匹配总数；items 最多 50 条，未完成的在前。',
     parameters: {
       type: 'object',
       properties: { query: { type: 'string', description: '关键字' } },
@@ -744,6 +765,7 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
   const a = call.arguments;
   const byId = ctx.byId;
   const typeLabel = (id?: string) => ctx.typeOptions.find((o) => o.id === id)?.label;
+  const statusLabel = (id: string) => ctx.statusOptions.find((o) => o.id === id)?.label;
   const labelToTypeId = (label?: unknown): string | undefined => {
     if (typeof label !== 'string' || !label.trim()) return undefined;
     const hit = ctx.typeOptions.find((o) => o.label.toLowerCase() === label.toLowerCase());
@@ -803,8 +825,6 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
         settled.set(id, out);
         return out;
       };
-      const lines: string[] = [];
-      let count = 0;
       let foldedTasks = 0;
       const stacked = onStackIds(ctx);
       // Archived tasks are off the plate: left out unless they hold a current
@@ -822,11 +842,33 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
       };
       const archivedCount = ctx.tasks.filter((x) => x.archivedAt !== undefined).length;
       let archivedShown = 0;
+
+      const kidsOf = (id: string) => (ctx.index.childrenOf.get(id) ?? []).filter((c) => byId.has(c) && live(c));
+      const folds = (id: string) => {
+        const sub = settle(id);
+        return !expandDone && sub.finished && sub.size > 0 && id !== rootArg;
+      };
+      // Which tasks get a line. A large library does not fit, so they are
+      // chosen level by level, unfinished ones first: every goal shows before
+      // any goal's details do. (Going down the first goals until the room ran
+      // out left the later goals out altogether.)
+      const roots = rootArg ? [rootArg] : ctx.index.rootIds.filter((r) => byId.has(r) && live(r));
+      const shown = new Set<string>();
+      for (let level = roots; level.length && shown.size < LIST_LINES; ) {
+        const openFirst = [...level.filter((id) => !settle(id).finished), ...level.filter((id) => settle(id).finished)];
+        for (const id of openFirst) if (shown.size < LIST_LINES) shown.add(id);
+        level = level.filter((id) => shown.has(id) && !folds(id)).flatMap(kidsOf).filter((id) => !shown.has(id));
+      }
+      /** What stands in for tasks without a line: how many, all levels down. */
+      const hidden = (ids: string[]) =>
+        tally([...new Set(ids.flatMap((id) => subtreeIds(id, ctx.index)))].flatMap((id) => {
+          const x = byId.get(id);
+          return x && (rootArg || x.archivedAt === undefined) ? [x] : [];
+        }));
+      let hiddenTasks = 0;
+      const lines: string[] = [];
       const walk = (id: string, depth: number) => {
-        if (count >= 300) return;
-        const t = byId.get(id);
-        if (!t || !live(t.id)) return;
-        count++;
+        const t = byId.get(id)!;
         if (t.archivedAt !== undefined) archivedShown++;
         const bits: string[] = [t.status];
         if (t.archivedAt !== undefined) bits.push('已归档');
@@ -851,33 +893,86 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
         if (depth === 0 && t.goalFeasibility) bits.push(`可行性:${t.goalFeasibility.verdict}`);
         if (t.stackedAt !== undefined) bits.push('在栈');
         else if (stacked.has(t.id) && !isTerminalStatus(t.status)) bits.push('随父在栈');
-        const sub = settle(t.id);
-        const fold = !expandDone && sub.finished && sub.size > 0 && t.id !== rootArg;
+        const fold = folds(t.id);
         if (fold) {
-          bits.push(`已折叠 ${sub.size} 个子任务，全部完成/放弃`);
-          foldedTasks += sub.size;
+          const { size } = settle(t.id);
+          bits.push(`已折叠 ${size} 个子任务，全部完成/放弃`);
+          foldedTasks += size;
+        }
+        const kids = fold ? [] : kidsOf(id);
+        const left = hidden(kids.filter((c) => !shown.has(c)));
+        if (left.total > 0) {
+          hiddenTasks += left.total;
+          bits.push(`下有 ${left.total} 个任务未列出，其中 ${left.unfinished} 个未完成`);
         }
         lines.push(`${'  '.repeat(depth)}- [${t.id}] ${t.title} (${bits.join(', ')})`);
-        if (fold) return;
-        for (const c of ctx.index.childrenOf.get(id) ?? []) walk(c, depth + 1);
+        for (const c of kids) if (shown.has(c)) walk(c, depth + 1);
       };
-      if (rootArg) walk(rootArg, ctx.index.parentOf.has(rootArg) ? 1 : 0);
-      else for (const r of ctx.index.rootIds) walk(r, 0);
+      for (const r of roots) if (shown.has(r)) walk(r, rootArg && ctx.index.parentOf.has(rootArg) ? 1 : 0);
+      const leftRoots = roots.filter((r) => !shown.has(r));
+      const left = hidden(leftRoots);
+      if (left.total > 0) {
+        hiddenTasks += left.total;
+        lines.push(`- （另有 ${leftRoots.length} 个顶层任务未列出，连同子任务共 ${left.total} 个，其中 ${left.unfinished} 个未完成；用 search_tasks 按名字查找）`);
+      }
+      const all = tally(rootArg ? subtreeIds(rootArg, ctx.index).flatMap((id) => byId.get(id) ?? []) : ctx.tasks.filter((x) => x.archivedAt === undefined));
       const header =
-        `共 ${ctx.tasks.length - archivedCount} 个当前任务，按父子层级缩进（顶格=根任务，缩进=子任务，[id] 标题；⭐目标=无父任务的顶层大事，用户的锚点）` +
+        (rootArg ? `此任务及其子孙共 ${all.total} 个` : `共 ${all.total} 个当前任务`) +
+        `：${tallyText(all, statusLabel)}。按父子层级缩进（顶格=根任务，缩进=子任务，[id] 标题；⭐目标=无父任务的顶层大事，用户的锚点）` +
         (foldedTasks > 0 ? `；${foldedTasks} 个已完成的子任务折叠在所属行里（rootId / expandDone 可展开）` : '') +
-        (archivedCount > archivedShown ? `；另有 ${archivedCount - archivedShown} 个已归档任务未列出（用户已收起，不要主动提起；search_tasks 可查到）` : '') +
+        (hiddenTasks > 0 ? `；任务较多，${hiddenTasks} 个未逐一列出，已在所属行注明数量（用 rootId 看某一棵）` : '') +
+        (!rootArg && archivedCount > archivedShown ? `；另有 ${archivedCount - archivedShown} 个已归档任务未列出（用户已收起，不要主动提起；search_tasks 可查到）` : '') +
         '：';
-      const body = lines.join('\n');
-      return count >= 300 ? `${header}\n${body}\n…（已截断，用 search_tasks 精确查找）` : `${header}\n${body}`;
+      return `${header}\n${lines.join('\n')}`;
+    }
+    case 'get_task_stats': {
+      const rootArg = typeof a.rootId === 'string' && a.rootId ? a.rootId : undefined;
+      if (rootArg && !byId.has(rootArg)) return `错误：未找到任务 ${rootArg}`;
+      const type = labelToTypeId(a.typeLabel);
+      if (typeof a.typeLabel === 'string' && a.typeLabel.trim() && !type) return `错误：没有名为「${a.typeLabel}」的类型`;
+      const scope = (rootArg ? subtreeIds(rootArg, ctx.index).flatMap((id) => byId.get(id) ?? []) : ctx.tasks).filter((t) => !type || t.type === type);
+      // Asked for by id, an archived tree counts like any other.
+      const inScope = rootArg && byId.get(rootArg)!.archivedAt !== undefined ? scope : scope.filter((t) => t.archivedAt === undefined);
+      const c = tally(inScope);
+      const now = ctx.now();
+      const open = inScope.filter((t) => !isTerminalStatus(t.status));
+      const group = (key: (t: Task) => string) => {
+        const groups = new Map<string, Task[]>();
+        for (const t of inScope) groups.set(key(t), [...(groups.get(key(t)) ?? []), t]);
+        return [...groups].map(([k, ts]) => ({ k, ...tally(ts) })).sort((x, y) => y.unfinished - x.unfinished || y.total - x.total);
+      };
+      const goals = rootArg ? [] : group((t) => goalOf(t.id, ctx.index));
+      const GOALS = 40;
+      const rest = goals.slice(GOALS);
+      return JSON.stringify({
+        total: c.total,
+        unfinished: c.unfinished,
+        done: c.done,
+        dropped: c.dropped,
+        byStatus: Object.fromEntries(Object.entries(c.byStatus).map(([s, n]) => [statusName(s, statusLabel), n])),
+        unfinishedWithoutSubtasks: open.filter((t) => !(ctx.index.childrenOf.get(t.id) ?? []).some((k) => byId.has(k))).length,
+        unfinishedPastDeadline: open.filter((t) => t.deadline !== undefined && t.deadline < now).length,
+        unfinishedDueIn7Days: open.filter((t) => t.deadline !== undefined && t.deadline >= now && t.deadline < addDays(startOfDay(now), 8).getTime()).length,
+        unfinishedWithoutEstimate: open.filter((t) => totalEstimateMin(ctx, t.id) <= 0).length,
+        ...(rootArg ? {} : {
+          topLevelTasks: goals.length,
+          byGoal: goals.slice(0, GOALS).map(({ k, total, unfinished, done }) => ({ id: k, title: byId.get(k)?.title, total, unfinished, done })),
+          ...(rest.length ? { otherGoals: { count: rest.length, total: rest.reduce((n, g) => n + g.total, 0), unfinished: rest.reduce((n, g) => n + g.unfinished, 0) } } : {}),
+        }),
+        ...(type ? {} : { byType: group((t) => typeLabel(t.type) ?? '无类型').map(({ k, total, unfinished }) => ({ type: k, total, unfinished })) }),
+        archivedNotCounted: scope.length - inScope.length,
+        note: '数量含父任务和子任务本身（每个任务算 1 个）；unfinished = 除已完成和已放弃以外的全部。',
+      });
     }
     case 'search_tasks': {
       const q = String(a.query ?? '').toLowerCase();
-      const hits = ctx.tasks
-        .filter((t) => t.title.toLowerCase().includes(q))
-        .slice(0, 50)
-        .map((t) => ({ id: t.id, title: t.title, status: t.status, ...(t.archivedAt !== undefined ? { archived: true } : {}) }));
-      return JSON.stringify(hits);
+      const hits = ctx.tasks.filter((t) => t.title.toLowerCase().includes(q));
+      const ordered = [...hits.filter((t) => !isOutOfPlay(t)), ...hits.filter(isOutOfPlay)];
+      return JSON.stringify({
+        total: hits.length,
+        unfinished: hits.filter((t) => !isOutOfPlay(t)).length,
+        items: ordered.slice(0, 50).map((t) => ({ id: t.id, title: t.title, status: t.status, ...(t.archivedAt !== undefined ? { archived: true } : {}) })),
+      });
     }
     case 'get_task': {
       const id = String(a.taskId ?? '');
@@ -1352,7 +1447,8 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
       const list = (arr: Task[], extra?: (t: Task) => string) =>
         arr.slice(0, 40).map((t) => `[${t.id}] ${t.title}${extra ? extra(t) : ''}`);
       return JSON.stringify({
-        looseTopLevel: { hint: '没有父任务、没有子任务、没有先后的小件——多半该挂进某个目标（link_subtask）', items: list(loose) },
+        note: 'items 只列前面一部分，count 才是总数。',
+        looseTopLevel: { hint: '没有父任务、没有子任务、没有先后的小件——多半该挂进某个目标（link_subtask）', items: list(loose), count: loose.length },
         leavesWithoutEstimate: {
           hint: '没估时的未完成任务——先 get_calibration 再按用户偏差补估时',
           items: list(leavesNoEstimate, (t) => {
@@ -1361,11 +1457,11 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
           }),
           count: leavesNoEstimate.length,
         },
-        goalsWithoutDeadline: { hint: '没截止日期的目标——问他想什么时候完成', items: list(noDeadline) },
-        goalsNotJudged: { hint: '有截止但没评估可行性的目标', items: list(unjudged) },
-        goalsJudgedLongAgo: { hint: '可行性两周以上没更新', items: list(staleJudged) },
-        orderClashes: { hint: '先后顺序和截止日期矛盾——用 plan_cascade 顺延后者，或问他哪个对', items: orderClash.slice(0, 20) },
-        pastDeadline: { hint: '已过截止还没完成——用 plan_cascade 给新日期（预测更新，不是失败）', items: list(overdueOpen, (t) => `（止${localDateString(t.deadline!)}）`) },
+        goalsWithoutDeadline: { hint: '没截止日期的目标——问他想什么时候完成', items: list(noDeadline), count: noDeadline.length },
+        goalsNotJudged: { hint: '有截止但没评估可行性的目标', items: list(unjudged), count: unjudged.length },
+        goalsJudgedLongAgo: { hint: '可行性两周以上没更新', items: list(staleJudged), count: staleJudged.length },
+        orderClashes: { hint: '先后顺序和截止日期矛盾——用 plan_cascade 顺延后者，或问他哪个对', items: orderClash.slice(0, 20), count: orderClash.length },
+        pastDeadline: { hint: '已过截止还没完成——用 plan_cascade 给新日期（预测更新，不是失败）', items: list(overdueOpen, (t) => `（止${localDateString(t.deadline!)}）`), count: overdueOpen.length },
         stackUnestimated: 'unestimated' in stack ? stack.unestimated : [],
         descendantsChecked: ctx.tasks.length,
       });
