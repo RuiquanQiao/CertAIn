@@ -22,7 +22,7 @@ describe('the API provider', () => {
     const res = await runAgent({
       provider: provider({ model: 'm', thinks: true }),
       messages: [{ role: 'user', content: '你好' }],
-      ctx: { ops: [], replies: [] } as any,
+      ctx: { ops: [], replies: [], rules: [] } as any,
       onStreamDelta: () => {},
     });
     expect(res.text).toBe('好了');
@@ -32,7 +32,7 @@ describe('the API provider', () => {
   it('hands back what the service attached to a tool call (Gemini)', async () => {
     const extra = { google: { thought_signature: 'sig' } };
     const sent = answers(sse({ tool_calls: [{ ...call, extra_content: extra }] }), sse({ content: '好了' }));
-    await runAgent({ provider: provider({ model: 'm' }), messages: [{ role: 'user', content: '你好' }], ctx: { ops: [], replies: [] } as any, onStreamDelta: () => {} });
+    await runAgent({ provider: provider({ model: 'm' }), messages: [{ role: 'user', content: '你好' }], ctx: { ops: [], replies: [], rules: [] } as any, onStreamDelta: () => {} });
     expect(sent[1].messages.find((m: any) => m.tool_calls).tool_calls[0].extra_content).toEqual(extra);
   });
 
