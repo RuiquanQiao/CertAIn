@@ -39,6 +39,8 @@ import { useDateFmt, useT } from '@/lib/i18n';
 import { useTaskTypes } from '@/hooks/useTaskTypes';
 import { useTaskStatuses } from '@/hooks/useTaskStatuses';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
+import { featuresOf, type FeatureKey } from '@/lib/modules';
+import { openSettings } from '@/lib/openSettings';
 import {
   TINT_CAP,
   blockTintAlpha,
@@ -343,9 +345,22 @@ type DropPosition = 'above' | 'below' | 'left' | 'right';
  *  block ever lights an indicator for it — the end rail draws its own. */
 const END_DROP_ID = '__endOfDashboard__';
 
-/** Blocks that belong to the League-of-Legends layer (`AppPrefs.gamification`):
- *  hidden from the dashboard and the insert menu while it is off. */
-const GAME_ONLY_KINDS: ReadonlySet<BlockKind> = new Set<BlockKind>(['rankClimb']);
+/** The feature a block belongs to (lib/modules.ts). While it is off the block is
+ *  neither shown nor offered in the insert menu; its place is kept. Blocks not
+ *  named here come with Analytics itself. */
+const BLOCK_FEATURE: Partial<Record<BlockKind, FeatureKey>> = {
+  rankClimb: 'game',
+  paceCards: 'pace',
+  paceTrend: 'pace',
+  schedule: 'pace',
+  accuracyTrend: 'estimate',
+  typeBreakdown: 'timer',
+  goalBreakdown: 'timer',
+  timeHistory: 'timer',
+  journal: 'journal',
+  tokenUsage: 'usage',
+};
+const blockOffered = (kind: BlockKind, on: ReadonlySet<FeatureKey>) => !BLOCK_FEATURE[kind] || on.has(BLOCK_FEATURE[kind]);
 
 const STORAGE_KEY = 'certain.analyticsBlocks.v3';
 /** v2 = rows of blocks (one block per column). v1 = flat block array. Both are
@@ -1021,19 +1036,15 @@ export function TaskAnalyticsView({
   // column 0's strip lands here in the page margin. Full-width dropped the old
   // `mx-auto` slack that used to house it, so the padding now does — without it
   // `overflow-auto` clips the plus and grip off column 0.
-  // With the game layer switched off (Settings), game-only blocks are hidden
-  // from view but stay in the saved layout, so switching it back on restores
-  // them exactly where they were. Edits below address blocks by id, so they
-  // work the same on the filtered rows.
-  const visibleRows = appPrefs.gamification
-    ? rows
-    : rows
-        .map((row) =>
-          row
-            .map((col) => ({ ...col, blocks: col.blocks.filter((b) => !GAME_ONLY_KINDS.has(b.kind)) }))
-            .filter((col) => col.blocks.length > 0),
-        )
-        .filter((row) => row.length > 0);
+  // Blocks of a feature that is off are hidden but stay in the saved layout, so
+  // switching it back on restores them exactly where they were. Edits below
+  // address blocks by id, so they work the same on the filtered rows.
+  const on = featuresOf(appPrefs);
+  const visibleRows = rows
+    .map((row) =>
+      row.map((col) => ({ ...col, blocks: col.blocks.filter((b) => blockOffered(b.kind, on)) })).filter((col) => col.blocks.length > 0),
+    )
+    .filter((row) => row.length > 0);
 
   return (
     <div ref={scrollRef} className="h-full overflow-auto py-4 pl-8 pr-2">
@@ -1502,7 +1513,7 @@ function Block({
 
 function MenuInsert({ onSelect }: { onSelect: (kind: BlockKind) => void }) {
   const t = useT();
-  const game = useAppPrefs().prefs.gamification;
+  const on = featuresOf(useAppPrefs().prefs);
   const allKinds: { kind: BlockKind; labelKey: string }[] = [
     { kind: 'goals', labelKey: 'analytics.block.goals' },
     { kind: 'paceCards', labelKey: 'analytics.block.paceCards' },
@@ -1518,7 +1529,7 @@ function MenuInsert({ onSelect }: { onSelect: (kind: BlockKind) => void }) {
     { kind: 'schedule', labelKey: 'analytics.block.schedule' },
     { kind: 'tokenUsage', labelKey: 'analytics.block.tokenUsage' },
   ];
-  const kinds = game ? allKinds : allKinds.filter((k) => !GAME_ONLY_KINDS.has(k.kind));
+  const kinds = allKinds.filter((k) => blockOffered(k.kind, on));
   return (
     <div className="p-1">
       <div className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)] px-2 pt-1 pb-1">
@@ -1533,6 +1544,14 @@ function MenuInsert({ onSelect }: { onSelect: (kind: BlockKind) => void }) {
           {t(k.labelKey)}
         </button>
       ))}
+      {kinds.length < allKinds.length && (
+        <button
+          onClick={() => openSettings('features')}
+          className="mt-1 w-full border-t border-[var(--color-border)] px-2 pb-1 pt-2 text-left text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]"
+        >
+          {t('features.more')}
+        </button>
+      )}
     </div>
   );
 }
@@ -5112,7 +5131,7 @@ function GoalsBlock({ ctx }: { ctx: RenderCtx }) {
   const aiAvailable = aiProvider.isAvailable();
 
   const [newTitle, setNewTitle] = useState('');
-  const [newDate, setNewDate] = useState('');
+  const [newDate, setNewDate] = useState<number | undefined>(undefined);
   const [busy, setBusy] = useState(false);
 
   // Agent-driven goal action modal — one goal-task at a time, one of two
@@ -5177,7 +5196,7 @@ function GoalsBlock({ ctx }: { ctx: RenderCtx }) {
   const submitNew = async () => {
     const title = newTitle.trim();
     if (!title || busy) return;
-    const targetAt = newDate ? Date.parse(newDate) : undefined;
+    const targetAt = newDate;
     setBusy(true);
     try {
       // A top-level task; the start date is what makes it a goal before it has
@@ -5190,7 +5209,7 @@ function GoalsBlock({ ctx }: { ctx: RenderCtx }) {
       });
       await onChange();
       setNewTitle('');
-      setNewDate('');
+      setNewDate(undefined);
     } finally {
       setBusy(false);
     }
@@ -5213,16 +5232,13 @@ function GoalsBlock({ ctx }: { ctx: RenderCtx }) {
           placeholder={t('analytics.goals.titlePlaceholder')}
           className="flex-1 min-w-[12rem] bg-transparent text-body outline-none placeholder:text-[var(--color-fg-dim)]"
         />
-        <input
-          type="date"
-          value={newDate}
-          onChange={(e) => setNewDate(e.target.value)}
-          className="bg-transparent text-label tabular-nums outline-none text-[var(--color-fg-dim)] focus:text-[var(--color-fg)]"
-        />
+        <div className="w-40 shrink-0">
+          <DateTimePicker value={newDate} onChange={setNewDate} showTime={false} placeholder={t('analytics.goals.date')} />
+        </div>
         <button
           onClick={() => void submitNew()}
           disabled={!newTitle.trim() || busy}
-          className="inline-flex items-center gap-1 rounded-md bg-[var(--color-accent)] px-2 py-1 text-label font-medium text-white hover:opacity-90 disabled:opacity-40"
+          className="inline-flex items-center gap-1 rounded-md bg-[var(--color-accent-fill)] px-2 py-1 text-label font-medium text-[var(--color-on-accent)] hover:opacity-90 disabled:opacity-40"
         >
           <Plus size={12} />
           {t('analytics.goals.add')}
@@ -5300,13 +5316,12 @@ function GoalsBlock({ ctx }: { ctx: RenderCtx }) {
                   )}
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption">
-                  <input
-                    type="date"
-                    defaultValue={g.deadline !== undefined ? format(g.deadline, 'yyyy-MM-dd') : ''}
-                    onBlur={(e) => {
-                      const raw = e.target.value;
-                      const ts = raw ? Date.parse(raw) : undefined;
-                      const next = ts !== undefined && Number.isFinite(ts) ? ts : undefined;
+                  <div className="-ml-2 w-40 shrink-0">
+                  <DateTimePicker
+                    value={g.deadline}
+                    showTime={false}
+                    placeholder={t('analytics.goals.date')}
+                    onChange={(next) => {
                       if (next === g.deadline) return;
                       void (async () => {
                         // Same DelayRecord discipline as the table / detail
@@ -5323,8 +5338,8 @@ function GoalsBlock({ ctx }: { ctx: RenderCtx }) {
                         await onChange();
                       })();
                     }}
-                    className="bg-transparent tabular-nums outline-none text-[var(--color-fg-dim)] focus:text-[var(--color-fg)]"
                   />
+                  </div>
                   <span
                     className={clsx(
                       'tabular-nums',

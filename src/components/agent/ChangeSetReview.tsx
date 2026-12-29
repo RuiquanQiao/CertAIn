@@ -32,7 +32,7 @@ import {
 import { closeOverDependents, toggleSkip } from '@/lib/agent/pendingProposal';
 import { buildTaskTreeIndex } from '@/lib/taskTree';
 import { orderSiblings } from '@/lib/checklist';
-import { MODULES, modulePitch } from '@/lib/modules';
+import { featureInfo, isFeatureKey, isViewKey, modulePitch, type FeatureKey } from '@/lib/modules';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { formatDurationMin } from '@/lib/duration';
 import { localDateString } from '@/lib/calendarDays';
@@ -128,7 +128,7 @@ export function ChangeSetReview({
   const { byId: byTypeId } = useTaskTypes();
   const [skip, setSkip] = useState<Set<number>>(new Set());
   /** Modules the user unticked inside a setup proposal. */
-  const [moduleOff, setModuleOff] = useState<Set<ViewKey>>(new Set());
+  const [moduleOff, setModuleOff] = useState<Set<FeatureKey>>(new Set());
   // Whole-card collapse. Collapsed once acted on (it's a log entry then) —
   // except right after an accepted plan, whose hand-over buttons matter.
   const [collapsed, setCollapsed] = useState(
@@ -151,7 +151,12 @@ export function ChangeSetReview({
     .filter((_, i) => !off.has(i))
     .map((o) =>
       o.kind === 'setModules' && moduleOff.size
-        ? { ...o, views: o.views.filter((v) => !moduleOff.has(v)) }
+        ? {
+            ...o,
+            ...(o.views && { views: o.views.filter((v) => !moduleOff.has(v)) }),
+            ...(o.add && { add: o.add.filter((k) => !moduleOff.has(k)) }),
+            ...(o.remove && { remove: o.remove.filter((k) => !moduleOff.has(k)) }),
+          }
         : o,
     );
   const graphVisible = ops.some(
@@ -372,10 +377,11 @@ export function ChangeSetReview({
                 <LayoutGrid size={13} className="text-[var(--color-accent)]" />
                 {t('agent.setup.title')}
               </div>
-              {setup.views
-                .filter((v) => v !== 'agent')
+              {[...(setup.add ?? setup.views ?? []), ...(setup.remove ?? [])]
+                .filter((v) => v !== 'agent' && isFeatureKey(v))
                 .map((v) => {
-                  const m = MODULES.find((x) => x.key === v)!;
+                  const m = featureInfo(v);
+                  const leaving = !!setup.remove?.includes(v);
                   const why = setup.reasons?.find((r) => r.key === v)?.why ?? modulePitch(m, prefs.language);
                   const on = !moduleOff.has(v);
                   return (
@@ -392,7 +398,8 @@ export function ChangeSetReview({
                         on ? t('agent.exclude') : t('agent.include'),
                       )}
                       <div className="min-w-0 flex-1">
-                        {applied === 'accepted' && onShowTasks ? (
+                        {leaving && <span className="mr-1.5 text-label text-[var(--color-fg-dim)]">{t('agent.setup.off')}</span>}
+                        {applied === 'accepted' && onShowTasks && !leaving && isViewKey(v) ? (
                           <button
                             onClick={() => onShowTasks(v, [])}
                             className="font-medium text-[var(--color-accent)] hover:underline"
@@ -579,7 +586,7 @@ export function ChangeSetReview({
               <button
                 onClick={() => onApply(chosen)}
                 disabled={busy || chosen.length === 0}
-                className="flex items-center gap-1 whitespace-nowrap rounded-md bg-[var(--color-accent)] px-2.5 py-1 text-label font-medium text-white hover:opacity-90 disabled:opacity-40"
+                className="flex items-center gap-1 whitespace-nowrap rounded-md bg-[var(--color-accent-fill)] px-2.5 py-1 text-label font-medium text-[var(--color-on-accent)] hover:opacity-90 disabled:opacity-40"
               >
                 <Check size={13} />
                 {t('agent.accept', { n: shownChosen })}

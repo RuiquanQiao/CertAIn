@@ -80,7 +80,7 @@ export const ProposalGhostLayer = memo(function ProposalGhostLayer({
               onPointerDown={(e) => e.stopPropagation()}
               onClick={() => onToggle(o.opIndex)}
               {...tip(d)}
-              className="absolute -top-6 right-0 max-w-[320px] cursor-pointer truncate rounded-md bg-[var(--color-accent)] px-1.5 py-0.5 text-caption text-white shadow"
+              className="absolute -top-6 right-0 max-w-[320px] cursor-pointer truncate rounded-md bg-[var(--color-accent-fill)] px-1.5 py-0.5 text-caption text-[var(--color-on-accent)] shadow"
               style={{ pointerEvents: 'auto' }}
             >
               <Sparkles size={10} className="mr-1 inline" />
@@ -260,7 +260,7 @@ export function ProposalBar({
       <button
         onClick={onAccept}
         disabled={busy || chosen === 0}
-        className="flex items-center gap-1 rounded-md bg-[var(--color-accent)] px-2 py-0.5 font-medium text-white hover:opacity-90 disabled:opacity-40"
+        className="flex items-center gap-1 rounded-md bg-[var(--color-accent-fill)] px-2 py-0.5 font-medium text-[var(--color-on-accent)] hover:opacity-90 disabled:opacity-40"
       >
         <Check size={12} />
         {t('agent.accept', { n: String(chosen) })}

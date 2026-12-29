@@ -73,6 +73,7 @@ import { formatDurationMin, formatDurationMs } from '@/lib/duration';
 import { useTaskTypes } from '@/hooks/useTaskTypes';
 import { useTaskStatuses } from '@/hooks/useTaskStatuses';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
+import { featuresOf } from '@/lib/modules';
 import type { GraphPrefs } from '@/types/prefs';
 import { blockTintBackground, intensityRangeOf, resolveTitleColor } from '@/lib/colorScheme';
 import { ColorSchemePalette } from '../ui/ColorSchemePalette';
@@ -3555,6 +3556,7 @@ export function TaskGraphView({
          *  — removing it cut zoom latency p90 66 → 40 ms on the user's data. A
          *  95%-opaque background reads the same. (docs/ui-chrome.md U6.) */}
         <div
+          data-layout-bar
           className="sticky top-0 left-0 z-[5] pointer-events-none border-b border-[var(--color-border)]/50 bg-[var(--color-bg)]/95"
           style={{ width: viewport.width, height: TIME_AXIS_HEADER_H }}
         />
@@ -3795,6 +3797,7 @@ export function TaskGraphView({
                 hasParent: index.parentOf.has(menu.id),
                 stackMember: stackMemberOf(menu.id),
                 today,
+                features: featuresOf(appPrefs),
                 onOpen: () => onSelect(menu.id),
                 onAddChild: () => setAddingChildFor(menu.id),
                 onToggleTimer: () =>
@@ -4084,7 +4087,7 @@ const NodeView = memo(function NodeView({
         onStartAddChild(task.id);
       }}
       {...tip('add')}
-      className="absolute -bottom-2 -left-2 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-accent)] text-white shadow hover:scale-110 transition-transform"
+      className="absolute -bottom-2 -left-2 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-accent-fill)] text-[var(--color-on-accent)] shadow hover:scale-110 transition-transform"
       style={{ pointerEvents: 'auto' }}
     >
       <Plus size={12} />
@@ -4462,7 +4465,7 @@ function DisplayPopover({
         className={clsx(
           'flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] border transition-colors',
           on
-            ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-white'
+            ? 'border-[var(--color-accent-fill)] bg-[var(--color-accent-fill)] text-[var(--color-on-accent)]'
             : 'border-[var(--color-border)]',
         )}
       >

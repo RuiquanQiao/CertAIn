@@ -64,7 +64,7 @@ html[data-font-size="lg"] { --type-scale: calc(16 / 14); }
    *  is inlined wherever it's needed — no CSS variable indirection. */
 }
 
-html[data-theme="light"] {
+[data-theme="light"] {
   --color-bg: #ffffff;
   --color-bg-elev: #f7f7f9;
   --color-bg-hover: #ededf1;
@@ -76,7 +76,7 @@ html[data-theme="light"] {
 }
 
 /* "护眼淡黄" — paper-like warm cream, lower-glare reading mode */
-html[data-theme="sepia"] {
+[data-theme="sepia"] {
   --color-bg: #f7f1e1;
   --color-bg-elev: #efe8d3;
   --color-bg-hover: #e6dec3;
@@ -88,7 +88,7 @@ html[data-theme="sepia"] {
 }
 
 /* "护眼淡绿" — pale fresh mint, lower-glare reading mode */
-html[data-theme="mint"] {
+[data-theme="mint"] {
   --color-bg: #e8f1e6;
   --color-bg-elev: #dde9da;
   --color-bg-hover: #d2e0cc;
@@ -99,7 +99,14 @@ html[data-theme="mint"] {
   color-scheme: light;
 }
 
-html[data-theme="dark"] {
+[data-theme="dark"] {
+  --color-bg: #0f0f10;
+  --color-bg-elev: #18181a;
+  --color-bg-hover: #232326;
+  --color-border: #2a2a2e;
+  --color-fg: #ededed;
+  --color-fg-dim: #9a9a9f;
+  --color-accent: #6366f1;
   color-scheme: dark;
 }
 
@@ -263,7 +270,7 @@ input::-webkit-datetime-edit-day-field:focus,
 input::-webkit-datetime-edit-hour-field:focus,
 input::-webkit-datetime-edit-minute-field:focus {
   background: var(--color-accent);
-  color: #fff;
+  color: var(--color-on-accent);
   border-radius: 2px;
   outline: none;
 }
@@ -543,3 +550,31 @@ textarea.note-block-input::placeholder {
 .chat-table { overflow-x: auto; margin: 0.8em 0; }
 .markdown-body .chat-table table { margin: 0; font-size: 0.93em; }
 .chat-table th, .chat-table td { min-width: 5em; overflow-wrap: break-word; }
+
+/* Time fields are typed into; the clock button would open the system's own
+   panel, so it is not shown. */
+input[type="time"]::-webkit-calendar-picker-indicator { display: none; }
+
+/* Tick boxes, drawn by the app in every view. */
+input[type="checkbox"] {
+  appearance: none;
+  display: inline-grid;
+  width: 0.9375rem;
+  height: 0.9375rem;
+  flex-shrink: 0;
+  place-content: center;
+  border: 1px solid color-mix(in srgb, var(--color-fg-dim) 70%, transparent);
+  border-radius: min(var(--radius-sm), 4px);
+  background: var(--color-bg);
+}
+input[type="checkbox"]:checked { border-color: var(--color-accent-fill); background: var(--color-accent-fill); }
+input[type="checkbox"]:checked::after {
+  content: '';
+  width: 0.25rem;
+  height: 0.5rem;
+  margin-top: -0.125rem;
+  border: solid var(--color-on-accent);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+input[type="checkbox"]:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }

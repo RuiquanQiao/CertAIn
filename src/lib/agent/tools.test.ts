@@ -197,26 +197,27 @@ describe('module tools', () => {
       tasks: [],
       index: buildTaskTreeIndex([], []),
       typeOptions: [],
-      modules: ['agent'],
+      modules: ['agent', 'graph'],
       moduleLabel: (k) => k,
     });
 
-  it('propose_setup queues one setup, replacing an earlier pick', async () => {
+  it('several propose_setup calls make one card, the later one holding where they disagree', async () => {
     const ctx = ctxWith();
-    await executeTool({ id: '1', name: 'propose_setup', arguments: { views: ['table'], reasons: [] } }, ctx);
+    await executeTool({ id: '1', name: 'propose_setup', arguments: { add: ['table'], reasons: [] } }, ctx);
     const out = await executeTool(
-      { id: '2', name: 'propose_setup', arguments: { views: ['checklist', 'graph'], reasons: [{ key: 'checklist', why: '你说只想知道今天干嘛' }] } },
+      { id: '2', name: 'propose_setup', arguments: { add: ['checklist', 'pace'], remove: ['graph'], reasons: [{ key: 'checklist', why: '你说只想知道今天干嘛' }] } },
       ctx,
     );
     expect(out).toContain('已加入提议');
+    await executeTool({ id: '3', name: 'propose_setup', arguments: { remove: [], add: [], reasons: [] } }, ctx);
     expect(ctx.ops).toEqual([
-      { kind: 'setModules', views: ['checklist', 'graph', 'agent'], reasons: [{ key: 'checklist', why: '你说只想知道今天干嘛' }] },
+      { kind: 'setModules', add: ['table', 'checklist', 'pace'], remove: ['graph'], reasons: [{ key: 'checklist', why: '你说只想知道今天干嘛' }] },
     ]);
   });
 
   it('propose_setup refuses unknown modules', async () => {
     const ctx = ctxWith();
-    const out = await executeTool({ id: '1', name: 'propose_setup', arguments: { views: ['notion'], reasons: [] } }, ctx);
+    const out = await executeTool({ id: '1', name: 'propose_setup', arguments: { add: ['notion'], reasons: [] } }, ctx);
     expect(out).toContain('错误');
     expect(ctx.ops).toEqual([]);
   });

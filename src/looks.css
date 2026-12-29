@@ -1,0 +1,258 @@
+/* ── Looks ─────────────────────────────────────────────────────────────────
+   The shape of the interface: faces, corners, shadows, borders, and the colours
+   of light and dark. `certain` is the app as it was before looks existed; the
+   others follow the product they are named after. Every value was measured on
+   that product, or is marked as derived, in docs/looks.md.
+
+   Written against the attribute alone, not `html[…]`, so the samples in Settings
+   (a box carrying data-look and data-theme) show themselves truthfully inside
+   any other look. Sepia and mint keep their own colours in every look. */
+
+[data-look] {
+  --color-accent-fill: var(--color-accent);
+  --color-on-accent: #fff;
+  --look-title-font: initial;
+  --look-title-weight: 600;
+  --look-title-spacing: normal;
+  --look-switch-radius: 999px;
+}
+[data-look="certain"] {
+  --radius-xs: 0.125rem;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+  --radius-3xl: 1.5rem;
+}
+
+/* ── Pi (pi.dev): neutral paper, hairlines, almost square, serif titles,
+      black primary buttons, one muted blue ─────────────────────────────── */
+[data-look="pi"] {
+  --app-font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --app-font-serif: 'Palatino Linotype', 'Iowan Old Style', 'Noto Serif SC', 'Source Han Serif SC', Georgia, serif;
+  --radius-xs: 0;
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 3px;
+  --radius-xl: 3px;
+  --radius-2xl: 3px;
+  --radius-3xl: 4px;
+  --look-title-font: var(--app-font-serif);
+  --look-title-weight: 400;
+  --look-switch-radius: 2px;
+}
+[data-look="pi"][data-theme="light"] {
+  --color-bg: #fcfcfc;
+  --color-bg-elev: #f9f9f9;
+  --color-bg-hover: #eeeeee;
+  --color-border: #e2e2e2;
+  --color-fg: #111111;
+  --color-fg-dim: #5e5e5e;
+  --color-accent: #2a6581;
+  --color-accent-fill: #111111;
+  --color-on-accent: #fcfcfc;
+}
+[data-look="pi"][data-theme="dark"] {
+  --color-bg: #1b1b1b;
+  --color-bg-elev: #161616;
+  --color-bg-hover: #2e2e2e;
+  --color-border: #3a3a3a;
+  --color-fg: #f6f6f6;
+  --color-fg-dim: #ababab;
+  --color-accent: #78b5d4;
+  --color-accent-fill: #f6f6f6;
+  --color-on-accent: #161616;
+}
+
+/* ── Notion: white page, warm greys, bold titles ─────────────────────── */
+[data-look="notion"] {
+  --app-font-sans: 'Segoe UI Variable Display', 'Segoe UI', ui-sans-serif, system-ui, 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
+  --radius-3xl: 14px;
+  --look-title-weight: 700;
+}
+[data-look="notion"][data-theme="light"] {
+  --color-bg: #ffffff;
+  --color-bg-elev: #f9f8f7;
+  --color-bg-hover: #efeeec;
+  --color-border: #e6e5e3;
+  --color-fg: #2c2c2b;
+  --color-fg-dim: #6d6b67;
+  --color-accent: #1a68b8;
+}
+[data-look="notion"][data-theme="dark"] {
+  --color-bg: #191919;
+  --color-bg-elev: #202020;
+  --color-bg-hover: #2c2c2c;
+  --color-border: #333332;
+  --color-fg: #e3e2e0;
+  --color-fg-dim: #9b9a97;
+  --color-accent: #5a9fe0;
+  --color-accent-fill: #2376c8;
+}
+
+/* ── Linear: tight, cool, thin outlines, pill tabs, violet ───────────── */
+[data-look="linear"] {
+  --app-font-sans: Inter, 'Segoe UI Variable Text', 'Segoe UI', system-ui, 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+  --radius-2xl: 10px;
+  --radius-3xl: 12px;
+  --look-title-spacing: -0.02em;
+}
+[data-look="linear"][data-theme="light"] {
+  --color-bg: #ffffff;
+  --color-bg-elev: #f9f8f9;
+  --color-bg-hover: #eeedef;
+  --color-border: #e4e2e4;
+  --color-fg: #282a30;
+  --color-fg-dim: #6b6a73;
+  --color-accent: #5e6ad2;
+}
+[data-look="linear"][data-theme="dark"] {
+  --color-bg: #0f1011;
+  --color-bg-elev: #151618;
+  --color-bg-hover: #212226;
+  --color-border: #26282c;
+  --color-fg: #f7f8f8;
+  --color-fg-dim: #8a8f98;
+  --color-accent: #8182ff;
+  --color-accent-fill: #5e6ad2;
+}
+
+/* ── Things: white, airy, soft blue ──────────────────────────────────── */
+[data-look="things"] {
+  --app-font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
+  --radius-3xl: 16px;
+  --look-title-weight: 700;
+}
+[data-look="things"][data-theme="light"] {
+  --color-bg: #ffffff;
+  --color-bg-elev: #f2f3f4;
+  --color-bg-hover: #e5e6e8;
+  --color-border: #e5e6e6;
+  --color-fg: #25292e;
+  --color-fg-dim: #60656c;
+  --color-accent: #1766b0;
+}
+[data-look="things"][data-theme="dark"] {
+  --color-bg: #212326;
+  --color-bg-elev: #292c30;
+  --color-bg-hover: #373b40;
+  --color-border: #3a3e43;
+  --color-fg: #eceef0;
+  --color-fg-dim: #a3a8af;
+  --color-accent: #5aaaf3;
+  --color-accent-fill: #1f76c4;
+}
+
+/* ── What the values drive ───────────────────────────────────────────── */
+
+/* Tailwind writes the bare `rounded` as a number, so it does not follow. */
+[data-look] .rounded { border-radius: var(--radius-sm); }
+.text-title, .text-display, .look-title {
+  font-family: var(--look-title-font, inherit);
+  font-weight: var(--look-title-weight);
+  letter-spacing: var(--look-title-spacing);
+}
+.ws-bar { border-bottom: 1px solid var(--color-border); background: var(--color-bg-elev); }
+.ws-tab {
+  display: inline-flex;
+  height: 1.875rem;
+  align-items: center;
+  gap: 0.4375rem;
+  padding: 0 0.625rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--color-fg-dim);
+  font-size: var(--text-label);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms, color 120ms, border-color 120ms;
+}
+.ws-tab:hover { background: var(--color-bg-hover); color: var(--color-fg); }
+.ws-tab[data-on] { background: var(--color-bg-hover); color: var(--color-fg); font-weight: 500; }
+.ws-icon {
+  display: inline-flex;
+  width: 1.875rem;
+  height: 1.875rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  color: var(--color-fg-dim);
+}
+.ws-icon:hover { background: var(--color-bg-hover); color: var(--color-fg); }
+:is(.ws-tab, .ws-icon):focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+.chat-column { background: var(--color-bg-elev); }
+
+.look-switch {
+  position: relative;
+  display: inline-block;
+  width: 1.875rem;
+  height: 1.0625rem;
+  flex-shrink: 0;
+  border-radius: var(--look-switch-radius);
+  background: color-mix(in srgb, var(--color-fg-dim) 45%, transparent);
+  transition: background-color 120ms;
+}
+.look-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 0.8125rem;
+  height: 0.8125rem;
+  border-radius: calc(var(--look-switch-radius) - 1px);
+  background: #fff;
+  transition: transform 120ms;
+}
+[aria-checked="true"] > .look-switch { background: var(--color-accent-fill); }
+[aria-checked="true"] > .look-switch::after { transform: translateX(0.8125rem); background: var(--color-on-accent); }
+
+/* Rules of one look stop at a box wearing another (the samples in Settings). */
+@scope ([data-look="notion"], [data-look="things"]) to ([data-look]) {
+  :scope .markdown-body :is(h1, h2, h3) { font-weight: 700; }
+}
+@scope ([data-look="pi"], [data-look="linear"]) to ([data-look]) {
+  /* Flat: only what floats over the page casts a shadow. */
+  :scope :is(.shadow-sm, .shadow) { --tw-shadow: 0 0 #0000; }
+  :scope .chat-column { background: var(--color-bg); }
+}
+@scope ([data-look="pi"]) to ([data-look]) {
+  :scope .markdown-body :is(h1, h2, h3) { font-family: var(--app-font-serif); font-weight: 400; }
+  :scope .markdown-body ul:not(:has(> li.task-list-item)) { list-style: square; }
+  :scope .chat-code { border-radius: 3px; background: var(--color-bg-hover); }
+  :scope [data-chat-composer] { background: var(--color-bg-hover); }
+  :scope :is(.shadow-lg, .shadow-xl, .shadow-2xl) { --tw-shadow: 0 6px 20px rgb(0 0 0 / 0.1); }
+  :scope .ws-bar { background: var(--color-bg); }
+  /* Navigation is plain words; the page you are on is darker and underlined. */
+  :scope .ws-tab { font-size: var(--text-body); }
+  :scope .ws-tab:is(:hover, [data-on]) { background: transparent; }
+  :scope .ws-tab[data-on]::after {
+    content: '';
+    position: absolute;
+    inset: auto 0.3125rem -0.4rem;
+    height: 1px;
+    background: var(--color-fg);
+  }
+}
+@scope ([data-look="linear"]) to ([data-look]) {
+  :scope .ws-tab { height: 1.75rem; border-radius: 999px; border-color: var(--color-border); }
+}

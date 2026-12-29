@@ -109,7 +109,7 @@ export function FolderPicker({
           <button
             disabled={!ok}
             onClick={() => onPick(list!.path)}
-            className={`${btn} bg-[var(--color-accent)] text-white hover:opacity-90`}
+            className={`${btn} bg-[var(--color-accent-fill)] text-[var(--color-on-accent)] hover:opacity-90`}
           >
             {t(mode === 'library' ? 'library.open' : 'library.pick.use')}
           </button>

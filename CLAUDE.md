@@ -37,7 +37,7 @@ Tauri 2 + React + Vite + Dexie(IndexedDB)桌面应用。各视图 / Agent / UI �
 
 ## 布局测试(真浏览器,2026-11-13 建)
 
-- `npm run test:layout`:Playwright 用本机 Edge(`channel: 'msedge'`,和 WebView2 同一个排版引擎,不用下载浏览器)打开一个独立端口(默认 5197,`LAYOUT_PORT` 可改)的 dev server,每个测试一个全新的空浏览器 profile、自己往里塞数据。**不碰装机版、不碰 `.cache/bench-app`。** 产物在 `.cache/playwright/`。约 1.5 分钟,输出只有一行汇总加失败名单;`LAYOUT_DEBUG=1` 打印量到的每个标签。
+- `npm run test:layout`:Playwright 用全局缓存里最新的 chrome-headless-shell(和 WebView2 同为 Chromium 排版引擎,不建窗口;找不到才退回本机 Edge)打开一个独立端口(默认 5197,`LAYOUT_PORT` 可改)的 dev server,每个测试一个全新的空浏览器 profile、自己往里塞数据。**不碰装机版、不碰 `.cache/bench-app`。** 产物在 `.cache/playwright/`。约 1.5 分钟,输出只有一行汇总加失败名单;`LAYOUT_DEBUG=1` 打印量到的每个标签。
 - 规则(`e2e/layout.e2e.ts` 头注释):短的时间/日期/时长/百分比标签不准被截断、不准折行、不准互相重叠,页面不准横向滚动。覆盖统计 / 课表 / 图谱(含缩到最小)× 中英文 × 窄宽两种窗口 × 等宽字体和大字号。
 - vitest 跑在 jsdom 里,所有宽度都是 0,这类问题单元测试看不见,只能靠这里拦。
 - **改了界面就跑一遍;每修一个"看得见"的界面 bug,就往里加一个场景,并且先确认它在修之前的代码上会失败**(用 `git worktree` 检出旧提交到 `.cache/` 下跑,`node_modules` 用 junction 链过去;删 worktree 前先 `rmdir` 掉 junction,否则会顺着链删掉真的 `node_modules`)。

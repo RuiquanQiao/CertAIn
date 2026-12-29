@@ -337,7 +337,7 @@ export function TaskTimeBlocksView({
   return (
     <div className="flex h-full flex-col">
       {/* Top bar: week navigator */}
-      <div className="flex items-center justify-between px-3 py-2.5 border-b border-[var(--color-border)]">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 whitespace-nowrap px-3 py-2.5 border-b border-[var(--color-border)]">
         <div className="flex items-center gap-1.5">
           <button
             onClick={() => setAnchor(subWeeks(anchor, 1))}
@@ -361,8 +361,8 @@ export function TaskTimeBlocksView({
             {fmt(weekStart, 'fullDate')} — {fmt(weekEnd, 'monthDay')}
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="text-label text-[var(--color-fg-dim)]">
+        <div className="flex min-w-0 max-w-full items-center gap-2">
+          <div className="min-w-0 truncate text-label text-[var(--color-fg-dim)]">
             {t(
               mode === 'dayParts'
                 ? 'dayParts.summary'
@@ -373,7 +373,7 @@ export function TaskTimeBlocksView({
             )}
           </div>
           {/* Display mode: loose blocks / session frames / day thirds. */}
-          <div className="inline-flex rounded-md border border-[var(--color-border)] p-0.5">
+          <div className="inline-flex shrink-0 rounded-md border border-[var(--color-border)] p-0.5">
             {(
               [
                 ['blocks', Rows3],

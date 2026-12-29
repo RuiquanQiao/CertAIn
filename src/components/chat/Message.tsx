@@ -162,7 +162,7 @@ export const Message = memo(function Message({
                 type="button"
                 disabled={!editing.trim()}
                 onClick={() => void act.edit(idx, editing).then((ok) => ok && setEditing(null))}
-                className="h-8 rounded-lg bg-[var(--color-accent)] px-3 text-white hover:opacity-90 disabled:opacity-40"
+                className="h-8 rounded-lg bg-[var(--color-accent-fill)] px-3 text-[var(--color-on-accent)] hover:opacity-90 disabled:opacity-40"
               >
                 {t('agent.send')}
               </button>

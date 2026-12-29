@@ -223,7 +223,7 @@ export function DateTimePicker({
                   className={clsx(
                     'h-7 rounded-md text-label transition-colors',
                     selected
-                      ? 'bg-[var(--color-accent)] text-white font-semibold'
+                      ? 'bg-[var(--color-accent-fill)] text-[var(--color-on-accent)] font-semibold'
                       : today
                         ? 'border border-[var(--color-accent)]/60 text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]'
                         : inMonth

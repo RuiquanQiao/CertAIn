@@ -89,6 +89,7 @@ function seedPrefs(lang: Language) {
     JSON.stringify({
       language: lang,
       theme: 'light',
+      look: 'pi',
       onboarded: true,
       gamification: false,
       modules: { views: DEMO_VIEWS },

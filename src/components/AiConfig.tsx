@@ -10,7 +10,7 @@ import {
   setAiSource, setClaudeEffort, setClaudeModel, useAiSource, type AiSource,
 } from '@/lib/ai/source';
 import { aiErrorText } from '@/lib/ai/errors';
-import { openAiSettings } from '@/lib/openAiSettings';
+import { openSettings } from '@/lib/openSettings';
 import { openExternal } from '@/lib/openExternal';
 import { useDateFmt, useT } from '@/lib/i18n';
 
@@ -149,7 +149,7 @@ function Efforts({ value, options, onPick }: { value: string; options: Option[];
         item={(o, on) => ({
           className: clsx(
             'h-7 truncate rounded-md px-1 text-label transition-colors',
-            on ? 'bg-[var(--color-accent)]/15 font-medium text-[var(--color-accent)]' : `${dim} hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]`,
+            on ? 'bg-[var(--color-accent)]/15 font-medium text-[var(--color-fg)]' : `${dim} hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]`,
           ),
           children: o.label,
         })}
@@ -236,7 +236,7 @@ function ApiSettings({ inMenu }: { inMenu?: boolean }) {
     return (
       <div className="space-y-2 px-2 py-1">
         <p className={`text-label ${dim}`}>{t('agent.notConfigured')}</p>
-        {inMenu && <button type="button" className={smallButton} onClick={openAiSettings}><Plus size={13} />{t('ai.provider.add')}</button>}
+        {inMenu && <button type="button" className={smallButton} onClick={() => openSettings('ai')}><Plus size={13} />{t('ai.provider.add')}</button>}
       </div>
     );
 
@@ -318,7 +318,7 @@ function ApiSettings({ inMenu }: { inMenu?: boolean }) {
         />
       )}
       {inMenu && (
-        <button type="button" onClick={openAiSettings} className={`w-full rounded-md border-t border-[var(--color-border)] px-2 pb-1 pt-2 text-left text-label ${dim} outline-none hover:text-[var(--color-fg)] focus-visible:text-[var(--color-fg)]`}>
+        <button type="button" onClick={() => openSettings('ai')} className={`w-full rounded-md border-t border-[var(--color-border)] px-2 pb-1 pt-2 text-left text-label ${dim} outline-none hover:text-[var(--color-fg)] focus-visible:text-[var(--color-fg)]`}>
           {t('ai.provider.manage')}
         </button>
       )}

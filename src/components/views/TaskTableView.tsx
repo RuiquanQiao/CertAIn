@@ -49,6 +49,7 @@ import {
 import { ancestorsToOpen } from '@/lib/checklist';
 import { useColumnWidths } from '@/hooks/useColumnWidths';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
+import { featuresOf } from '@/lib/modules';
 import { blockTintBackground, intensityRangeOf, resolveTitleColor } from '@/lib/colorScheme';
 import { ColorSchemePalette } from '../ui/ColorSchemePalette';
 import { F } from '@/lib/taskFields';
@@ -1169,6 +1170,7 @@ export function TaskTableView({
                 hasParent: index.parentOf.has(menu.id),
                 stackMember: stackMemberOf(menu.id),
                 today,
+                features: featuresOf(appPrefs),
                 onOpen: () => onSelect(menu.id),
                 onAddChild: () => void createSubtask(menu.id),
                 onToggleTimer: () =>

@@ -19,7 +19,7 @@ const dim = 'text-[var(--color-fg-dim)]';
 const field =
   'w-full min-w-0 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-label outline-none focus:border-[var(--color-accent)]';
 const primary =
-  'whitespace-nowrap rounded-md bg-[var(--color-accent)] px-3 py-1.5 text-label text-white transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-40';
+  'whitespace-nowrap rounded-md bg-[var(--color-accent-fill)] px-3 py-1.5 text-label text-[var(--color-on-accent)] transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-40';
 const link = `rounded text-label ${dim} outline-none hover:text-[var(--color-fg)] focus-visible:text-[var(--color-fg)] focus-visible:underline disabled:pointer-events-none disabled:opacity-40`;
 
 /** Settings: the API services the user has set up. Any number at once. */

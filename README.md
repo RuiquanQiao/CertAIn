@@ -7,7 +7,7 @@
 **Turn a big, scary goal into a plan you can see — and trust.**
 
 A local-first desktop planner with an AI agent that breaks goals down, estimates every piece and re-plans with you.<br/>
-Nothing to set up, nothing to learn: the assistant builds your workspace for you.
+Nothing to set up, nothing to learn: open it, say what is on your mind, and start.
 
 <p>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-b07924?style=flat-square" /></a>
@@ -61,10 +61,10 @@ Then it loops back to step 3. Each day's real hours feed the next estimate, so t
   <tr>
     <td width="52%" valign="middle">
       <h3>Nothing to learn</h3>
-      <p>On first launch the sidebar holds only the assistant. It asks what you're busy with and what's weighing on you — tap one of the suggestions or type your own — then picks three or four ready-made modules and tells you what each one will do for <i>you</i>.</p>
-      <p>No templates to browse, no databases to design, no tutorial. The rest of the app stays hidden until you want it.</p>
+      <p>It opens ready for work: Today, a table and a graph, with the conversation beside them. Write whatever is weighing on you, in any order. The assistant sorts it out and finds one small thing you can start on today.</p>
+      <p>No templates to browse, no databases to design, no tutorial. The other features stay hidden until you want one, or until something you say calls for it and you agree.</p>
     </td>
-    <td width="48%"><img src=".github/assets/onboarding.png" alt="First launch: the assistant greets you and offers three starting points, such as 'I'm a student with several exams coming and don't know where to start'" /></td>
+    <td width="48%"><img src=".github/assets/onboarding.png" alt="First launch: a conversation headed 'Whatever is on your mind, write it here' beside an empty Today page" /></td>
   </tr>
 </table>
 
@@ -74,8 +74,8 @@ Notion and its peers are brilliant blank canvases — for people who enjoy build
 
 | | Notion-style workspaces | Classic to-do apps | **CertAIn** |
 |---|---|---|---|
-| **Getting started** | A blank page: you design databases, properties, relations and templates | A list — fast, but it stays a list | **A two-minute chat.** The assistant picks your modules |
-| **Fits you** | As well as you can build it | The same app for everyone | **Near-bespoke out of the box:** a set of modules chosen for you, every view switchable, themes, fonts, colour rules and columns adjustable |
+| **Getting started** | A blank page: you design databases, properties, relations and templates | A list — fast, but it stays a list | **Open and write.** The basics are ready; the assistant adds a feature when you need one |
+| **Fits you** | As well as you can build it | The same app for everyone | **Near-bespoke out of the box:** every feature switchable, five visual styles, themes, fonts, colour rules and columns adjustable |
 | **"How long will it take?"** | Only if you write the formulas | Rarely | **Built in:** an estimate on every task, rolled up the tree, with actual time from the timer next to it |
 | **"Will I make the deadline?"** | You work it out | A reminder when it's due | **The agent checks** and proposes moving the deadline when it can't land |
 | **AI** | Writes and summarises text | — | **Edits your plan** (break down, estimate, re-plan) — only after you approve each change |
@@ -83,14 +83,18 @@ Notion and its peers are brilliant blank canvases — for people who enjoy build
 
 <table>
   <tr>
-    <td width="40%"><img src=".github/assets/settings.png" alt="Settings: theme (Light, Dark, Sepia, Mint, System), font, size, and module checkboxes for every view" /></td>
+    <td width="40%"><img src=".github/assets/settings.png" alt="Settings: a searchable list of features, each with a one-line description and a switch" /></td>
     <td width="60%" valign="middle">
       <h3>Yours to reshape — without building anything</h3>
-      <p>Every view is a module you can switch on or off; hiding one never deletes its data. Four themes (or follow the system), three fonts, three text sizes. Columns, colour rules and sidebar order are all adjustable.</p>
-      <p>Changed your mind about what you need? <b>Ask the assistant to pick again</b>, or go through first-run setup from scratch.</p>
+      <p>Every feature can be switched on or off, and one that is off appears in no menu; its data is kept. The conversation docks left or right, floats, or fills the window. Columns, colour rules and tab order are all adjustable.</p>
+      <p>Changed your mind about what you need? <b>Ask the assistant for a suggestion.</b> It changes nothing until you agree.</p>
     </td>
   </tr>
 </table>
+
+<img src=".github/assets/looks.png" alt="The same table in the styles CertAIn, Pi, Notion, Linear and Things, light and dark" width="100%" />
+
+<p align="center"><sub>One library, five styles, light or dark: CertAIn, Pi, Notion, Linear (dark), Things, Pi (dark). Inspired by those products, not affiliated with them.</sub></p>
 
 ## Features
 
@@ -212,7 +216,8 @@ Without a key, everything except the AI features works. `.env.local` is git-igno
 
 - [x] Multi-view task library (graph, table, lanes, time blocks, analytics, …)
 - [x] Agent with human-approved change sets, evening review and morning brief
-- [x] Zero-setup onboarding: the assistant picks your modules
+- [x] Ready on first launch, with features added as you need them
+- [x] Visual styles: Pi, Notion, Linear, Things
 - [ ] Pre-built installers on GitHub Releases
 - [ ] **Plugin API** — community views, agent tools and themes, so CertAIn can grow an ecosystem
 - [ ] Optional sync between your own devices (still no CertAIn server)
@@ -231,7 +236,7 @@ For anything larger than a small fix, please open an issue first so we can agree
 
 ## Optional game layer
 
-Settings → *Game layer* turns on a League-of-Legends-style layer: a match clock and K/D/A counter on the timer, and a ranked ladder in Analytics where you mark each focus session a win or a loss. It is off by default.
+Settings → Features → *Match and rank* turns on a League-of-Legends-style layer: a match clock and K/D/A counter on the timer, and a ranked ladder in Analytics where you mark each focus session a win or a loss. It is off by default.
 
 ## License
 

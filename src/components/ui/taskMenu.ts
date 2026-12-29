@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { isOutOfPlay, type Task } from '@/types/domain';
 import type { TodayControl } from '@/hooks/useToday';
+import type { FeatureKey } from '@/lib/modules';
 import type { ContextMenuEntry } from './ContextMenu';
 
 /**
@@ -31,6 +32,7 @@ export function taskMenuEntries({
   hasParent,
   stackMember,
   today,
+  features,
   onOpen,
   onAddChild,
   onToggleTimer,
@@ -49,6 +51,8 @@ export function taskMenuEntries({
   stackMember: string | undefined;
   /** Today's picks (`lib/today.ts`) and how to add or take off this task. */
   today: TodayControl;
+  /** What the user has on: rows of a feature that is off are left out. */
+  features: ReadonlySet<FeatureKey>;
   onOpen: () => void;
   onAddChild: () => void;
   onToggleTimer: () => void;
@@ -69,12 +73,14 @@ export function taskMenuEntries({
   return [
     { key: 'open', label: t('graph.menu.open'), icon: PanelRight, onSelect: onOpen },
     { key: 'addChild', label: t('graph.addChild'), icon: Plus, onSelect: onAddChild },
-    {
-      key: 'timer',
-      label: t(isTimerActive ? 'timerCell.stop' : 'timerCell.start'),
-      icon: isTimerActive ? Square : Play,
-      onSelect: onToggleTimer,
-    },
+    ...(features.has('timer') || isTimerActive
+      ? [{
+          key: 'timer',
+          label: t(isTimerActive ? 'timerCell.stop' : 'timerCell.start'),
+          icon: isTimerActive ? Square : Play,
+          onSelect: onToggleTimer,
+        }]
+      : []),
     { key: 'sep-stack', separator: true },
     {
       key: 'today',
@@ -83,19 +89,21 @@ export function taskMenuEntries({
       disabled: !today.ids.has(task.id) && (today.full || isOutOfPlay(task)),
       onSelect: () => today.toggle(task.id),
     },
-    {
-      // The whole point of picking a task up is that it costs one click from
-      // wherever you already are — so this row is in every view's menu, not
-      // only the stack's own.
-      key: 'stack',
-      label: t(viaParent ? 'stack.viaParent' : isMember ? 'stack.drop' : 'stack.push'),
-      // Down-onto-a-line / up-off-a-line: the item settling onto the top of the
-      // stack, and lifting back off it. A backpack read as luggage, not as a
-      // push and a pop.
-      icon: isMember || viaParent ? ArrowUpFromLine : ArrowDownToLine,
-      disabled: viaParent,
-      onSelect: onToggleStack,
-    },
+    ...(features.has('stack')
+      ? [{
+          // The whole point of picking a task up is that it costs one click from
+          // wherever you already are — so this row is in every view's menu, not
+          // only the stack's own.
+          key: 'stack',
+          label: t(viaParent ? 'stack.viaParent' : isMember ? 'stack.drop' : 'stack.push'),
+          // Down-onto-a-line / up-off-a-line: the item settling onto the top of the
+          // stack, and lifting back off it. A backpack read as luggage, not as a
+          // push and a pop.
+          icon: isMember || viaParent ? ArrowUpFromLine : ArrowDownToLine,
+          disabled: viaParent,
+          onSelect: onToggleStack,
+        }]
+      : []),
     ...(hasParent
       ? ([
           { key: 'sep-detach', separator: true },

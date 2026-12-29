@@ -69,6 +69,7 @@ export function TimerWidget({
   onSelectTask,
   onNavigateToTask,
   onSwitchToTask,
+  clearRight = 0,
 }: {
   active: ActiveTimerState;
   task: Task | undefined;
@@ -88,6 +89,8 @@ export function TimerWidget({
    *  the current lap and opens a fresh one on the same task, which is how you
    *  say "this stretch is a new push" without leaving the desk. */
   onSwitchToTask?: (taskId: string) => void | Promise<void>;
+  /** Width taken at the right edge; until it is dragged the widget keeps clear. */
+  clearRight?: number;
 }) {
   const t = useT();
   const { prefs, update } = useTimerPrefs();
@@ -243,9 +246,9 @@ export function TimerWidget({
         // visible — but it still re-blurred whatever scrolled behind it (the
         // graph canvas) on every frame.
         'fixed z-50 w-72 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-elev)] shadow-2xl',
-        pos ? '' : 'bottom-4 right-4',
+        !pos && 'bottom-4',
       )}
-      style={pos ? { left: pos.x, top: pos.y } : undefined}
+      style={pos ? { left: pos.x, top: pos.y } : { right: clearRight + 16 }}
       data-stop-row-click
     >
       {/* Header — the grip handle on the left drags the whole widget. */}

@@ -140,7 +140,7 @@ export function UserProfileModal({
                     setMemory(cleaned);
                     setCleaned(null);
                   }}
-                  className="rounded-md bg-[var(--color-accent)] px-2.5 py-1 text-label font-medium text-white hover:opacity-90"
+                  className="rounded-md bg-[var(--color-accent-fill)] px-2.5 py-1 text-label font-medium text-[var(--color-on-accent)] hover:opacity-90"
                 >
                   {t('profile.memoryApplyCleaned')}
                 </button>

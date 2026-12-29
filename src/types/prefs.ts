@@ -8,7 +8,7 @@ import {
   type ScheduleSlot,
 } from '@/lib/schedule';
 import type { ScheduleLayout, ViewKey } from './domain';
-import { ALL_VIEWS } from '@/lib/modules';
+import { ALL_VIEWS, BASIC_VIEWS, type ExtraKey } from '@/lib/modules';
 import { DEFAULT_PACE_SEGMENTS, type PaceSegment } from '@/lib/dailySchedule';
 
 /** Time Blocks view grouping. See `AppPrefs.timeBlocksMode`. */
@@ -484,8 +484,7 @@ export interface AppPrefs {
   /**
    * Which modules (views) this user has — the sidebar shows exactly these, in
    * `sidebarOrder` (lib/modules.ts; docs/ai-agent.md §1 C0). A fresh
-   * install starts with the AI assistant alone and the first conversation
-   * picks the rest; prefs stored before modules existed (2026-10-22) migrate
+   * install starts with BASIC_VIEWS and the assistant proposes more; prefs stored before modules existed (2026-10-22) migrate
    * to every view, so nobody's sidebar shrinks. Off = hidden, never deleted.
    */
   modules: { views: ViewKey[] };
@@ -497,18 +496,46 @@ export interface AppPrefs {
    * Settings) can't wipe it, and "restore defaults" leaves it alone.
    */
   sidebarOrder: ViewKey[];
-  /** The first conversation (or "skip") has set the modules up. False only on
-   *  a fresh install until then; the agent view greets with the setup chat. */
+  /** Features without a page of their own that are on (lib/modules.ts EXTRAS).
+   *  Prefs from before the catalog had them all, and keep them all. */
+  extras: ExtraKey[];
+  /** False from a fresh install until the assistant's first proposal is
+   *  accepted: until then it treats the user as someone it is just meeting. */
   onboarded: boolean;
-  /** Settings → "go through the first-run setup again": the sidebar the user
-   *  had before, kept so the welcome card can put it back ("skip"), and when
-   *  the replay began (the welcome card shows until they write after it).
-   *  Both cleared once a setup is accepted or skipped. */
-  replay?: { views: ViewKey[]; since: number };
+  /** The shape of the interface (fonts, corners, borders, colours), separate
+   *  from light and dark. Values live in src/styles/looks.css. */
+  look: Look;
+  /** The conversation beside the workspace. */
+  chat: ChatPanelPrefs;
+}
+
+/** `certain` is the app as it was before looks existed. The others follow the
+ *  products they are named after; how they were measured: docs/looks.md. */
+export const LOOKS = ['certain', 'pi', 'notion', 'linear', 'things'] as const;
+export type Look = (typeof LOOKS)[number];
+
+export interface ChatPanelPrefs {
+  open: boolean;
+  /** Beside the workspace on this side, or in a window over it. */
+  place: 'left' | 'right' | 'float';
+  /** Pixels, for the two sides. */
+  width: number;
+}
+export const DEFAULT_CHAT_PANEL: ChatPanelPrefs = { open: true, place: 'left', width: 380 };
+export const CHAT_WIDTH_MIN = 300;
+export function normaliseChatPanel(p: Partial<ChatPanelPrefs> | undefined): ChatPanelPrefs {
+  const width = Number(p?.width);
+  return {
+    open: typeof p?.open === 'boolean' ? p.open : DEFAULT_CHAT_PANEL.open,
+    place: p?.place === 'right' || p?.place === 'float' ? p.place : 'left',
+    width: Number.isFinite(width) && width >= CHAT_WIDTH_MIN ? Math.round(width) : DEFAULT_CHAT_PANEL.width,
+  };
 }
 
 export const DEFAULT_APP_PREFS: AppPrefs = {
-  theme: 'dark',
+  theme: 'system',
+  look: 'pi',
+  chat: DEFAULT_CHAT_PANEL,
   font: 'sans',
   fontSize: 'md',
   language: 'zh',
@@ -536,7 +563,8 @@ export const DEFAULT_APP_PREFS: AppPrefs = {
   daily: DEFAULT_DAILY_PREFS,
   paceSegments: DEFAULT_PACE_SEGMENTS,
   gamification: false,
-  modules: { views: ['agent'] },
+  modules: { views: BASIC_VIEWS },
+  extras: [],
   sidebarOrder: ALL_VIEWS,
   onboarded: false,
 };

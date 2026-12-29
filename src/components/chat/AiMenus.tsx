@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import clsx from 'clsx';
 import { apiEffort, apiPick, providers, shortName } from '@/lib/ai/api';
 import { canUseClaude, claudeEffort, claudeModel, useAiSource } from '@/lib/ai/source';
-import { onOpenAiSettings } from '@/lib/openAiSettings';
+import { onOpenSettings } from '@/lib/openSettings';
 import { CLAUDE_NAMES, ModelSettings, RUN_NAMES, RunModes } from '@/components/AiConfig';
 import { Popover } from '@/components/ui/Popover';
 import { useT } from '@/lib/i18n';
@@ -60,7 +60,7 @@ function Menu({ id, title, label, width, children }: {
       const el = panel.current;
       (el?.querySelector<HTMLElement>('input') ?? el?.querySelector<HTMLElement>('[aria-checked=true]') ?? el?.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true });
     });
-    return onOpenAiSettings(() => setOpen(false));
+    return onOpenSettings(() => setOpen(false));
   }, [open]);
   const close = () => {
     setOpen(false);

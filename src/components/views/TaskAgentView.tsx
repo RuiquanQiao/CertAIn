@@ -1,9 +1,12 @@
 import { providers } from '@/lib/ai/api';
-import { openAiSettings } from '@/lib/openAiSettings';
+import { openSettings } from '@/lib/openSettings';
 import { DEMO } from '@/demo/demo';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDown, Check, Copy, Maximize2, Minimize2, MoreHorizontal, Quote, SquarePen, Trash2, Volume2 } from 'lucide-react';
+import {
+  AppWindow, ArrowDown, Check, Copy, Maximize2, Minimize2, MoreHorizontal, PanelLeft, PanelRight, Quote, SquarePen, Trash2, Volume2, X,
+} from 'lucide-react';
+import type { ChatPanelPrefs } from '@/types/prefs';
 import { isSameDay } from 'date-fns';
 import type { Task, TaskRelation, ViewKey } from '@/types/domain';
 import type { TaskTreeIndex } from '@/lib/taskTree';
@@ -18,7 +21,6 @@ import { applyChangeSetWithUndo, topLevelCreated, undoChangeSet, type ChangeOp }
 import { placeProposal, withPlacement } from '@/lib/agent/placement';
 import { computeLeafHeights, graphMeasureFont } from '@/lib/graphSettle';
 import { loadTitleHeightCache } from '@/lib/graphTitleHeightCache';
-import { BASIC_VIEWS } from '@/lib/modules';
 import { canSpeak, setSpeaksReplies, useSpeaksReplies } from '@/lib/speech';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { useT } from '@/lib/i18n';
@@ -33,14 +35,18 @@ import { useConfirm } from '@/components/ui/ConfirmProvider';
 import { tip } from '@/components/ui/tip';
 
 /** How many of the newest messages are drawn; scrolling to the top draws more. */
+const STARTERS = ['tooMuch', 'putOff', 'behind', 'tired'] as const;
+const startRow =
+  'flex items-start gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-[var(--color-bg-hover)]';
 const PAGE = 40;
 /** This close to the end counts as reading along. */
 const NEAR_END = 60;
 
 /**
  * The assistant's page: one conversation, drawn from lib/agent/chats.ts, which
- * also writes the replies. Shown full-size or in the floating window
- * (AgentFloatingDock); nothing here is lost when it closes. Design: docs/ai-agent.md 4.4.
+ * also writes the replies. Shown beside the workspace (ChatColumn), over the
+ * whole window, or in a window of its own (AgentFloatingDock); nothing here is
+ * lost when it closes. Design: docs/ai-agent.md 4.4.
  */
 export function TaskAgentView({
   tasks,
@@ -48,8 +54,9 @@ export function TaskAgentView({
   index,
   onChange,
   onSelectTask,
-  onMinimize,
-  onMaximize,
+  place,
+  onPlace,
+  onHide,
   onShowInGraph,
   onShowTasks,
   views,
@@ -61,9 +68,11 @@ export function TaskAgentView({
   onChange: () => Promise<void> | void;
   /** Open a task's detail panel. */
   onSelectTask?: (taskId: string) => void;
-  /** Full-size: shrink to the floating window. In it: back to full size. */
-  onMinimize?: () => void;
-  onMaximize?: () => void;
+  /** Where it is now; `cover` = over the workspace of a narrow window, which
+   *  leaves no choice of place. */
+  place: ChatPanelPrefs['place'] | 'full' | 'cover';
+  onPlace: (p: ChatPanelPrefs['place'] | 'full') => void;
+  onHide: () => void;
   /** Review the pending proposal on the relation graph (ghost nodes). */
   onShowInGraph?: () => void;
   /** Open one of the user's views on the given tasks (docs/ai-agent.md X5). */
@@ -76,7 +85,7 @@ export function TaskAgentView({
 }) {
   const t = useT();
   const confirm = useConfirm();
-  const { prefs, update: updateAppPrefs } = useAppPrefs();
+  const { prefs } = useAppPrefs();
   const aiSource = useAiSource();
   const available = aiProvider.isAvailable();
   const titleOf = useChatTitle();
@@ -90,11 +99,6 @@ export function TaskAgentView({
   const run = runOf(id);
   const ready = chatsReady();
   const onboarding = !prefs.onboarded;
-  // The welcome shows until the user writes something in this setup round (a
-  // replay keeps the old transcript above it).
-  const since = prefs.replay?.since ?? 0;
-  const welcome = onboarding && ready && !messages.some((m) => m.role === 'user' && (m.at ?? 0) > since);
-
   const [notice, setNotice] = useState<string | null>(null);
   const [applying, setApplying] = useState(false);
   const [image, setImage] = useState<string | null>(null);
@@ -107,6 +111,8 @@ export function TaskAgentView({
     setNotice(null);
   }, [id]);
 
+  const empty = ready && !messages.length && !run;
+
   // ── Scrolling ───────────────────────────────────────────────────────────
   // It follows new text only while the end is in view; whoever scrolled up to
   // read is left there.
@@ -114,6 +120,8 @@ export function TaskAgentView({
   const content = useRef<HTMLDivElement | null>(null);
   const follow = useRef(true);
   const [away, setAway] = useState(false);
+  const blank = useRef(empty);
+  blank.current = empty;
   const toEnd = useCallback((smooth?: boolean) => {
     const el = scroller.current;
     if (!el) return;
@@ -121,14 +129,19 @@ export function TaskAgentView({
     setAway(false);
     el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'instant' });
   }, []);
-  useLayoutEffect(() => toEnd(), [id, ready, toEnd]);
+  // An empty chat is read from its heading down.
+  useLayoutEffect(() => {
+    if (!empty) return toEnd();
+    follow.current = false;
+    if (scroller.current) scroller.current.scrollTop = 0;
+  }, [id, ready, empty, toEnd]);
   useEffect(() => {
     const el = scroller.current;
     const box = content.current;
     if (!el || !box) return;
     const watch = new ResizeObserver(() => {
       if (follow.current) el.scrollTop = el.scrollHeight;
-      else setAway(el.scrollHeight - el.scrollTop - el.clientHeight > NEAR_END);
+      else if (!blank.current) setAway(el.scrollHeight - el.scrollTop - el.clientHeight > NEAR_END);
     });
     watch.observe(box);
     watch.observe(el);
@@ -145,7 +158,7 @@ export function TaskAgentView({
     if (left <= NEAR_END) follow.current = true;
     else if (el.scrollTop < lastTop.current) follow.current = false;
     lastTop.current = el.scrollTop;
-    setAway(!follow.current);
+    setAway(!follow.current && !blank.current);
     if (el.scrollTop < 80 && first > 0 && !follow.current && keep.current === null) {
       keep.current = el.scrollHeight - el.scrollTop;
       setCount((n) => n + PAGE);
@@ -305,10 +318,16 @@ export function TaskAgentView({
     send(id, { ...emptyDraft(), text });
   };
 
+  /** Without a service there is nobody to send it to: it waits in the box. */
+  const start = (text: string) => {
+    if (available) return say(text);
+    setDraft(id, { text });
+    focusInput();
+  };
+
   const shown = useMemo(() => messages.slice(first), [messages, first]);
   const lastIdx = messages.length - 1;
   const replies = !run && messages[lastIdx]?.role === 'assistant' ? messages[lastIdx]!.replies ?? [] : [];
-  const empty = ready && !messages.length && !run;
   const bar =
     'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]';
 
@@ -348,6 +367,7 @@ export function TaskAgentView({
           className={bar}
           aria-haspopup="menu"
           {...tip(t('chat.more'))}
+          data-chat-menu
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect();
             setMore({ x: r.left, y: r.bottom + 4 });
@@ -355,9 +375,19 @@ export function TaskAgentView({
         >
           <MoreHorizontal size={16} />
         </button>
-        {(onMinimize ?? onMaximize) && (
-          <button type="button" className={bar} {...tip(t(onMinimize ? 'agent.minimise' : 'agent.maximise'))} onClick={onMinimize ?? onMaximize}>
-            {onMinimize ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+        {place !== 'cover' && (
+          <button
+            type="button"
+            className={bar}
+            {...tip(t(place === 'full' ? 'chat.place.restore' : 'chat.place.full'))}
+            onClick={() => onPlace(place === 'full' ? prefs.chat.place : 'full')}
+          >
+            {place === 'full' ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+          </button>
+        )}
+        {place !== 'full' && (
+          <button type="button" data-chat-hide className={bar} {...tip(t('chat.panel.hide'))} onClick={onHide}>
+            <X size={16} />
           </button>
         )}
       </header>
@@ -365,39 +395,44 @@ export function TaskAgentView({
       <div className="relative min-h-0 flex-1">
         <div ref={scroller} onScroll={onScroll} className="h-full overflow-y-auto [overflow-anchor:none]">
           <div ref={content} className="mx-auto flex min-h-full w-full max-w-[46rem] flex-col gap-5 px-4 pb-6 pt-6 @2xl:px-6">
-            {!available && (
-              <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elev)] px-4 py-3 text-body text-[var(--color-fg-dim)]">
-                {aiSource === 'claude' ? t(`ai.claude.${claudeState()}Help`) : t(providers().length ? 'ai.model.none' : 'agent.notConfigured')}
-                {aiSource === 'api' && !providers().length && !DEMO && (
-                  <button type="button" onClick={openAiSettings} className="mt-2 block text-[var(--color-accent)] hover:underline">{t('ai.provider.add')}</button>
+            {!empty && !available && <Unavailable source={aiSource} />}
+            {empty && (
+              // An invitation to talk, not a question to answer (docs/users.md §3).
+              <div className="my-auto" data-chat-welcome>
+                <h1 className="text-title">{t('agent.welcome.title')}</h1>
+                <p className="mt-2 text-body leading-relaxed text-[var(--color-fg-dim)]">{t('agent.welcome.body')}</p>
+                {(available || !DEMO) && (
+                  <>
+                    <div className="mt-6 text-label text-[var(--color-fg-dim)]">{t(onboarding ? 'agent.welcome.starters' : 'agent.welcome.commands')}</div>
+                    <div className="-mx-2.5 mt-1 grid grid-cols-1 gap-x-3 @lg:grid-cols-2">
+                      {onboarding
+                        ? STARTERS.map((k) => (
+                            <button key={k} type="button" className={startRow} onClick={() => start(t(`agent.welcome.starter.${k}`))}>
+                              <span className="text-body">{t(`agent.welcome.starter.${k}`)}</span>
+                            </button>
+                          ))
+                        : CHAT_COMMANDS.map((c) => (
+                            <button
+                              key={c.id}
+                              type="button"
+                              className={startRow}
+                              onClick={() => {
+                                if (c.ask) return start(t(c.ask));
+                                setDraft(id, c.global ? { global: true } : { text: t(c.fill!) });
+                                focusInput();
+                              }}
+                            >
+                              <c.icon size={16} className="mt-0.5 shrink-0 text-[var(--color-accent)]" />
+                              <span className="min-w-0">
+                                <span className="block text-body font-medium">{t(c.label)}</span>
+                                <span className="mt-0.5 block text-label text-[var(--color-fg-dim)]">{t(c.hint)}</span>
+                              </span>
+                            </button>
+                          ))}
+                    </div>
+                  </>
                 )}
-              </div>
-            )}
-
-            {empty && available && !onboarding && (
-              <div className="my-auto">
-                <h1 className="text-title font-semibold">{t('chat.empty.title')}</h1>
-                <p className="mt-1.5 text-body text-[var(--color-fg-dim)]">{t('chat.empty.body')}</p>
-                <div className="-mx-2.5 mt-6 grid grid-cols-1 gap-x-3 @lg:grid-cols-2">
-                  {CHAT_COMMANDS.map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => {
-                        if (c.ask) return say(t(c.ask));
-                        setDraft(id, c.global ? { global: true } : { text: t(c.fill!) });
-                        focusInput();
-                      }}
-                      className="flex items-start gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors hover:bg-[var(--color-bg-hover)]"
-                    >
-                      <c.icon size={16} className="mt-0.5 shrink-0 text-[var(--color-accent)]" />
-                      <span className="min-w-0">
-                        <span className="block text-body font-medium">{t(c.label)}</span>
-                        <span className="mt-0.5 block text-label text-[var(--color-fg-dim)]">{t(c.hint)}</span>
-                      </span>
-                    </button>
-                  ))}
-                </div>
+                {!available && <div className="mt-6"><Unavailable source={aiSource} /></div>}
               </div>
             )}
 
@@ -445,35 +480,6 @@ export function TaskAgentView({
               );
             })}
 
-            {welcome && (
-              <div className="my-auto flex flex-col gap-3">
-                <h1 className="text-title font-semibold">{t('agent.welcome.title')}</h1>
-                <p className="text-prose text-[var(--color-fg-dim)]">{t('agent.welcome.body')}</p>
-                {available && (
-                  <div className="mt-2 flex flex-col gap-2">
-                    {(['student', 'learn', 'procrastinate'] as const).map((k) => (
-                      <button
-                        key={k}
-                        type="button"
-                        onClick={() => say(t(`agent.welcome.starter.${k}`))}
-                        disabled={!!run}
-                        className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elev)] px-4 py-3 text-left text-body transition-colors hover:border-[var(--color-accent)]/60 hover:bg-[var(--color-bg-hover)] disabled:opacity-40"
-                      >
-                        {t(`agent.welcome.starter.${k}`)}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <button
-                  type="button"
-                  onClick={() => updateAppPrefs({ modules: { views: prefs.replay?.views ?? BASIC_VIEWS }, onboarded: true, replay: undefined })}
-                  className="self-start text-label text-[var(--color-fg-dim)] underline-offset-2 hover:text-[var(--color-fg)] hover:underline"
-                >
-                  {t(prefs.replay ? 'agent.welcome.restore' : 'agent.welcome.skip')}
-                </button>
-              </div>
-            )}
-
             {run && <LiveReply run={run} />}
           </div>
         </div>
@@ -493,6 +499,7 @@ export function TaskAgentView({
         <Composer
           chatId={id}
           available={available && ready}
+          onUnavailable={!available && !DEMO ? () => openSettings('ai') : undefined}
           blockedText={aiSource === 'api' && providers().length ? 'ai.model.noneShort' : undefined}
           tasks={tasks}
           index={index}
@@ -546,12 +553,33 @@ export function TaskAgentView({
           entries={[
             ...(canSpeak() ? [{ key: 'speak', label: t('chat.autoSpeak'), icon: speaking ? Check : Volume2, hint: t(speaking ? 'chat.on' : 'chat.off'), onSelect: () => setSpeaksReplies(!speaking) }] : []),
             { key: 'copy', label: t('chat.copyAll'), icon: Copy, disabled: !messages.length, onSelect: () => void copyAll() },
+            ...(place === 'cover' ? [] : [
+              { key: 'p', separator: true as const },
+              ...([['left', PanelLeft], ['right', PanelRight], ['float', AppWindow]] as const).map(([at, icon]) => ({
+                key: at, label: t(`chat.place.${at}`), icon: place === at ? Check : icon, onSelect: () => onPlace(at),
+              })),
+            ]),
             { key: 's', separator: true as const },
             { key: 'delete', label: t('chat.delete'), icon: Trash2, danger: true, disabled: !messages.length, onSelect: () => void remove(chat) },
           ]}
         />
       )}
       {image && <Lightbox src={image} onClose={closeImage} />}
+    </div>
+  );
+}
+
+/** No service to answer: what is missing, and the way to it. */
+function Unavailable({ source }: { source: ReturnType<typeof useAiSource> }) {
+  const t = useT();
+  return (
+    <div data-chat-unavailable className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3.5 py-3 text-label text-[var(--color-fg-dim)]">
+      {DEMO ? t('agent.notConfigured') : source === 'claude' ? t(`ai.claude.${claudeState()}Help`) : t(providers().length ? 'ai.model.none' : 'agent.notConfigured')}
+      {!DEMO && (
+        <button type="button" onClick={() => openSettings('ai')} className="mt-1.5 block font-medium text-[var(--color-accent)] hover:underline">
+          {t('agent.connect')}
+        </button>
+      )}
     </div>
   );
 }

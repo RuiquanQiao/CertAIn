@@ -204,12 +204,12 @@ export function TaskTimelineView({
   return (
     <div className="relative flex h-full flex-col">
       {/* Top bar: range picker + navigator */}
-      <div className="flex items-center px-3 py-2 border-b border-[var(--color-border)] gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 whitespace-nowrap border-b border-[var(--color-border)] px-3 py-2">
         {/* Left + right groups take equal flex weight (`flex-1 basis-0`) so the
          *  space on each side of the range picker is always split evenly. This
          *  pins the picker to the toolbar's true centre — it no longer drifts
          *  when the date label (left) or goals summary (right) change length. */}
-        <div className="flex flex-1 basis-0 items-center gap-1.5 min-w-0">
+        <div className="flex min-w-60 flex-1 basis-0 items-center gap-1.5">
           <button
             onClick={() => setAnchor(range.step(anchor, -1))}
             className="p-1 rounded hover:bg-[var(--color-bg-hover)] text-[var(--color-fg-dim)]"
@@ -268,7 +268,7 @@ export function TaskTimelineView({
           ))}
         </div>
 
-        <div className="flex flex-1 basis-0 min-w-0 items-center justify-end gap-2">
+        <div className="flex min-w-44 flex-1 basis-0 items-center justify-end gap-2">
           {/* `min-w-0` + a truncating text span let the summary ellipsise when
            *  the window is narrow, so it shrinks rather than shoving the picker
            *  off-centre. The icon and toggle buttons stay fixed (`shrink-0`). */}

@@ -34,7 +34,7 @@ async function open(page: Page, views: string[], opts: { lang?: string; long?: b
   return errors;
 }
 
-const goTo = (page: Page, view: string) => page.locator('aside, nav').getByText(view, { exact: true }).first().click();
+const goTo = (page: Page, view: string) => page.locator('nav[data-views]').getByRole('button', { name: view, exact: true }).click();
 const picks = (page: Page) => page.locator('[data-today-pick]');
 const state = (page: Page) => page.locator('[data-today-state]');
 

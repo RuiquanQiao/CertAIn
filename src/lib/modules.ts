@@ -2,14 +2,15 @@ import type { ViewKey } from '@/types/domain';
 import type { Language } from '@/types/prefs';
 
 /**
- * The module catalog — what a user can have in their copy of CertAIn
- * (docs/ai-agent.md §1 C0: modular, prebuilt, tailored).
+ * The feature catalog — what a user can have in their copy of CertAIn
+ * (docs/ai-agent.md §0.2 and §1 C0).
  *
- * Every view is a module the user can switch on or off; the sidebar shows only
- * the ones that are on. A new user starts with the AI assistant alone and the
- * agent picks a set for them in the first conversation (`list_modules` /
- * `propose_setup` in agent/tools.ts); Settings → 功能模块 switches any of them
- * at any time. Switching a module off only hides it — its data stays.
+ * A feature is either a view (MODULES: a tab above the workspace) or something
+ * that is not a page of its own (EXTRAS: the timer, the match clock, …). Each
+ * is ticked on or off in Settings → 功能, or by the assistant with the user's
+ * consent (`list_modules` / `propose_setup` in agent/tools.ts). Every place
+ * that offers something belonging to a feature asks here first: a feature that
+ * is off is not on any menu. Off only hides — the data stays.
  *
  * `pitch` and `forWhom` are what the agent reads to match modules to what the
  * user said, so they describe the benefit in plain words, not the mechanics.
@@ -150,11 +151,134 @@ export const MODULES: ModuleInfo[] = [
 
 export const ALL_VIEWS: ViewKey[] = MODULES.map((m) => m.key);
 
+/** What is not a page of its own. `game` is stored as `AppPrefs.gamification`
+ *  (older than this catalog), the rest in `AppPrefs.extras`. */
+export type ExtraKey = 'timer' | 'estimate' | 'pace' | 'journal' | 'usage' | 'game';
+export type FeatureKey = ViewKey | ExtraKey;
+
+export interface FeatureInfo extends Omit<ModuleInfo, 'key'> {
+  key: FeatureKey;
+  /** Useless without this one: switching it on brings the other along, and
+   *  switching the other off takes this with it. */
+  needs?: ExtraKey;
+}
+
+export const EXTRAS: (FeatureInfo & { key: ExtraKey })[] = [
+  {
+    key: 'timer',
+    labelKey: 'feature.timer',
+    pitch: {
+      zh: '在任务旁开始计时，记录实际投入；统计中可查看每日投入与时间分布。',
+      en: 'Start a timer beside any task to record the time spent; Analytics can then show daily hours and where time went.',
+    },
+    forWhom: '想知道时间花在哪里、用番茄钟或计时器工作的人。为时长焦虑、靠坐够时间换心安的人不要主动推荐。',
+  },
+  {
+    key: 'estimate',
+    labelKey: 'feature.estimate',
+    needs: 'timer',
+    pitch: {
+      zh: '比较预估时长与实际用时，了解自己的估计偏差。',
+      en: 'Compare estimated with actual time to learn how far your estimates tend to be off.',
+    },
+    forWhom: '总是低估任务、计划经常排不下的人。',
+  },
+  {
+    key: 'pace',
+    labelKey: 'feature.pace',
+    pitch: {
+      zh: '设定作息时段，在统计中查看今日工作与休息的进度和投入变化。',
+      en: 'Set working and resting hours, and see today’s progress and the trend of time invested in Analytics.',
+    },
+    forWhom: '作息固定、想按节奏工作，或一坐很久、想知道何时该休息的人。',
+  },
+  {
+    key: 'journal',
+    labelKey: 'feature.journal',
+    pitch: {
+      zh: '在统计中按日期查看日记，包括助手整理的每日回顾。',
+      en: 'Read the journal by date in Analytics, including the daily reviews the assistant drafts.',
+    },
+    forWhom: '习惯写日记、想留下每天做了什么的人。',
+  },
+  {
+    key: 'game',
+    labelKey: 'feature.game',
+    needs: 'timer',
+    pitch: {
+      zh: '英雄联盟风格的专注记录：对局时钟、KDA、胜负与段位曲线。',
+      en: 'Focus sessions in the style of League of Legends: match clock, KDA, wins and losses, and a ranked climb.',
+    },
+    forWhom: '玩英雄联盟、明确喜欢把专注当对局的人。没有提到游戏就不要推荐。',
+  },
+  {
+    key: 'usage',
+    labelKey: 'feature.usage',
+    pitch: {
+      zh: '在统计中查看 AI 对话消耗的 Token。',
+      en: 'See in Analytics how many tokens the assistant has used.',
+    },
+    forWhom: '自备 API 密钥、关心用量和费用的人。',
+  },
+];
+
+export const ALL_EXTRAS: ExtraKey[] = EXTRAS.map((x) => x.key);
+/** The catalog as Settings lays it out. */
+export const FEATURE_GROUPS: { labelKey: string; keys: FeatureKey[] }[] = [
+  { labelKey: 'features.group.plan', keys: ['today', 'checklist', 'table', 'calendar', 'kanban', 'graph', 'swimlane', 'stack'] },
+  { labelKey: 'features.group.time', keys: ['timer', 'estimate', 'timeline', 'timeBlocks', 'schedule', 'pace'] },
+  { labelKey: 'features.group.review', keys: ['analytics', 'journal'] },
+  { labelKey: 'features.group.personal', keys: ['game', 'usage'] },
+];
+
+const FEATURES = new Map<FeatureKey, FeatureInfo>([
+  ...MODULES.map((m) => [m.key, m] as const),
+  ...EXTRAS.map((x) => [x.key, x] as const),
+]);
+export const featureInfo = (k: FeatureKey): FeatureInfo => FEATURES.get(k)!;
+export const isFeatureKey = (k: unknown): k is FeatureKey => typeof k === 'string' && FEATURES.has(k as FeatureKey);
+export const FEATURE_KEYS: FeatureKey[] = FEATURE_GROUPS.flatMap((g) => g.keys);
+
+/** Where the switches are kept. */
+export interface FeatureState {
+  modules: { views: ViewKey[] };
+  extras: ExtraKey[];
+  gamification: boolean;
+}
+export function featuresOf(p: FeatureState): Set<FeatureKey> {
+  return new Set<FeatureKey>([...p.modules.views, ...p.extras, ...(p.gamification ? (['game'] as const) : [])]);
+}
+export const featureOn = (p: FeatureState, k: FeatureKey): boolean => featuresOf(p).has(k);
+
+/** The same preferences with some features switched on and off. What a feature
+ *  needs comes with it; what cannot work without one leaves with it. */
+export function switchFeatures(p: FeatureState, add: readonly FeatureKey[], remove: readonly FeatureKey[] = []): FeatureState {
+  const on = featuresOf(p);
+  for (const k of remove) {
+    if (ALWAYS_ON.has(k as ViewKey)) continue;
+    on.delete(k);
+    for (const [other, f] of FEATURES) if (f.needs === k) on.delete(other);
+  }
+  for (const k of add) {
+    on.add(k);
+    const needs = featureInfo(k).needs;
+    if (needs) on.add(needs);
+  }
+  return {
+    modules: { views: normaliseViews([...on]) },
+    extras: ALL_EXTRAS.filter((k) => k !== 'game' && on.has(k)),
+    gamification: on.has('game'),
+  };
+}
+export const normaliseExtras = (list: readonly unknown[]): ExtraKey[] =>
+  ALL_EXTRAS.filter((k) => k !== 'game' && list.includes(k));
+
 /** Modules that can't be switched off: the assistant is the way in. */
 export const ALWAYS_ON: ReadonlySet<ViewKey> = new Set<ViewKey>(['agent']);
 
-/** What a user who skips the first conversation gets: the simplest channels. */
-export const BASIC_VIEWS: ViewKey[] = ['today', 'checklist', 'table', 'calendar', 'agent'];
+/** What is there the first time the app opens (docs/users.md §3): enough to
+ *  start working at once, few enough to take in at a glance. */
+export const BASIC_VIEWS: ViewKey[] = ['today', 'table', 'graph', 'agent'];
 
 export function isViewKey(v: unknown): v is ViewKey {
   return typeof v === 'string' && (ALL_VIEWS as string[]).includes(v);
@@ -202,14 +326,35 @@ export function moveInOrder(order: readonly ViewKey[], from: ViewKey, to: ViewKe
 }
 
 /** The catalog as the agent reads it (`list_modules`). */
-export function describeModules(enabled: readonly ViewKey[], label: (key: string) => string): string {
+export function describeModules(enabled: Iterable<FeatureKey>, label: (key: string) => string): string {
   const on = new Set(enabled);
-  return MODULES.map(
-    (m) => `- ${m.key}（${label(m.labelKey)}）${on.has(m.key) ? '【已开启】' : ''}：${m.pitch.zh} 适合：${m.forWhom}`,
+  return FEATURE_GROUPS.map((g) =>
+    [
+      `## ${label(g.labelKey)}`,
+      ...g.keys.map((k) => {
+        const f = featureInfo(k);
+        const needs = f.needs ? `（需要 ${f.needs}）` : '';
+        return `- ${k}（${label(f.labelKey)}）${on.has(k) ? '【已开启】' : ''}${needs}：${f.pitch.zh} 适合：${f.forWhom}`;
+      }),
+    ].join('\n'),
   ).join('\n');
 }
 
+/** What is on and off right now, for the system prompt: told, not left to a
+ *  tool call, because the model otherwise states it from imagination. */
+export function featureNote(enabled: Iterable<FeatureKey>, label: (key: string) => string): string {
+  const on = new Set(enabled);
+  const all = FEATURE_GROUPS.flatMap((g) => g.keys);
+  const name = (k: FeatureKey) => label(featureInfo(k).labelKey);
+  const off = all.filter((k) => !on.has(k));
+  return [
+    '=== 功能开关（此刻的真实状态，以此为准）===',
+    `已开启：${all.filter((k) => on.has(k)).map(name).join('、') || '（无）'}`,
+    ...(off.length ? ['未开启，用户现在看不到；需要时用 propose_setup 提议：', ...off.map((k) => `- ${name(k)}（key: ${k}）：${featureInfo(k).pitch.zh} 适合：${featureInfo(k).forWhom}`)] : []),
+  ].join('\n');
+}
+
 /** A module's one-line pitch in the interface language. */
-export function modulePitch(m: ModuleInfo, lang: Language): string {
+export function modulePitch(m: Pick<ModuleInfo, 'pitch'>, lang: Language): string {
   return m.pitch[lang] ?? m.pitch.zh;
 }

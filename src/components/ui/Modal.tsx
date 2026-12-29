@@ -14,12 +14,15 @@ export function Modal({
   onClose,
   children,
   widthClass = 'w-[480px]',
+  heightClass = '',
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
   children: React.ReactNode;
   widthClass?: string;
+  /** For a dialog whose height must not follow its content. */
+  heightClass?: string;
 }) {
   const t = useT();
   useEffect(() => {
@@ -46,10 +49,10 @@ export function Modal({
       }}
     >
       <div
-        className={`${widthClass} max-w-[calc(100vw-32px)] max-h-[calc(100vh-48px)] flex flex-col rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-elev)] shadow-2xl overflow-hidden`}
+        className={`${widthClass} ${heightClass} max-w-[calc(100vw-32px)] max-h-[calc(100vh-48px)] flex flex-col rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-elev)] shadow-2xl overflow-hidden`}
       >
         <div className="flex items-center px-4 py-3 border-b border-[var(--color-border)]">
-          <div className="text-body font-medium flex-1">{title}</div>
+          <div className="look-title text-heading flex-1">{title}</div>
           <button
             onClick={onClose}
             className="p-1 rounded-md text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]"
@@ -58,7 +61,7 @@ export function Modal({
             <X size={15} />
           </button>
         </div>
-        <div className="flex-1 overflow-auto">{children}</div>
+        <div className="min-h-0 flex-1 overflow-auto">{children}</div>
       </div>
     </div>,
     document.body,

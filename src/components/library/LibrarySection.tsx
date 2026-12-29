@@ -164,7 +164,7 @@ export function LibrarySection() {
             <span
               className={clsx(
                 'flex h-3.5 w-3.5 items-center justify-center rounded border',
-                keepTypes ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-white' : 'border-[var(--color-border)]',
+                keepTypes ? 'border-[var(--color-accent-fill)] bg-[var(--color-accent-fill)] text-[var(--color-on-accent)]' : 'border-[var(--color-border)]',
               )}
             >
               {keepTypes && <Check size={10} strokeWidth={3} />}
@@ -175,7 +175,7 @@ export function LibrarySection() {
             <button
               type="submit"
               disabled={busy || !newName.trim()}
-              className="rounded-md bg-[var(--color-accent)] px-3 py-1.5 text-label font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+              className="rounded-md bg-[var(--color-accent-fill)] px-3 py-1.5 text-label font-medium text-[var(--color-on-accent)] transition-opacity hover:opacity-90 disabled:opacity-40"
             >
               {t('library.createAndOpen')}
             </button>

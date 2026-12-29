@@ -1096,7 +1096,7 @@ export function TaskSwimlaneView({
                       className={clsx(
                         'shrink-0 text-center text-micro leading-5 tabular-nums',
                         isToday
-                          ? 'rounded-sm bg-[var(--color-accent)] font-semibold text-white'
+                          ? 'rounded-sm bg-[var(--color-accent-fill)] font-semibold text-[var(--color-on-accent)]'
                           : dow === 0 || dow === 6
                             ? 'text-[var(--color-fg-dim)]/60'
                             : 'text-[var(--color-fg-dim)]',
@@ -1308,7 +1308,7 @@ export function TaskSwimlaneView({
                     {/* drag delta bubble (dragged bar) + cascade bubble (each
                      *  pushed bar shows how many days it's being deferred) */}
                     {geom.dragging && drag!.deltaDays !== 0 && (
-                      <span className="absolute -top-4 right-0 rounded bg-[var(--color-accent)] px-1 py-0.5 text-micro font-medium text-white">
+                      <span className="absolute -top-4 right-0 rounded bg-[var(--color-accent-fill)] px-1 py-0.5 text-micro font-medium text-[var(--color-on-accent)]">
                         {drag!.deltaDays > 0 ? `+${drag!.deltaDays}d` : `${drag!.deltaDays}d`}
                       </span>
                     )}

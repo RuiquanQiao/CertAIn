@@ -1,4 +1,17 @@
+import { existsSync, readdirSync } from 'node:fs';
+import { homedir } from 'node:os';
+import path from 'node:path';
 import { defineConfig } from '@playwright/test';
+
+/** The window-less Chromium in puppeteer's shared cache, newest first: Edge's own
+ *  "headless" opens a hidden window that shows up in Alt+Tab. Same engine. */
+function headlessShell(): string | undefined {
+  const root = path.join(homedir(), '.cache/puppeteer/chrome-headless-shell');
+  if (process.platform !== 'win32' || !existsSync(root)) return undefined;
+  const newest = readdirSync(root).sort((a, b) => b.localeCompare(a, 'en', { numeric: true }));
+  return newest.map((v) => path.join(root, v, 'chrome-headless-shell-win64/chrome-headless-shell.exe')).find(existsSync);
+}
+const shell = headlessShell();
 
 /**
  * Layout tests — run in a real browser, because jsdom (what vitest uses) has
@@ -7,9 +20,9 @@ import { defineConfig } from '@playwright/test';
  *
  *   npm run test:layout
  *
- * - Browser: the Edge already installed on this machine (`channel: 'msedge'`).
- *   The desktop app renders in WebView2, which IS Edge's engine, so the layout
- *   measured here is the layout the user sees — and nothing has to download.
+ * - Browser: chrome-headless-shell when it is on this machine, else the installed
+ *   Edge (`channel: 'msedge'`). WebView2 is the same Chromium engine, so the
+ *   layout measured here is the layout the user sees.
  * - Data: a throw-away browser profile against a dev server on its own port,
  *   seeded by the test itself. It never touches the installed app's database
  *   (ai.certain.app) or the bench copy (.cache/bench-app) — see CLAUDE.md.
@@ -29,8 +42,10 @@ export default defineConfig({
   // One line per test plus the failures — cheap to read.
   reporter: [['line']],
   timeout: 60_000,
+  // A control that is not there within this long is missing: fail then, not at 60 s.
   use: {
-    channel: 'msedge',
+    actionTimeout: 10_000,
+    ...(shell ? { launchOptions: { executablePath: shell } } : { channel: 'msedge' }),
     baseURL: `http://localhost:${PORT}`,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',

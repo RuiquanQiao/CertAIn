@@ -111,7 +111,7 @@ function CrashCard({
       <div className="flex flex-wrap justify-center gap-2">
         <button
           onClick={onRetry}
-          className="flex items-center gap-1 rounded-md bg-[var(--color-accent)] px-2.5 py-1 text-label font-medium text-white hover:opacity-90"
+          className="flex items-center gap-1 rounded-md bg-[var(--color-accent-fill)] px-2.5 py-1 text-label font-medium text-[var(--color-on-accent)] hover:opacity-90"
         >
           <RotateCcw size={12} />
           {t('error.retry')}

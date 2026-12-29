@@ -9,6 +9,7 @@ import type { TaskTreeIndex } from '@/lib/taskTree';
 import type { AppPrefs } from '@/types/prefs';
 import type { StackEvent, Task, TaskStatusOption, TaskTypeOption, TimeBlock } from '@/types/domain';
 import { applyChangeSetWithUndo } from './changeset';
+import { featureNote, featuresOf } from '@/lib/modules';
 import { buildOnboardingPrompt, buildSystemPrompt, runAgent, stampMessageTimes } from './loop';
 import { summarizeConversation } from './summarize';
 import { createToolContext } from './tools';
@@ -445,7 +446,7 @@ async function reply(id: string, global: boolean): Promise<void> {
   try {
     const ctx = createToolContext({
       tasks: e.tasks, index: e.index, typeOptions: e.typeOptions, statusOptions: e.statusOptions, blocks: e.blocks,
-      modules: prefs.modules.views, moduleLabel: (k) => t(k), stackEvents: e.stackEvents,
+      modules: [...featuresOf(prefs)], moduleLabel: (k) => t(k), stackEvents: e.stackEvents,
       tuning: {
         dailyHours: prefs.stackTuning.dailyHours,
         fallbackEstimateMin: prefs.stackTuning.fallbackEstimateMin,
@@ -471,6 +472,7 @@ async function reply(id: string, global: boolean): Promise<void> {
     }
     const system =
       buildSystemPrompt(e.typeOptions, e.memory) +
+      `\n\n${featureNote(featuresOf(prefs), (k) => t(k))}` +
       (prefs.onboarded ? '' : `\n\n${buildOnboardingPrompt()}`) +
       (summary.trim() ? `\n\n=== 这段对话更早部分的摘要 ===\n${summary.trim()}` : '');
     const result = await runAgent({

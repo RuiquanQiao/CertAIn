@@ -1,11 +1,10 @@
-import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Task, TaskRelation, TaskTypeOption, TimeBlock } from '@/types/domain';
 import type { ChangeOp } from './changeset';
 import { bigLibrary } from './bigLibrary.testdata';
 import { tally } from './taskStats';
 import { buildTaskTreeIndex } from '@/lib/taskTree';
-import { OpenAICompatProvider } from '@/lib/ai/openaiProvider';
+import { liveProvider as provider } from './liveProvider.testdata';
 import { buildSystemPrompt, stampMessageTimes } from './loop';
 import { runAgentGraph } from './graph';
 import { createToolContext } from './tools';
@@ -24,20 +23,6 @@ import { createToolContext } from './tools';
  */
 
 const LIVE = process.env.LIVE_AI === '1';
-
-function provider() {
-  const env = Object.fromEntries(
-    fs
-      .readFileSync('.env.local', 'utf8')
-      .split(/\r?\n/)
-      .filter((l) => l.includes('=') && !l.trim().startsWith('#'))
-      .map((l) => [l.slice(0, l.indexOf('=')).trim(), l.slice(l.indexOf('=') + 1).trim()]),
-  ) as Record<string, string>;
-  if (env.VITE_AI_API_KEY) {
-    return new OpenAICompatProvider(() => ({ service: 'API', url: env.VITE_AI_BASE_URL ?? 'https://api.openai.com/v1', key: async () => env.VITE_AI_API_KEY!, model: env.VITE_AI_MODEL ?? 'gpt-4o-mini' }));
-  }
-  return new OpenAICompatProvider(() => ({ service: 'DeepSeek', url: 'https://api.deepseek.com/v1', key: async () => env.VITE_DEEPSEEK_API_KEY ?? '', model: process.env.LIVE_MODEL ?? 'deepseek-flash', thinks: true }));
-}
 
 const DAY = 86_400_000;
 const NOW = Date.now();

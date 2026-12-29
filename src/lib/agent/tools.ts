@@ -10,14 +10,13 @@ import type {
   TaskStatusOption,
   TaskTypeOption,
   TimeBlock,
-  ViewKey,
 } from '@/types/domain';
 import { isOutOfPlay, isTerminalStatus } from '@/types/domain';
 import { isGoalTask, rollupSum, type TaskTreeIndex } from '@/lib/taskTree';
 import type { ToolCall, ToolDef } from '@/lib/ai/provider';
-import { makeRefTitleResolver, type ChangeOp } from './changeset';
+import { makeRefTitleResolver, type ChangeOp, type SetupOp } from './changeset';
 import { fetchUrl, webSearch } from './webTools';
-import { MODULES, describeModules, isViewKey, normaliseViews } from '@/lib/modules';
+import { FEATURE_KEYS, describeModules, featureInfo, isFeatureKey, type FeatureKey } from '@/lib/modules';
 import { computeDayDigest, computeMorningBrief, goalOf, type DayDigest } from '@/lib/daily';
 import { LONG_PICK_MIN, MAX_PICKS, carriedOver, dayResult, isPicked, picksOf, planDayOf } from '@/lib/today';
 import { planCascade } from '@/lib/cascade';
@@ -93,8 +92,8 @@ export interface ToolContext {
   ops: ChangeOp[];
   /** Monotonic temp-id source for created tasks within this run. */
   tempCounter: { n: number };
-  /** The user's modules (views) right now — `list_modules` marks them. */
-  modules: ViewKey[];
+  /** The features the user has on right now — `list_modules` marks them. */
+  modules: FeatureKey[];
   /** Sidebar label of a module, in the user's language. */
   moduleLabel: (labelKey: string) => string;
   /** The stack's event stream (征程, docs/ai-agent.md 2.8). */
@@ -122,7 +121,7 @@ export function createToolContext(init: {
   typeOptions: TaskTypeOption[];
   statusOptions?: TaskStatusOption[];
   blocks?: TimeBlock[];
-  modules?: ViewKey[];
+  modules?: FeatureKey[];
   moduleLabel?: (labelKey: string) => string;
   stackEvents?: StackEvent[];
   tuning?: Partial<ToolTuning>;
@@ -585,39 +584,32 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: 'list_modules',
     description:
-      '列出 CertAIn 里所有可开关的功能模块（视图）：每个能给人什么、适合谁，以及用户现在开着哪些。用户想换功能、或新用户进门时，先看这个再用 propose_setup 提议。',
+      '列出 CertAIn 的功能目录：每项功能能给人什么、适合谁、是否已开启。准备推荐或调整功能之前先看这个。',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
     name: 'propose_setup',
     description:
-      '提议这个用户应该有哪些功能模块（侧栏里显示哪些视图）。会生成审批卡，用户采纳后侧栏只留这些；没选的只是隐藏、不删数据，随时能再开。views 是完整的新清单（不是增量）；reasons 每条用用户自己说过的话讲清「这个对你有什么用」。',
+      '提议开启或关闭功能目录里的功能。会生成审批卡，用户同意后才生效；没提到的功能保持原样，关闭只是隐藏、不删数据。一项功能依赖的其他功能会一并开启，不必另提。只在用户说的话确实指向某项功能时才提议，一次最多开启 3 项。',
     parameters: {
       type: 'object',
       properties: {
-        views: {
-          type: 'array',
-          items: { type: 'string', enum: MODULES.map((m) => m.key) },
-          description: '要开启的模块 key（完整清单）。agent 总是开着，不用写',
-        },
+        add: { type: 'array', items: { type: 'string', enum: FEATURE_KEYS }, description: '要开启的功能 key（尚未开启的）' },
+        remove: { type: 'array', items: { type: 'string', enum: FEATURE_KEYS }, description: '要关闭的功能 key。只在用户明确说不需要、嫌多时才用' },
         reasons: {
           type: 'array',
           items: {
             type: 'object',
             properties: {
-              key: { type: 'string', enum: MODULES.map((m) => m.key) },
-              why: { type: 'string', description: '一句话：对这个用户有什么用，引用他的处境' },
+              key: { type: 'string', enum: FEATURE_KEYS },
+              why: { type: 'string', description: '一句话：对这个用户有什么用，扣住他说过的处境' },
             },
             required: ['key', 'why'],
             additionalProperties: false,
           },
         },
-        gamification: {
-          type: 'boolean',
-          description: '是否打开英雄联盟风格的游戏化（计时器上的对局时钟、KDA、段位曲线）。只在用户明确喜欢这类东西时才开',
-        },
       },
-      required: ['views', 'reasons'],
+      required: ['reasons'],
       additionalProperties: false,
     },
   },
@@ -1246,27 +1238,29 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
     case 'list_modules':
       return describeModules(ctx.modules, ctx.moduleLabel);
     case 'propose_setup': {
-      const raw = Array.isArray(a.views) ? a.views : [];
-      const unknown = raw.filter((v) => !isViewKey(v));
-      if (unknown.length) return `错误：没有这些模块：${unknown.join('、')}。先用 list_modules 看目录`;
-      const views = normaliseViews(raw);
-      if (views.length < 2) return '错误：至少选一个 agent 以外的模块';
-      const reasons = (Array.isArray(a.reasons) ? a.reasons : []).flatMap((r) => {
+      const keys = (v: unknown) => (Array.isArray(v) ? v : []);
+      const unknown = [...keys(a.add), ...keys(a.remove)].filter((k) => !isFeatureKey(k));
+      if (unknown.length) return `错误：没有这些功能：${unknown.join('、')}。先用 list_modules 看目录`;
+      const on = new Set(ctx.modules);
+      const add = [...new Set(keys(a.add) as FeatureKey[])].filter((k) => !on.has(k));
+      const remove = [...new Set(keys(a.remove) as FeatureKey[])].filter((k) => on.has(k) && k !== 'agent');
+      if (!add.length && !remove.length) return '无需提议：这些功能已经是这个状态';
+      const reasons = keys(a.reasons).flatMap((r) => {
         const o = r as { key?: unknown; why?: unknown };
-        return isViewKey(o.key) && typeof o.why === 'string' && o.why.trim()
-          ? [{ key: o.key, why: o.why.trim() }]
-          : [];
+        return isFeatureKey(o.key) && typeof o.why === 'string' && o.why.trim() ? [{ key: o.key, why: o.why.trim() }] : [];
       });
-      // One setup per proposal: a revised pick replaces the earlier one.
-      const prev = ctx.ops.findIndex((o) => o.kind === 'setModules');
-      if (prev >= 0) ctx.ops.splice(prev, 1);
-      ctx.ops.push({
-        kind: 'setModules',
-        views,
-        reasons,
-        ...(typeof a.gamification === 'boolean' ? { gamification: a.gamification } : {}),
-      });
-      return `已加入提议：功能模块 → ${views.map((v) => ctx.moduleLabel(MODULES.find((m) => m.key === v)!.labelKey)).join('、')}`;
+      // One card per reply. Models name features over several calls, so calls add
+      // up; of two that disagree about a feature the later one holds.
+      const at = ctx.ops.findIndex((o) => o.kind === 'setModules');
+      const prev = at >= 0 ? (ctx.ops.splice(at, 1)[0] as SetupOp) : undefined;
+      const join = (old: FeatureKey[] = [], now: FeatureKey[], against: FeatureKey[]) => [...new Set([...old.filter((k) => !against.includes(k)), ...now])];
+      const allAdd = join(prev?.add, add, remove);
+      const allRemove = join(prev?.remove, remove, add);
+      const allReasons = [...(prev?.reasons ?? []).filter((o) => !reasons.some((r) => r.key === o.key)), ...reasons]
+        .filter((r) => (allAdd as string[]).includes(r.key) || (allRemove as string[]).includes(r.key));
+      ctx.ops.push({ kind: 'setModules', ...(allAdd.length ? { add: allAdd } : {}), ...(allRemove.length ? { remove: allRemove } : {}), reasons: allReasons });
+      const names = (list: FeatureKey[]) => list.map((k) => ctx.moduleLabel(featureInfo(k).labelKey)).join('、');
+      return `已加入提议：${[add.length ? `开启 ${names(add)}` : '', remove.length ? `关闭 ${names(remove)}` : ''].filter(Boolean).join('；')}`;
     }
     case 'get_day_summary': {
       const now = ctx.now();

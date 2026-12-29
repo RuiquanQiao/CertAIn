@@ -2,7 +2,8 @@ import { Activity, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { store } from '@/db';
 import { BUILD_TAG } from '@/buildTag';
 import { DEMO } from '@/demo/demo';
-import { Sidebar } from '@/components/Sidebar';
+import { WorkspaceBar } from '@/components/WorkspaceBar';
+import { ChatColumn, NARROW, useNarrow } from '@/components/chat/ChatColumn';
 import { TaskDetailPanel, readDetailPanelRatio } from '@/components/TaskDetailPanel';
 import { TaskTableView } from '@/components/views/TaskTableView';
 import { TaskCalendarView } from '@/components/views/TaskCalendarView';
@@ -30,23 +31,23 @@ import { useTimerPrefs } from '@/hooks/useTimerPrefs';
 import { useActiveTimer } from '@/hooks/useActiveTimer';
 import { useTimeBlocks } from '@/hooks/useTimeBlocks';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
-import { onOpenAiSettings } from '@/lib/openAiSettings';
+import { onOpenSettings, type SettingsPage } from '@/lib/openSettings';
 import { SettingsModal } from '@/components/SettingsModal';
 import { UserProfileModal } from '@/components/UserProfileModal';
 import { useT } from '@/lib/i18n';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import type { ViewKey } from '@/types/domain';
-import { ask, loadChats, setChatEnvironment, suggestDraft } from '@/lib/agent/chats';
+import { ask, loadChats, newChat, setChatEnvironment, suggestDraft } from '@/lib/agent/chats';
 import { PROPOSAL_FOCUS_ID } from '@/lib/agent/pendingProposal';
 import { useAgentMemory } from '@/hooks/useAgentMemory';
 import { useToday } from '@/hooks/useToday';
 import { useTaskTypes } from '@/hooks/useTaskTypes';
 import { useTaskStatuses } from '@/hooks/useTaskStatuses';
-import { registerModulesApplier, registerStackApplier } from '@/lib/agent/changeset';
+import { registerModulesApplier, registerStackApplier, setupFeatures } from '@/lib/agent/changeset';
 import { aiProvider } from '@/lib/ai';
 import { checkClaude, useAiSource } from '@/lib/ai/source';
 import { CascadeOffer } from '@/components/agent/CascadeOffer';
-import { moveInOrder, normaliseViews } from '@/lib/modules';
+import { featureOn, moveInOrder } from '@/lib/modules';
 
 // Memoised view components. Because they're now KEPT ALIVE (all mounted at
 // once), a plain view switch — or App's 1 Hz clock tick — would otherwise
@@ -71,25 +72,6 @@ const AnalyticsView = memo(TaskAnalyticsView);
 const TodayView = memo(TaskTodayView);
 const ChecklistView = memo(TaskChecklistView);
 
-/** Browsing views rendered through the lazy <Activity> keep-alive block above.
- *  When the current view is one of these, the trailing conditional renders
- *  nothing (its Activity handles it); the "todo" fallback is only for a genuinely
- *  unknown view key. Agent is deliberately excluded (see the render comment). */
-const KEEP_ALIVE_VIEWS = new Set<ViewKey>([
-  'today',
-  'checklist',
-  'table',
-  'graph',
-  'calendar',
-  'kanban',
-  'stack',
-  'swimlane',
-  'timeline',
-  'timeBlocks',
-  'schedule',
-  'analytics',
-]);
-
 /** Views that show what is on the plate, and so follow the current / archive
  *  switch. The rest are records and always cover every task (V6). */
 const SCOPED_VIEWS = new Set<ViewKey>(['checklist', 'table', 'graph', 'calendar', 'kanban', 'swimlane']);
@@ -100,47 +82,64 @@ export function App() {
   useAiSource();
   useEffect(() => void checkClaude(), []);
   const enabledViews = appPrefs.modules.views;
-  // Where the app opens: the setup conversation for a fresh install, else the
-  // user's first module (the table when they have it, as before).
-  // The website demo (src/demo/) opens on the graph, the view it exists to show.
+  // Opens on the user's first view, ready for work, with the conversation beside
+  // it (docs/users.md §3). The website demo opens on the graph, the view it
+  // exists to show. `agent` = the conversation over the whole window.
   const [view, setView] = useState<ViewKey>(() =>
     DEMO
       ? 'graph'
-      : !appPrefs.onboarded
-      ? 'agent'
       : enabledViews.includes('today')
         ? 'today'
       : enabledViews.includes('table')
         ? 'table'
-        : (enabledViews.find((v) => v !== 'agent') ?? 'agent'),
+        : (enabledViews.find((v) => v !== 'agent') ?? 'today'),
   );
   // A module switched off while it is on screen: move to one that's still on.
+  // With none on, the way to switch some on covers the workspace (below).
   useEffect(() => {
-    if (!enabledViews.includes(view)) setView(enabledViews.find((v) => v !== 'agent') ?? 'agent');
+    if (!enabledViews.includes(view)) setView(enabledViews.find((v) => v !== 'agent') ?? 'today');
   }, [enabledViews, view]);
   // Views the user has actually opened. Each browsing view is mounted the first
   // time it's visited and then KEPT ALIVE (via <Activity>, hidden when not
   // current) — so the first visit pays the render once and every later switch
   // back is just a display flip (~0 ms, measured). Lazy so unopened views never
-  // mount and we don't hold every view's DOM from launch. The agent view is
-  // excluded (it has its own persisted state + a floating dock that can render a
-  // second instance).
+  // mount and we don't hold every view's DOM from launch.
   const [visitedViews, setVisitedViews] = useState<Set<ViewKey>>(() => new Set([view]));
   useEffect(() => {
     setVisitedViews((prev) => (prev.has(view) ? prev : new Set(prev).add(view)));
   }, [view]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [timeBlocksVersion, setTimeBlocksVersion] = useState(0);
-  const [showSettings, setShowSettings] = useState(false);
-  useEffect(() => onOpenAiSettings(() => setShowSettings(true)), []);
+  const [settingsPage, setSettingsPage] = useState<SettingsPage | null>(null);
+  const lastSettingsPage = useRef<SettingsPage>('features');
+  if (settingsPage) lastSettingsPage.current = settingsPage;
+  useEffect(() => onOpenSettings(setSettingsPage), []);
   const [showProfile, setShowProfile] = useState(false);
-  // When true, the agent view is rendered in a draggable floating dock on top
-  // of whatever other view the user is browsing. Toggled from the agent
-  // header's minimise / maximise buttons. The agent's full state
-  // (transcript, pending changes, …) lives inside TaskAgentView and
-  // persists across mount/unmount, so the docked / full-screen swap is just
-  // a layout change.
-  const [agentDocked, setAgentDocked] = useState(false);
+  // ── The conversation ──────────────────────────────────────────────────────
+  // Beside the workspace, or in a window over it; `view === 'agent'` fills the
+  // app with it. It is drawn once, and its state lives outside it
+  // (lib/agent/chats), so moving it loses nothing. In a window too narrow for
+  // two columns it covers the workspace, and starts out closed.
+  const narrow = useNarrow();
+  const chatPanel = appPrefs.chat;
+  const [coverOpen, setCoverOpen] = useState(false);
+  const chatFull = view === 'agent';
+  const chatShown = chatFull || (narrow ? coverOpen : chatPanel.open);
+  const showChat = useCallback(
+    (open: boolean) => {
+      if (window.innerWidth < NARROW) setCoverOpen(open);
+      else updateAppPrefs({ chat: { open } });
+    },
+    [updateAppPrefs],
+  );
+  const lastView = useRef<ViewKey>(view);
+  if (view !== 'agent') lastView.current = view;
+  const leaveFull = useCallback(() => setView((v) => (v === 'agent' ? lastView.current : v)), []);
+  /** Any way of picking a view also uncovers it. */
+  const openView = useCallback((v: ViewKey) => {
+    setCoverOpen(false);
+    setView(v);
+  }, []);
   const { tasks, relations, index, refresh, loading } = useTasks();
   const { prefs: timerPrefs } = useTimerPrefs();
   const { blocks: allTimeBlocks, ownElapsedByTaskId } = useTimeBlocks(timeBlocksVersion);
@@ -319,22 +318,16 @@ export function App() {
       tasks, index, blocks: allTimeBlocks, stackEvents: stack.events, typeOptions: chatTypes, statusOptions: chatStatuses, memory, prefs: appPrefs, t, onChange: refresh,
     });
   });
-  // A module setup the user accepted in the chat (docs/ai-agent.md C0) lands
-  // in the prefs; the first one also ends onboarding.
-  // Returns the modules as they were, so an accepted setup can be undone.
+  // Features the user agreed to in the chat (docs/ai-agent.md C0) land in the
+  // prefs. Returns the change that takes them back.
   const prefsRef = useRef(appPrefs);
   prefsRef.current = appPrefs;
   useEffect(
     () =>
       registerModulesApplier((op) => {
-        const prev = { views: prefsRef.current.modules.views, gamification: prefsRef.current.gamification };
-        updateAppPrefs({
-          modules: { views: normaliseViews(op.views) },
-          onboarded: true,
-          replay: undefined,
-          ...(op.gamification !== undefined ? { gamification: op.gamification } : {}),
-        });
-        return prev;
+        const { next, undo } = setupFeatures(prefsRef.current, op);
+        updateAppPrefs({ ...next, onboarded: true });
+        return undo;
       }),
     [updateAppPrefs],
   );
@@ -361,10 +354,10 @@ export function App() {
   // "在关系图里看" on a review card: open the graph with the chat docked
   // beside it, centred on where the proposal would land.
   const showProposalInGraph = useCallback(() => {
-    setAgentDocked(true);
-    setView('graph');
+    if (window.innerWidth >= NARROW) showChat(true);
+    openView('graph');
     setFocusRequest((prev) => ({ taskId: PROPOSAL_FOCUS_ID, nonce: (prev?.nonce ?? 0) + 1 }));
-  }, []);
+  }, [showChat, openView]);
   // Hand-over after the user accepts the assistant's plan (docs/ai-agent.md
   // X5): open the view they asked for with the chat docked beside it, and
   // bring the new tasks into view there — the graph centres on the first one,
@@ -372,49 +365,128 @@ export function App() {
   // Text handed to the assistant from elsewhere (Settings → "ask the AI to
   // pick again"): opens the chat with it in the composer, ready to send.
   const askAgent = useCallback((text: string) => {
-    setShowSettings(false);
-    setAgentDocked(false);
-    setView('agent');
+    setSettingsPage(null);
+    if (view !== 'agent') showChat(true);
     suggestDraft(text);
-  }, []);
+  }, [view, showChat]);
   // One-tap asks from elsewhere (the day card, a goal's way-out buttons): sent
   // at once, with the chat docked beside the view the user is on.
   const askAgentNow = useCallback(
     (text: string) => {
-      if (view !== 'agent') setAgentDocked(true);
+      if (view !== 'agent') showChat(true);
       void ask(text);
     },
-    [view],
+    [view, showChat],
   );
 
   const [handoff, setHandoff] = useState<{ view: ViewKey; ids: string[]; nonce: number } | null>(null);
   const showTasksIn = useCallback((target: ViewKey, ids: string[]) => {
-    setAgentDocked(true);
-    setView(target);
+    if (window.innerWidth >= NARROW) showChat(true);
+    openView(target);
     if (ids.length === 0) return;
     setScope('current');
     setHandoff((prev) => ({ view: target, ids, nonce: (prev?.nonce ?? 0) + 1 }));
     if (target === 'graph') {
       setFocusRequest((prev) => ({ taskId: ids[0]!, nonce: (prev?.nonce ?? 0) + 1, fit: true }));
     }
-  }, []);
+  }, [showChat, openView]);
+
+  const detailPanel = selectedTask && (
+    <ErrorBoundary
+      name={t('error.detail')}
+      resetKey={selectedTask.id}
+      onClose={() => setSelectedId(null)}
+      className="absolute inset-y-0 right-0 z-40 w-[380px] border-l border-[var(--color-border)] bg-[var(--color-bg-elev)] shadow-2xl"
+    >
+      <TaskDetailPanel
+        task={selectedTask}
+        allTasks={tasks}
+        relations={relations}
+        index={index}
+        ownElapsedByTaskId={ownElapsedByTaskId}
+        activeTimerTaskId={active?.block.taskId ?? null}
+        activeStartedAt={active?.block.startedAt ?? null}
+        onStartTimer={startTimer}
+        onStopTimer={stopTimer}
+        onClose={() => setSelectedId(null)}
+        onChange={refresh}
+        onSelectTask={setSelectedId}
+        onWidthChange={setDetailPanelWidth}
+        onToggleStack={featureOn(appPrefs, 'stack') ? toggleStack : undefined}
+              onToggleArchive={toggleArchive}
+              today={today}
+        stackMemberOf={stack.memberOf}
+        onAskAgent={aiProvider.isAvailable() ? askAgentNow : undefined}
+      />
+    </ErrorBoundary>
+  );
+  const chatView = (
+    <ErrorBoundary name={t('view.agent')}>
+      <TaskAgentView
+        tasks={tasks}
+        relations={relations}
+        index={index}
+        onChange={refresh}
+        onSelectTask={(id) => {
+          setCoverOpen(false);
+          setSelectedId(id);
+        }}
+        reservedRight={chatFull && selectedTask ? detailPanelWidth : 0}
+        place={narrow ? 'cover' : chatFull ? 'full' : chatPanel.place}
+        onPlace={(place) => {
+          if (place === 'full') return setView('agent');
+          leaveFull();
+          updateAppPrefs({ chat: { place, open: true } });
+        }}
+        onHide={() => {
+          leaveFull();
+          showChat(false);
+        }}
+        onShowInGraph={showProposalInGraph}
+        onShowTasks={showTasksIn}
+        views={enabledViews}
+      />
+    </ErrorBoundary>
+  );
+  const chatSide = chatPanel.place === 'right' ? 'right' : 'left';
+  const inColumn = chatShown && (chatFull || narrow || chatPanel.place !== 'float');
+  const column = inColumn && (
+    <ChatColumn
+      key="chat"
+      side={chatSide}
+      width={chatPanel.width}
+      fill={chatFull && !narrow}
+      narrow={narrow}
+      onWidth={(width) => updateAppPrefs({ chat: { width } })}
+    >
+      {chatView}
+    </ChatColumn>
+  );
 
   return (
     <>
-      <div className="flex h-full w-full">
-        <Sidebar
+      <div className="flex h-full w-full flex-col">
+        <WorkspaceBar
           active={view}
           views={enabledViews}
           order={appPrefs.sidebarOrder}
           onReorder={(from, to) =>
             updateAppPrefs({ sidebarOrder: moveInOrder(appPrefs.sidebarOrder, from, to) })
           }
-          onSelect={setView}
-          taskCount={scopeCounts[scope]}
+          onSelect={openView}
+          chatShown={chatShown}
+          chatSide={chatSide}
+          onToggleChat={() => {
+            leaveFull();
+            showChat(!chatShown);
+          }}
           onOpenProfile={() => setShowProfile(true)}
-          onOpenSettings={() => setShowSettings(true)}
+          onOpenSettings={() => setSettingsPage(lastSettingsPage.current)}
+          onAddFeature={() => setSettingsPage('features')}
         />
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="relative flex min-h-0 flex-1">
+        {chatSide === 'left' && column}
+        <div className={`min-w-0 flex-1 flex-col ${chatFull ? 'hidden' : 'flex'}`}>
         <LibraryNotice />
         {!loading && SCOPED_VIEWS.has(view) && <ScopeBar scope={scope} counts={scopeCounts} onChange={setScope} />}
         <main className="relative min-h-0 flex-1 overflow-hidden">
@@ -444,9 +516,7 @@ export function App() {
                *  showing it still re-renders its nodes + re-runs layout/focus
                *  effects — that cost is its own, not the mount teardown.)
                *
-               *  The agent view is intentionally NOT kept alive here: it owns a
-               *  floating dock that can render a second instance, so it stays
-               *  mount/unmount to avoid two live copies. */}
+               *  The conversation is not one of these: it sits beside them. */}
               {visitedViews.has('today') && (
                 <Activity mode={view === 'today' ? 'visible' : 'hidden'}>
                   <ErrorBoundary name={t('view.today')}>
@@ -648,28 +718,16 @@ export function App() {
                   </ErrorBoundary>
                 </Activity>
               )}
-              {view === 'agent' ? (
-                <ErrorBoundary name={t('view.agent')}>
-                  <TaskAgentView
-                    tasks={tasks}
-                    relations={relations}
-                    index={index}
-                    onChange={refresh}
-                    onSelectTask={setSelectedId}
-                    reservedRight={selectedTask ? detailPanelWidth : 0}
-                    onMinimize={() => {
-                      setAgentDocked(true);
-                      setView(enabledViews.find((v) => v !== 'agent') ?? 'agent');
-                    }}
-                    onShowInGraph={showProposalInGraph}
-                    onShowTasks={showTasksIn}
-                    views={enabledViews}
-                  />
-                </ErrorBoundary>
-              ) : KEEP_ALIVE_VIEWS.has(view) ? null : (
-                <div className="flex h-full items-center justify-center text-[var(--color-fg-dim)] flex-col gap-2">
-                  <div>{t('app.viewTodo', { view })}</div>
-                  <div className="text-label">{t('app.relationCount', { n: relations.length })}</div>
+              {enabledViews.length === 1 && (
+                <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-[var(--color-bg)] px-6 text-center text-body text-[var(--color-fg-dim)]">
+                  {t('features.nothingOn')}
+                  <button
+                    type="button"
+                    className="rounded-md bg-[var(--color-accent-fill)] px-3 py-1.5 text-label font-medium text-[var(--color-on-accent)] hover:opacity-90"
+                    onClick={() => setSettingsPage('features')}
+                  >
+                    {t('features.open')}
+                  </button>
                 </div>
               )}
             </>
@@ -683,62 +741,15 @@ export function App() {
             <CascadeOffer dailyHours={appPrefs.stackTuning.dailyHours} onChange={refresh} />
           </div>
 
-          {selectedTask && (
-            <ErrorBoundary
-              name={t('error.detail')}
-              resetKey={selectedTask.id}
-              onClose={() => setSelectedId(null)}
-              className="absolute inset-y-0 right-0 z-40 w-[380px] border-l border-[var(--color-border)] bg-[var(--color-bg-elev)] shadow-2xl"
-            >
-              <TaskDetailPanel
-                task={selectedTask}
-                allTasks={tasks}
-                relations={relations}
-                index={index}
-                ownElapsedByTaskId={ownElapsedByTaskId}
-                activeTimerTaskId={active?.block.taskId ?? null}
-                activeStartedAt={active?.block.startedAt ?? null}
-                onStartTimer={startTimer}
-                onStopTimer={stopTimer}
-                onClose={() => setSelectedId(null)}
-                onChange={refresh}
-                onSelectTask={setSelectedId}
-                onWidthChange={setDetailPanelWidth}
-                onToggleStack={toggleStack}
-                      onToggleArchive={toggleArchive}
-                      today={today}
-                stackMemberOf={stack.memberOf}
-                onAskAgent={aiProvider.isAvailable() ? askAgentNow : undefined}
-              />
-            </ErrorBoundary>
-          )}
+          {!chatFull && detailPanel}
         </main>
+        </div>
+        {chatFull && detailPanel}
+        {chatSide === 'right' && column}
         </div>
       </div>
 
-      {/* Floating agent dock — visible whenever `agentDocked` is true and the
-       *  agent isn't already filling the main area. Lives outside the sidebar
-       *  + main flex row so it can land anywhere on screen. */}
-      {agentDocked && view !== 'agent' && (
-        <AgentFloatingDock>
-          <ErrorBoundary name={t('view.agent')}>
-            <TaskAgentView
-              tasks={tasks}
-              relations={relations}
-              index={index}
-              onChange={refresh}
-              onSelectTask={setSelectedId}
-              onMaximize={() => {
-                setAgentDocked(false);
-                setView('agent');
-              }}
-              onShowInGraph={showProposalInGraph}
-              onShowTasks={showTasksIn}
-              views={enabledViews}
-            />
-          </ErrorBoundary>
-        </AgentFloatingDock>
-      )}
+      {chatShown && !inColumn && <AgentFloatingDock>{chatView}</AgentFloatingDock>}
 
       {active && (
         <ErrorBoundary
@@ -754,37 +765,36 @@ export function App() {
             onSelectTask={setSelectedId}
             onNavigateToTask={navigateToTask}
             onSwitchToTask={startTimer}
+            clearRight={inColumn && chatSide === 'right' && !chatFull && !narrow ? chatPanel.width : 0}
           />
         </ErrorBoundary>
       )}
 
       <ErrorBoundary
         name={t('settings.title')}
-        resetKey={showSettings}
-        onClose={() => setShowSettings(false)}
+        resetKey={settingsPage}
+        onClose={() => setSettingsPage(null)}
         className={
-          showSettings
+          settingsPage
             ? 'fixed inset-0 z-50 m-auto h-fit w-[480px] rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] shadow-2xl'
             : 'hidden'
         }
       >
         <SettingsModal
-          open={showSettings}
+          page={settingsPage}
+          onPage={setSettingsPage}
           prefs={appPrefs}
           onChange={updateAppPrefs}
           onReset={resetAppPrefs}
-          onClose={() => setShowSettings(false)}
+          onClose={() => setSettingsPage(null)}
           onAskAgent={askAgent}
           onReplayOnboarding={() => {
-            updateAppPrefs({
-              replay: { views: appPrefs.modules.views, since: Date.now() },
-              modules: { views: ['agent'] },
-              onboarded: false,
-            });
-            setShowSettings(false);
-            setAgentDocked(false);
-            setView('agent');
+            newChat();
+            updateAppPrefs({ onboarded: false });
+            setSettingsPage(null);
+            if (view !== 'agent') showChat(true);
           }}
+          taskCount={tasks.length}
         />
       </ErrorBoundary>
       <ErrorBoundary

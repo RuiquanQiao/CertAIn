@@ -99,11 +99,17 @@ export async function open(page: Page, status: Status, lang: 'zh' | 'en' = 'zh')
   }, { status, lang });
   await page.goto('/');
   for (let i = 0; i < 3; i++) {
-    if (await page.locator('aside').waitFor({ timeout: 10_000 }).then(() => true, () => false)) return;
+    if (await page.locator('nav[data-views]').waitFor({ timeout: 10_000 }).then(() => true, () => false)) return;
     await page.reload();
   }
 }
-export const toAgent = (page: Page, name: RegExp) => page.locator('aside').getByRole('button', { name }).first().click();
+/** The conversation, in the floating window. */
+export async function toFloat(page: Page) {
+  await page.locator('[data-chat-menu]').click();
+  await page.getByRole('menuitem', { name: /^(独立浮窗|Floating window)$/ }).click();
+}
+/** The conversation, over the whole window. */
+export const toAgent = (page: Page, _name?: RegExp) => page.getByRole('button', { name: /^(铺满窗口|Fill the window)$/ }).click();
 // The dev server compiles the tool library on its first use, which is slow on a
 // busy machine; the packaged app has it ready.
 export const FIRST_REPLY = { timeout: 40_000 };

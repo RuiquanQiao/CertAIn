@@ -2,7 +2,7 @@
  *  tool call, switching to the API. The desktop shell and `claude` are stood in
  *  for by a script that speaks Claude Code's protocol. */
 import { expect, test } from '@playwright/test';
-import { fakeApi, fakeService, FIRST_REPLY, open, READY, toAgent } from './fakeClaude';
+import { fakeApi, fakeService, FIRST_REPLY, open, READY, toAgent, toFloat } from './fakeClaude';
 
 test('Claude Code answers, its tool call becomes a proposal, and the API is one click away', async ({ page }) => {
   await open(page, READY);
@@ -29,7 +29,7 @@ test('Claude Code answers, its tool call becomes a proposal, and the API is one 
   await expect(run).toHaveText('API');
   await expect(model).toHaveText('V4.1 Flash');
   await page.reload();
-  await page.locator('aside').waitFor();
+  await page.locator('nav[data-views]').waitFor();
   await toAgent(page, /AI/);
   await expect(run).toHaveText('API');
   await expect(model).toHaveText('V4.1 Flash');
@@ -158,10 +158,10 @@ test('no service yet: the chat says so and leads to adding one, then to a model'
   await open(page, { installed: false, loggedIn: false, plan: null });
   await fakeService(page, 'api.openai.com', ['gpt-a', 'gpt-b']);
   await toAgent(page, /AI/);
-  await expect(page.getByText('尚未添加 API 服务商。')).toBeVisible();
+  await expect(page.locator('[data-chat-unavailable]')).toContainText('尚未选择 AI 服务');
   await expect(page.locator('[data-ai-menu=model]')).toHaveText('未配置');
   await page.screenshot({ path: '.cache/playwright/no-service.png' });
-  await page.getByRole('button', { name: '添加服务商' }).click();
+  await page.getByRole('button', { name: '选择 AI 服务' }).click();
   const box = page.locator('[data-api-providers]');
   await box.getByRole('button', { name: '添加服务商' }).click();
   await box.getByRole('combobox').click();
@@ -171,7 +171,7 @@ test('no service yet: the chat says so and leads to adding one, then to a model'
   await expect(box.locator('[data-provider=OpenAI]')).toContainText('2 个可用模型');
   await page.keyboard.press('Escape');
   // The app does not guess which model the user wants to pay for.
-  await expect(page.locator('textarea').last()).toHaveAttribute('placeholder', '请先选择模型');
+  await expect(page.locator('[data-chat-unavailable]')).toBeVisible();
   await page.screenshot({ path: '.cache/playwright/no-model.png' });
   await page.locator('[data-ai-menu=model]').click();
   await page.getByRole('radio', { name: 'gpt-b' }).click();
@@ -202,6 +202,7 @@ for (const lang of ['zh', 'en'] as const)
       await page.setViewportSize({ width: 880, height: 560 });
       await open(page, status, lang);
       await page.getByRole('button', { name: lang === 'zh' ? '设置' : 'Settings', exact: true }).click();
+      await page.locator('[data-settings-page=ai]').click();
       const box = page.locator('[data-ai-section]');
       await box.getByRole('radio', { name: /Claude Code/ }).click();
       await box.scrollIntoViewIfNeeded();
@@ -235,7 +236,7 @@ for (const theme of ['light', 'dark'] as const)
       await page.reload();
       await toAgent(page, lang === 'zh' ? /AI 助手/ : /Agent/);
       // The floating window is the narrowest place the button has to fit.
-      await page.getByRole('button', { name: lang === 'zh' ? '缩小为悬浮框' : /float/i }).click();
+      await toFloat(page);
       await page.locator('[data-ai-menu=run]').click();
       await page.getByRole('radio', { name: /^API/ }).click();
       await page.locator('[data-ai-menu=model]').click();

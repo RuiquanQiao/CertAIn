@@ -277,6 +277,10 @@ async function measure(page: Page): Promise<{ violations: Violation[]; labels: s
         const ar = a.getBoundingClientRect();
         vis = { l: Math.max(vis.l, ar.left), t: Math.max(vis.t, ar.top), r: Math.min(vis.r, ar.right), b: Math.min(vis.b, ar.bottom) };
       }
+      // A card scrolled up under the pinned week bar is hidden by it, the same
+      // as one scrolled past the edge; the bar's own labels sit on top.
+      const bar = el.closest('.sticky') ? null : el.closest('[data-layout-viewport]')?.querySelector('[data-layout-bar]');
+      if (bar) vis.t = Math.max(vis.t, bar.getBoundingClientRect().bottom);
       if (vis.r - vis.l > 1 && vis.b - vis.t > 1) {
         labels.push({ text, rect: new DOMRect(vis.l, vis.t, vis.r - vis.l, vis.b - vis.t), el });
       } else {

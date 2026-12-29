@@ -1,6 +1,7 @@
 import { Play, Square } from 'lucide-react';
 import clsx from 'clsx';
 import { useT } from '@/lib/i18n';
+import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { tip } from '@/components/ui/tip';
 
 /** The play glyph drawn with CSS borders instead of an inline <svg>, sized to
@@ -44,6 +45,9 @@ export function TimerCell({
   lite?: boolean;
 }) {
   const t = useT();
+  // Not offered while the timer feature is off; one already running can be stopped.
+  const offered = useAppPrefs().prefs.extras.includes('timer');
+  if (!offered && !isActive) return null;
   // The running state is a still tint + ring — no `animate-pulse`. An endless
   // opacity animation repaints its layer every frame for as long as the timer
   // runs; inside the graph's big `will-change: transform` world that kept the

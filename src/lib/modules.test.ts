@@ -1,15 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_APP_PREFS } from '@/types/prefs';
 import { migrateAppPrefs } from '@/hooks/useAppPrefs';
-import { ALL_VIEWS, MODULES, describeModules, modulePitch, moveInOrder, normaliseOrder, normaliseViews, orderViews } from './modules';
+import { setupFeatures } from './agent/changeset';
+import {
+  ALL_EXTRAS, ALL_VIEWS, FEATURE_GROUPS, FEATURE_KEYS, MODULES, describeModules, featureInfo, featuresOf, modulePitch, moveInOrder,
+  normaliseOrder, normaliseViews, orderViews, switchFeatures,
+} from './modules';
 
 /**
- * Modules (docs/ai-agent.md §1 C0): a fresh install starts with the assistant
- * alone; anyone who used the app before modules existed keeps every view.
+ * Features (docs/ai-agent.md §1 C0): a fresh install starts with the basics
+ * beside the conversation; anyone who used the app before keeps everything.
  */
 describe('modules', () => {
-  it('a fresh install has only the assistant and has not been set up', () => {
-    expect(DEFAULT_APP_PREFS.modules.views).toEqual(['agent']);
+  it('a fresh install has the basics, nothing extra, and has not been set up', () => {
+    expect(DEFAULT_APP_PREFS.modules.views).toEqual(['today', 'table', 'graph', 'agent']);
+    expect(DEFAULT_APP_PREFS.extras).toEqual([]);
+    expect(DEFAULT_APP_PREFS.gamification).toBe(false);
     expect(DEFAULT_APP_PREFS.onboarded).toBe(false);
   });
 
@@ -32,6 +38,40 @@ describe('modules', () => {
     const off = migrateAppPrefs({ ...first, modules: { views: ['graph', 'agent'] } });
     expect(off.modules.views).not.toContain('today');
     expect(migrateAppPrefs({ ...old, onboarded: false }).modules.views).not.toContain('today');
+  });
+
+  it('someone from before features existed keeps every one, and the look they know', () => {
+    const p = migrateAppPrefs({ theme: 'dark', onboarded: true, modules: { views: ['graph', 'agent'] } });
+    // The game layer is its own switch, off unless they had turned it on.
+    expect(p.extras).toEqual(ALL_EXTRAS.filter((k) => k !== 'game'));
+    expect(p.look).toBe('certain');
+    expect(p.theme).toBe('dark');
+  });
+
+  it('switching on brings what it needs; switching off takes what needs it', () => {
+    const dep = FEATURE_KEYS.filter((k) => featureInfo(k).needs);
+    expect(dep.length).toBeGreaterThan(0);
+    for (const k of dep) {
+      const need = featureInfo(k).needs!;
+      const on = { ...DEFAULT_APP_PREFS, ...switchFeatures(DEFAULT_APP_PREFS, [k]) };
+      expect(featuresOf(on).has(need), k).toBe(true);
+      const off = { ...on, ...switchFeatures(on, [], [need]) };
+      expect(featuresOf(off).has(k), k).toBe(false);
+    }
+  });
+
+  it('every feature is in exactly one group, so Settings lists them all once', () => {
+    const listed = FEATURE_GROUPS.flatMap((g) => g.keys);
+    expect([...listed].sort()).toEqual(FEATURE_KEYS.filter((k) => k !== 'agent').sort());
+  });
+
+  it('accepting a setup and taking it back restores exactly what was on', () => {
+    const { next, undo } = setupFeatures(DEFAULT_APP_PREFS, { kind: 'setModules', add: ['pace', 'today'], remove: ['graph'], reasons: [] });
+    const after = { ...DEFAULT_APP_PREFS, ...next };
+    expect(featuresOf(after).has('pace')).toBe(true);
+    expect(featuresOf(after).has('graph')).toBe(false);
+    const back = { ...after, ...setupFeatures(after, { kind: 'setModules', reasons: [], ...undo }).next };
+    expect([...featuresOf(back)].sort()).toEqual([...featuresOf(DEFAULT_APP_PREFS)].sort());
   });
 
   it('normalises unknown keys away', () => {

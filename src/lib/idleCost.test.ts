@@ -54,12 +54,10 @@ describe('idle cost', () => {
   });
 
   it('no transitions on layout properties (width / height / top / left / margin / padding)', () => {
-    // Allowed only where nothing on a clock drives the value: the sidebar's
-    // width moves on the user's own collapse click; the Analytics rank / pace
-    // bars move when data changes (at most once a minute, 150 ms each). A new
+    // Allowed only where nothing on a clock drives the value: the Analytics rank /
+    // pace bars move when data changes (at most once a minute, 150 ms each). A new
     // entry here needs the same argument.
     const allowed = [
-      `components${path.sep}Sidebar.tsx`,
       `components${path.sep}views${path.sep}TaskAnalyticsView.tsx`,
     ];
     expect(

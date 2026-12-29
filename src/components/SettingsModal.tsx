@@ -1,59 +1,369 @@
-import { tip } from '@/components/ui/tip';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
-import { Check, Coffee, Languages, Leaf, Monitor, Moon, Sun } from 'lucide-react';
-import { ALWAYS_ON, MODULES, modulePitch, normaliseViews } from '@/lib/modules';
-import type {
-  AppPrefs,
-  FontFamily,
-  FontSize,
-  Language,
-  WeekStartDay,
-} from '@/types/prefs';
+import { Blocks, Clock, Coffee, Database, Leaf, Monitor, Moon, Palette, Search, Sparkles, Sun, type LucideIcon } from 'lucide-react';
+import {
+  FEATURE_GROUPS, featureInfo, featuresOf, modulePitch, switchFeatures, type FeatureKey,
+} from '@/lib/modules';
+import { LOOKS, type AppPrefs, type FontFamily, type FontSize, type Language, type Look, type ThemeMode, type WeekStartDay } from '@/types/prefs';
+import { resolveTheme, type AppPrefsPatch } from '@/hooks/useAppPrefs';
+import type { SettingsPage } from '@/lib/openSettings';
 import { useT } from '@/lib/i18n';
 import { localDateString } from '@/lib/calendarDays';
+import { exportPrefs, importPrefs } from '@/lib/prefsVault';
 import { DEMO } from '@/demo/demo';
 import { AiSection } from './AiSection';
+import { FEATURE_ICONS } from './featureIcons';
 import { LibrarySection } from './library/LibrarySection';
+import { useConfirm } from './ui/ConfirmProvider';
 import { Modal } from './ui/Modal';
 import { Select } from './ui/Select';
-import { exportPrefs, importPrefs } from '@/lib/prefsVault';
 
-export function SettingsModal({
-  open,
-  prefs,
-  onChange,
-  onReset,
-  onClose,
-  onAskAgent,
-  onReplayOnboarding,
-}: {
-  open: boolean;
+const PAGES: { key: SettingsPage; icon: LucideIcon }[] = [
+  { key: 'features', icon: Blocks },
+  { key: 'looks', icon: Palette },
+  { key: 'ai', icon: Sparkles },
+  { key: 'time', icon: Clock },
+  { key: 'data', icon: Database },
+];
+const button =
+  'whitespace-nowrap rounded-md border border-[var(--color-border)] px-3 py-1.5 text-label transition-colors hover:bg-[var(--color-bg-hover)]';
+
+export interface SettingsProps {
   prefs: AppPrefs;
-  onChange: (patch: Partial<AppPrefs>) => void;
+  onChange: (patch: AppPrefsPatch) => void;
   onReset: () => void;
+  /** Puts the text in the conversation's message box. */
+  onAskAgent: (text: string) => void;
+  /** Starts a conversation as if the app had just been installed. */
+  onReplayOnboarding: () => void;
+  taskCount: number;
+}
+
+/** Settings: one page at a time, chosen on the left (docs/ui-chrome.md U11). */
+export function SettingsModal({ page, onPage, onClose, ...props }: SettingsProps & {
+  /** `null` = closed. */
+  page: SettingsPage | null;
+  onPage: (p: SettingsPage) => void;
   onClose: () => void;
-  /** Hand a message to the assistant (opens it with the text ready to send). */
-  onAskAgent?: (text: string) => void;
-  /** Go through the first-run setup again (the current sidebar is kept and
-   *  can be put back from the welcome card). */
-  onReplayOnboarding?: () => void;
 }) {
   const t = useT();
+  const pages = PAGES.filter((p) => !DEMO || p.key !== 'ai');
+  const body = useRef<HTMLDivElement | null>(null);
+  // Braces matter: scrollTo now returns a promise, which React would take for a
+  // clean-up function.
+  useEffect(() => {
+    body.current?.scrollTo(0, 0);
+  }, [page]);
+  return (
+    <Modal open={page !== null} title={t('settings.title')} onClose={onClose} widthClass="w-[880px]" heightClass="h-[680px]">
+      <div data-settings className="@container h-full">
+        <div className="flex h-full flex-col @2xl:flex-row">
+          <div className="flex shrink-0 flex-col border-b border-[var(--color-border)] bg-[var(--color-bg)] @2xl:w-44 @2xl:border-b-0 @2xl:border-r">
+            <nav className="flex flex-wrap gap-0.5 p-2 @2xl:flex-col">
+              {pages.map(({ key, icon: Icon }) => (
+                <button
+                  key={key}
+                  type="button"
+                  data-settings-page={key}
+                  aria-current={page === key ? 'page' : undefined}
+                  onClick={() => onPage(key)}
+                  className={clsx(
+                    'flex h-8 items-center gap-2.5 rounded-md px-2.5 text-body transition-colors',
+                    page === key ? 'bg-[var(--color-bg-hover)] font-medium' : 'text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]',
+                  )}
+                >
+                  <Icon size={15} className="shrink-0" />
+                  <span className="whitespace-nowrap">{t(`settings.page.${key}`)}</span>
+                </button>
+              ))}
+            </nav>
+            <div className="mt-auto hidden px-4 pb-3 text-caption text-[var(--color-fg-dim)] @2xl:block">
+              CertAIn {t('sidebar.version', { v: '0.1', n: props.taskCount })}
+            </div>
+          </div>
+          <div ref={body} className="min-h-0 min-w-0 flex-1 overflow-y-auto px-6 pb-8 pt-5">
+            {page === 'features' && <Features {...props} />}
+            {page === 'looks' && <Looks {...props} />}
+            {page === 'ai' && <AiSection />}
+            {page === 'time' && <Time {...props} />}
+            {page === 'data' && <Data {...props} />}
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+// ── Features ───────────────────────────────────────────────────────────────
+
+function Features({ prefs, onChange, onAskAgent, onReplayOnboarding }: SettingsProps) {
+  const t = useT();
+  const [q, setQ] = useState('');
+  const on = featuresOf(prefs);
+  const name = (k: FeatureKey) => t(featureInfo(k).labelKey);
+  const pitch = (k: FeatureKey) => modulePitch(featureInfo(k), prefs.language);
+  const words = q.trim().toLowerCase();
+  const groups = FEATURE_GROUPS.map((g) => ({
+    ...g,
+    keys: g.keys.filter((k) => !words || `${name(k)} ${pitch(k)}`.toLowerCase().includes(words)),
+  })).filter((g) => g.keys.length);
+  /** What stops working with this one. */
+  const goesWith = (k: FeatureKey) => [...on].filter((o) => featureInfo(o).needs === k).map(name);
+  return (
+    <div>
+      <p className="text-body text-[var(--color-fg-dim)]">{t('features.intro')}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <label className="flex h-8 min-w-48 flex-1 items-center gap-2 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 focus-within:border-[var(--color-accent)]">
+          <Search size={14} className="shrink-0 text-[var(--color-fg-dim)]" />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={t('features.search')}
+            aria-label={t('features.search')}
+            className="min-w-0 flex-1 bg-transparent text-label outline-none placeholder:text-[var(--color-fg-dim)]"
+          />
+        </label>
+        {!DEMO && (
+          <button type="button" className={clsx(button, 'h-8 py-0')} onClick={() => onAskAgent(t('features.askText'))}>
+            {t('features.ask')}
+          </button>
+        )}
+      </div>
+
+      {groups.map((g) => (
+        <section key={g.labelKey} className="mt-6">
+          <h3 className="mb-1 text-label font-medium text-[var(--color-fg-dim)]">{t(g.labelKey)}</h3>
+          <div className="divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
+            {g.keys.map((k) => {
+              const Icon = FEATURE_ICONS[k];
+              const active = on.has(k);
+              const needs = featureInfo(k).needs;
+              const with_ = active ? goesWith(k) : [];
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  role="switch"
+                  aria-checked={active}
+                  aria-label={name(k)}
+                  data-feature={k}
+                  onClick={() => onChange(active ? switchFeatures(prefs, [], [k]) : switchFeatures(prefs, [k]))}
+                  className="flex w-full items-center gap-3 px-1 py-2.5 text-left transition-colors hover:bg-[var(--color-bg-hover)]/60"
+                >
+                  <Icon size={17} className={clsx('shrink-0', active ? 'text-[var(--color-fg)]' : 'text-[var(--color-fg-dim)]')} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-body font-medium">{name(k)}</span>
+                    <span className="mt-0.5 block text-label text-[var(--color-fg-dim)]">
+                      {pitch(k)}
+                      {needs && !on.has(needs) && ` ${t('features.needs', { t: name(needs) })}`}
+                      {with_.length > 0 && ` ${t('features.goesWith', { t: with_.join(t('features.and')) })}`}
+                    </span>
+                  </span>
+                  <span className="look-switch" />
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+      {!groups.length && <p className="mt-8 text-center text-body text-[var(--color-fg-dim)]">{t('features.none')}</p>}
+
+      {!DEMO && !words && (
+        <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="min-w-0 flex-1 basis-64 text-label text-[var(--color-fg-dim)]">{t('features.replayHint')}</p>
+          <button type="button" className={button} onClick={onReplayOnboarding}>{t('features.replay')}</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Appearance ─────────────────────────────────────────────────────────────
+
+const THEMES: { value: ThemeMode; icon: LucideIcon }[] = [
+  { value: 'system', icon: Monitor },
+  { value: 'light', icon: Sun },
+  { value: 'dark', icon: Moon },
+  { value: 'sepia', icon: Coffee },
+  { value: 'mint', icon: Leaf },
+];
+
+function Looks({ prefs, onChange }: SettingsProps) {
+  const t = useT();
+  const theme = resolveTheme(prefs.theme);
+  return (
+    <div className="space-y-6">
+      <Row label={t('settings.look')} hint={t('settings.look.hint')} stacked>
+        <div role="radiogroup" aria-label={t('settings.look')} className="grid grid-cols-2 gap-3 @2xl:grid-cols-3">
+          {LOOKS.map((look) => (
+            <button
+              key={look}
+              type="button"
+              role="radio"
+              aria-checked={prefs.look === look}
+              data-look-choice={look}
+              onClick={() => onChange({ look })}
+              className="group min-w-0 text-left"
+            >
+              <Sample look={look} theme={theme} on={prefs.look === look} />
+              <span className="mt-1.5 block text-body font-medium">{t(`settings.look.${look}`)}</span>
+              <span className="block text-caption text-[var(--color-fg-dim)]">{t(`settings.look.${look}.note`)}</span>
+            </button>
+          ))}
+        </div>
+      </Row>
+      <Row label={t('settings.theme')} stacked>
+        <Segments<ThemeMode>
+          value={prefs.theme}
+          onChange={(v) => onChange({ theme: v })}
+          options={THEMES.map(({ value, icon: Icon }) => ({ value, label: t(`settings.theme.${value}`), icon: <Icon size={14} /> }))}
+        />
+      </Row>
+      <Row label={t('settings.font')}>
+        <Segments<FontFamily>
+          value={prefs.font}
+          onChange={(v) => onChange({ font: v })}
+          options={(['sans', 'serif', 'mono'] as const).map((f) => ({ value: f, label: t(`settings.font.${f}`), font: f }))}
+        />
+      </Row>
+      <Row label={t('settings.fontSize')}>
+        <Segments<FontSize>
+          value={prefs.fontSize}
+          onChange={(v) => onChange({ fontSize: v })}
+          options={(['sm', 'md', 'lg'] as const).map((s) => ({ value: s, label: t(`settings.fontSize.${s}`) }))}
+        />
+      </Row>
+      <Row label={t('settings.chatPlace')}>
+        <Segments<AppPrefs['chat']['place']>
+          value={prefs.chat.place}
+          onChange={(v) => onChange({ chat: { place: v, open: true } })}
+          options={(['left', 'right', 'float'] as const).map((p) => ({ value: p, label: t(`chat.place.${p}`) }))}
+        />
+      </Row>
+      <Row label={t('settings.language')}>
+        <Segments<Language>
+          value={prefs.language}
+          onChange={(v) => onChange({ language: v })}
+          options={(['zh', 'en'] as const).map((l) => ({ value: l, label: t(`settings.language.${l}`) }))}
+        />
+      </Row>
+    </div>
+  );
+}
+
+/** A miniature of the app wearing one look, in the light or dark now in use. */
+function Sample({ look, theme, on }: { look: Look; theme: string; on: boolean }) {
+  const t = useT();
+  return (
+    <span
+      data-look={look}
+      data-theme={theme}
+      aria-hidden
+      className="block h-28 overflow-hidden rounded-lg border bg-[var(--color-bg)] text-micro text-[var(--color-fg)]"
+      style={{
+        fontFamily: 'var(--app-font-sans)',
+        borderColor: on ? 'var(--color-accent)' : 'var(--color-border)',
+        boxShadow: on ? '0 0 0 1px var(--color-accent)' : undefined,
+      }}
+    >
+      <span className="ws-bar flex h-6 items-center gap-1 px-1.5">
+        {(['today', 'table', 'graph'] as const).map((k, i) => (
+          <span key={k} className="ws-tab relative" data-on={i === 0 || undefined} style={{ height: 15, padding: '0 5px', fontSize: 'var(--text-micro)' }}>
+            {t(featureInfo(k).labelKey)}
+          </span>
+        ))}
+      </span>
+      <span className="flex h-full">
+        <span className="chat-column flex w-[38%] flex-col gap-1.5 border-r border-[var(--color-border)] p-2">
+          <span className="ml-auto h-3 w-4/5 rounded-md bg-[var(--color-bg-hover)]" />
+          <span className="h-1 w-full rounded-full bg-[var(--color-fg-dim)]/35" />
+          <span className="h-1 w-3/4 rounded-full bg-[var(--color-fg-dim)]/35" />
+          <span className="mt-1 h-3.5 w-3.5 self-end rounded-md bg-[var(--color-accent-fill)]" />
+        </span>
+        <span className="min-w-0 flex-1 p-2">
+          <span className="look-title block truncate text-label">{t('settings.look.sample')}</span>
+          {[1, 0].map((done) => (
+            <span key={done} className="mt-1.5 flex items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] px-1.5 py-1">
+              <span className={clsx('h-2.5 w-2.5 shrink-0 rounded-[min(var(--radius-sm),3px)] border', done ? 'border-[var(--color-done)] bg-[var(--color-done)]' : 'border-[var(--color-fg-dim)]/60')} />
+              <span className="h-1 flex-1 rounded-full bg-[var(--color-fg-dim)]/35" />
+            </span>
+          ))}
+        </span>
+      </span>
+    </span>
+  );
+}
+
+// ── Date and time ──────────────────────────────────────────────────────────
+
+function Time({ prefs, onChange }: SettingsProps) {
+  const t = useT();
+  const sundayFirst = t('datepicker.weekdays').split(',');
+  return (
+    <div className="space-y-5">
+      <Row label={t('settings.weekStart')}>
+        <Select<WeekStartDay>
+          className="w-36"
+          value={prefs.weekStartsOn}
+          onChange={(v) => onChange({ weekStartsOn: v })}
+          // "一" alone reads as a dash; the option says 周一 / Mon.
+          options={([0, 1, 2, 3, 4, 5, 6] as WeekStartDay[]).map((d) => ({ value: d, label: t('settings.weekStart.day', { d: sundayFirst[d] ?? String(d) }) }))}
+        />
+      </Row>
+      {/* When Today turns over (lib/today.ts) */}
+      <Row label={t('settings.dayStart')} hint={t('settings.dayStart.hint')}>
+        <Select<number>
+          className="w-36"
+          value={prefs.dayStartHour}
+          onChange={(v) => onChange({ dayStartHour: v })}
+          options={Array.from({ length: 13 }, (_, h) => ({ value: h, label: `${String(h).padStart(2, '0')}:00` }))}
+        />
+      </Row>
+      {/* When the assistant offers to move a goal's deadline (C4 / C5). */}
+      {([['deviationDays', 60], ['paceDays', 90]] as const).map(([key, max]) => (
+        <Row key={key} label={t(`settings.daily.${key}`)} hint={t(`settings.daily.${key}.hint`)}>
+          <input
+            type="number"
+            min={1}
+            max={max}
+            aria-label={t(`settings.daily.${key}`)}
+            defaultValue={prefs.daily[key]}
+            key={`${key}:${prefs.daily[key]}`}
+            onBlur={(e) => {
+              const n = Math.round(Number(e.target.value));
+              if (!Number.isFinite(n)) return;
+              const v = Math.min(max, Math.max(1, n));
+              if (v !== prefs.daily[key]) onChange({ daily: { [key]: v } });
+              e.target.value = String(v);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur();
+            }}
+            className="w-16 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-1.5 text-right text-label tabular-nums outline-none focus:border-[var(--color-accent)]"
+          />
+        </Row>
+      ))}
+    </div>
+  );
+}
+
+// ── Data ───────────────────────────────────────────────────────────────────
+
+function Data({ onReset }: SettingsProps) {
+  const t = useT();
+  const confirm = useConfirm();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
-  /** Hand the user a file. Built from a Blob URL so nothing leaves the machine. */
+  /** Built from a Blob URL so nothing leaves the machine. */
   const doExport = () => {
-    const blob = new Blob([JSON.stringify(exportPrefs(), null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(new Blob([JSON.stringify(exportPrefs(), null, 2)], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
     a.download = `certain-settings-${localDateString()}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
-
   const doImport = async (file: File | undefined) => {
     if (!file) return;
     try {
@@ -66,376 +376,77 @@ export function SettingsModal({
       setNote(t('settings.importFail'));
     }
   };
+  const doReset = async () => {
+    if (await confirm({ title: t('settings.reset'), message: t('settings.reset.body'), confirmLabel: t('settings.reset') })) onReset();
+  };
 
   return (
-    <Modal open={open} title={t('settings.title')} onClose={onClose}>
-      <div className="px-5 py-4 space-y-5">
-        {!DEMO && (
-          <Section label={t('library.title')}>
-            <LibrarySection />
-          </Section>
-        )}
-
-        {!DEMO && (
-          <Section label={t('ai.title')}>
-            <AiSection />
-          </Section>
-        )}
-
-        {/* Language */}
-        <Section label={t('settings.language')}>
-          <SegmentRow<Language>
-            value={prefs.language}
-            onChange={(v) => onChange({ language: v })}
-            options={[
-              { value: 'zh', label: t('settings.language.zh'), icon: <Languages size={12} /> },
-              { value: 'en', label: t('settings.language.en'), icon: <Languages size={12} /> },
-            ]}
+    <div className="space-y-7">
+      {!DEMO && (
+        <Row label={t('library.title')} stacked>
+          <LibrarySection />
+        </Row>
+      )}
+      <Row label={t('settings.backup')} hint={t('settings.backupHint')} stacked>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className={button} onClick={doExport}>{t('settings.export')}</button>
+          <button type="button" className={button} onClick={() => fileRef.current?.click()}>{t('settings.import')}</button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            onChange={(e) => void doImport(e.target.files?.[0])}
           />
-        </Section>
-
-        {/* Theme */}
-        <Section label={t('settings.theme')}>
-          <div className="grid grid-cols-5 gap-1.5">
-            <ThemeChoice
-              active={prefs.theme === 'light'}
-              onClick={() => onChange({ theme: 'light' })}
-              icon={<Sun size={14} />}
-              label={t('settings.theme.light')}
-            />
-            <ThemeChoice
-              active={prefs.theme === 'dark'}
-              onClick={() => onChange({ theme: 'dark' })}
-              icon={<Moon size={14} />}
-              label={t('settings.theme.dark')}
-            />
-            <ThemeChoice
-              active={prefs.theme === 'sepia'}
-              onClick={() => onChange({ theme: 'sepia' })}
-              icon={<Coffee size={14} />}
-              label={t('settings.theme.sepia')}
-            />
-            <ThemeChoice
-              active={prefs.theme === 'mint'}
-              onClick={() => onChange({ theme: 'mint' })}
-              icon={<Leaf size={14} />}
-              label={t('settings.theme.mint')}
-            />
-            <ThemeChoice
-              active={prefs.theme === 'system'}
-              onClick={() => onChange({ theme: 'system' })}
-              icon={<Monitor size={14} />}
-              label={t('settings.theme.system')}
-            />
-          </div>
-        </Section>
-
-        {/* Font family */}
-        <Section label={t('settings.font')}>
-          <SegmentRow<FontFamily>
-            value={prefs.font}
-            onChange={(v) => onChange({ font: v })}
-            options={[
-              { value: 'sans', label: t('settings.font.sans'), sample: 'Aa 中', font: 'sans' },
-              { value: 'serif', label: t('settings.font.serif'), sample: 'Aa 中', font: 'serif' },
-              { value: 'mono', label: t('settings.font.mono'), sample: 'Aa 中', font: 'mono' },
-            ]}
-          />
-        </Section>
-
-        {/* Font size */}
-        <Section label={t('settings.fontSize')}>
-          <SegmentRow<FontSize>
-            value={prefs.fontSize}
-            onChange={(v) => onChange({ fontSize: v })}
-            options={[
-              { value: 'sm', label: t('settings.fontSize.sm') },
-              { value: 'md', label: t('settings.fontSize.md') },
-              { value: 'lg', label: t('settings.fontSize.lg') },
-            ]}
-          />
-        </Section>
-
-        {/* Week start day */}
-        <Section label={t('settings.weekStart')}>
-          <WeekStartPicker
-            value={prefs.weekStartsOn}
-            onChange={(v) => onChange({ weekStartsOn: v })}
-          />
-        </Section>
-
-        {/* When Today turns over (lib/today.ts) */}
-        <Section label={t('settings.dayStart')}>
-          <Select<number>
-            value={prefs.dayStartHour}
-            onChange={(v) => onChange({ dayStartHour: v })}
-            options={Array.from({ length: 13 }, (_, h) => ({ value: h, label: `${String(h).padStart(2, '0')}:00` }))}
-          />
-        </Section>
-
-        {/* Modules (docs/ai-agent.md C0): which views this user has. Off only
-         *  hides a view — its data stays. The assistant is always on. */}
-        <Section label={t('settings.modules')}>
-          <div className="grid grid-cols-2 gap-1.5">
-            {MODULES.map((m) => {
-              const on = prefs.modules.views.includes(m.key);
-              const locked = ALWAYS_ON.has(m.key);
-              return (
-                <button
-                  key={m.key}
-                  disabled={locked}
-                  onClick={() =>
-                    onChange({
-                      modules: {
-                        views: normaliseViews(
-                          on ? prefs.modules.views.filter((v) => v !== m.key) : [...prefs.modules.views, m.key],
-                        ),
-                      },
-                    })
-                  }
-                  {...tip(modulePitch(m, prefs.language))}
-                  className={clsx(
-                    'flex items-center gap-1.5 rounded-md border px-2 py-1 text-left text-label transition-colors disabled:opacity-60',
-                    on
-                      ? 'border-[var(--color-accent)]/50 bg-[var(--color-accent)]/10 text-[var(--color-fg)]'
-                      : 'border-[var(--color-border)] text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
-                  )}
-                >
-                  <span
-                    className={clsx(
-                      'flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border',
-                      on ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-white' : 'border-[var(--color-border)]',
-                    )}
-                  >
-                    {on && <Check size={10} strokeWidth={3} />}
-                  </span>
-                  {t(m.labelKey)}
-                </button>
-              );
-            })}
-          </div>
-          <p className="mt-1.5 text-caption leading-snug text-[var(--color-fg-dim)]">{t('settings.modules.hint')}</p>
-          {onAskAgent && (
-            <button
-              onClick={() => onAskAgent(t('settings.modules.askText'))}
-              className="mt-1.5 rounded-md border border-[var(--color-border)] px-3 py-1.5 text-label text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
-            >
-              {t('settings.modules.ask')}
-            </button>
-          )}
-          {onReplayOnboarding && (
-            <button
-              onClick={onReplayOnboarding}
-              {...tip(t('settings.modules.replayHint'))}
-              className="ml-1.5 mt-1.5 rounded-md border border-[var(--color-border)] px-3 py-1.5 text-label text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
-            >
-              {t('settings.modules.replay')}
-            </button>
-          )}
-        </Section>
-
-        {/* The League-of-Legends layer: match clock, KDA, ranked climb.
-         *  Hiding never deletes — the data stays and comes back on "on". */}
-        <Section label={t('settings.gamification')}>
-          <SegmentRow<'on' | 'off'>
-            value={prefs.gamification ? 'on' : 'off'}
-            onChange={(v) => onChange({ gamification: v === 'on' })}
-            options={[
-              { value: 'on', label: t('settings.gamification.on') },
-              { value: 'off', label: t('settings.gamification.off') },
-            ]}
-          />
-          <p className="mt-1.5 text-caption leading-snug text-[var(--color-fg-dim)]">
-            {t('settings.gamification.hint')}
-          </p>
-        </Section>
-
-        {/* When the assistant calls a goal "falling behind" (C4 / C5). */}
-        <Section label={t('settings.daily.title')}>
-          {(
-            [
-              ['deviationDays', 1, 60],
-              ['paceDays', 1, 90],
-            ] as const
-          ).map(([key, min, max]) => (
-            <div key={key} className="mt-1.5 flex items-center gap-2 text-label text-[var(--color-fg-dim)]">
-              <span className="flex-1">{t(`settings.daily.${key}`)}</span>
-              <input
-                type="number"
-                min={min}
-                max={max}
-                defaultValue={prefs.daily[key]}
-                key={`${key}:${prefs.daily[key]}`}
-                onBlur={(e) => {
-                  const n = Math.round(Number(e.target.value));
-                  if (!Number.isFinite(n)) return;
-                  const v = Math.min(max, Math.max(min, n));
-                  if (v !== prefs.daily[key]) onChange({ daily: { ...prefs.daily, [key]: v } });
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) (e.target as HTMLInputElement).blur();
-                }}
-                className="w-16 rounded border border-[var(--color-border)] bg-transparent px-1.5 py-0.5 text-right tabular-nums text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]"
-              />
-            </div>
-          ))}
-        </Section>
-
-        {/* Backup: export / import every stored preference */}
-        <Section label={t('settings.backup')}>
-          <div className="space-y-1.5">
-            <div className="flex gap-2">
-              <button
-                onClick={doExport}
-                className="flex-1 rounded-md border border-[var(--color-border)] px-3 py-1.5 text-label text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
-              >
-                {t('settings.export')}
-              </button>
-              <button
-                onClick={() => fileRef.current?.click()}
-                className="flex-1 rounded-md border border-[var(--color-border)] px-3 py-1.5 text-label text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
-              >
-                {t('settings.import')}
-              </button>
-              <input
-                ref={fileRef}
-                type="file"
-                accept="application/json,.json"
-                className="hidden"
-                onChange={(e) => void doImport(e.target.files?.[0])}
-              />
-            </div>
-            {note && <div className="text-micro text-[var(--color-fg-dim)]">{note}</div>}
-            <div className="text-micro leading-snug text-[var(--color-fg-dim)]/80">
-              {t('settings.backupHint')}
-            </div>
-          </div>
-        </Section>
-
-        {/* Footer actions */}
-        <div className="pt-2 flex justify-end">
-          <button
-            onClick={onReset}
-            className="text-label text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] px-2 py-1 rounded hover:bg-[var(--color-bg-hover)]"
-          >
-            {t('settings.reset')}
-          </button>
+          {note && <span role="status" className="text-label text-[var(--color-fg-dim)]">{note}</span>}
         </div>
-      </div>
-    </Modal>
+      </Row>
+      <Row label={t('settings.reset')} hint={t('settings.reset.body')}>
+        <button type="button" className={button} onClick={() => void doReset()}>{t('settings.reset')}</button>
+      </Row>
+    </div>
   );
 }
 
-/** Picks which weekday is "day 1". Affects the date picker grid + every
- *  week-anchored view (Calendar, Time Blocks, Timeline, Graph).
- *
- *  Uses the app's own <Select>, not a native one: a native `<select>`'s open
- *  list is drawn by Windows itself, so it arrived as grey system chrome in the
- *  middle of a themed settings modal no matter how the closed box was styled. */
-function WeekStartPicker({
-  value,
-  onChange,
-}: {
-  value: WeekStartDay;
-  onChange: (v: WeekStartDay) => void;
-}) {
-  const t = useT();
-  const sundayFirst = t('datepicker.weekdays').split(',');
-  const days: WeekStartDay[] = [0, 1, 2, 3, 4, 5, 6];
-  return (
-    <Select<WeekStartDay>
-      value={value}
-      onChange={onChange}
-      // "一" alone reads as a dash; the option says 周一 / Mon.
-      options={days.map((d) => ({ value: d, label: t('settings.weekStart.day', { d: sundayFirst[d] ?? String(d) }) }))}
-    />
-  );
-}
+// ── Parts ──────────────────────────────────────────────────────────────────
 
-function Section({ label, children }: { label: string; children: React.ReactNode }) {
+/** A setting: its name and what it means, and the control beside or below. */
+function Row({ label, hint, stacked, children }: { label: string; hint?: string; stacked?: boolean; children: React.ReactNode }) {
   return (
-    <div>
-      <div className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)] mb-2">
-        {label}
+    <div className={clsx(!stacked && 'flex flex-wrap items-center justify-between gap-x-6 gap-y-2')}>
+      <div className={clsx('min-w-0', stacked ? 'mb-2.5' : 'flex-1 basis-48')}>
+        <div className="text-body font-medium">{label}</div>
+        {hint && <p className="mt-0.5 text-label text-[var(--color-fg-dim)]">{hint}</p>}
       </div>
       {children}
     </div>
   );
 }
 
-function ThemeChoice({
-  active,
-  onClick,
-  icon,
-  label,
-}: {
-  active: boolean;
-  onClick: () => void;
-  icon: React.ReactNode;
-  label: string;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      {...tip(label)}
-      className={clsx(
-        'inline-flex flex-col items-center justify-center gap-1 rounded-md border px-1 py-2 text-caption transition-all min-w-0',
-        active
-          ? 'border-[var(--color-accent)] bg-[var(--color-accent)]/10 text-[var(--color-fg)]'
-          : 'border-[var(--color-border)] text-[var(--color-fg-dim)] hover:border-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
-      )}
-    >
-      {icon}
-      <span className="truncate w-full text-center">{label}</span>
-    </button>
-  );
-}
-
-interface SegOption<T extends string> {
-  value: T;
-  label: string;
-  sample?: string;
-  /** If set, the sample text renders in the named app font stack so each
-   *  preview shows itself in *its own* font, independent of the current
-   *  active body font. */
-  font?: 'sans' | 'serif' | 'mono';
-  icon?: React.ReactNode;
-}
-
-function SegmentRow<T extends string>({
-  value,
-  onChange,
-  options,
-}: {
+function Segments<T extends string>({ value, onChange, options }: {
   value: T;
   onChange: (v: T) => void;
-  options: SegOption<T>[];
+  options: { value: T; label: string; icon?: React.ReactNode; font?: FontFamily }[];
 }) {
   return (
-    <div className="flex gap-2">
+    <div role="radiogroup" className="flex flex-wrap gap-1">
       {options.map((o) => (
         <button
           key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
+          style={o.font ? { fontFamily: `var(--app-font-${o.font})` } : undefined}
           className={clsx(
-            'flex-1 rounded-md border px-3 py-2 text-label transition-all flex flex-col items-center gap-1',
+            'flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md border px-3 text-label transition-colors',
             value === o.value
-              ? 'border-[var(--color-accent)] bg-[var(--color-accent)]/10 text-[var(--color-fg)]'
-              : 'border-[var(--color-border)] text-[var(--color-fg-dim)] hover:border-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
+              ? 'border-[var(--color-accent)] bg-[var(--color-accent)]/10'
+              : 'border-[var(--color-border)] text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]',
           )}
         >
-          <span className="inline-flex items-center gap-1">
-            {o.icon}
-            {o.label}
-          </span>
-          {o.sample && (
-            <span
-              className="text-heading text-[var(--color-fg)]"
-              style={o.font ? { fontFamily: `var(--app-font-${o.font})` } : undefined}
-            >
-              {o.sample}
-            </span>
-          )}
+          {o.icon}
+          {o.label}
         </button>
       ))}
     </div>

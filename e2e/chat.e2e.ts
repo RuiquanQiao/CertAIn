@@ -1,7 +1,7 @@
 /** The assistant's page as a user meets it: writing, reading, going back,
  *  several conversations, and nothing cut off at any width. */
 import { expect, test, type Page } from '@playwright/test';
-import { FIRST_REPLY, open, READY, toAgent } from './fakeClaude';
+import { FIRST_REPLY, open, READY, toAgent, toFloat } from './fakeClaude';
 
 const LONG = [
   '## 复习安排', '先做 **统计机器学习**，再做深度学习。', '',
@@ -81,15 +81,16 @@ test('selected text can be quoted, and the model reads the quote', async ({ page
   await expect(page.locator('[data-message=user]').last()).toContainText('第一点是休息。');
 });
 
-test('a reply goes on while the page is closed; the sidebar says so', async ({ page }) => {
+test('a reply goes on while the conversation is hidden; its button says so', async ({ page }) => {
   await start(page, { text: '写完了', wait: true });
   await say(page, '开始');
   await expect(page.locator('[data-message=live]')).toContainText('写完了', FIRST_REPLY);
-  await page.locator('aside').getByRole('button', { name: /表格/ }).click();
+  await page.locator('[data-chat-toggle]').click();
+  await expect(page.locator('[data-chat-column]')).toHaveCount(0);
   await expect(page.locator('[data-chat-mark=running]')).toBeVisible();
   await finish(page);
   await expect(page.locator('[data-chat-mark=unread]')).toBeVisible();
-  await toAgent(page, /AI/);
+  await page.locator('[data-chat-toggle]').click();
   await expect(page.locator('[data-message=assistant]')).toContainText('写完了');
   await expect(page.locator('[data-chat-mark]')).toHaveCount(0);
 });
@@ -221,7 +222,7 @@ test('the model menu: model, effort, plan usage; and the floating window fits it
   await expect(page.locator('[data-ai-menu=model]')).toHaveText('Sonnet很高');
   await say(page, '二');
   await expect.poll(() => page.evaluate(() => (window as any).startedWith)).toEqual({ model: 'sonnet', effort: 'xhigh', web: true });
-  await page.getByRole('button', { name: '缩小为悬浮框' }).click();
+  await toFloat(page);
   await expect(page.locator('[data-agent-dock] [data-chat]')).toBeVisible();
   expect(await outside(page)).toEqual([]);
   await page.screenshot({ path: '.cache/playwright/chat-dock.png' });

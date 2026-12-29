@@ -10,7 +10,7 @@ const HOME = 'D:\\Docs\\CertAIn';
  *  blank; that is not the app's doing, so load it again. */
 async function ready(page: Page) {
   for (let i = 0; ; i++) {
-    const up = await page.locator('aside').waitFor({ timeout: 10_000 }).then(() => true, () => false);
+    const up = await page.locator('nav[data-views]').waitFor({ timeout: 10_000 }).then(() => true, () => false);
     if (up) break;
     if (i === 2) throw new Error('the app did not start');
     await page.reload();
@@ -72,7 +72,8 @@ const act = <T>(page: Page, f: string): Promise<T> =>
 const titles = (page: Page) => act<string[]>(page, 'return (await store.listTasks()).map(t=>t.title).sort()');
 const add = (page: Page, title: string) => act(page, `await store.createTask({title:${JSON.stringify(title)},status:'todo'})`);
 const settings = async (page: Page) => {
-  await page.locator('aside').getByText(/^(设置|Settings)$/).click();
+  await page.locator('[data-open-settings]').click();
+  await page.locator('[data-settings-page=data]').click();
   await expect(page.locator('[data-library-section]')).toBeVisible();
 };
 const section = (page: Page) => page.locator('[data-library-section]');

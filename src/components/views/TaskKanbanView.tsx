@@ -167,7 +167,7 @@ export function TaskKanbanView({
         data-board-palette
         onClick={() => setShowPalette((v) => !v)}
         className={clsx(
-          'absolute top-2 right-3 z-20 p-1 rounded-md transition-colors',
+          'absolute top-2 right-2 z-20 p-1 rounded-md transition-colors',
           showPalette
             ? 'text-[var(--color-accent)] bg-[var(--color-bg-hover)]'
             : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]',
@@ -196,7 +196,7 @@ export function TaskKanbanView({
         </div>
       )}
 
-      <div className="flex h-full gap-3 p-3 overflow-x-auto">
+      <div className="mr-10 flex h-full gap-3 overflow-x-auto p-3 pr-0">
         {statusOptions.map((col) => {
           const colTasks = tasks.filter((task) => task.status === col.id);
           return (

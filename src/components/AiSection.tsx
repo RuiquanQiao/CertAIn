@@ -1,6 +1,4 @@
-import { useEffect, useRef } from 'react';
 import { canUseClaude, claudeState, useAiSource } from '@/lib/ai/source';
-import { aiSettingsWanted } from '@/lib/openAiSettings';
 import { useT } from '@/lib/i18n';
 import { ModelSettings, RunModes } from './AiConfig';
 import { ApiProviders } from './ApiProviders';
@@ -10,14 +8,10 @@ import { ApiProviders } from './ApiProviders';
 export function AiSection() {
   const t = useT();
   const source = useAiSource();
-  const box = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (aiSettingsWanted()) box.current?.scrollIntoView({ block: 'start' });
-  }, []);
   const card = 'rounded-md border border-[var(--color-border)] p-1.5';
-  const head = 'mb-1.5 text-label text-[var(--color-fg-dim)]';
+  const head = 'mb-2 text-body font-medium';
   return (
-    <div ref={box} data-ai-section className="scroll-mt-10 space-y-4">
+    <div data-ai-section className="space-y-6">
       {canUseClaude() && (
         <div>
           <div className={head}>{t('ai.run')}</div>

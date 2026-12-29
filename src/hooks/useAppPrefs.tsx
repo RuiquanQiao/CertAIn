@@ -25,7 +25,10 @@ import {
   DEFAULT_TIMELINE_VIEW_PREFS,
   DEFAULT_SCHEDULE_PREFS,
   DEFAULT_SCHEDULE_VIEW_PREFS,
+  LOOKS,
+  normaliseChatPanel,
   type AppPrefs,
+  type Look,
   type ThemeMode,
 } from '@/types/prefs';
 import { normaliseBounds } from '@/lib/dayParts';
@@ -37,9 +40,15 @@ import {
 } from '@/lib/schedule';
 import { normalisePaceSegments } from '@/lib/dailySchedule';
 import { loadPersisted, persistPersisted } from '@/lib/persistedPrefs';
-import { ALL_VIEWS, normaliseOrder, normaliseViews } from '@/lib/modules';
+import { ALL_EXTRAS, ALL_VIEWS, BASIC_VIEWS, normaliseExtras, normaliseOrder, normaliseViews } from '@/lib/modules';
 
 const STORAGE_KEY = 'certain.appPrefs.v1';
+
+type NestedPrefs =
+  | 'graph' | 'table' | 'timeline' | 'board' | 'calendar' | 'timeBlocks' | 'schedule' | 'scheduleView' | 'swimlane'
+  | 'analytics' | 'stack' | 'stackTuning' | 'timelineView' | 'rank' | 'daily' | 'chat';
+/** Any preference; for the nested blocks, only the fields that change. */
+export type AppPrefsPatch = Partial<Omit<AppPrefs, NestedPrefs>> & { [K in NestedPrefs]?: Partial<AppPrefs[K]> };
 
 interface AppPrefsContextValue {
   prefs: AppPrefs;
@@ -47,40 +56,7 @@ interface AppPrefsContextValue {
    *  a single sub-field (e.g. `{ graph: { titleColor: 'status' } }`) without
    *  having to spread the full block themselves; the hook does the merge. */
   update: (
-    patch: Omit<
-      Partial<AppPrefs>,
-      | 'graph'
-      | 'table'
-      | 'timeline'
-      | 'board'
-      | 'calendar'
-      | 'timeBlocks'
-      | 'schedule'
-      | 'scheduleView'
-      | 'swimlane'
-      | 'analytics'
-      | 'stack'
-      | 'stackTuning'
-      | 'timelineView'
-      | 'rank'
-      | 'daily'
-    > & {
-      graph?: Partial<AppPrefs['graph']>;
-      table?: Partial<AppPrefs['table']>;
-      timeline?: Partial<AppPrefs['timeline']>;
-      board?: Partial<AppPrefs['board']>;
-      calendar?: Partial<AppPrefs['calendar']>;
-      timeBlocks?: Partial<AppPrefs['timeBlocks']>;
-      schedule?: Partial<AppPrefs['schedule']>;
-      scheduleView?: Partial<AppPrefs['scheduleView']>;
-      swimlane?: Partial<AppPrefs['swimlane']>;
-      analytics?: Partial<AppPrefs['analytics']>;
-      stack?: Partial<AppPrefs['stack']>;
-      stackTuning?: Partial<AppPrefs['stackTuning']>;
-      timelineView?: Partial<AppPrefs['timelineView']>;
-      rank?: Partial<AppPrefs['rank']>;
-      daily?: Partial<AppPrefs['daily']>;
-    },
+    patch: AppPrefsPatch,
   ) => void;
   reset: () => void;
 }
@@ -124,9 +100,13 @@ export function migrateAppPrefs(stored: unknown): AppPrefs {
     view: (parsed as { timetableView?: AppPrefs['scheduleView'] }).timetableView,
   };
   const beforeToday = Array.isArray(parsed.sidebarOrder) && !parsed.sidebarOrder.includes('today');
+  // The old "go through setup again" put the sidebar aside under `replay`.
+  const { replay, ...current } = parsed as Partial<AppPrefs> & { replay?: { views?: unknown } };
+  const replayed = Array.isArray(replay?.views) ? (replay.views as unknown[]) : undefined;
+  const neverSetUp = parsed.onboarded === false && !(parsed.modules?.views ?? []).some((v) => v !== 'agent');
   return {
     ...DEFAULT_APP_PREFS,
-    ...parsed,
+    ...current,
     weekStartsOn,
     dayStartHour: Number.isInteger(parsed.dayStartHour) && parsed.dayStartHour! >= 0 && parsed.dayStartHour! <= 12 ? parsed.dayStartHour! : DEFAULT_APP_PREFS.dayStartHour,
     timeBlocksMode,
@@ -186,18 +166,25 @@ export function migrateAppPrefs(stored: unknown): AppPrefs {
     // A stored order without `today` was written before that view existed: it is
     // switched on once, at the top, for whoever has already set the app up. The
     // order written next names it, so switching it off again sticks.
+    // Whoever had stopped at the old first screen (the assistant alone, or a
+    // replay of it) gets the basics, or what they had before the replay.
     modules: {
-      views: normaliseViews([
-        ...(beforeToday && parsed.onboarded !== false ? ['today'] : []),
-        ...(Array.isArray(parsed.modules?.views) ? parsed.modules.views : ALL_VIEWS),
-      ]),
+      views: normaliseViews(
+        neverSetUp
+          ? replayed ?? BASIC_VIEWS
+          : [
+              ...(beforeToday && parsed.onboarded !== false ? ['today'] : []),
+              ...(Array.isArray(parsed.modules?.views) ? parsed.modules.views : ALL_VIEWS),
+            ],
+      ),
     },
+    extras: Array.isArray(parsed.extras)
+      ? normaliseExtras(parsed.extras)
+      : neverSetUp && !replayed ? [] : normaliseExtras(ALL_EXTRAS),
+    look: LOOKS.includes(parsed.look as Look) ? (parsed.look as Look) : 'certain',
+    chat: normaliseChatPanel(parsed.chat),
     sidebarOrder: normaliseOrder([...(beforeToday ? ['today'] : []), ...(Array.isArray(parsed.sidebarOrder) ? parsed.sidebarOrder : [])]),
-    onboarded: typeof parsed.onboarded === 'boolean' ? parsed.onboarded : true,
-    replay:
-      parsed.replay && Array.isArray(parsed.replay.views) && typeof parsed.replay.since === 'number'
-        ? { views: normaliseViews(parsed.replay.views), since: parsed.replay.since }
-        : undefined,
+    onboarded: replayed ? true : typeof parsed.onboarded === 'boolean' ? parsed.onboarded : true,
   };
 }
 
@@ -233,6 +220,10 @@ export function AppPrefsProvider({ children }: { children: ReactNode }) {
     return () => mq.removeEventListener('change', handler);
   }, [prefs.theme]);
 
+  useEffect(() => {
+    document.documentElement.setAttribute('data-look', prefs.look);
+  }, [prefs.look]);
+
   // Apply font + size
   useEffect(() => {
     const root = document.documentElement;
@@ -247,40 +238,7 @@ export function AppPrefsProvider({ children }: { children: ReactNode }) {
 
   const update = useCallback(
     (
-      patch: Omit<
-        Partial<AppPrefs>,
-        | 'graph'
-        | 'table'
-        | 'timeline'
-        | 'board'
-        | 'calendar'
-        | 'timeBlocks'
-        | 'schedule'
-        | 'scheduleView'
-        | 'swimlane'
-        | 'analytics'
-        | 'stack'
-        | 'stackTuning'
-        | 'timelineView'
-        | 'rank'
-        | 'daily'
-      > & {
-        graph?: Partial<AppPrefs['graph']>;
-        table?: Partial<AppPrefs['table']>;
-        timeline?: Partial<AppPrefs['timeline']>;
-        board?: Partial<AppPrefs['board']>;
-        calendar?: Partial<AppPrefs['calendar']>;
-        timeBlocks?: Partial<AppPrefs['timeBlocks']>;
-        schedule?: Partial<AppPrefs['schedule']>;
-        scheduleView?: Partial<AppPrefs['scheduleView']>;
-        swimlane?: Partial<AppPrefs['swimlane']>;
-        analytics?: Partial<AppPrefs['analytics']>;
-        stack?: Partial<AppPrefs['stack']>;
-        stackTuning?: Partial<AppPrefs['stackTuning']>;
-        timelineView?: Partial<AppPrefs['timelineView']>;
-        rank?: Partial<AppPrefs['rank']>;
-        daily?: Partial<AppPrefs['daily']>;
-      },
+      patch: AppPrefsPatch,
     ) => {
       setPrefs((prev) => {
         // Per-view scheme blocks are nested objects; merge their sub-fields
@@ -302,6 +260,7 @@ export function AppPrefsProvider({ children }: { children: ReactNode }) {
           timelineView: timelineViewPatch,
           rank: rankPatch,
           daily: dailyPatch,
+          chat: chatPatch,
           ...rest
         } = patch;
         const next: AppPrefs = { ...prev, ...rest };
@@ -323,6 +282,7 @@ export function AppPrefsProvider({ children }: { children: ReactNode }) {
         if (timelineViewPatch) next.timelineView = { ...prev.timelineView, ...timelineViewPatch };
         if (rankPatch) next.rank = { ...prev.rank, ...rankPatch };
         if (dailyPatch) next.daily = { ...prev.daily, ...dailyPatch };
+        if (chatPatch) next.chat = { ...prev.chat, ...chatPatch };
         return next;
       });
     },
@@ -339,6 +299,8 @@ export function AppPrefsProvider({ children }: { children: ReactNode }) {
     setPrefs((prev) => ({
       ...DEFAULT_APP_PREFS,
       modules: prev.modules,
+      extras: prev.extras,
+      gamification: prev.gamification,
       sidebarOrder: prev.sidebarOrder,
       // The pace plan is the user's day, not appearance.
       paceSegments: prev.paceSegments,
@@ -360,7 +322,7 @@ export function useAppPrefs(): AppPrefsContextValue {
 
 type AppliedTheme = 'dark' | 'light' | 'sepia' | 'mint';
 
-function resolveTheme(t: ThemeMode): AppliedTheme {
+export function resolveTheme(t: ThemeMode): AppliedTheme {
   if (t === 'system') {
     return typeof window !== 'undefined' &&
       window.matchMedia('(prefers-color-scheme: dark)').matches

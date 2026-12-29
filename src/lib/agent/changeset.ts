@@ -2,6 +2,7 @@ import { format } from 'date-fns';
 import { store } from '@/db';
 import type { JournalPeriod, Task, TaskStatus, ViewKey } from '@/types/domain';
 import { formatDurationMin } from '@/lib/duration';
+import { featuresOf, switchFeatures, type FeatureKey, type FeatureState } from '@/lib/modules';
 import { suppressDeadlineEvents } from '@/lib/deadlineEvents';
 import { MAX_PICKS, picksOf, withPick, withoutPick } from '@/lib/today';
 import { appendMemoryFact, getMemory, setMemory } from './memory';
@@ -110,13 +111,15 @@ export type ChangeOp = (
     }
   | {
       kind: 'setModules';
-      /** The modules (views) this user should have — the sidebar shows exactly
-       *  these (docs/ai-agent.md C0). Others are hidden, not deleted. */
-      views: ViewKey[];
-      /** Also switch the game layer (match clock, KDA, ranked climb). */
+      /** Features to switch on and off (lib/modules.ts); the rest stay as they
+       *  are when this is accepted. */
+      add?: FeatureKey[];
+      remove?: FeatureKey[];
+      /** Conversations from before 2026-12-29: the full list of views to have. */
+      views?: ViewKey[];
       gamification?: boolean;
       /** Why each one, in the user's own terms — shown on the review card. */
-      reasons?: Array<{ key: ViewKey; why: string }>;
+      reasons?: Array<{ key: FeatureKey; why: string }>;
     }
   | {
       /** Put a task on the stack (征程, docs/ai-agent.md 2.8) — or take it off. */
@@ -149,11 +152,27 @@ export function registerStackApplier(fn: typeof stackApplier): () => void {
 }
 
 /** Applies a `setModules` op to the app's prefs. Prefs live in a React
- *  provider, so App registers the writer at start-up. */
-/** Returns what the modules were before, so the change can be undone. */
-let modulesApplier:
-  | ((op: Extract<ChangeOp, { kind: 'setModules' }>) => { views: ViewKey[]; gamification: boolean } | void)
-  | null = null;
+ *  provider, so App registers the writer at start-up. Returns the op that
+ *  takes the change back. */
+export type SetupOp = Extract<ChangeOp, { kind: 'setModules' }>;
+let modulesApplier: ((op: SetupOp) => Pick<SetupOp, 'add' | 'remove'> | void) | null = null;
+/** The features after an accepted setup, and the switches that undo it. */
+export function setupFeatures(now: FeatureState, op: SetupOp): { next: FeatureState; undo: Pick<SetupOp, 'add' | 'remove'> } {
+  const before = featuresOf(now);
+  let add = op.add ?? [];
+  let remove = op.remove ?? [];
+  if (op.views) {
+    const views = op.views;
+    add = [...views, ...(op.gamification ? (['game'] as const) : [])];
+    remove = [...now.modules.views.filter((v) => !views.includes(v)), ...(op.gamification === false ? (['game'] as const) : [])];
+  }
+  const next = switchFeatures(now, add, remove);
+  const after = featuresOf(next);
+  return {
+    next,
+    undo: { add: [...before].filter((k) => !after.has(k)), remove: [...after].filter((k) => !before.has(k)) },
+  };
+}
 export function registerModulesApplier(fn: typeof modulesApplier): () => void {
   modulesApplier = fn;
   return () => {
@@ -214,7 +233,7 @@ export type UndoStep =
   | { kind: 'deleteDelay'; id: string }
   | { kind: 'deleteJournal'; id: string }
   | { kind: 'restoreMemory'; text: string }
-  | { kind: 'restoreModules'; views: ViewKey[]; gamification: boolean }
+  | ({ kind: 'restoreModules' } & Pick<SetupOp, 'add' | 'remove' | 'views' | 'gamification'>)
   | { kind: 'stack'; op: 'stackPush' | 'stackDrop'; taskId: string };
 
 export async function applyChangeSetWithUndo(
@@ -403,7 +422,7 @@ export async function undoChangeSet(steps: UndoStep[]): Promise<void> {
             setMemory(s.text);
             break;
           case 'restoreModules':
-            modulesApplier?.({ kind: 'setModules', views: s.views, gamification: s.gamification });
+            modulesApplier?.({ ...s, kind: 'setModules' });
             break;
           case 'stack':
             await stackApplier?.(s.op, s.taskId);
@@ -539,7 +558,7 @@ export function describeOp(
       return { verb: 'memory', text: `记住${op.section ? `（${op.section}）` : ''}：${preview}` };
     }
     case 'setModules':
-      return { verb: 'setup', text: `功能模块：${op.views.join('、')}` };
+      return { verb: 'setup', text: `功能：${[...(op.add ?? op.views ?? []).map((k) => `+${k}`), ...(op.remove ?? []).map((k) => `−${k}`)].join('、')}` };
     default:
       // Old stored transcripts can hold kinds this build dropped (`createGoal`,
       // `updateGoal`); show them as a plain line instead of crashing the card.

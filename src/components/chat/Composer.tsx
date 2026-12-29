@@ -27,6 +27,7 @@ const MAX_TASKS = 8;
 export function Composer({
   chatId,
   available,
+  onUnavailable,
   blockedText,
   tasks,
   index,
@@ -37,6 +38,9 @@ export function Composer({
 }: {
   chatId: string;
   available: boolean;
+  /** Set while nothing can answer: words are still taken, and sending them
+   *  leads here (to choosing a service) with the words kept. */
+  onUnavailable?: () => void;
   /** Why it cannot be used, where that is more than "not set up". */
   blockedText?: string;
   tasks: Task[];
@@ -60,6 +64,7 @@ export function Composer({
   /** The commands opened with the button, over whatever is typed already. */
   const [showAll, setShowAll] = useState(false);
 
+  const writable = available || !!onUnavailable;
   const setText = (text: string) => setDraft(chatId, { text });
   const focusEnd = () =>
     requestAnimationFrame(() => {
@@ -69,7 +74,11 @@ export function Composer({
       el.setSelectionRange(el.value.length, el.value.length);
       setCaret(el.value.length);
     });
-  useEffect(() => void focusEnd(), [chatId]);
+  // Ready to type in on opening, unless the user is busy somewhere else.
+  useEffect(() => {
+    if (document.activeElement && document.activeElement !== document.body) return;
+    focusEnd();
+  }, [chatId]);
 
   // Voice: what is heard is added to what was there.
   const before = useRef('');
@@ -81,7 +90,8 @@ export function Composer({
   };
 
   const submit = () => {
-    if (!available || draftIsEmpty(draft)) return;
+    if (draftIsEmpty(draft)) return;
+    if (!available) return onUnavailable?.();
     if (mic.listening) mic.stop();
     send(chatId, draft);
     setDraft(chatId, emptyDraft());
@@ -283,9 +293,9 @@ export function Composer({
           data-chat-input
           rows={1}
           value={draft.text}
-          disabled={!available}
+          disabled={!writable}
           aria-label={t('chat.placeholder')}
-          placeholder={t(available ? 'chat.placeholder' : blockedText ?? 'agent.placeholderDisabled')}
+          placeholder={t(writable ? (messagesOf(chatId).length ? 'chat.placeholder' : 'chat.placeholder.first') : blockedText ?? 'agent.placeholderDisabled')}
           onChange={(e) => {
             setText(e.target.value);
             setCaret(e.target.selectionStart);
@@ -372,8 +382,8 @@ export function Composer({
             <button
               type="button"
               onClick={submit}
-              disabled={!available || draftIsEmpty(draft)}
-              className="ml-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--color-accent)] text-white transition-opacity hover:opacity-90 disabled:opacity-35"
+              disabled={!writable || draftIsEmpty(draft)}
+              className="ml-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--color-accent-fill)] text-[var(--color-on-accent)] transition-opacity hover:opacity-90 disabled:opacity-35"
               {...tip(t(run ? 'chat.queue.tip' : 'agent.send'))}
             >
               <ArrowUp size={17} />
