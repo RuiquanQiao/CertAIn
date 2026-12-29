@@ -106,6 +106,67 @@ test('library · a new one starts empty, the old one is untouched, types come al
   expect(await page.evaluate(() => localStorage.getItem('certain.taskTypes.v1'))).toContain('MyType');
 });
 
+const saved = (page: Page, key: string) => page.evaluate((k) => localStorage.getItem(k), key);
+
+test('library · each one is a whole user: features, look, memory and conversations stay apart', async ({ page }) => {
+  await open(page, false);
+  await page.evaluate(async () => {
+    const p = JSON.parse(localStorage.getItem('certain.appPrefs.v1')!);
+    localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ ...p, look: 'notion', theme: 'sepia', cursors: 'system', modules: { views: ['table', 'calendar', 'agent'] } }));
+    localStorage.setItem('certain.swimlaneZoom.v1', '77');
+    const url = '/src/lib/agent/memory.ts';
+    ((await import(/* @vite-ignore */ url)) as { setMemory: (s: string) => void }).setMemory('# 养猫的人');
+  });
+  await page.reload();
+  await ready(page);
+  const views = await page.locator('nav[data-views]').innerText();
+  await act(page, `await store.setKV('certain.agentChats.v1',{active:'x',list:[{id:'x',title:'旧对话',createdAt:1,updatedAt:1}]})`);
+  await settings(page);
+  await expect(section(page).locator('[data-library-list] > li')).toHaveCount(1);
+  // Another person: everything as on a first start.
+  await section(page).getByRole('button', { name: '新建资料库' }).click();
+  await section(page).locator('[data-library-create] input').fill('另一位用户');
+  await section(page).getByRole('checkbox').click();
+  await Promise.all([page.waitForEvent('load'), section(page).getByText('新建并打开').click()]);
+  await ready(page);
+  const fresh = JSON.parse((await saved(page, 'certain.appPrefs.v1'))!);
+  expect(fresh).toMatchObject({ look: 'pi', onboarded: false, language: 'zh', cursors: 'system' });
+  expect(fresh.modules.views).not.toContain('calendar');
+  expect(await saved(page, 'certain.agentMemory.v1')).toBeNull();
+  expect(await saved(page, 'certain.swimlaneZoom.v1')).toBeNull();
+  await expect(page.getByText('旧对话')).toHaveCount(0);
+  // The list keeps its order; only the mark moves.
+  await settings(page);
+  const rows = section(page).locator('[data-library-list] > li');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(1)).toContainText('使用中');
+  await expect(rows.nth(0)).not.toContainText('使用中');
+  // And back: nothing of the first person was lost.
+  await Promise.all([page.waitForEvent('load'), rows.nth(0).getByText('打开', { exact: true }).click()]);
+  await ready(page);
+  expect(JSON.parse((await saved(page, 'certain.appPrefs.v1'))!)).toMatchObject({ look: 'notion', theme: 'sepia', cursors: 'system', onboarded: true });
+  expect(await page.locator('nav[data-views]').innerText()).toBe(views);
+  expect(await saved(page, 'certain.agentMemory.v1')).toBe('# 养猫的人');
+  expect(await saved(page, 'certain.swimlaneZoom.v1')).toBe('77');
+  // Same person, new library: settings and memory come along when asked to.
+  await create(page, '同一个人');
+  expect(JSON.parse((await saved(page, 'certain.appPrefs.v1'))!)).toMatchObject({ look: 'notion', theme: 'sepia' });
+  expect(await saved(page, 'certain.agentMemory.v1')).toBe('# 养猫的人');
+});
+
+test('library · one saved before settings were kept leaves the memory alone', async ({ page }) => {
+  await open(page, false);
+  await create(page, '早期资料库');
+  await act(page, `await store.setKV('prefs:complete', undefined); await store.setKV('prefs:certain.agentMemory.v1', undefined);`);
+  await page.evaluate(() => {
+    localStorage.setItem('certain.libraryPrefsFor', 'main');
+    localStorage.setItem('certain.agentMemory.v1', '记忆');
+  });
+  await page.reload();
+  await ready(page);
+  expect(await saved(page, 'certain.agentMemory.v1')).toBe('记忆');
+});
+
 test('library · an exported file imports as a new library with identical content', async ({ page }) => {
   await open(page, false);
   await act(page, `const a=await store.createTask({title:'换行\\n"引号" 😀',status:'doing',estimateMinutes:0.1+0.2,description:'<p>x</p>',graphX:-1.5});

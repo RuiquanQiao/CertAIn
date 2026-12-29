@@ -31,11 +31,10 @@ function download(name: string, text: string, type: string) {
 
 type Picking = 'open' | 'move' | 'createIn' | null;
 
-/** Settings: the library in use, the others, and getting data in and out. */
+/** Settings: every library in one list, and getting data in and out. */
 export function LibrarySection() {
   const t = useT();
   const lib = activeLibrary();
-  const others = readRegistry().list.filter((l) => l.id !== lib.id);
   const status = useSyncStatus();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -43,7 +42,7 @@ export function LibrarySection() {
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
   const [newParent, setNewParent] = useState('');
-  const [keepTypes, setKeepTypes] = useState(true);
+  const [keepSettings, setKeepSettings] = useState(true);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const folders = hasFolders();
   useEffect(() => {
@@ -72,57 +71,71 @@ export function LibrarySection() {
 
   return (
     <div data-library-section className="space-y-3">
-      <div className="space-y-2 rounded-md border border-[var(--color-border)] p-3">
-        <div className="flex items-center gap-2">
-          <BookOpen size={ICON.md} className="shrink-0 text-[var(--color-accent)]" />
-          <input
-            defaultValue={nameOf(lib.name)}
-            aria-label={t('library.name')}
-            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-            onBlur={(e) => {
-              const v = e.target.value.trim();
-              if (!v) e.target.value = nameOf(lib.name);
-              else if (v !== nameOf(lib.name)) void run(() => renameLibrary(v));
-            }}
-            className="min-w-0 flex-1 rounded bg-transparent px-1 text-body font-medium outline-none hover:bg-[var(--color-bg-hover)] focus:bg-[var(--color-bg-hover)]"
-          />
-          {folders && lib.dir && (
-            <span className="shrink-0 text-caption text-[var(--color-fg-dim)]" data-library-state={status.state}>
-              {t(`library.state.${status.state}`)}
-            </span>
-          )}
-        </div>
-        {folders && lib.dir && (
-          <>
-            <div className="break-all text-caption leading-snug text-[var(--color-fg-dim)]" data-library-dir>{lib.dir}</div>
-            <div className="flex flex-wrap gap-1.5">
-              <button className={button} onClick={() => void run(() => revealItemInDir(joinPath(lib.dir!, MANIFEST)))}>
-                {t('library.reveal')}
-              </button>
-              <button className={button} disabled={busy} onClick={() => setPicking('move')}>
-                {t('library.move')}
-              </button>
-            </div>
-          </>
-        )}
-      </div>
-
-      {others.length > 0 && (
-        <div className="space-y-1">
-          <div className="text-caption text-[var(--color-fg-dim)]">{t('library.others')}</div>
-          {others.map((l) => (
-            <div key={l.id} className="flex items-center gap-2 rounded-md border border-[var(--color-border)] px-3 py-1.5">
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-label">{nameOf(l.name)}</div>
-                {l.dir && <div className="truncate text-caption text-[var(--color-fg-dim)]">{l.dir}</div>}
+      <p className="text-label leading-snug text-[var(--color-fg-dim)]">{t('library.holds')}</p>
+      <ul className="divide-y divide-[var(--color-border)] rounded-md border border-[var(--color-border)]" data-library-list>
+        {readRegistry().list.map((l) => {
+          const open = l.id === lib.id;
+          return (
+            <li key={l.id} aria-current={open || undefined} className={clsx('space-y-2 p-3', open && 'bg-[var(--color-bg-hover)]')}>
+              <div className="flex items-start gap-2">
+                <BookOpen size={ICON.md} className={clsx('mt-1 shrink-0', open ? 'text-[var(--color-accent)]' : 'text-[var(--color-fg-dim)]')} />
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  {open ? (
+                    <input
+                      defaultValue={nameOf(l.name)}
+                      aria-label={t('library.name')}
+                      onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                      onBlur={(e) => {
+                        const v = e.target.value.trim();
+                        if (!v) e.target.value = nameOf(l.name);
+                        else if (v !== nameOf(l.name)) void run(() => renameLibrary(v));
+                      }}
+                      className="-mx-1 w-[calc(100%+0.5rem)] rounded bg-transparent px-1 text-body font-medium outline-none hover:bg-[var(--color-bg)] focus:bg-[var(--color-bg)]"
+                    />
+                  ) : (
+                    <div className="break-words text-body font-medium">{nameOf(l.name)}</div>
+                  )}
+                  {folders && l.dir && (
+                    <div className="break-all text-caption leading-snug text-[var(--color-fg-dim)]" data-library-dir>{l.dir}</div>
+                  )}
+                </div>
+                {open && (
+                  <div className="flex shrink-0 flex-col items-end gap-0.5">
+                    <span className="flex items-center gap-1 text-label font-medium text-[var(--color-accent)]" data-library-in-use>
+                      <Check size={ICON.sm} />
+                      {t('library.inUse')}
+                    </span>
+                    {folders && l.dir && (
+                      <span className="text-caption text-[var(--color-fg-dim)]" data-library-state={status.state}>
+                        {t(`library.state.${status.state}`)}
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
-              <button className={button} disabled={busy} onClick={() => void run(() => switchLibrary(l.id))}>
-                {t('library.open')}
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
+              {(!open || (folders && l.dir)) && (
+                <div className="flex flex-wrap gap-1.5 pl-6">
+                  {!open && (
+                    <button className={button} disabled={busy} onClick={() => void run(() => switchLibrary(l.id))}>
+                      {t('library.open')}
+                    </button>
+                  )}
+                  {folders && l.dir && (
+                    <button className={button} onClick={() => void run(() => revealItemInDir(joinPath(l.dir!, MANIFEST)))}>
+                      {t('library.reveal')}
+                    </button>
+                  )}
+                  {open && folders && l.dir && (
+                    <button className={button} disabled={busy} onClick={() => setPicking('move')}>
+                      {t('library.move')}
+                    </button>
+                  )}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
 
       {creating ? (
         <form
@@ -133,7 +146,7 @@ export function LibrarySection() {
             const name = newName.trim();
             if (!name) return;
             void run(async () =>
-              createLibrary({ name, keepTypes, dir: folders ? await freeFolder(newParent, name) : undefined }),
+              createLibrary({ name, keepSettings, dir: folders ? await freeFolder(newParent, name) : undefined }),
             );
           }}
         >
@@ -158,20 +171,21 @@ export function LibrarySection() {
           <button
             type="button"
             role="checkbox"
-            aria-checked={keepTypes}
-            onClick={() => setKeepTypes((v) => !v)}
+            aria-checked={keepSettings}
+            onClick={() => setKeepSettings((v) => !v)}
             className="flex items-center gap-1.5 text-label text-[var(--color-fg-dim)]"
           >
             <span
               className={clsx(
                 'flex h-3.5 w-3.5 items-center justify-center rounded border',
-                keepTypes ? 'border-[var(--color-accent-fill)] bg-[var(--color-accent-fill)] text-[var(--color-on-accent)]' : 'border-[var(--color-border)]',
+                keepSettings ? 'border-[var(--color-accent-fill)] bg-[var(--color-accent-fill)] text-[var(--color-on-accent)]' : 'border-[var(--color-border)]',
               )}
             >
-              {keepTypes && <Check size={ICON.xs} strokeWidth={3} />}
+              {keepSettings && <Check size={ICON.xs} strokeWidth={3} />}
             </span>
-            {t('library.keepTypes')}
+            {t('library.keepSettings')}
           </button>
+          <p className="pl-5 text-caption leading-snug text-[var(--color-fg-dim)]">{t('library.keepSettingsHint')}</p>
           <div className="flex gap-1.5">
             <button
               type="submit"

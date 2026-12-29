@@ -5,11 +5,13 @@
  * agent appends durable facts to it (as a reviewable change), and the user can
  * edit it freely in the profile modal.
  *
- * Stored in localStorage (it's a single app-wide doc, like prefs). Writes fire
+ * Belongs to the open library: localStorage is the fast copy, the library's
+ * key-value table the lasting one (lib/library/prefs.ts). Writes fire
  * a `certain:memory` event so every `useAgentMemory` instance stays in sync
  * within the tab; `storage` covers other tabs.
  */
 import type { AIProvider } from '@/lib/ai/provider';
+import { mirrorPref } from '@/lib/prefsVault';
 
 export const MEMORY_KEY = 'certain.agentMemory.v1';
 export const MEMORY_EVENT = 'certain:memory';
@@ -26,6 +28,7 @@ export function getMemory(): string {
 export function setMemory(text: string): void {
   try {
     window.localStorage.setItem(MEMORY_KEY, text);
+    mirrorPref(MEMORY_KEY, text);
   } catch {
     /* swallow */
   }

@@ -3,7 +3,7 @@ import { store } from '@/db';
 import { loadLibrary } from '@/db/dexie-store';
 import { TABLE_NAMES, LibraryError, decodeLibrary, packLibrary, unpackLibrary, type LibraryDump } from './format';
 import { freeFolder, hasFolders, libraryParent, readFolder } from './native';
-import { LIBRARY_PREF_KEYS, flushPrefs, mirrorKey } from './prefs';
+import { flushPrefs, startingPrefs } from './prefs';
 import { activeLibrary, patchLibrary, readRegistry, writeRegistry, type LibraryEntry } from './registry';
 import { currentFiles, hashFiles, libraryName, saveNow } from './sync';
 
@@ -29,15 +29,9 @@ async function add(entry: Omit<LibraryEntry, 'id' | 'db'>, data: LibraryDump): P
   await switchLibrary(id);
 }
 
-export async function createLibrary(opts: { name: string; dir?: string; keepTypes: boolean }): Promise<void> {
+export async function createLibrary(opts: { name: string; dir?: string; keepSettings: boolean }): Promise<void> {
   const data = Object.fromEntries(TABLE_NAMES.map((t) => [t, []])) as unknown as LibraryDump;
-  if (opts.keepTypes) {
-    await flushPrefs();
-    for (const k of LIBRARY_PREF_KEYS.slice(0, 2)) {
-      const value = await store.getKV(mirrorKey(k));
-      if (value) data.kv.push({ key: mirrorKey(k), value });
-    }
-  }
+  data.kv.push(...(await startingPrefs(opts.keepSettings)));
   await add({ name: opts.name, dir: opts.dir, dirty: true }, data);
 }
 

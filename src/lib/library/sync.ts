@@ -16,6 +16,7 @@ import { useSyncExternalStore } from 'react';
 import { dumpLibrary, loadLibrary, onLibraryChange } from '@/db/dexie-store';
 import { MANIFEST, decodeLibrary, encodeLibrary, packLibrary, type LibraryFiles } from './format';
 import { freeFolder, hasFolders, libraryHome, readFolder, writeFolder } from './native';
+import { readoptLibraryPrefs } from './prefs';
 import { activeLibrary, patchLibrary } from './registry';
 import { translate } from '@/lib/i18n';
 import type { Language } from '@/types/prefs';
@@ -117,6 +118,7 @@ async function takeFolder(onDisk: LibraryFiles, mine: LibraryFiles): Promise<voi
   const { dump, manifest } = decodeLibrary(onDisk, { strictCounts: false });
   await backup(lib.dir!, 'app', mine);
   await loadLibrary(lib.db, dump);
+  readoptLibraryPrefs();
   patchLibrary(lib.id, { savedHash: await hashFiles(onDisk), dirty: false, name: manifest.name || lib.name });
   window.location.reload();
 }
