@@ -41,6 +41,15 @@ Tauri 2 + React + Vite + Dexie(IndexedDB)桌面应用。各视图 / Agent / UI �
 - **测试副本只在独立的不可见桌面 `CertAInBench` 里运行**(2026-12-29 用户:「不跟我抢桌面」):启动、关闭、截图、反复开关一律用 `python .cache/bench-app/desk.py launch|close|shot|cycle`,其他脚本用 `desk.py on <命令>` 放进同一桌面;`launch.ps1` 已转到这里。不准在用户的桌面上弹测试窗口。
 - 数据来自用户同意的一次**只读导出**(`certain-data\test-copy\real-export.json`,一个 readonly 事务);每轮测前 `import.mjs` 重新导入到副本。要更新这份导出,先问用户。细节见 `docs/relation-graph.md` P4 第六轮。
 
+## 全套测试在 GitHub 上跑(2026-12-30 用户定)
+
+- `.github/workflows/tests.yml`:推到 main 或 `ci/**` 分支时自动跑全套,全部在 GitHub 的 Windows 机器上:类型检查和单元测试;界面测试(8 份同时跑,约 3 分钟);大数据量性能;真实窗口。公开仓库不收费。
+- **本地只跑改到的那几项,不在本地跑全套**:用户的电脑上还有别的会话在跑测试,全套会占满 CPU。较大的改动先推到 `ci/<名称>` 分支,全部通过后再合入 main 并更新桌面版。看结果:`gh run list`、`gh run view <id>`。
+- **性能**(`e2e/perf/`,`npm run test:perf`):用虚构数据,各表条数、层级深度与一位重度用户五个月的数据相同(`scale.ts`)。同一次运行里先测一段固定运算的耗时,再用它去除每项操作的耗时,所以上限(`budget.json`)与机器快慢无关。改动后确实变慢且有理由时才调高上限。
+- **真实窗口**(`e2e/window/`,`npm run test:window`):编译测试副本(标识 `ai.certain.bench`),只发窗口消息,检查标题栏、贴靠布局按钮、最大化与还原、最小化、关闭后无残留进程。
+- 调用真实 AI 的测试(`*.live.test.ts`)不进 GitHub,平时也不跑:只在改了提示词或模型接口时跑相关的一项。
+- 界面测试在云端装的是思源黑体,没有用户电脑上的 SF Mono 等字体,因此能发现「只在这台电脑上正常」的问题。
+
 ## 布局测试(真浏览器,2026-11-13 建)
 
 - `npm run test:layout`:Playwright 用全局缓存里最新的 chrome-headless-shell(和 WebView2 同为 Chromium 排版引擎,不建窗口;找不到才退回本机 Edge)打开一个独立端口(默认 5197,`LAYOUT_PORT` 可改)的 dev server,每个测试一个全新的空浏览器 profile、自己往里塞数据。**不碰装机版、不碰 `.cache/bench-app`。** 产物在 `.cache/playwright/`。约 4 分钟,输出只有一行汇总加失败名单;`LAYOUT_DEBUG=1` 打印量到的每个标签。

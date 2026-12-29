@@ -95,6 +95,8 @@ export function buildStage(s: Stage, now: number): LibraryDump {
     const open = work.filter((w) => w.left > 0 && w.from >= ago && w.to <= ago);
     const daysLeft = (w: (typeof work)[number]) => { let k = 0; for (let a = ago; a >= w.to; a--) if (!s.off?.(a)) k++; return Math.max(1, k); };
     let at = day(ago, s.hour ?? 9) + ((ago * 7) % 5) * 6 * 60_000;
+    // Built at noon for someone who starts at two: today began earlier, not never.
+    if (ago === 0) at = Math.max(day(0), Math.min(at, now - 3 * 3_600_000));
     for (const w of open.sort((a, b) => a.to - b.to || a.left - b.left)) {
       let share = Math.ceil(w.left / daysLeft(w));
       if (share < Math.min(20, w.left)) { if ((ago + pass++) % 3) continue; share = Math.min(w.left, 25); }

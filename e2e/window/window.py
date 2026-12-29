@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 EXE = Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / ".cache/window/target/release/app.exe").resolve()
-PORT = 9446
+PORT = 9446  # opened by tauri.json: the WebView does not take it from the environment under an administrator
 if not EXE.exists():
     sys.exit(f"not built: {EXE}")
 
@@ -46,8 +46,7 @@ class MONITOR(ctypes.Structure):
 
 
 def start(data):
-    env = {**os.environ, "CERTAIN_LIBRARY_HOME": str(data / "libraries"), "WEBVIEW2_USER_DATA_FOLDER": str(data / "webview"),
-           "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": f"--remote-debugging-port={PORT}"}
+    env = {**os.environ, "CERTAIN_LIBRARY_HOME": str(data / "libraries"), "WEBVIEW2_USER_DATA_FOLDER": str(data / "webview")}
     si, p = STARTUPINFO(lpDesktop=None if CI else "CertAInWindowTest"), PROCESS()
     si.cb = ctypes.sizeof(si)
     block = ctypes.create_unicode_buffer("\0".join(f"{a}={b}" for a, b in env.items()) + "\0\0")

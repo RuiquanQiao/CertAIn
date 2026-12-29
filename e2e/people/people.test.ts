@@ -4,6 +4,10 @@ import { buildStage } from './build';
 import { STAGES } from './stages';
 
 const now = new Date(2026, 11, 29, 23, 0).getTime();
+
+it('can be made at any time of the day', () => {
+  for (let h = 6; h < 24; h++) for (const s of STAGES) expect(() => buildStage(s, new Date(2026, 11, 29, h, 6).getTime())).not.toThrow();
+});
 type Block = { taskId: string; startedAt: number; endedAt: number };
 
 describe.each(STAGES)('$name', (s) => {

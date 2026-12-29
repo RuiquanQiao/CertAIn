@@ -4,7 +4,7 @@
   "build": { "beforeBuildCommand": "" },
   "app": {
     "windows": [
-      { "title": "CertAIn BENCH (test copy)", "width": 1280, "height": 832, "minWidth": 880, "minHeight": 560, "resizable": true, "fullscreen": false, "dragDropEnabled": false, "decorations": false, "shadow": true }
+      { "title": "CertAIn BENCH (test copy)", "width": 1280, "height": 832, "minWidth": 880, "minHeight": 560, "resizable": true, "fullscreen": false, "dragDropEnabled": false, "decorations": false, "shadow": true, "additionalBrowserArgs": "--remote-debugging-port=9446" }
     ]
   }
 }
