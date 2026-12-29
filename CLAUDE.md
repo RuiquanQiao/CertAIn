@@ -6,12 +6,17 @@ Tauri 2 + React + Vite + Dexie(IndexedDB)桌面应用。各视图 / Agent / UI �
 
 用户日常用的是**安装版**(桌面图标 `CertAIn`,装在 `%LOCALAPPDATA%\CertAIn\app.exe`),不是 `npm run tauri:dev`,也不是浏览器预览。安装版是打包时的快照,不会自己更新。
 
-- **每次改完代码、测试/类型检查通过后,不用问,直接跑 `npm run app:update`**(`scripts/update-app.ps1`):打包 → 优雅关闭正在运行的 App → 把数据库备份到 `.backups/<时间戳>/` 并校验哈希 → 静默安装 → 原来开着就重新打开 → 只留最近 5 份数据备份(`scripts/prune-backups.ps1`,用户 2026-12-28 定;只认时间戳命名的文件夹)。任何一步失败都会中止,已安装的版本不受影响。有游戏在运行时不更新;用户正在使用 CertAIn 窗口时先等待(最多 8 分钟)。
-- 这条授权覆盖脚本的写入位置:`%LOCALAPPDATA%\CertAIn\`(程序本体)和项目内的 `.backups/`(已 gitignore)。**其他工作目录外的写入仍然要先在对话里问。**
+- **每次改完代码、测试/类型检查通过后,不用问,直接跑 `npm run app:update`**(`scripts/update-app.ps1`):打包 → 优雅关闭正在运行的 App → 把数据库备份到 `E:\Forge\certain-data\backups\<时间戳>\` 并校验哈希 → 静默安装 → 原来开着就重新打开 → 只留最近 5 份数据备份(`scripts/prune-backups.ps1`,用户 2026-12-28 定;只认时间戳命名的文件夹)。任何一步失败都会中止,已安装的版本不受影响。有游戏在运行时不更新;用户正在使用 CertAIn 窗口时先等待(最多 8 分钟)。
+- 这条授权覆盖脚本的写入位置:`%LOCALAPPDATA%\CertAIn\`(程序本体)和 `E:\Forge\certain-data\backups\`(数据备份)。**其他工作目录外的写入仍然要先在对话里问。**
 - **例外,必须先停下来跟用户说清楚、等他说"好":**
   - 改了 `src/db/dexie-store.ts` 的 schema(新增 `this.version(n)` / upgrade 函数),因为装上去就会迁移他的真实数据;
   - 任何会改变 WebView origin 的改动(见下一节)。
 - 更新失败就如实报告,别留下装了一半的状态。
+
+## 用户数据不放进项目文件夹(用户 2026-12-29 定)
+
+- 任何因人而异的内容(资料库、备份、真实数据的导出和测试副本、对真实数据的分析)都放在 `E:\Forge\certain-data\`,不放在本项目里,被 gitignore 也不行。新的测试一律用虚构数据。
+- 资料库 = 一位用户的整个应用,见 `docs/library.md`。
 
 ## 桌面版 = 用户的真实数据;origin 就是数据库
 
@@ -32,15 +37,16 @@ Tauri 2 + React + Vite + Dexie(IndexedDB)桌面应用。各视图 / Agent / UI �
 ## 性能 / 交互测试只在测试副本上做(2026-10-22 用户定)
 
 - **绝不在装机版(用户真实数据)上跑任何自动化测试**,哪怕拦了写库也不行——app 自己的逻辑(如进 graph 时的结算)照样会写库。
-- 测试副本在 `.cache/bench-app/`:同一份前端用另一个 identifier `ai.certain.bench` 打包(`rebuild.sh`),WebView 数据目录在项目里(`webview-data/`),调试端口 9444;`launch.ps1 old|new` 切新旧包,`ab.sh` 交替对比。脚本拒绝连 9222(装机版)。
+- 测试副本在 `.cache/bench-app/`:同一份前端用另一个 identifier `ai.certain.bench` 打包(`rebuild.sh`),WebView 数据目录在 `E:\Forge\certain-data\test-copy\webview-data`,调试端口 9444;`launch.ps1 old|new` 切新旧包,`ab.sh` 交替对比。脚本拒绝连 9222(装机版)。
 - **测试副本只在独立的不可见桌面 `CertAInBench` 里运行**(2026-12-29 用户:「不跟我抢桌面」):启动、关闭、截图、反复开关一律用 `python .cache/bench-app/desk.py launch|close|shot|cycle`,其他脚本用 `desk.py on <命令>` 放进同一桌面;`launch.ps1` 已转到这里。不准在用户的桌面上弹测试窗口。
-- 数据来自用户同意的一次**只读导出**(`real-export.json`,一个 readonly 事务);每轮测前 `import.mjs` 重新导入到副本。要更新这份导出,先问用户。细节见 `docs/relation-graph.md` P4 第六轮。
+- 数据来自用户同意的一次**只读导出**(`certain-data\test-copy\real-export.json`,一个 readonly 事务);每轮测前 `import.mjs` 重新导入到副本。要更新这份导出,先问用户。细节见 `docs/relation-graph.md` P4 第六轮。
 
 ## 布局测试(真浏览器,2026-11-13 建)
 
 - `npm run test:layout`:Playwright 用全局缓存里最新的 chrome-headless-shell(和 WebView2 同为 Chromium 排版引擎,不建窗口;找不到才退回本机 Edge)打开一个独立端口(默认 5197,`LAYOUT_PORT` 可改)的 dev server,每个测试一个全新的空浏览器 profile、自己往里塞数据。**不碰装机版、不碰 `.cache/bench-app`。** 产物在 `.cache/playwright/`。约 4 分钟,输出只有一行汇总加失败名单;`LAYOUT_DEBUG=1` 打印量到的每个标签。
 - 规则(`e2e/layout.e2e.ts` 头注释):短的时间/日期/时长/百分比标签不准被截断、不准折行、不准互相重叠,页面不准横向滚动。覆盖统计 / 课表 / 图谱(含缩到最小)× 中英文 × 窄宽两种窗口 × 等宽字体和大字号。
 - `e2e/fit.e2e.ts`(2026-12-29):**任何文字、按钮都不准超出所在的框、被裁、被盖住**,用 `e2e/fit.ts` 逐个量;覆盖每个视图 × 四种宽度 × 三种字体设置、工具栏打开的每个面板、设置各页、任务详情、计时器、五套风格下的对话。规则见 `docs/ui-chrome.md` U13。新增视图或面板要加进去。
+- `e2e/align.e2e.ts`(2026-12-29):列表里各行同一列必须对齐,差 0.6–12 像素就算错;覆盖每个视图和设置各页。规则见 `docs/ui-chrome.md` U17。
 - 标题栏是自己画的(U12,`e2e/titlebar.e2e.ts`);真实窗口在测试副本上用 `.cache/bench-app/titlebar.ps1` 查(只发窗口消息)。
 - vitest 跑在 jsdom 里,所有宽度都是 0,这类问题单元测试看不见,只能靠这里拦。
 - **改了界面就跑一遍;每修一个"看得见"的界面 bug,就往里加一个场景,并且先确认它在修之前的代码上会失败**(用 `git worktree` 检出旧提交到 `.cache/` 下跑,`node_modules` 用 junction 链过去;删 worktree 前先 `rmdir` 掉 junction,否则会顺着链删掉真的 `node_modules`)。

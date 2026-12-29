@@ -106,7 +106,41 @@ test('library · a new one starts empty, the old one is untouched, types come al
   expect(await page.evaluate(() => localStorage.getItem('certain.taskTypes.v1'))).toContain('MyType');
 });
 
+const fromMenu = async (page: Page, name: string) => {
+  await section(page).locator('[aria-current] [data-library-more]').click();
+  await page.getByRole('menuitem', { name, exact: true }).click();
+};
 const saved = (page: Page, key: string) => page.evaluate((k) => localStorage.getItem(k), key);
+
+test('library · a row shows one action, the rest are in its menu; Esc closes the menu alone', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await open(page, true, 'en');
+  await page.evaluate((HOME) => {
+    sessionStorage.setItem('fs', JSON.stringify({ [`${HOME}\\旧资料库\\library.json`]: '{}' }));
+    localStorage.setItem('certain.libraries.v1', JSON.stringify({ active: 'main', list: [{ id: 'b', name: '旧资料库', db: 'certain-b', dir: `${HOME}\\旧资料库` }, { id: 'main', name: '我的资料库', db: 'certain', dir: `${HOME}\\我的资料库` }] }));
+  }, HOME);
+  await page.reload();
+  await ready(page);
+  await settings(page);
+  const words = await section(page).locator('button').evaluateAll((all) => all.map((b) => b.textContent!.trim()).filter(Boolean));
+  expect(words).toEqual(['Open', 'New library', 'Open or import']);
+  const items = async () => (await page.getByRole('menuitem').allTextContents()).map((s) => s.trim());
+  await section(page).locator('[data-library-more]').first().click();
+  expect(await items()).toEqual(['Show in folder']);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menuitem')).toHaveCount(0);
+  await section(page).getByText('Open or import').click();
+  expect(await items()).toEqual(['Open library folder', 'Import library file']);
+  await page.keyboard.press('Escape');
+  await expect(section(page)).toBeVisible();
+  await section(page).locator('[aria-current] [data-library-more]').click();
+  expect(await items()).toEqual(['Rename', 'Show in folder', 'Change location', 'Export library', 'Export spreadsheets (CSV)']);
+  await page.screenshot({ path: '.cache/playwright/library-menu.png' });
+  await page.getByRole('menuitem', { name: 'Rename' }).click();
+  await page.keyboard.type('课程');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('certain.libraries.v1')!).list[1].name)).toBe('课程');
+});
 
 test('library · each one is a whole user: features, look, memory and conversations stay apart', async ({ page }) => {
   await open(page, false);
@@ -198,7 +232,7 @@ test('library · an exported file imports as a new library with identical conten
     });
   const before = await all();
   await settings(page);
-  const [dl] = await Promise.all([page.waitForEvent('download'), section(page).getByText('导出资料库').click()]);
+  const [dl] = await Promise.all([page.waitForEvent('download'), fromMenu(page, '导出资料库')]);
   expect(dl.suggestedFilename()).toMatch(/^我的资料库-\d{4}-\d\d-\d\d\.certain$/);
   const file = await dl.path();
   const choose = (name: string, buffer: Buffer) => section(page).locator('input[type=file]').setInputFiles({ name, mimeType: 'text/plain', buffer });

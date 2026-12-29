@@ -247,9 +247,33 @@
 [data-look="things"] { --data-card-line: transparent; }
 .data-title { color: var(--color-fg); font-size: var(--text-heading); line-height: 1.4; }
 .data-card { border: 1px solid var(--data-card-line); border-radius: var(--radius-lg); background: var(--data-card-bg); }
+/* Rows sharing one set of columns, each as wide as its widest cell. Rows never
+   reserve a guessed width for a cell they lack: that is how a list ends up a few
+   pixels out of line. The container is the block (its @container). */
+.data-rows { display: grid; column-gap: 0.5rem; }
+.data-rows > li, .data-line { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
+/* time, mode, length, title | score, verdict, delete: on a second line if narrow */
+.game-rows { grid-template-columns: auto auto auto minmax(0, 1fr); }
+.game-score { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.25rem 0.5rem; }
+.game-title { min-width: 0; }
+@container (max-width: 25rem) { .game-when { grid-column: 1 / -1; } }
+@container (min-width: 35rem) {
+  html:not([data-font-size='lg']) .game-rows { grid-template-columns: auto auto auto minmax(3rem, 1fr) auto auto auto; }
+  html:not([data-font-size='lg']) .game-score { display: contents; }
+}
+@container (min-width: 42rem) {
+  .game-rows { grid-template-columns: auto auto auto minmax(3rem, 1fr) auto auto auto; }
+  .game-score { display: contents; }
+}
+/* hours, kind, name, share and "now"; the last ones take lines of their own if narrow */
+.pace-rows { grid-template-columns: auto auto minmax(0, 1fr) auto; }
+@container (max-width: 32rem) { .pace-more { grid-column: 1 / -1; justify-self: end; } }
+@container (max-width: 26rem) { .pace-rows .pace-name { grid-column: 1 / -1; } }
 .data-seg { border: 1px solid var(--color-border); border-radius: var(--radius-md); }
 .data-bar { height: 0.625rem; gap: 2px; overflow: hidden; border-radius: var(--data-mark-radius); background: var(--color-bg-hover); }
 .data-swatch { display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: var(--data-mark-radius); }
+/* As wide chosen (bold) as not, so choosing one never moves its neighbours. */
+.data-verdict::after { content: attr(data-label); display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: 500; }
 /* Quiet until chosen, so a list of rows is not a wall of red and green. */
 .data-verdict {
   min-height: 1.75rem;

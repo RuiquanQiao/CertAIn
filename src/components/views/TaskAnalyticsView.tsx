@@ -2245,7 +2245,7 @@ function HistoryWindowControls({
             className={clsx(
               'px-1.5 py-0.5 rounded text-caption tabular-nums transition-colors',
               n === windowDays
-                ? 'bg-[var(--color-bg-hover)] text-[var(--color-accent)] font-medium'
+                ? 'bg-[var(--color-bg-hover)] text-[var(--color-accent)]'
                 : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
             )}
           >
@@ -2271,7 +2271,7 @@ function HistoryWindowControls({
               className={clsx(
                 'px-1.5 py-0.5 rounded text-caption tabular-nums transition-colors',
                 n === seriesN
-                  ? 'bg-[var(--color-bg-hover)] text-[var(--color-accent)] font-medium'
+                  ? 'bg-[var(--color-bg-hover)] text-[var(--color-accent)]'
                   : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
               )}
             >
@@ -3013,7 +3013,7 @@ function CompletionHistoryBlock({
             className={clsx(
               'px-2 py-0.5 rounded text-caption transition-colors',
               s === scale
-                ? 'bg-[var(--color-bg-hover)] text-[var(--color-accent)] font-medium'
+                ? 'bg-[var(--color-bg-hover)] text-[var(--color-accent)]'
                 : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
             )}
           >
@@ -3254,18 +3254,18 @@ function ScheduleBlock({ ctx }: { ctx: RenderCtx }) {
       {segments.length === 0 ? (
         <EmptyState text={t('analytics.schedule.empty')} />
       ) : (
-        <ul className="data-card divide-y divide-[var(--color-border)]">
+        <ul className="data-card data-rows pace-rows divide-y divide-[var(--color-border)]">
           {rows.map((row) => {
             if (row.gap) {
               return (
                 <li
                   key={`gap-${row.startMin}`}
-                  className="flex items-center gap-3 px-3 py-1 text-label text-[var(--color-fg-dim)]"
+                  className="px-3 py-1 text-label text-[var(--color-fg-dim)]"
                 >
-                  <span className="tabular-nums min-w-24 shrink-0 whitespace-nowrap">
+                  <span className="whitespace-nowrap tabular-nums">
                     {minToHHMM(row.startMin)} – {minToHHMM(row.endMin)}
                   </span>
-                  <span className="flex-1 min-w-0 truncate italic">
+                  <span className="pace-name col-span-2 min-w-0 truncate italic">
                     {t('analytics.schedule.gap')}
                   </span>
                 </li>
@@ -3279,16 +3279,16 @@ function ScheduleBlock({ ctx }: { ctx: RenderCtx }) {
               <li
                 key={seg.id}
                 className={clsx(
-                  'flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2 text-body',
+                  'gap-y-0.5 px-3 py-2 text-body',
                   isCurrent && 'bg-[var(--color-bg-hover)]/40',
                 )}
               >
-                <span className="text-[var(--color-fg-dim)] tabular-nums min-w-24 shrink-0 whitespace-nowrap">
+                <span className="whitespace-nowrap tabular-nums text-[var(--color-fg-dim)]">
                   {minToHHMM(seg.startMin)} – {minToHHMM(seg.endMin)}
                 </span>
                 <span
                   className={clsx(
-                    'shrink-0 rounded px-1.5 py-0.5 text-micro ',
+                    'justify-self-start whitespace-nowrap rounded px-1.5 py-0.5 text-micro',
                     desk
                       ? 'bg-[var(--color-accent)]/15 text-[var(--color-accent)]'
                       : 'bg-[var(--color-fg-dim)]/15 text-[var(--color-fg-dim)]',
@@ -3296,9 +3296,11 @@ function ScheduleBlock({ ctx }: { ctx: RenderCtx }) {
                 >
                   {t(desk ? 'analytics.schedule.studyTag' : 'analytics.schedule.nondeskTag')}
                 </span>
-                <span className="text-[var(--color-fg)] flex-1 min-w-[7rem] truncate">
+                <span className="pace-name min-w-0 truncate text-[var(--color-fg)]">
                   {paceSegmentLabel(seg, t) || t('schedule.unnamed')}
                 </span>
+                {(desk || isCurrent) && (
+                <div className="pace-more flex flex-wrap items-center gap-x-3">
                 {desk && (
                   <span
                     className="shrink-0 text-label text-[var(--color-fg-dim)] tabular-nums"
@@ -3314,6 +3316,8 @@ function ScheduleBlock({ ctx }: { ctx: RenderCtx }) {
                   <span className="shrink-0 text-micro text-[var(--color-accent)] ">
                     {t('analytics.schedule.now')}
                   </span>
+                )}
+                </div>
                 )}
               </li>
             );
@@ -3995,7 +3999,7 @@ function RankClimbBlock({
               className={clsx(
                 'px-1.5 py-0.5 rounded text-caption tabular-nums transition-colors',
                 n === windowGames
-                  ? 'bg-[var(--color-bg-hover)] text-[var(--color-accent)] font-medium'
+                  ? 'bg-[var(--color-bg-hover)] text-[var(--color-accent)]'
                   : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
               )}
             >
@@ -4257,7 +4261,7 @@ function RankClimbBlock({
                 className={clsx(
                   'px-2 py-0.5 rounded text-caption transition-colors',
                   sc === recordScale
-                    ? 'bg-[var(--color-bg-hover)] text-[var(--color-accent)] font-medium'
+                    ? 'bg-[var(--color-bg-hover)] text-[var(--color-accent)]'
                     : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
                 )}
               >
@@ -4320,25 +4324,18 @@ function RankClimbBlock({
           />
         ) : (
           <div className="data-card">
-            <ul className="divide-y divide-[var(--color-border)]">
+            <ul className="data-rows game-rows divide-y divide-[var(--color-border)]">
               {todayRows.map((r) => {
                 const open = expandedSessions.has(r.id);
                 return (
                   <li key={r.id} data-game-row className="px-3 py-2 text-body">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-                      <div data-game-what className="flex min-w-0 flex-[1_1_17.5rem] flex-wrap items-center gap-x-2 gap-y-1">
+                    <div className="data-line gap-y-1.5">
                       {r.manual ? (
                         <>
-                          {/* A hand-added game has no session to unfold, so the
-                              toggle's slot and the time column merge into one
-                              picker: when it happened is the user's to say.
-                              Width = its content, never a fixed guess: the
-                              picker adds icon + padding + border around the
-                              label, so a fixed 6.75rem clipped "11/13 15:30".
-                              The min-width only keeps the mode tag in line
-                              with session rows (toggle 1.25rem + gap 0.5rem +
-                              time 6.5rem); a time label is never truncated. */}
-                          <div className="shrink-0 min-w-[8.25rem] whitespace-nowrap tabular-nums">
+                          {/* When it happened is the user's to say, so the time
+                              is a picker; a session's unfolds it instead. Both
+                              are drawn alike: icon, then time. */}
+                          <div className="game-when flex whitespace-nowrap tabular-nums">
                             <DateTimePicker
                               value={r.startedAt}
                               onChange={(v) => {
@@ -4356,7 +4353,7 @@ function RankClimbBlock({
                               })
                             }
                             {...tip(t('analytics.rank.manualModeTip'))}
-                            className="shrink-0 rounded px-1.5 py-0.5 text-micro transition-opacity hover:opacity-75"
+                            className="justify-self-start whitespace-nowrap rounded px-1.5 py-0.5 text-micro transition-opacity hover:opacity-75"
                             style={{
                               color:
                                 r.kind === 'ranked' ? 'var(--color-accent)' : 'var(--color-fg-dim)',
@@ -4365,6 +4362,7 @@ function RankClimbBlock({
                           >
                             {modeLabel(r.kind)}
                           </button>
+                          <span aria-hidden />
                           {editingTitleId === r.id ? (
                             <input
                               autoFocus
@@ -4375,14 +4373,14 @@ function RankClimbBlock({
                                 if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur();
                                 else if (e.key === 'Escape') setEditingTitleId(null);
                               }}
-                              className="min-w-[7rem] flex-1 rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1.5 py-0.5 text-body outline-none focus:border-[var(--color-accent)]"
+                              className="game-title -mx-1.5 rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1.5 py-0.5 text-body outline-none focus:border-[var(--color-accent)]"
                             />
                           ) : (
                             <button
                               onClick={() => setEditingTitleId(r.id)}
                               {...tip(t('analytics.rank.manualRenameTip'))}
                               className={clsx(
-                                'min-w-[5rem] flex-1 truncate rounded px-1.5 py-0.5 -mx-1.5 text-left hover:bg-[var(--color-bg-hover)]',
+                                'game-title truncate rounded px-1.5 py-0.5 -mx-1.5 text-left hover:bg-[var(--color-bg-hover)]',
                                 !r.goalTitle && 'text-[var(--color-fg-dim)]',
                               )}
                             >
@@ -4406,15 +4404,17 @@ function RankClimbBlock({
                           }
                           {...tip(t(open ? 'analytics.rank.collapseRow' : 'analytics.rank.expandRow'))}
                           aria-expanded={open}
-                          className="shrink-0 h-6 w-6 flex items-center justify-center rounded text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+                          className="game-when inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent px-1.5 py-0.5 text-left text-label tabular-nums hover:border-[var(--color-border)] hover:bg-[var(--color-bg-hover)]"
                         >
-                          {open ? <ChevronDown size={ICON.md} /> : <ChevronRight size={ICON.md} />}
-                        </button>
-                        <span className="shrink-0 whitespace-nowrap text-caption tabular-nums text-[var(--color-fg-dim)] min-w-[6.5rem]">
+                          {open ? (
+                            <ChevronDown size={ICON.sm} className="shrink-0 text-[var(--color-fg-dim)]" />
+                          ) : (
+                            <ChevronRight size={ICON.sm} className="shrink-0 text-[var(--color-fg-dim)]" />
+                          )}
                           {format(r.startedAt, 'M/d HH:mm', { locale })}
-                        </span>
+                        </button>
                         <span
-                          className="shrink-0 rounded px-1.5 py-0.5 text-micro "
+                          className="justify-self-start whitespace-nowrap rounded px-1.5 py-0.5 text-micro"
                           style={{
                             color:
                               r.kind === 'ranked' ? 'var(--color-accent)' : 'var(--color-fg-dim)',
@@ -4423,7 +4423,7 @@ function RankClimbBlock({
                         >
                           {modeLabel(r.kind)}
                         </span>
-                        <span className="shrink-0 text-caption tabular-nums text-[var(--color-fg-dim)]">
+                        <span className="justify-self-end whitespace-nowrap text-caption tabular-nums text-[var(--color-fg-dim)]">
                           {formatDurationMs(r.durationMs)}
                         </span>
                         <Tooltip
@@ -4442,7 +4442,7 @@ function RankClimbBlock({
                           }
                         >
                           <span
-                            className="min-w-[3rem] flex-1 truncate"
+                            className="game-title truncate"
                             style={r.goalColor ? { color: r.goalColor } : undefined}
                           >
                             {r.goalTitle}
@@ -4456,8 +4456,7 @@ function RankClimbBlock({
                         </Tooltip>
                         </>
                       )}
-                      </div>
-                      <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1">
+                      <div className="game-score">
                       {/* The user's own scoring of the sitting, editable right
                           where the verdict is decided: left click +1, right
                           click −1, frame only under the cursor. Nothing here
@@ -4508,10 +4507,10 @@ function RankClimbBlock({
                         />
                       </div>
                       {/* Only a hand-added game can be deleted from here — a
-                          timed session belongs to its blocks. Timed rows keep
-                          an empty slot so the columns stay aligned. One click,
-                          no confirm: re-adding a game is as cheap as deleting
-                          it (user, 2026-10-29). */}
+                          timed session belongs to its blocks. The column is as
+                          wide in every row (.game-rows). One click, no confirm:
+                          re-adding a game is as cheap as deleting it (user,
+                          2026-10-29). */}
                       {r.manual ? (
                         <button
                           onClick={() => void onDeleteManualGame(r.id)}
@@ -4521,12 +4520,12 @@ function RankClimbBlock({
                           <Trash2 size={ICON.sm} />
                         </button>
                       ) : (
-                        hasManualInView && <span className="shrink-0 w-5" aria-hidden />
+                        hasManualInView && <span className="w-6" aria-hidden />
                       )}
                       </div>
                     </div>
                     {open && !r.manual && (
-                      <div className="mt-1.5 ml-7 border-l border-[var(--color-border)] pl-3 text-label">
+                      <div className="col-span-full mt-1.5 ml-3.5 border-l border-[var(--color-border)] pl-3 text-label">
                         <div className="mb-1 text-micro tabular-nums text-[var(--color-fg-dim)]">
                           {format(r.startedAt, 'HH:mm', { locale })}
                           {' → '}
@@ -4735,7 +4734,7 @@ function RankActivityGrid({
               className={clsx(
                 'px-1.5 py-0.5 rounded text-micro tabular-nums transition-colors',
                 n === weeks
-                  ? 'bg-[var(--color-bg-hover)] text-[var(--color-accent)] font-medium'
+                  ? 'bg-[var(--color-bg-hover)] text-[var(--color-accent)]'
                   : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
               )}
             >
@@ -4995,6 +4994,7 @@ function RankVerdictButton({
       onClick={onClick}
       aria-pressed={active}
       className="data-verdict"
+      data-label={label}
       style={{ '--verdict': color } as React.CSSProperties}
     >
       {label}
@@ -5023,7 +5023,7 @@ function RankKdaCells({
         onBump(field, -1);
       }}
       {...tip(t(`timer.kda.${field}`))}
-      className="rounded border border-transparent px-1 text-caption tabular-nums transition-colors hover:border-[var(--color-border)] hover:bg-[var(--color-bg-hover)]"
+      className="min-w-[calc(2ch+0.625rem)] rounded border border-transparent px-1 text-center text-caption tabular-nums transition-colors hover:border-[var(--color-border)] hover:bg-[var(--color-bg-hover)]"
       style={{ color: tone }}
     >
       {counts[field]}
@@ -5100,7 +5100,10 @@ function PaceCard({
           />
         )}
       </div>
-      <div className="text-label text-[var(--color-fg-dim)]">{subtitle}</div>
+      {/* Too long for the card: a new line at the dot, never inside a duration. */}
+      <div className="flex flex-wrap gap-x-1.5 text-label text-[var(--color-fg-dim)]">
+        {subtitle.split(' · ').map((part, i, all) => <span key={i}>{i < all.length - 1 ? `${part} ·` : part}</span>)}
+      </div>
     </div>
   );
 }

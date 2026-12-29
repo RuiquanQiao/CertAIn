@@ -262,7 +262,7 @@ export function TaskTimelineView({
               className={clsx(
                 'text-caption px-2 py-0.5 rounded transition-colors',
                 rangeKey === r.key
-                  ? 'bg-[var(--color-accent)]/15 text-[var(--color-accent)] font-medium'
+                  ? 'bg-[var(--color-accent)]/15 text-[var(--color-accent)]'
                   : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]',
               )}
             >

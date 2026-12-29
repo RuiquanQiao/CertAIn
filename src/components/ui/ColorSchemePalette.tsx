@@ -149,7 +149,7 @@ function Row<V extends string>({
             className={clsx(
               'flex-1 text-caption py-1 rounded transition-colors',
               value === opt
-                ? 'bg-[var(--color-accent)]/15 text-[var(--color-accent)] font-medium'
+                ? 'bg-[var(--color-accent)]/15 text-[var(--color-accent)]'
                 : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]',
             )}
           >

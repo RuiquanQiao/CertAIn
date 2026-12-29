@@ -398,7 +398,7 @@ function Data({ onReset }: SettingsProps) {
           <LibrarySection />
         </Row>
       )}
-      <Row label={t('settings.backup')} hint={t('settings.backupHint')} stacked>
+      <Row label={t('settings.backup')} hint={t('settings.backupHint')}>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className={button} onClick={doExport}>{t('settings.export')}</button>
           <button type="button" className={button} onClick={() => fileRef.current?.click()}>{t('settings.import')}</button>

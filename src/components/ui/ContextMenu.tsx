@@ -98,7 +98,9 @@ export function ContextMenu({
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        // Only the menu: a dialog underneath stays open.
         e.preventDefault();
+        e.stopPropagation();
         onClose();
         return;
       }
@@ -130,11 +132,11 @@ export function ContextMenu({
     };
     window.addEventListener('pointerdown', onDown, true);
     window.addEventListener('scroll', onScroll, true);
-    window.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
     return () => {
       window.removeEventListener('pointerdown', onDown, true);
       window.removeEventListener('scroll', onScroll, true);
-      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onKey, true);
     };
   }, [onClose, actions, activeKey]);
 

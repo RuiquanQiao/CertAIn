@@ -8,7 +8,7 @@
 #   1. build the NSIS installer          (fail -> installed app untouched)
 #   2. close the running app gracefully   (won't close -> abort, never force-kill:
 #                                          an in-flight IndexedDB write could be lost)
-#   3. back up the installed app's data into .backups/<timestamp>/ and verify hashes
+#   3. back up the installed app's data outside the project and verify hashes
 #   4. silent per-user install over the old version (data folder is untouched by it)
 #   5. reopen the app if it was open before
 #   6. keep the newest 5 data backups, delete older ones (scripts/prune-backups.ps1)
@@ -110,7 +110,10 @@ while (Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where
 }
 
 # ── 3. backup ───────────────────────────────────────────────────────────────
-$dest = Join-Path $root ".backups\$stamp"
+# A user's data never lives in the source folder. CERTAIN_BACKUP_DIR, or beside it.
+$backups = $env:CERTAIN_BACKUP_DIR
+if (-not $backups) { $backups = Join-Path (Split-Path -Parent $root) 'certain-data\backups' }
+$dest = Join-Path $backups $stamp
 $items = @(
   @{ src = Join-Path $profile_ 'IndexedDB\http_tauri.localhost_0.indexeddb.leveldb'; dst = 'IndexedDB' },
   @{ src = Join-Path $profile_ 'Local Storage\leveldb';                              dst = 'Local Storage' }
@@ -159,6 +162,6 @@ if ($wasRunning) { [void](Start-Unpackaged "`"$installed`""); Step 'reopened Cer
 # ── 6. prune old backups ────────────────────────────────────────────────────
 # Last, so it only ever runs once the new version is in and its backup verified.
 # A failure here is not a failed update.
-try { & (Join-Path $PSScriptRoot 'prune-backups.ps1') -Dir (Join-Path $root '.backups') -Keep 5 }
+try { & (Join-Path $PSScriptRoot 'prune-backups.ps1') -Dir $backups -Keep 5 }
 catch { Write-Warning "old backups not pruned: $_" }
 Step "done - installed $($setup.Name)"

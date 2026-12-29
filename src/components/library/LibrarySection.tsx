@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
-import { BookOpen, Check, FolderOpen } from 'lucide-react';
+import { BookOpen, Check, ChevronDown, FileDown, FileInput, FolderInput, FolderOpen, MoreHorizontal, Pencil, Plus, Sheet } from 'lucide-react';
 import { revealItemInDir } from '@tauri-apps/plugin-opener';
 import { useT } from '@/lib/i18n';
 import { localDateString } from '@/lib/calendarDays';
@@ -10,8 +10,10 @@ import {
   TimerRunningError, createLibrary, exportLibraryFile, importLibraryFile, openLibraryFolder, renameLibrary, switchLibrary,
 } from '@/lib/library/manage';
 import { exportTables } from '@/lib/library/tables';
-import { activeLibrary, readRegistry } from '@/lib/library/registry';
+import { activeLibrary, readRegistry, type LibraryEntry } from '@/lib/library/registry';
 import { setFolder, useSyncStatus } from '@/lib/library/sync';
+import { ContextMenu, type ContextMenuEntry } from '@/components/ui/ContextMenu';
+import { tip } from '@/components/ui/tip';
 import { FolderPicker } from './FolderPicker';
 import { ICON } from '@/lib/iconSize';
 
@@ -29,6 +31,12 @@ function download(name: string, text: string, type: string) {
   URL.revokeObjectURL(url);
 }
 
+/** Under the button that opened it. */
+const below = (e: React.MouseEvent<HTMLElement>) => {
+  const r = e.currentTarget.getBoundingClientRect();
+  return { x: r.left, y: r.bottom + 4 };
+};
+
 type Picking = 'open' | 'move' | 'createIn' | null;
 
 /** Settings: every library in one list, and getting data in and out. */
@@ -43,6 +51,9 @@ export function LibrarySection() {
   const [newName, setNewName] = useState('');
   const [newParent, setNewParent] = useState('');
   const [keepSettings, setKeepSettings] = useState(true);
+  /** The open menu: a library's own, or the one for adding a library. */
+  const [menu, setMenu] = useState<{ x: number; y: number; of: LibraryEntry | 'add' } | null>(null);
+  const nameRef = useRef<HTMLInputElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const folders = hasFolders();
   useEffect(() => {
@@ -68,6 +79,29 @@ export function LibrarySection() {
     }
   };
   const nameOf = (n: string) => n || t('library.defaultName');
+  /** Everything done now and then with one library. What needs its content in
+   *  the app (renaming, moving, exporting) is offered for the one in use. */
+  const libraryMenu = (l: LibraryEntry): ContextMenuEntry[] => {
+    const inFolder = folders && l.dir !== undefined;
+    const reveal = { key: 'reveal', label: t('library.reveal'), icon: FolderOpen, onSelect: () => void run(() => revealItemInDir(joinPath(l.dir!, MANIFEST))) };
+    if (l.id !== lib.id) return inFolder ? [reveal] : [];
+    const file = `${folderName(nameOf(l.name))}-`;
+    return [
+      { key: 'rename', label: t('library.rename'), icon: Pencil, onSelect: () => { nameRef.current?.focus(); nameRef.current?.select(); } },
+      ...(inFolder ? [reveal, { key: 'move', label: t('library.move'), icon: FolderInput, onSelect: () => setPicking('move') }] : []),
+      { key: 's', separator: true },
+      {
+        key: 'export', label: t('library.export'), icon: FileDown,
+        onSelect: () => void run(async () => download(`${file}${localDateString()}.certain`, await exportLibraryFile(), 'application/json')),
+      },
+      {
+        key: 'tables', label: t('library.exportTables'), icon: Sheet,
+        onSelect: () => void run(async () => {
+          for (const f of await exportTables(t)) download(`${file}${f.name}.csv`, f.csv, 'text/csv');
+        }),
+      },
+    ];
+  };
 
   return (
     <div data-library-section className="space-y-3">
@@ -76,12 +110,13 @@ export function LibrarySection() {
         {readRegistry().list.map((l) => {
           const open = l.id === lib.id;
           return (
-            <li key={l.id} aria-current={open || undefined} className={clsx('space-y-2 p-3', open && 'bg-[var(--color-bg-hover)]')}>
-              <div className="flex items-start gap-2">
-                <BookOpen size={ICON.md} className={clsx('mt-1 shrink-0', open ? 'text-[var(--color-accent)]' : 'text-[var(--color-fg-dim)]')} />
+            <li key={l.id} aria-current={open || undefined} className={clsx('py-2.5 pl-3 pr-2', open && 'bg-[var(--color-bg-hover)]')}>
+              <div className="flex items-center gap-2">
+                <BookOpen size={ICON.md} className={clsx('shrink-0', open ? 'text-[var(--color-accent)]' : 'text-[var(--color-fg-dim)]')} />
                 <div className="min-w-0 flex-1 space-y-0.5">
                   {open ? (
                     <input
+                      ref={nameRef}
                       defaultValue={nameOf(l.name)}
                       aria-label={t('library.name')}
                       onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
@@ -101,8 +136,8 @@ export function LibrarySection() {
                 </div>
                 {open && (
                   <div className="flex shrink-0 flex-col items-end gap-0.5">
-                    <span className="flex items-center gap-1 text-label font-medium text-[var(--color-accent)]" data-library-in-use>
-                      <Check size={ICON.sm} />
+                    <span className="flex items-center gap-1 text-label font-medium" data-library-in-use>
+                      <Check size={ICON.sm} className="text-[var(--color-accent)]" />
                       {t('library.inUse')}
                     </span>
                     {folders && l.dir && (
@@ -112,26 +147,23 @@ export function LibrarySection() {
                     )}
                   </div>
                 )}
+                {!open && (
+                  <button className={button} disabled={busy} onClick={() => void run(() => switchLibrary(l.id))}>
+                    {t('library.open')}
+                  </button>
+                )}
+                {(open || (folders && l.dir)) && (
+                  <button
+                    aria-haspopup="menu"
+                    data-library-more
+                    onClick={(e) => setMenu({ ...below(e), of: l })}
+                    className="shrink-0 rounded-md p-1.5 text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-border)] hover:text-[var(--color-fg)]"
+                    {...tip(t('library.more'))}
+                  >
+                    <MoreHorizontal size={ICON.lg} />
+                  </button>
+                )}
               </div>
-              {(!open || (folders && l.dir)) && (
-                <div className="flex flex-wrap gap-1.5 pl-6">
-                  {!open && (
-                    <button className={button} disabled={busy} onClick={() => void run(() => switchLibrary(l.id))}>
-                      {t('library.open')}
-                    </button>
-                  )}
-                  {folders && l.dir && (
-                    <button className={button} onClick={() => void run(() => revealItemInDir(joinPath(l.dir!, MANIFEST)))}>
-                      {t('library.reveal')}
-                    </button>
-                  )}
-                  {open && folders && l.dir && (
-                    <button className={button} disabled={busy} onClick={() => setPicking('move')}>
-                      {t('library.move')}
-                    </button>
-                  )}
-                </div>
-              )}
             </li>
           );
         })}
@@ -201,57 +233,49 @@ export function LibrarySection() {
         </form>
       ) : (
         <div className="flex flex-wrap gap-1.5">
-          <button className={button} disabled={busy} onClick={() => setCreating(true)}>{t('library.create')}</button>
-          {folders && (
-            <button className={button} disabled={busy} onClick={() => setPicking('open')}>
-              <FolderOpen size={ICON.sm} className="mr-1 inline" />
-              {t('library.openFolder')}
-            </button>
-          )}
+          <button className={clsx(button, 'inline-flex items-center gap-1.5')} disabled={busy} onClick={() => setCreating(true)}>
+            <Plus size={ICON.sm} />
+            {t('library.create')}
+          </button>
+          <button
+            className={clsx(button, 'inline-flex items-center gap-1.5')}
+            disabled={busy}
+            aria-haspopup={folders ? 'menu' : undefined}
+            onClick={(e) => (folders ? setMenu({ ...below(e), of: 'add' }) : fileRef.current?.click())}
+          >
+            {t(folders ? 'library.add' : 'library.import')}
+            {folders && <ChevronDown size={ICON.sm} />}
+          </button>
         </div>
       )}
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".certain"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (f) void run(async () => importLibraryFile(await f.text()));
+        }}
+      />
+      {note && <p role="alert" className="break-words text-label text-[var(--color-fg)]" data-library-note>{note}</p>}
 
-      <div className="space-y-1.5">
-        <div className="flex flex-wrap gap-1.5">
-          <button
-            className={button}
-            disabled={busy}
-            onClick={() =>
-              void run(async () =>
-                download(`${folderName(nameOf(lib.name))}-${localDateString()}.certain`, await exportLibraryFile(), 'application/json'),
-              )
-            }
-          >
-            {t('library.export')}
-          </button>
-          <button className={button} disabled={busy} onClick={() => fileRef.current?.click()}>{t('library.import')}</button>
-          <button
-            className={button}
-            disabled={busy}
-            onClick={() =>
-              void run(async () => {
-                for (const f of await exportTables(t)) download(`${folderName(nameOf(lib.name))}-${f.name}.csv`, f.csv, 'text/csv');
-              })
-            }
-          >
-            {t('library.exportTables')}
-          </button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".certain"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              e.target.value = '';
-              if (f) void run(async () => importLibraryFile(await f.text()));
-            }}
-          />
-        </div>
-        <p className="text-caption leading-snug text-[var(--color-fg-dim)]">{t('library.exportHint')}</p>
-        {note && <p role="alert" className="break-words text-label text-[var(--color-fg)]" data-library-note>{note}</p>}
-      </div>
-
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          entries={
+            menu.of === 'add'
+              ? [
+                  { key: 'folder', label: t('library.openFolder'), icon: FolderOpen, onSelect: () => setPicking('open') },
+                  { key: 'file', label: t('library.import'), icon: FileInput, onSelect: () => fileRef.current?.click() },
+                ]
+              : libraryMenu(menu.of)
+          }
+        />
+      )}
       {picking && (
         <FolderPicker
           mode={picking === 'open' ? 'library' : 'place'}

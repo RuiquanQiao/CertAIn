@@ -1466,7 +1466,7 @@ function PaletteRow<V extends string>({
             className={clsx(
               'flex-1 rounded py-1 text-caption transition-colors',
               value === opt
-                ? 'bg-[var(--color-accent)]/15 font-medium text-[var(--color-accent)]'
+                ? 'bg-[var(--color-accent)]/15 text-[var(--color-accent)]'
                 : 'text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]',
             )}
           >

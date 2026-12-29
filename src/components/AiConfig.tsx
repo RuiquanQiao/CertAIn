@@ -152,7 +152,7 @@ function Efforts({ value, preset, options, onPick }: { value: string; preset?: s
         item={(o, on) => ({
           className: clsx(
             'min-h-7 min-w-14 whitespace-nowrap rounded-md px-2 text-label transition-colors',
-            on ? 'bg-[var(--color-accent)]/15 font-medium text-[var(--color-fg)]' : `${dim} hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]`,
+            on ? 'bg-[var(--color-accent)]/15 text-[var(--color-fg)]' : `${dim} hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]`,
           ),
           children: (
             <>
