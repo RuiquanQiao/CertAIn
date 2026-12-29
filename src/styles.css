@@ -229,13 +229,23 @@ html, body, #root {
   height: 100%;
 }
 
+/* The copy installed on the computer, under a name of its own: index.html also
+   offers `Noto Sans SC` from the web, which hides an installed one, so that while
+   it loads (or offline) Chinese would fall through to the system's font. */
+@font-face { font-family: 'Zh Installed'; font-weight: 400; src: local('Noto Sans SC'), local('Noto Sans SC Regular'), local('NotoSansSC-Regular'), local('Source Han Sans SC'), local('SourceHanSansSC-Regular'); }
+@font-face { font-family: 'Zh Installed'; font-weight: 500 600; src: local('Noto Sans SC Medium'), local('NotoSansSC-Medium'), local('Source Han Sans SC Medium'), local('SourceHanSansSC-Medium'); }
+@font-face { font-family: 'Zh Installed'; font-weight: 700; src: local('Noto Sans SC Bold'), local('NotoSansSC-Bold'), local('Source Han Sans SC Bold'), local('SourceHanSansSC-Bold'); }
+
 /* Three font stacks defined once and named, so the Settings preview swatches
  *  can each force their own family independently of whichever mode is active. */
 :root {
-  --app-font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui,
-    'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  --app-font-serif: 'Iowan Old Style', 'Source Han Serif SC', 'Noto Serif SC',
-    Georgia, 'Times New Roman', serif;
+  /* Chinese is written here and nowhere else: every stack, in every look, takes
+     it from these two, after its Latin face and before `system-ui`, which on a
+     Chinese Windows IS Microsoft YaHei (e2e/zhfont.e2e.ts). */
+  --zh-sans: 'Zh Installed', 'Noto Sans SC', 'Source Han Sans SC';
+  --zh-serif: 'Noto Serif SC', 'Source Han Serif SC';
+  --app-font-sans: -apple-system, 'Segoe UI', var(--zh-sans), system-ui, sans-serif;
+  --app-font-serif: 'Iowan Old Style', var(--zh-serif), Georgia, 'Times New Roman', serif;
   /* Mono: Latin uses a Latin mono (JetBrains / SF / Consolas / Cascadia); CJK
    *  falls through to Noto Sans SC (loaded via Google Fonts in index.html) for
    *  a clean sans CJK that visually pairs with mono Latin at matching weight.
@@ -243,7 +253,7 @@ html, body, #root {
    *  a designed mono CJK get the unified-width experience for free. */
   --app-font-mono: 'JetBrains Mono', 'Sarasa Mono SC', 'Source Han Mono SC',
     'SF Mono', Menlo, Consolas, 'Cascadia Code',
-    'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', monospace;
+    var(--zh-sans), monospace;
 }
 
 body {

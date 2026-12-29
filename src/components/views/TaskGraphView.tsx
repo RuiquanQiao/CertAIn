@@ -419,7 +419,7 @@ export function TaskGraphView({
   const measureFont = useMemo(() => {
     const family =
       getComputedStyle(document.documentElement).getPropertyValue('--app-font').trim() ||
-      '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
+      'sans-serif';
     return `500 ${textPx('body')}px ${family}`;
     // fontTick: re-read once the real font has loaded.
   }, [fontTick]);

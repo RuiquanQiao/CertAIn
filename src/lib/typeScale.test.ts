@@ -18,6 +18,18 @@ const BANNED: Array<[RegExp, string]> = [
   [/['"`][^'"`\n]*\b\d+(?:\.\d+)?px \$\{[^}]*[fF]amily/g, 'a literal canvas font size: use textPx(role)'],
 ];
 
+describe('fonts', () => {
+  it('are named only in the two style sheets, and the Chinese ones only once', () => {
+    const FACE = /Noto S|Source Han|YaHei|PingFang|SimSun|SimHei|Segoe UI|BlinkMac/;
+    expect(files(SRC).filter((f) => FACE.test(fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '')))).toEqual([]);
+    const css = ['styles.css', 'looks.css', 'blockmd/blockmd.css'].map((f) => fs.readFileSync(path.join(SRC, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')).join('\n');
+    expect(css).not.toMatch(/YaHei|SimSun|SimHei|PingFang|BlinkMac/);
+    const stacks = css.replace(/@font-face\s*\{[^}]*\}/g, '');
+    expect(stacks.match(/Noto Sans SC/g)).toHaveLength(1);
+    expect(stacks.match(/Noto Serif SC/g)).toHaveLength(1);
+  });
+});
+
 describe('type scale', () => {
   it('is the only place font sizes are written', () => {
     const hits: string[] = [];

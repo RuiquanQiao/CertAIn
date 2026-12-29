@@ -32,8 +32,8 @@
 /* ── Pi (pi.dev): neutral paper, hairlines, almost square, serif titles,
       black primary buttons, one muted blue ─────────────────────────────── */
 [data-look="pi"] {
-  --app-font-sans: 'Segoe UI Variable Text', 'Segoe UI', 'PingFang SC', 'Noto Sans SC', 'Source Han Sans SC', system-ui, sans-serif;
-  --app-font-serif: 'Palatino Linotype', 'Iowan Old Style', 'Noto Serif SC', 'Source Han Serif SC', Georgia, serif;
+  --app-font-sans: 'Segoe UI Variable Text', 'Segoe UI', var(--zh-sans), system-ui, sans-serif;
+  --app-font-serif: 'Palatino Linotype', 'Iowan Old Style', var(--zh-serif), Georgia, serif;
   --radius-xs: 0;
   --radius-sm: 2px;
   --radius-md: 3px;
@@ -70,7 +70,7 @@
 
 /* ── Notion: white page, warm greys, bold titles ─────────────────────── */
 [data-look="notion"] {
-  --app-font-sans: 'Segoe UI Variable Display', 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', ui-sans-serif, system-ui, sans-serif;
+  --app-font-sans: 'Segoe UI Variable Display', 'Segoe UI', var(--zh-sans), system-ui, sans-serif;
   --radius-xs: 3px;
   --radius-sm: 4px;
   --radius-md: 6px;
@@ -102,7 +102,7 @@
 
 /* ── Linear: tight, cool, thin outlines, pill tabs, violet ───────────── */
 [data-look="linear"] {
-  --app-font-sans: Inter, 'Segoe UI Variable Text', 'Segoe UI', 'Noto Sans SC', 'Source Han Sans SC', system-ui, sans-serif;
+  --app-font-sans: Inter, 'Segoe UI Variable Text', 'Segoe UI', var(--zh-sans), system-ui, sans-serif;
   --radius-xs: 3px;
   --radius-sm: 4px;
   --radius-md: 6px;
@@ -134,7 +134,7 @@
 
 /* ── Things: white, airy, soft blue ──────────────────────────────────── */
 [data-look="things"] {
-  --app-font-sans: 'Segoe UI Variable Text', 'Segoe UI', 'PingFang SC', 'Noto Sans SC', 'Source Han Sans SC', system-ui, sans-serif;
+  --app-font-sans: 'Segoe UI Variable Text', 'Segoe UI', var(--zh-sans), system-ui, sans-serif;
   --radius-xs: 3px;
   --radius-sm: 4px;
   --radius-md: 6px;

@@ -28,7 +28,7 @@ export function graphMeasureFont(): string {
   const family =
     (typeof document !== 'undefined'
       ? getComputedStyle(document.documentElement).getPropertyValue('--app-font').trim()
-      : '') || '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
+      : '') || 'sans-serif';
   return `500 ${textPx('body')}px ${family}`;
 }
 
