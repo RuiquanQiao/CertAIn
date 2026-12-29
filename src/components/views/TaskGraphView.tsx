@@ -93,6 +93,7 @@ import {
 import { layoutProposal } from '@/lib/agent/proposalLayout';
 import { placeProposal, withPlacement } from '@/lib/agent/placement';
 import { makeRefTitleResolver } from '@/lib/agent/changeset';
+import { cursor } from '@/lib/cursors';
 
 /** Comfortable zoom-out baseline. For a small graph this is the floor you can
  *  reach with the wheel / − button. For a graph too wide to fit at this zoom,
@@ -2962,7 +2963,7 @@ export function TaskGraphView({
               fill="none"
               stroke="transparent"
               strokeWidth={14}
-              style={{ pointerEvents: 'stroke', cursor: 'pointer' }}
+              style={{ pointerEvents: 'stroke', cursor: cursor('pointer') }}
               onPointerDown={(ev) => {
                 ev.stopPropagation();
                 setSelectedEdgeId(e.id);

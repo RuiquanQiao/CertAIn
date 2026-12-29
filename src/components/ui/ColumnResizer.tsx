@@ -1,3 +1,4 @@
+import { cursor } from '@/lib/cursors';
 import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { useT } from '@/lib/i18n';
@@ -39,7 +40,7 @@ export function ColumnResizer({
     document.addEventListener('pointerup', onUp);
     const prevCursor = document.body.style.cursor;
     const prevSelect = document.body.style.userSelect;
-    document.body.style.cursor = 'col-resize';
+    document.body.style.cursor = cursor('col-resize');
     document.body.style.userSelect = 'none';
 
     return () => {

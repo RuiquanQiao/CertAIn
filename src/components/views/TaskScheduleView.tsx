@@ -80,6 +80,7 @@ import { ColorSchemePalette } from '../ui/ColorSchemePalette';
 import { useConfirm } from '../ui/ConfirmProvider';
 import { tip } from '@/components/ui/tip';
 import { DropPanel } from '@/components/ui/DropPanel';
+import { cursor } from '@/lib/cursors';
 
 /**
  * 课表视图 —— 一张自己的作息表，格子里用自然语言写「这一节我干了什么」。
@@ -1019,7 +1020,7 @@ function LogDragLayer({
   useEffect(() => {
     if (!active) return;
     const prev = document.body.style.cursor;
-    document.body.style.cursor = 'grabbing';
+    document.body.style.cursor = cursor('grabbing');
     return () => {
       document.body.style.cursor = prev;
     };

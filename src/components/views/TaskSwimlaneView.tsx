@@ -19,6 +19,7 @@ import { formatDurationMin } from '@/lib/duration';
 import { tip } from '@/components/ui/tip';
 import { loadPersisted, persistDisposable, persistPersisted } from '@/lib/persistedPrefs';
 import { DropPanel } from '@/components/ui/DropPanel';
+import { cursor } from '@/lib/cursors';
 
 /**
  * Goal swimlane view — docs/ai-agent.md C3 (安置) 的主战场 + C4 (结算) 的显示屏。
@@ -1256,7 +1257,7 @@ export function TaskSwimlaneView({
                       height: BAR_H,
                       background: `linear-gradient(${tint}, ${tint}), var(--color-bg-elev)`,
                       borderColor: hue,
-                      cursor: geom.dragging ? 'grabbing' : 'grab',
+                      cursor: cursor(geom.dragging ? 'grabbing' : 'grab'),
                     }}
                     {...tip(t('swimlane.barTip'))}
                   >

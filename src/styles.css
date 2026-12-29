@@ -4,6 +4,52 @@
  * no spacing). Imported once at the app entry; bundle cost ~25 KB CSS. */
 @import "katex/dist/katex.min.css";
 
+/* Pointers. Every hand, crosshair and resize arrow goes through these names;
+ * on Windows src/lib/cursors.ts puts the app's own pictures behind them. */
+:root {
+  --cursor-pointer: pointer;
+  --cursor-grab: grab;
+  --cursor-grabbing: grabbing;
+  --cursor-crosshair: crosshair;
+  --cursor-col-resize: col-resize;
+  --cursor-ew-resize: ew-resize;
+  --cursor-ns-resize: ns-resize;
+  --cursor-nwse-resize: nwse-resize;
+  --cursor-nesw-resize: nesw-resize;
+}
+@utility cursor-pointer {
+  cursor: var(--cursor-pointer);
+}
+@utility cursor-grab {
+  cursor: var(--cursor-grab);
+}
+@utility cursor-grabbing {
+  cursor: var(--cursor-grabbing);
+}
+@utility cursor-crosshair {
+  cursor: var(--cursor-crosshair);
+}
+@utility cursor-col-resize {
+  cursor: var(--cursor-col-resize);
+}
+@utility cursor-ew-resize {
+  cursor: var(--cursor-ew-resize);
+}
+@utility cursor-ns-resize {
+  cursor: var(--cursor-ns-resize);
+}
+@utility cursor-nwse-resize {
+  cursor: var(--cursor-nwse-resize);
+}
+@utility cursor-nesw-resize {
+  cursor: var(--cursor-nesw-resize);
+}
+@layer base {
+  a[href] {
+    cursor: var(--cursor-pointer);
+  }
+}
+
 /* ── Type scale ────────────────────────────────────────────────────────────
    Every font size in the app is one of these, chosen by what the text is FOR.
    Tailwind's own sizes are switched off, and typeScale.test.ts fails on a size
@@ -207,7 +253,7 @@ input[type="range"] {
   appearance: none;
   height: 14px;
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 input[type="range"]::-webkit-slider-runnable-track {
   height: 4px;
@@ -246,7 +292,7 @@ input[type="date"]::-webkit-calendar-picker-indicator,
 input[type="time"]::-webkit-calendar-picker-indicator,
 input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   opacity: 0.45;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   border-radius: 3px;
   transition: opacity 120ms ease, background-color 120ms ease;
 }
