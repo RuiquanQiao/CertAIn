@@ -13,6 +13,7 @@ import { fromDayKey, toDayKey } from '@/lib/calendarDays';
 import { computeDayDigest, computeMorningBrief, goalOf } from '@/lib/daily';
 import { rollupSum, type TaskTreeIndex } from '@/lib/taskTree';
 import { LONG_PICK_MIN, MAX_PICKS, carriedOver, dayResult, donePatch, finishedByGoal, withPick } from '@/lib/today';
+import { CareLines } from '../today/CareLines';
 import { TimerCell } from '../TimerCell';
 import { Popover } from '../ui/Popover';
 import { tip } from '../ui/tip';
@@ -33,6 +34,7 @@ export function TaskTodayView({
   activeTimerTaskId,
   onStartTimer,
   onStopTimer,
+  onAskAgent,
 }: {
   /** Every task, archived ones included: the week below is a record. */
   tasks: Task[];
@@ -44,6 +46,7 @@ export function TaskTodayView({
   activeTimerTaskId: string | null;
   onStartTimer: (taskId: string) => Promise<void> | void;
   onStopTimer: () => Promise<void> | void;
+  onAskAgent?: (text: string) => void;
 }) {
   const t = useT();
   const { prefs } = useAppPrefs();
@@ -149,6 +152,8 @@ export function TaskTodayView({
             <Choices title={t('today.suggested')} items={suggested} goalTitle={goalTitle} estimateOf={estimateOf} onPick={today.toggle} />
           </>
         )}
+
+        <CareLines tasks={tasks} index={index} startHour={dayStartHour} date={date} onChange={onChange} onSelect={onSelect} onAskAgent={onAskAgent} />
 
         <Week
           tasks={tasks}

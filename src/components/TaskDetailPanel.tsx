@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { format, formatDistanceToNow } from 'date-fns';
 import {
+  CalendarSync,
+  Lock,
+  WandSparkles,
   Archive,
   ArrowDownToLine,
   ArrowLeftToLine,
@@ -652,12 +655,13 @@ export function TaskDetailPanel({
               key={`${task.id}:${task.doneWhen ?? ''}`}
               value={task.doneWhen ?? ''}
               placeholder={t('detail.empty')}
-              className="min-h-[1.875rem] rounded border border-transparent px-2 py-1 hover:bg-[var(--color-bg-hover)] focus:bg-[var(--color-bg-hover)]"
+              className="min-h-[1.875rem] flex-1 rounded border border-transparent px-2 py-1 hover:bg-[var(--color-bg-hover)] focus:bg-[var(--color-bg-hover)]"
               onCommit={async (v) => {
                 await store.updateTask(task.id, { doneWhen: v || undefined });
                 await reload();
               }}
             />
+            {task.auto?.doneWhen && task.doneWhen && <FilledMark />}
           </Prop>
           <Prop field={F.status}>
             <StatusPicker
@@ -756,6 +760,7 @@ export function TaskDetailPanel({
                 ≈{formatDurationMin(range.p50)}–{formatDurationMin(range.p90)}
               </span>
             )}
+            {task.auto?.estimate && !hasChildrenEstimate && task.estimateMinutes !== undefined && <FilledMark />}
             <AIEstimateButton
               // Keyed on the selected task so in-flight `busy` / `proposal` /
               // `error` state from another task can't leak when the user
@@ -798,6 +803,21 @@ export function TaskDetailPanel({
                 await reload();
               }}
             />
+            {task.deadline !== undefined && !isOutOfPlay(task) && (
+              <button
+                data-deadline-kind={task.auto?.deadline ? 'planned' : 'fixed'}
+                onClick={async () => {
+                  await store.updateTask(task.id, { auto: { ...task.auto, deadline: !task.auto?.deadline } });
+                  await reload();
+                }}
+                {...tip(t(task.auto?.deadline ? 'deadline.planned.tip' : 'deadline.fixed.tip'))}
+                aria-label={t(task.auto?.deadline ? 'deadline.planned' : 'deadline.fixed')}
+                className="inline-flex h-[1.875rem] items-center gap-1 whitespace-nowrap rounded px-2 text-label text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+              >
+                {task.auto?.deadline ? <CalendarSync size={ICON.sm} /> : <Lock size={ICON.sm} />}
+                {t(task.auto?.deadline ? 'deadline.planned' : 'deadline.fixed')}
+              </button>
+            )}
           </Prop>
           <Prop field={F.startedAt}>
             <span className={clsx(VALUE, 'tabular-nums')}>
@@ -1005,6 +1025,16 @@ function CompletionNote({ task, onSaved }: { task: Task; onSaved: () => Promise<
 
 /** A property's value that is plain text. */
 const VALUE = 'flex min-h-[1.875rem] items-center rounded border border-transparent px-2 text-body';
+
+/** Beside a value the app filled in by itself. */
+function FilledMark() {
+  const t = useT();
+  return (
+    <span data-filled {...tip(t('detail.filled'))} className="inline-flex h-[1.875rem] shrink-0 items-center px-1 text-[var(--color-fg-dim)]">
+      <WandSparkles size={ICON.sm} aria-label={t('detail.filled')} />
+    </span>
+  );
+}
 
 function Unset() {
   return <span className="text-[var(--color-fg-dim)]/75">{useT()('detail.empty')}</span>;

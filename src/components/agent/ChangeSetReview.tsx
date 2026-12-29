@@ -3,6 +3,7 @@ import {
   BookOpen,
   Brain,
   CalendarCheck,
+  Sprout,
   CalendarClock,
   Check,
   ChevronDown,
@@ -247,6 +248,7 @@ export function ChangeSetReview({
     memory: 'text-[var(--color-accent)]',
     setup: 'text-[var(--color-accent)]',
     today: 'text-[var(--color-accent)]',
+    change: 'text-[var(--color-accent)]',
     stack: 'text-[var(--color-accent)]',
   } as const;
   const VerbIcon = {
@@ -259,6 +261,7 @@ export function ChangeSetReview({
     setup: LayoutGrid,
     stack: Layers,
     today: CalendarCheck,
+    change: Sprout,
   } as const;
 
   const tick = (on: boolean, onClick: () => void, tipText: string) =>

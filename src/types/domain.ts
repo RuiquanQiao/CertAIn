@@ -117,6 +117,21 @@ export interface Task {
    *  `toDayKey`, `at` when it was chosen. Kept after the day has passed: it is
    *  the record of what was promised. Non-indexed — no Dexie migration. */
   plannedFor?: Array<{ day: number; at: number }>;
+  /**
+   * What the app filled in by itself (docs/ai-agent.md 2.9). A field marked
+   * here is the app's guess: `deadline` marks a planned date, which the app may
+   * move when a day does not go as planned, while an unmarked one is fixed.
+   * Changing a field by hand takes its mark off (dexie-store `updateTask`).
+   * Non-indexed — no Dexie migration.
+   */
+  auto?: {
+    estimate?: boolean;
+    doneWhen?: boolean;
+    deadline?: boolean;
+    /** When it was looked at, and the title it then had. */
+    at?: number;
+    title?: string;
+  };
   /** @deprecated kept for one-shot migration to `deadline`; not written. */
   scheduledStart?: number;
   /** @deprecated kept for one-shot migration to `deadline`; not written. */

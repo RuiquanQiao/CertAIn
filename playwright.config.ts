@@ -45,7 +45,9 @@ export default defineConfig({
   // A control that is not there within this long is missing: fail then, not at 60 s.
   use: {
     actionTimeout: 10_000,
-    ...(shell ? { launchOptions: { executablePath: shell } } : { channel: 'msedge' }),
+    // Nothing leaves this machine: the app asks its AI by itself now (lib/care.ts).
+    launchOptions: { args: ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost'], ...(shell ? { executablePath: shell } : {}) },
+    ...(shell ? {} : { channel: 'msedge' }),
     baseURL: `http://localhost:${PORT}`,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',

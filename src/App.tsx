@@ -26,6 +26,7 @@ import { LibraryNotice } from '@/components/library/LibraryNotice';
 import { ArchiveNotice, type ArchiveAction } from '@/components/ArchiveNotice';
 import { archiveTargets, inScope, scopeTasks, type TaskScope } from '@/lib/taskScope';
 import { useStack } from '@/hooks/useStack';
+import { useTaskCare } from '@/hooks/useTaskCare';
 import { useGraphAutoSettle } from '@/hooks/useGraphAutoSettle';
 import { useTimerPrefs } from '@/hooks/useTimerPrefs';
 import { useActiveTimer } from '@/hooks/useActiveTimer';
@@ -312,6 +313,7 @@ export function App() {
   // so what they need of the app is handed over here.
   useEffect(() => void loadChats(), []);
   const { memory } = useAgentMemory();
+  useTaskCare({ tasks, index, prefs: appPrefs, memory, loading, day: today.day, onChange: refresh });
   const { options: chatTypes } = useTaskTypes();
   const { options: chatStatuses } = useTaskStatuses();
   useLayoutEffect(() => {
@@ -523,6 +525,7 @@ export function App() {
                   <ErrorBoundary name={t('view.today')}>
                     <TodayView
                       tasks={tasks}
+                      onAskAgent={aiProvider.isAvailable() ? askAgentNow : undefined}
                       index={index}
                       blocks={allTimeBlocks}
                       today={today}

@@ -8,6 +8,7 @@ import { speak, speaksReplies } from '@/lib/speech';
 import type { TaskTreeIndex } from '@/lib/taskTree';
 import type { AppPrefs } from '@/types/prefs';
 import type { StackEvent, Task, TaskStatusOption, TaskTypeOption, TimeBlock } from '@/types/domain';
+import { careNote, declineChange } from '@/lib/care';
 import { applyChangeSetWithUndo } from './changeset';
 import { featureNote, featuresOf } from '@/lib/modules';
 import { buildOnboardingPrompt, buildSystemPrompt, runAgent, stampMessageTimes } from './loop';
@@ -335,6 +336,8 @@ export const suggestDraft = (text: string) => {
 export const ask = (text: string) => loadChats().then(() => send(activeId, { ...emptyDraft(), text }));
 
 export function patchMessage(id: string, idx: number, patch: Partial<ChatMessage>): void {
+  if (patch.opsStatus === 'rejected')
+    for (const o of messagesOf(id)[idx]?.ops ?? []) if (o.kind === 'startChange') void declineChange(o.habit); // not raised again soon
   setBody(id, { messages: messagesOf(id).map((m, i) => (i === idx ? { ...m, ...patch } : m)) });
 }
 /** The page is on screen: replies to the open conversation count as read. */
@@ -470,10 +473,12 @@ async function reply(id: string, global: boolean): Promise<void> {
         /* no summary this time: the window below still applies */
       }
     }
+    const care = await careNote({ tasks: e.tasks, index: e.index, blocks: e.blocks, prefs, memory: e.memory, now: Date.now() }).catch(() => '');
     const system =
       buildSystemPrompt(e.typeOptions, e.memory) +
       `\n\n${featureNote(featuresOf(prefs), (k) => t(k))}` +
       (prefs.onboarded ? '' : `\n\n${buildOnboardingPrompt()}`) +
+      (care && `\n\n${care}`) +
       (summary.trim() ? `\n\n=== 这段对话更早部分的摘要 ===\n${summary.trim()}` : '');
     const result = await runAgent({
       provider: ai,

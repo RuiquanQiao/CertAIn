@@ -330,6 +330,13 @@ function Time({ prefs, onChange }: SettingsProps) {
           options={Array.from({ length: 13 }, (_, h) => ({ value: h, label: `${String(h).padStart(2, '0')}:00` }))}
         />
       </Row>
+      <Row label={t('settings.autoFill')} hint={t('settings.autoFill.hint')}>
+        <Segments<'on' | 'off'>
+          value={prefs.autoFill ? 'on' : 'off'}
+          onChange={(v) => onChange({ autoFill: v === 'on' })}
+          options={(['on', 'off'] as const).map((v) => ({ value: v, label: t(`settings.autoFill.${v}`) }))}
+        />
+      </Row>
       {/* When the assistant offers to move a goal's deadline (C4 / C5). */}
       {([['deviationDays', 60], ['paceDays', 90]] as const).map(([key, max]) => (
         <Row key={key} label={t(`settings.daily.${key}`)} hint={t(`settings.daily.${key}.hint`)}>

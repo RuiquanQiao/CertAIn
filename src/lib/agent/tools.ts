@@ -40,6 +40,7 @@ import {
   expandStackMembers,
   projectDays,
 } from '@/lib/stack';
+import { HABITS, type HabitKey } from '@/lib/habits';
 import type { ScheduleSlot } from '@/lib/schedule';
 import { minutesToHHMM, slotWindowMs } from '@/lib/schedule';
 
@@ -398,6 +399,10 @@ export const TOOL_DEFS: ToolDef[] = [
           type: 'string',
           description: '截止时间，ISO 8601（如 2026-06-15 或 2026-06-15T09:00）。可空。',
         },
+        flexible: {
+          type: 'boolean',
+          description: '截止日期是你安排出来的、外界并没有规定时为 true：没做完时 app 会自动顺延。用户说的日期、交作业、考试、别人等着要的，一律不填。',
+        },
         parentRef: {
           type: 'string',
           description:
@@ -610,6 +615,32 @@ export const TOOL_DEFS: ToolDef[] = [
         },
       },
       required: ['reasons'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'propose_change',
+    description:
+      '提议用户在接下来几天试一个改变，针对「他的做法」一节列出的一个习惯。同意后显示在「今天」页面，到期回看。一次只有一个。同一回合里把第一步替他做好（拆出一步、改回待办、写完成标准等）。何时说、怎么说见重要规则 12。',
+    parameters: {
+      type: 'object',
+      properties: {
+        habit: { type: 'string', enum: Object.keys(HABITS), description: '针对哪个习惯（该节给出的 key）' },
+        action: { type: 'string', description: '具体怎么做，一句能照着做的话，不超过 40 字，结合他手上的事' },
+        days: { type: 'number', description: '几天，默认 7' },
+        why: WHY,
+      },
+      required: ['habit', 'action'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'end_change',
+    description: '结束正在进行的改变。keep：确实有用，继续保持；drop：没有用，或用户不想继续。',
+    parameters: {
+      type: 'object',
+      properties: { outcome: { type: 'string', enum: ['keep', 'drop'] }, why: WHY },
+      required: ['outcome'],
       additionalProperties: false,
     },
   },
@@ -1072,6 +1103,7 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
         type: labelToTypeId(a.type),
         estimateMinutes,
         deadline: deadline && deadline > 0 ? deadline : undefined,
+        ...(a.flexible === true ? { flexible: true } : {}),
         parentRef: typeof a.parentRef === 'string' ? a.parentRef : undefined,
         description: typeof a.description === 'string' ? a.description : undefined,
         ...(typeof a.doneWhen === 'string' && a.doneWhen.trim() ? { doneWhen: a.doneWhen.trim() } : {}),
@@ -1234,6 +1266,23 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
       const section = typeof a.section === 'string' && a.section.trim() ? a.section.trim() : undefined;
       ctx.ops.push({ kind: 'remember', text, section, ...why });
       return `已加入提议：记住「${text.slice(0, 30)}」`;
+    }
+    case 'propose_change': {
+      const habit = String(a.habit ?? '') as HabitKey;
+      if (!(habit in HABITS)) return `错误：没有这个习惯。可用：${Object.keys(HABITS).join('、')}`;
+      const action = String(a.action ?? '').trim().slice(0, 120);
+      if (!action) return '错误：action 不能为空';
+      const days = Math.min(30, Math.max(1, Math.round(Number(a.days)) || 7));
+      // One at a time: a second call this turn replaces the first.
+      const at = ctx.ops.findIndex((o) => o.kind === 'startChange');
+      if (at >= 0) ctx.ops.splice(at, 1);
+      ctx.ops.push({ kind: 'startChange', habit, action, days, ...why });
+      return `已加入提议：未来 ${days} 天，${action}`;
+    }
+    case 'end_change': {
+      const outcome = a.outcome === 'keep' ? 'keep' : 'drop';
+      if (!ctx.ops.some((o) => o.kind === 'endChange')) ctx.ops.push({ kind: 'endChange', outcome, ...why });
+      return '已加入提议：结束本次改变';
     }
     case 'list_modules':
       return describeModules(ctx.modules, ctx.moduleLabel);

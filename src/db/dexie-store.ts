@@ -512,6 +512,14 @@ export const dexieStore: TaskStore = {
     const existing = await db.tasks.get(id);
     if (!existing) throw new Error(`Task ${id} not found`);
     const next: Task = { ...existing, ...patch, id, updatedAt: now() };
+    // Written by hand: no longer the app's guess, nor the app's to move.
+    if (existing.auto && !('auto' in patch)) {
+      const { ...auto } = existing.auto;
+      if ('estimateMinutes' in patch) delete auto.estimate;
+      if ('doneWhen' in patch) delete auto.doneWhen;
+      if ('deadline' in patch) delete auto.deadline;
+      next.auto = auto;
+    }
     await db.tasks.put(next);
     return next;
   },

@@ -186,7 +186,7 @@ test('"/" lists the commands, "@" the tasks', async ({ page }) => {
   const composer = (await page.locator('[data-chat-composer]').boundingBox())!;
   expect(composer.x + composer.width).toBeLessThan(panel.x);
   await page.getByRole('button', { name: '快捷指令（/）' }).click();
-  await expect(page.getByRole('option')).toHaveCount(7);
+  await expect(page.getByRole('option')).toHaveCount(8);
   await page.screenshot({ path: '.cache/playwright/chat-commands.png' });
 });
 

@@ -5,6 +5,8 @@ import { formatDurationMin } from '@/lib/duration';
 import { featuresOf, switchFeatures, type FeatureKey, type FeatureState } from '@/lib/modules';
 import { suppressDeadlineEvents } from '@/lib/deadlineEvents';
 import { MAX_PICKS, picksOf, withPick, withoutPick } from '@/lib/today';
+import { HABITS, endChange, startChange, type ChangeState, type HabitKey } from '@/lib/habits';
+import { careState, saveChange } from '@/lib/care';
 import { appendMemoryFact, getMemory, setMemory } from './memory';
 
 /** Deadline ms → review-card label; 0 / undefined reads as "cleared". */
@@ -36,6 +38,9 @@ export type ChangeOp = (
       doneWhen?: string;
       /** Deadline as epoch ms. */
       deadline?: number;
+      /** The date is the assistant's own planning, not set from outside: the
+       *  app may move it (`Task.auto.deadline`). */
+      flexible?: boolean;
       /** Parent task ref (existing id or another op's tempId). A task created
        *  without a parent stands on its own; once it holds others it is a goal
        *  (`isGoalTask`, X1). */
@@ -132,6 +137,18 @@ export type ChangeOp = (
       kind: 'todayAdd' | 'todayRemove';
       taskId: string;
       day: number;
+    }
+  | {
+      /** One thing to do differently for a while (lib/habits.ts). */
+      kind: 'startChange';
+      habit: HabitKey;
+      action: string;
+      days: number;
+    }
+  | {
+      /** The end of it: it helped and stays, or it is let go. */
+      kind: 'endChange';
+      outcome: 'keep' | 'drop';
     }
 ) & {
   /** The assistant's one-line reason for this change (X2: every proposal says
@@ -233,6 +250,7 @@ export type UndoStep =
   | { kind: 'deleteDelay'; id: string }
   | { kind: 'deleteJournal'; id: string }
   | { kind: 'restoreMemory'; text: string }
+  | { kind: 'restoreChange'; state: ChangeState }
   | ({ kind: 'restoreModules' } & Pick<SetupOp, 'add' | 'remove' | 'views' | 'gamification'>)
   | { kind: 'stack'; op: 'stackPush' | 'stackDrop'; taskId: string };
 
@@ -255,7 +273,8 @@ async function applyOps(ops: ChangeOp[]): Promise<{ idMap: Map<string, string>; 
     const before = await store.getTask(id);
     if (!before) return;
     const fields: Record<string, unknown> = {};
-    for (const k of keys) fields[k] = before[k] === undefined ? null : before[k];
+    // A field written here loses its mark as the app's guess; so that comes back too.
+    for (const k of [...keys, ...(before.auto ? (['auto'] as const) : [])]) fields[k] = before[k] === undefined ? null : before[k];
     undo.push({ kind: 'restoreTask', id, fields });
   };
 
@@ -269,6 +288,7 @@ async function applyOps(ops: ChangeOp[]): Promise<{ idMap: Map<string, string>; 
       description: op.description,
       ...(op.doneWhen ? { doneWhen: op.doneWhen } : {}),
       deadline: op.deadline && op.deadline > 0 ? op.deadline : undefined,
+      ...(op.flexible && op.deadline ? { auto: { deadline: true } } : {}),
       graphX: op.graphX,
       graphY: op.graphY,
     });
@@ -325,7 +345,10 @@ async function applyOps(ops: ChangeOp[]): Promise<{ idMap: Map<string, string>; 
       const isNew = [...idMap.values()].includes(id);
       if (!isNew) await snapshot(id, Object.keys(patch) as Array<keyof Task>);
       if (nextDeadline !== undefined) {
-        const before = (await store.getTask(id))?.deadline;
+        const was = await store.getTask(id);
+        const before = was?.deadline;
+        // Pushed along with a chain, a planned date is still a planned date.
+        if (op.cascadeOf && was?.auto) patch.auto = was.auto;
         if (nextDeadline !== null && before !== undefined && before !== nextDeadline) {
           const rec = await store.recordDelay({
             taskId: id,
@@ -363,6 +386,11 @@ async function applyOps(ops: ChangeOp[]): Promise<{ idMap: Map<string, string>; 
     } else if (op.kind === 'remember') {
       undo.push({ kind: 'restoreMemory', text: getMemory() });
       appendMemoryFact(op.text, op.section);
+    } else if (op.kind === 'startChange' || op.kind === 'endChange') {
+      const before = careState().change;
+      undo.push({ kind: 'restoreChange', state: before });
+      const at = Date.now();
+      await saveChange(op.kind === 'endChange' ? endChange(before, op.outcome, at) : startChange(before, { habit: op.habit, action: op.action, days: op.days, startedAt: at }));
     } else if (op.kind === 'setModules') {
       const prev = modulesApplier?.(op);
       if (prev) undo.push({ kind: 'restoreModules', ...prev });
@@ -420,6 +448,9 @@ export async function undoChangeSet(steps: UndoStep[]): Promise<void> {
             break;
           case 'restoreMemory':
             setMemory(s.text);
+            break;
+          case 'restoreChange':
+            await saveChange(s.state);
             break;
           case 'restoreModules':
             modulesApplier?.({ ...s, kind: 'setModules' });
@@ -506,8 +537,12 @@ export function opTaskTarget(op: ChangeOp): { ref: string; isExisting: boolean }
 export function describeOp(
   op: ChangeOp,
   titleOf: (ref: string) => string,
-): { verb: 'create' | 'update' | 'link' | 'journal' | 'memory' | 'progress' | 'setup' | 'stack' | 'today'; text: string } {
+): { verb: 'create' | 'update' | 'link' | 'journal' | 'memory' | 'progress' | 'setup' | 'stack' | 'today' | 'change'; text: string } {
   switch (op.kind) {
+    case 'startChange':
+      return { verb: 'change', text: `未来 ${op.days} 天的改变（${HABITS[op.habit].name}）：${op.action}` };
+    case 'endChange':
+      return { verb: 'change', text: op.outcome === 'keep' ? '结束本次改变：有效，继续保持' : '结束本次改变：效果不佳，不再继续' };
     case 'stackPush':
       return { verb: 'stack', text: `进栈「${titleOf(op.taskId)}」` };
     case 'stackDrop':
