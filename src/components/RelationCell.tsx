@@ -5,6 +5,7 @@ import { useT } from '@/lib/i18n';
 import { RelationChip } from './RelationChip';
 import { StatusBadge } from './StatusBadge';
 import { tip } from '@/components/ui/tip';
+import { DropPanel } from '@/components/ui/DropPanel';
 
 export interface RelationCellProps {
   /** Currently linked tasks (shown as chips). */
@@ -141,8 +142,8 @@ export function RelationCell({
         </button>
       )}
       {open && (
-        <div
-          className="absolute left-0 top-full mt-1 z-20 w-64 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] shadow-lg"
+        <DropPanel
+          className="w-64 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] shadow-lg"
           onClick={(e) => e.stopPropagation()}
         >
           <input
@@ -197,7 +198,7 @@ export function RelationCell({
               </button>
             )}
           </div>
-        </div>
+        </DropPanel>
       )}
     </div>
   );

@@ -60,6 +60,7 @@ import { Modal } from '../ui/Modal';
 import { StatusBadge } from '../StatusBadge';
 import { TimerCell } from '../TimerCell';
 import { tip } from '../ui/tip';
+import { DropPanel } from '@/components/ui/DropPanel';
 
 /**
  * 征程 (the Stack view) — docs/ai-agent.md 2.8.
@@ -947,7 +948,7 @@ export function TaskStackView({
               </span>
             </button>
             {showUnestimated && (
-              <div className="absolute left-0 top-full z-30 mt-1 w-72 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-2 shadow-xl">
+              <DropPanel className="w-72 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-2 shadow-xl">
                 <div className="mb-1.5 px-1 text-caption leading-snug text-[var(--color-fg-dim)]">
                   {t('stack.unestimatedNote', {
                     w: formatDurationMin(Math.round(weight.imputedMin)),
@@ -966,7 +967,7 @@ export function TaskStackView({
                     {task.title}
                   </button>
                 ))}
-              </div>
+              </DropPanel>
             )}
           </div>
         )}
@@ -1029,7 +1030,7 @@ export function TaskStackView({
       {showPalette && (
         <div
           data-stack-pop
-          className="absolute right-3 top-14 z-30 w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 text-label shadow-xl"
+          className="absolute right-3 top-14 z-30 max-h-[calc(100%-4rem)] w-56 overflow-y-auto rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 text-label shadow-xl"
         >
           <ColorSchemePalette scheme={scheme} onChange={(patch) => updatePrefs({ stack: patch })} />
         </div>

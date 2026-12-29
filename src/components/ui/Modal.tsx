@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useT } from '@/lib/i18n';
+import { OWN_TITLE_BAR } from '@/lib/titleBar';
 import { tip } from './tip';
 
 /**
@@ -48,8 +49,10 @@ export function Modal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
+      {/* The title bar's place: the window can be moved while a dialog is open. */}
+      {OWN_TITLE_BAR && <div data-tauri-drag-region className="absolute inset-x-0 top-0 h-11" />}
       <div
-        className={`${widthClass} ${heightClass} max-w-[calc(100vw-32px)] max-h-[calc(100vh-48px)] flex flex-col rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-elev)] shadow-2xl overflow-hidden`}
+        className={`relative ${widthClass} ${heightClass} max-w-[calc(100vw-32px)] max-h-[calc(100vh-48px)] flex flex-col rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-elev)] shadow-2xl overflow-hidden`}
       >
         <div className="flex items-center px-4 py-3 border-b border-[var(--color-border)]">
           <div className="look-title text-heading flex-1">{title}</div>

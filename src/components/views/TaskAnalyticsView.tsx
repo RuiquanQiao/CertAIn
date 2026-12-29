@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   addDays,
   addWeeks,
@@ -977,6 +977,16 @@ export function TaskAnalyticsView({
   // holding the cursor still in the band keeps scrolling until an end, and
   // moving back out of the band fires a `dragover` that disarms it.
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [pageWidth, setPageWidth] = useState(Infinity);
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const measure = () => setPageWidth(el.clientWidth - 40);
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
   const autoScroll = useRef<{ timer: number; dir: number; speed: number }>({
     timer: 0,
     dir: 0,
@@ -1053,14 +1063,18 @@ export function TaskAnalyticsView({
           {/* Insert-at-top affordance */}
           <BlockInsertGap onInsert={(kind) => insertBlockAfter(kind, null)} />
 
-        {visibleRows.map((row) => (
-          <div key={row.map((c) => c.id).join('-')} className="group/row flex items-stretch">
+        {visibleRows.map((row) => {
+          // Too little room for this many columns: one under the other, until
+          // there is room again. The saved widths are left alone.
+          const stacked = pageWidth < row.length * COL_READABLE_PX + (row.length - 1) * GUTTER_W;
+          return (
+          <div key={row.map((c) => c.id).join('-')} className={clsx('group/row', stacked ? 'space-y-1' : 'flex items-stretch')}>
             {row.map((col, ci) => (
               <Fragment key={col.id}>
                 {/* Column divider — a resize handle between two columns. Sits in
                  *  the neutral gutter that also catches the right column's block
                  *  controls (which overflow left into it). None before column 0. */}
-                {ci > 0 && (
+                {ci > 0 && !stacked && (
                   <RowGutter
                     leftWeight={row[ci - 1]!.weight ?? 1}
                     rightWeight={col.weight ?? 1}
@@ -1150,7 +1164,8 @@ export function TaskAnalyticsView({
               </Fragment>
             ))}
           </div>
-        ))}
+          );
+        })}
         </div>
         {/* End-of-dashboard drop rail: fills the rest of the viewport so a block
             dragged to the very bottom always has a landing zone — a new full-width
@@ -1183,6 +1198,9 @@ export function TaskAnalyticsView({
 const GUTTER_W = 60;
 /** A column can't be shrunk below this — keeps a block readable, never 0. */
 const GUTTER_MIN_COL_PX = 140;
+/** What a block needs to be read whole. Dragged narrower, it scrolls sideways
+ *  inside its column; a row without this much for each column stacks them. */
+const COL_READABLE_PX = 240;
 
 // ── Row gutter — the neutral resize zone between two columns ────────────────
 // Rendered only BETWEEN columns; belongs to neither. A plain pointer drag (NOT
@@ -1506,7 +1524,13 @@ function Block({
       )}
 
       {/* Block content */}
-      <div className="px-2 py-3">{render()}</div>
+      {/* A block answers to the width of its column, never the window's: every
+          breakpoint inside is a container query (@md:, not md:). */}
+      <div className="@container">
+        <div className="@max-[15rem]:overflow-x-auto">
+          <div className="px-2 py-3 @max-[15rem]:min-w-60">{render()}</div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -1947,7 +1971,7 @@ function PaceCardsBlock({ ctx }: { ctx: RenderCtx }) {
         ? 'analytics.restCard.over'
         : 'analytics.restCard.ok';
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div className="grid grid-cols-1 @xl:grid-cols-2 gap-4">
       <PaceCard
         title={t('analytics.workCard.title')}
         actualMin={pace.workMin}
@@ -1984,7 +2008,7 @@ function TypeBreakdownBlock({ ctx, variant }: { ctx: RenderCtx; variant: Breakdo
   const { t, byTypeId, byType, totalDurMs } = ctx;
   return (
     <section className="space-y-2">
-      <header className="flex items-center justify-between">
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h2 className="text-body font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
           {t('analytics.typeBreakdown.title')}
         </h2>
@@ -2013,7 +2037,7 @@ function TypeBreakdownBlock({ ctx, variant }: { ctx: RenderCtx; variant: Breakdo
           <TypeLegend ctx={ctx} />
         </>
       ) : (
-        <div className="flex items-center gap-6 justify-center">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 justify-center">
           <PieChart
             size={200}
             slices={byType.map<PieSlice>((b) => {
@@ -2026,7 +2050,7 @@ function TypeBreakdownBlock({ ctx, variant }: { ctx: RenderCtx; variant: Breakdo
               };
             })}
           />
-          <div className="flex-1 min-w-0">
+          <div className="flex-1 min-w-[12rem]">
             <TypeLegend ctx={ctx} />
           </div>
         </div>
@@ -2049,10 +2073,10 @@ function TypeLegend({ ctx }: { ctx: RenderCtx }) {
               className="inline-block h-2.5 w-2.5 rounded-full shrink-0"
               style={{ background: color }}
             />
-            <span className="font-medium" style={opt ? { color } : undefined}>
+            <span className="min-w-0 truncate font-medium" style={opt ? { color } : undefined}>
               {opt?.label ?? t('type.unset')}
             </span>
-            <span className="text-[var(--color-fg-dim)] tabular-nums ml-auto">
+            <span className="text-[var(--color-fg-dim)] tabular-nums ml-auto shrink-0">
               {formatDurationMs(b.durMs)} · {pct.toFixed(0)}%
             </span>
           </li>
@@ -2069,7 +2093,7 @@ function GoalBreakdownBlock({ ctx, variant }: { ctx: RenderCtx; variant: Breakdo
   const goalTotal = byGoal.reduce((sum, g) => sum + g.durMs, 0);
   return (
     <section className="space-y-2">
-      <header className="flex items-center justify-between">
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h2 className="text-body font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
           {t('analytics.goalBreakdown.title')}
         </h2>
@@ -2106,7 +2130,7 @@ function GoalBreakdownBlock({ ctx, variant }: { ctx: RenderCtx; variant: Breakdo
           <GoalLegend byGoal={byGoal} total={goalTotal} />
         </>
       ) : (
-        <div className="flex items-center gap-6 justify-center">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 justify-center">
           <PieChart
             size={200}
             slices={byGoal.map<PieSlice>((g) => ({
@@ -2119,7 +2143,7 @@ function GoalBreakdownBlock({ ctx, variant }: { ctx: RenderCtx; variant: Breakdo
               label: `${g.task.title} — ${formatDurationMs(g.durMs)}`,
             }))}
           />
-          <div className="flex-1 min-w-0">
+          <div className="flex-1 min-w-[12rem]">
             <GoalLegend byGoal={byGoal} total={goalTotal} />
           </div>
         </div>
@@ -2212,7 +2236,7 @@ function HistoryWindowControls({
   onSetSeriesN?: (n: number) => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-2">
+    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
       <div className="inline-flex items-center rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-0.5">
         {HISTORY_WINDOW_PRESETS.map((n) => (
           <button
@@ -2637,7 +2661,7 @@ function TimeHistoryBlock({
 
   return (
     <section className="space-y-2">
-      <header className="flex items-baseline justify-between gap-2">
+      <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 className="text-body font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
           {title}
         </h2>
@@ -2959,7 +2983,7 @@ function CompletionHistoryBlock({
 
   return (
     <section className="space-y-2">
-      <header className="flex items-baseline justify-between gap-2">
+      <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 className="text-body font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
           {t(filter === 'goals' ? 'analytics.completionHistory.titleGoals' : 'analytics.completionHistory.title')}
         </h2>
@@ -3026,12 +3050,12 @@ function CompletionHistoryBlock({
             </button>
           </div>
           {/* Two columns: completed tasks (left) · type share (right) */}
-          <div className="flex flex-col gap-3 p-3 sm:flex-row">
+          <div className="flex flex-col gap-3 p-3 @xl:flex-row">
             <ul className="flex-[1.6] min-w-0 space-y-1">
               {dayRows.map(({ task, depth, hue, fill, title, dayMs, totalMs }) => {
                 const goal = isGoalTask(task, index);
                 return (
-                  <li key={task.id} className="flex items-center gap-2.5">
+                  <li key={task.id} className="flex flex-wrap items-center gap-x-2.5">
                     {/* Indent = "this one was a subtask of the row above it".
                      *  A hairline rail marks the nested rows so the shift reads
                      *  as structure, not as a stray margin. */}
@@ -3049,7 +3073,7 @@ function CompletionHistoryBlock({
                       />
                     </span>
                     <span
-                      className="min-w-0 flex-1 truncate text-body"
+                      className="min-w-[7rem] flex-1 truncate text-body"
                       style={title ? { color: title } : undefined}
                       {...tip(task.title)}
                     >
@@ -3074,7 +3098,7 @@ function CompletionHistoryBlock({
                 );
               })}
             </ul>
-            <div className="flex-1 min-w-0 space-y-2 sm:border-l sm:border-[var(--color-border)] sm:pl-3">
+            <div className="flex-1 min-w-0 space-y-2 @xl:border-l @xl:border-[var(--color-border)] @xl:pl-3">
               <div className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
                 {t('analytics.completionHistory.byType')}
               </div>
@@ -3128,13 +3152,13 @@ function TodayTasksBlock({ ctx, variant }: { ctx: RenderCtx; variant: TasksVaria
           {byTask.map(({ task, durMs, hue, fill, title }) => {
             const pct = totalDurMs > 0 ? (durMs / totalDurMs) * 100 : 0;
             return (
-              <li key={task.id} className="p-3 flex items-center gap-3">
+              <li key={task.id} className="p-3 flex flex-wrap items-center gap-x-3 gap-y-0.5">
                 <span
                   className="inline-block h-2 w-2 rounded-full shrink-0"
                   style={{ background: fill, boxShadow: `inset 0 0 0 1px ${hue}` }}
                 />
                 <span
-                  className="truncate text-body flex-1"
+                  className="min-w-[7rem] truncate text-body flex-1"
                   style={title ? { color: title } : undefined}
                 >
                   {task.title}
@@ -3147,7 +3171,7 @@ function TodayTasksBlock({ ctx, variant }: { ctx: RenderCtx; variant: TasksVaria
           })}
         </ul>
       ) : (
-        <div className="flex items-center gap-6 justify-center">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 justify-center">
           <PieChart
             size={220}
             slices={byTask.map<PieSlice>(({ task, durMs, hue, fill }) => ({
@@ -3160,7 +3184,7 @@ function TodayTasksBlock({ ctx, variant }: { ctx: RenderCtx; variant: TasksVaria
               label: `${task.title} — ${formatDurationMs(durMs)}`,
             }))}
           />
-          <ul className="flex-1 min-w-0 space-y-1 max-h-[220px] overflow-y-auto">
+          <ul className="flex-1 min-w-[12rem] space-y-1 max-h-[220px] overflow-y-auto">
             {byTask.map(({ task, durMs, hue, fill, title }) => {
               const pct = totalDurMs > 0 ? (durMs / totalDurMs) * 100 : 0;
               return (
@@ -3217,7 +3241,7 @@ function ScheduleBlock({ ctx }: { ctx: RenderCtx }) {
 
   return (
     <section className="space-y-2">
-      <header className="flex items-center justify-between gap-2">
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h2 className="text-body font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
           {t('analytics.schedule.title')}
         </h2>
@@ -3267,7 +3291,7 @@ function ScheduleBlock({ ctx }: { ctx: RenderCtx }) {
               <li
                 key={seg.id}
                 className={clsx(
-                  'flex items-center gap-3 px-3 py-2 text-body',
+                  'flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2 text-body',
                   isCurrent && 'bg-[var(--color-bg-hover)]/40',
                 )}
               >
@@ -3284,7 +3308,7 @@ function ScheduleBlock({ ctx }: { ctx: RenderCtx }) {
                 >
                   {t(desk ? 'analytics.schedule.studyTag' : 'analytics.schedule.nondeskTag')}
                 </span>
-                <span className="text-[var(--color-fg)] flex-1 min-w-0 truncate">
+                <span className="text-[var(--color-fg)] flex-1 min-w-[7rem] truncate">
                   {paceSegmentLabel(seg, t) || t('schedule.unnamed')}
                 </span>
                 {desk && (
@@ -3849,7 +3873,7 @@ function RankClimbBlock({
 
   return (
     <section className="space-y-2">
-      <header className="flex items-baseline justify-between gap-2">
+      <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 className="text-body font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
           {t('analytics.rank.title')}
         </h2>
@@ -3860,14 +3884,14 @@ function RankClimbBlock({
       </header>
 
       {/* ── Rank badge: where the user stands right now ───────────────── */}
-      <div className="flex items-center gap-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3">
+      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3">
         <div className="shrink-0">
           {/* `size` is the WINGSPAN, and the crest is wider than it is tall —
               96 wide lands at 80 tall, a little above the height the old
               shield-only badge occupied. */}
           <RankEmblem tierKey={pos.tier.key} numeral={pos.numeral} size={96} />
         </div>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-[9rem] flex-1">
           {placing ? (
             <>
               <div className="text-heading font-medium">{t('analytics.rank.placements')}</div>
@@ -3922,7 +3946,7 @@ function RankClimbBlock({
           )}
         </div>
         {/* Recent form — the client's own W/L strip, newest on the right. */}
-        <div className="shrink-0 hidden sm:flex flex-col items-end gap-1">
+        <div className="ml-auto flex shrink-0 flex-col items-end gap-1">
           {recent.length > 0 && (
             <div className="flex gap-0.5">
               {recent.map((p) => (
@@ -3974,7 +3998,7 @@ function RankClimbBlock({
       </div>
 
       {/* ── Window controls ──────────────────────────────────────────── */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <div className="inline-flex items-center rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-0.5">
           {RANK_WINDOW_PRESETS.map((n) => (
             <button
@@ -4197,7 +4221,7 @@ function RankClimbBlock({
       </div>
 
       {/* ── Companion panels: when you played, and what as ───────────── */}
-      <div className="grid gap-2 lg:grid-cols-[1.6fr_1fr]">
+      <div className="grid gap-2 @2xl:grid-cols-[1.6fr_1fr]">
         <RankActivityGrid
           games={ladder.points}
           weeks={activityWeeks}
@@ -4212,7 +4236,7 @@ function RankClimbBlock({
 
       {/* ── The record: the one place a verdict is ever entered ─────────── */}
       <div className="space-y-1.5">
-        <div className="flex items-baseline justify-between gap-2">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
           <h3 className="text-caption uppercase tracking-wide text-[var(--color-fg-dim)]">
             {t(
               isCurrentBucket
@@ -4236,7 +4260,7 @@ function RankClimbBlock({
             dashboard uses; paging walks whole buckets, and the label in the
             middle is the way back to now (clicking it returns to today/this
             week — the same gesture the stack's month band uses). */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <div className="inline-flex items-center rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-0.5">
             {(['day', 'week'] as RecordScale[]).map((sc) => (
               <button
@@ -4313,7 +4337,8 @@ function RankClimbBlock({
                 const open = expandedSessions.has(r.id);
                 return (
                   <li key={r.id} className="px-3 py-2 text-body">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                      <div className="flex min-w-0 flex-[1_1_21rem] flex-wrap items-center gap-x-2 gap-y-1">
                       {r.manual ? (
                         <>
                           {/* A hand-added game has no session to unfold, so the
@@ -4365,14 +4390,14 @@ function RankClimbBlock({
                                 if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur();
                                 else if (e.key === 'Escape') setEditingTitleId(null);
                               }}
-                              className="min-w-0 flex-1 rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1.5 py-0.5 text-body outline-none focus:border-[var(--color-accent)]"
+                              className="min-w-[7rem] flex-1 rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1.5 py-0.5 text-body outline-none focus:border-[var(--color-accent)]"
                             />
                           ) : (
                             <button
                               onClick={() => setEditingTitleId(r.id)}
                               {...tip(t('analytics.rank.manualRenameTip'))}
                               className={clsx(
-                                'min-w-0 flex-1 truncate rounded px-1.5 py-0.5 -mx-1.5 text-left hover:bg-[var(--color-bg-hover)]',
+                                'min-w-[7rem] flex-1 truncate rounded px-1.5 py-0.5 -mx-1.5 text-left hover:bg-[var(--color-bg-hover)]',
                                 !r.goalTitle && 'text-[var(--color-fg-dim)]',
                               )}
                             >
@@ -4432,7 +4457,7 @@ function RankClimbBlock({
                           }
                         >
                           <span
-                            className="min-w-0 flex-1 truncate"
+                            className="min-w-[7rem] flex-1 truncate"
                             style={r.goalColor ? { color: r.goalColor } : undefined}
                           >
                             {r.goalTitle}
@@ -4446,6 +4471,8 @@ function RankClimbBlock({
                         </Tooltip>
                         </>
                       )}
+                      </div>
+                      <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1">
                       {/* The user's own scoring of the sitting, editable right
                           where the verdict is decided: left click +1, right
                           click −1, frame only under the cursor. Nothing here
@@ -4511,6 +4538,7 @@ function RankClimbBlock({
                       ) : (
                         hasManualInView && <span className="shrink-0 w-5" aria-hidden />
                       )}
+                      </div>
                     </div>
                     {open && !r.manual && (
                       <div className="mt-1.5 ml-7 border-l border-[var(--color-border)] pl-3 text-label">
@@ -4685,7 +4713,7 @@ function RankActivityGrid({
 
   return (
     <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3">
-      <div className="flex items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
         <h3 className="text-caption uppercase tracking-wide text-[var(--color-fg-dim)]">
           {t('analytics.rank.activityTitle')}
         </h3>
@@ -4801,8 +4829,8 @@ function RankActivityGrid({
         </div>
       </div>
 
-      <div className="mt-2 flex items-center justify-between gap-2 text-micro text-[var(--color-fg-dim)] tabular-nums">
-        <span>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-micro text-[var(--color-fg-dim)] tabular-nums">
+        <span className="whitespace-nowrap">
           {t('analytics.rank.activityTotals', {
             n: totalGames,
             dur: formatDurationMs(totalMs),
@@ -4810,7 +4838,7 @@ function RankActivityGrid({
         </span>
         {/* Legend spells out BOTH absolute channels: which hue means what, and
             where the strength ramp starts and tops out. */}
-        <span className="flex items-center gap-2">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap">
           <span className="flex items-center gap-1">
             {t('analytics.rank.lossDay')}
             <span
@@ -4911,12 +4939,12 @@ function RankTypeSplit({
             const rate = r.wins / r.games;
             return (
               <li key={r.typeId} className="space-y-1">
-                <div className="flex items-baseline gap-2 text-label">
+                <div className="flex flex-wrap items-baseline gap-x-2 text-label">
                   <span
                     className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
                     style={{ background: r.color }}
                   />
-                  <span className="min-w-0 flex-1 truncate" style={{ color: r.color }}>
+                  <span className="min-w-[4.5rem] flex-1 truncate" style={{ color: r.color }}>
                     {r.label}
                   </span>
                   {/* Wins and losses each sit in their own right-aligned number
@@ -5066,7 +5094,7 @@ function PaceCard({
       : 'var(--color-doing)';
   return (
     <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-4 space-y-2">
-      <div className="flex items-baseline justify-between">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <h3 className="text-body font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
           {title}
         </h3>
@@ -5277,7 +5305,7 @@ function GoalsBlock({ ctx }: { ctx: RenderCtx }) {
                         void store.updateTask(g.id, { title: v }).then(() => onChange());
                       }
                     }}
-                    className="flex-1 bg-transparent text-body font-medium outline-none focus:bg-[var(--color-bg-hover)] rounded px-1 -mx-1"
+                    className="min-w-0 flex-1 bg-transparent text-body font-medium outline-none focus:bg-[var(--color-bg-hover)] rounded px-1 -mx-1"
                   />
                   {aiAvailable && (
                     <>
@@ -5751,7 +5779,7 @@ function TokenUsageBlock({
 
   return (
     <section className="space-y-2">
-      <header className="flex items-baseline justify-between gap-2">
+      <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 className="text-body font-medium text-[var(--color-fg-dim)] uppercase tracking-wide">
           {t('analytics.tokenUsage.title')}
         </h2>

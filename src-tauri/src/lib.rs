@@ -1,6 +1,7 @@
 mod claude;
 mod library;
 mod secrets;
+mod titlebar;
 
 use tauri::Manager;
 
@@ -26,7 +27,8 @@ pub fn run() {
       claude::claude_status,
       claude::claude_start,
       claude::claude_send,
-      claude::claude_stop
+      claude::claude_stop,
+      titlebar::titlebar_max_button
     ])
     .manage(claude::Runs::default())
     .on_page_load(|webview, payload| {

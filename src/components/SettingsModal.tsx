@@ -58,7 +58,7 @@ export function SettingsModal({ page, onPage, onClose, ...props }: SettingsProps
     <Modal open={page !== null} title={t('settings.title')} onClose={onClose} widthClass="w-[880px]" heightClass="h-[680px]">
       <div data-settings className="@container h-full">
         <div className="flex h-full flex-col @2xl:flex-row">
-          <div className="flex shrink-0 flex-col border-b border-[var(--color-border)] bg-[var(--color-bg)] @2xl:w-44 @2xl:border-b-0 @2xl:border-r">
+          <div className="flex shrink-0 flex-col border-b border-[var(--color-border)] bg-[var(--color-bg)] @2xl:w-max @2xl:min-w-44 @2xl:border-b-0 @2xl:border-r">
             <nav className="flex flex-wrap gap-0.5 p-2 @2xl:flex-col">
               {pages.map(({ key, icon: Icon }) => (
                 <button
@@ -203,7 +203,7 @@ function Looks({ prefs, onChange }: SettingsProps) {
               aria-checked={prefs.look === look}
               data-look-choice={look}
               onClick={() => onChange({ look })}
-              className="group min-w-0 text-left"
+              className="group flex min-w-0 flex-col text-left"
             >
               <Sample look={look} theme={theme} on={prefs.look === look} />
               <span className="mt-1.5 block text-body font-medium">{t(`settings.look.${look}`)}</span>

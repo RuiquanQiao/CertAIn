@@ -29,7 +29,9 @@ async function open(page: Page, desktop: boolean, lang: 'zh' | 'en' = 'zh') {
     const w = window as unknown as Record<string, unknown>;
     w.isTauri = true;
     w.__TAURI_INTERNALS__ = {
+      metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main', windowLabel: 'main' } },
       invoke: async (cmd: string, a: { dir: string; path: string; files: FS }) => {
+        if (cmd.startsWith('plugin:') || cmd === 'titlebar_max_button') return null; // the title bar
         const d = load();
         if (cmd === 'library_home') return HOME;
         if (cmd === 'library_write') {

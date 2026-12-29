@@ -77,7 +77,7 @@ function Menu({ id, title, label, width, children }: {
         data-tip={open ? undefined : title}
         onClick={() => setOpen((v) => !v)}
         className={clsx(
-          'flex h-8 max-w-56 items-center gap-1 rounded-lg px-2 text-label text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]',
+          'flex h-8 max-w-56 items-center gap-0.5 rounded-lg px-1.5 text-label text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]',
           id === 'run' ? 'shrink-0' : 'min-w-0', // a long model name gives way first
           open && 'bg-[var(--color-bg-hover)] text-[var(--color-fg)]',
         )}

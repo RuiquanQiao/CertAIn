@@ -8,6 +8,8 @@ import { featureInfo, orderViews } from '@/lib/modules';
 import { useChatActivity } from '@/lib/agent/chats';
 import { useT } from '@/lib/i18n';
 import { tip } from '@/components/ui/tip';
+import { OWN_TITLE_BAR } from '@/lib/titleBar';
+import { AppMark } from './AppMark';
 import { FEATURE_ICONS } from './featureIcons';
 
 /** How much of a tab there is room for: icon and name, the name, or the icon
@@ -18,7 +20,9 @@ type Density = (typeof DENSITIES)[number];
 /**
  * The strip along the top of the window: the conversation's switch, a tab for
  * each view that is on, and the way to the rest (docs/ui-chrome.md U10).
- * Tabs are dragged to reorder.
+ * Tabs are dragged to reorder. In the desktop app it is also the title bar
+ * (U12): its empty parts move the window, and its right end is left to
+ * WindowControls.
  */
 export function WorkspaceBar({
   active, views, order, onReorder, onSelect, chatShown, chatSide, onToggleChat, onOpenProfile, onOpenSettings, onAddFeature,
@@ -85,14 +89,19 @@ export function WorkspaceBar({
   const small = 'ws-icon';
 
   return (
-    <header data-workspace-bar className="ws-bar relative flex h-11 shrink-0 items-center gap-1.5 px-2">
+    <header
+      data-workspace-bar
+      data-tauri-drag-region
+      className={clsx('ws-bar relative z-[1] flex h-11 shrink-0 items-center gap-1.5 px-2', OWN_TITLE_BAR && 'wc-room')}
+    >
+      {OWN_TITLE_BAR && <AppMark />}
       {chatSide === 'left' && (
         <>
           {chat}
           <span className="mx-1 h-4 w-px shrink-0 bg-[var(--color-border)]" />
         </>
       )}
-      <nav ref={box} data-views data-layout-viewport className="flex h-full min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
+      <nav ref={box} data-views data-layout-viewport data-tauri-drag-region className="flex h-full min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
           <SortableContext items={listed} strategy={horizontalListSortingStrategy}>
             {listed.map((key) => (

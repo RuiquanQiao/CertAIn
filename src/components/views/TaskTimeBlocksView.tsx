@@ -45,6 +45,7 @@ import {
 } from '@/lib/dayParts';
 import { tip } from '@/components/ui/tip';
 import { localMinuteOfDay } from '@/lib/calendarDays';
+import { DropPanel } from '@/components/ui/DropPanel';
 
 const HOUR_PX = 40;
 const DAY_HOURS = 24;
@@ -411,7 +412,7 @@ export function TaskTimeBlocksView({
               <Palette size={15} />
             </button>
             {paletteOpen && (
-              <div className="absolute right-0 top-full mt-1 z-50 w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 shadow-xl text-label">
+              <DropPanel align="end" className="w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 shadow-xl text-label">
                 {mode === 'dayParts' && (
                   <div className="mb-3 space-y-1.5 border-b border-[var(--color-border)] pb-3">
                     <div className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
@@ -479,7 +480,7 @@ export function TaskTimeBlocksView({
                     })
                   }
                 />
-              </div>
+              </DropPanel>
             )}
           </div>
           <button
@@ -506,9 +507,9 @@ export function TaskTimeBlocksView({
       )}
 
       <div ref={scrollRef} className="flex-1 overflow-auto">
-        <div className="grid" style={{ gridTemplateColumns: `${TIME_COL_W}px repeat(7, minmax(0, 1fr))` }}>
+        <div className="grid" style={{ gridTemplateColumns: `${TIME_COL_W}px repeat(7, minmax(${mode === 'dayParts' ? 10 : 7}rem, 1fr))`, minWidth: `calc(${TIME_COL_W}px + ${mode === 'dayParts' ? 70 : 49}rem)` }}>
           {/* Sticky day header row */}
-          <div className="sticky top-0 z-20 bg-[var(--color-bg)] border-b border-[var(--color-border)]" />
+          <div className="sticky left-0 top-0 z-30 bg-[var(--color-bg)] border-b border-[var(--color-border)]" />
           {days.map((d, i) => (
             <DayHeader
               key={d.toISOString()}
@@ -522,7 +523,7 @@ export function TaskTimeBlocksView({
           ))}
 
           {/* Time labels column + 7 day columns (rendered as 7 absolute-positioned strips) */}
-          <div className="relative" style={{ height: DAY_PX }}>
+          <div className="sticky left-0 z-[15] bg-[var(--color-bg)]" style={{ height: DAY_PX }}>
             {Array.from({ length: DAY_HOURS }).map((_, h) => (
               <div
                 key={h}
@@ -587,7 +588,7 @@ function BoundInput({
   };
   return (
     <label className="flex items-center gap-2 text-caption text-[var(--color-fg-dim)]">
-      <span className="w-14 shrink-0">{label}</span>
+      <span className="min-w-0 flex-1">{label}</span>
       <input
         type="number"
         min={min}
@@ -602,7 +603,7 @@ function BoundInput({
           }
           if (e.key === 'Escape') setDraft(null);
         }}
-        className="w-14 rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1 py-0.5 text-center font-mono tabular-nums text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]"
+        className="w-14 shrink-0 rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1 py-0.5 text-center font-mono tabular-nums text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]"
       />
       <span>:00</span>
     </label>
@@ -1235,7 +1236,7 @@ function BlockChip({
         </div>
       )}
       {showTime && (
-        <div className="text-micro text-[var(--color-fg-dim)] mt-0.5 tabular-nums truncate">
+        <div className="text-micro text-[var(--color-fg)]/80 mt-0.5 tabular-nums truncate">
           {startedAtIsInDay ? format(b.startedAt, 'HH:mm') : '↑'}
           {' → '}
           {isOpen ? '…' : endedAtIsInDay ? format(b.endedAt!, 'HH:mm') : '↓'}

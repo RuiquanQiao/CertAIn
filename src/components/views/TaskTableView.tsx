@@ -71,6 +71,7 @@ import type { TodayControl } from '@/hooks/useToday';
 import { taskMenuEntries } from '../ui/taskMenu';
 import { tip } from '@/components/ui/tip';
 import { loadPersisted, persistPersisted } from '@/lib/persistedPrefs';
+import { DropPanel } from '@/components/ui/DropPanel';
 
 type ColKey =
   | 'node'
@@ -1117,16 +1118,6 @@ export function TaskTableView({
                 <td colSpan={12} style={{ height: padBottom, padding: 0, border: 0 }} />
               </tr>
             )}
-            {rows.length === 0 && (
-              <tr>
-                <td
-                  colSpan={11}
-                  className="px-3 py-12 text-center text-[var(--color-fg-dim)]"
-                >
-                  {t('table.empty')}
-                </td>
-              </tr>
-            )}
           </tbody>
           <tfoot>
             <tr>
@@ -1154,6 +1145,13 @@ export function TaskTableView({
             </tr>
           </tfoot>
         </table>
+        {/* Below the table, not a row of it: a row is as wide as every column
+         *  together, and its middle lies past the window's edge. */}
+        {rows.length === 0 && (
+          <div data-table-empty className="sticky left-0 mx-auto max-w-xl px-6 py-12 text-center text-body text-[var(--color-fg-dim)]">
+            {t('table.empty')}
+          </div>
+        )}
       </div>
       {menu &&
         (() => {
@@ -2136,7 +2134,7 @@ function SortMenu({
   const recencyOnly = sorts.length === 1 && sorts[0]?.col === 'recent';
 
   return (
-    <div className="absolute right-0 top-full mt-1 z-50 min-w-[300px] rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] py-1.5 shadow-xl">
+    <DropPanel align="end" className="min-w-[300px] rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] py-1.5 shadow-xl">
       <div className="px-3 pb-1 text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
         {t('table.toolbar.sortBy')}
       </div>
@@ -2184,7 +2182,7 @@ function SortMenu({
           </button>
         )}
       </div>
-    </div>
+    </DropPanel>
   );
 }
 
@@ -2291,7 +2289,7 @@ function SortFieldPicker({
         <ChevronDown size={11} className="shrink-0 text-[var(--color-fg-dim)]" />
       </button>
       {open && (
-        <div className="absolute left-0 top-full mt-1 z-30 w-44 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-1 shadow-xl">
+        <DropPanel className="w-44 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-1 shadow-xl">
           {options.map((key) => (
             <button
               key={key}
@@ -2308,7 +2306,7 @@ function SortFieldPicker({
               {key === value && <Check size={12} className="ml-auto shrink-0 text-[var(--color-accent)]" />}
             </button>
           ))}
-        </div>
+        </DropPanel>
       )}
     </div>
   );
@@ -2451,15 +2449,15 @@ function TableToolbar({
       </button>
 
       {panel === 'palette' && (
-        <div className="absolute right-0 top-full mt-1 z-50 w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 shadow-xl text-label">
+        <DropPanel align="end" className="w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 shadow-xl text-label">
           <ColorSchemePalette scheme={scheme} onChange={onSchemeChange} onUnify={onUnify} />
-        </div>
+        </DropPanel>
       )}
 
       {panel === 'sort' && <SortMenu sorts={sorts} onChange={onSortsChange} />}
 
       {panel === 'filter' && (
-        <div className="absolute right-0 top-full mt-1 z-50 min-w-[230px] rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] py-2 shadow-xl">
+        <DropPanel align="end" className="min-w-[230px] rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] py-2 shadow-xl">
           <div className="flex items-center justify-between px-3 pb-1">
             <span className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
               {t('table.toolbar.filterStatus')}
@@ -2526,7 +2524,7 @@ function TableToolbar({
             </>
           )}
           <ArchivedFilter on={showArchived} onToggle={onShowArchived} />
-        </div>
+        </DropPanel>
       )}
     </div>
   );

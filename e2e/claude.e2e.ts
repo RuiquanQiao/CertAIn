@@ -10,7 +10,7 @@ test('Claude Code answers, its tool call becomes a proposal, and the API is one 
   const run = page.locator('[data-ai-menu=run]');
   const model = page.locator('[data-ai-menu=model]');
   await expect(run).toHaveText('Claude Code');
-  await expect(model).toHaveText('账号默认');
+  await expect(model).toHaveText('默认');
   await page.locator('textarea').last().fill('帮我建一个写周报的任务');
   await page.locator('textarea').last().press('Enter');
   await expect(page.getByText('已提议新建「写周报」。')).toBeVisible(FIRST_REPLY);

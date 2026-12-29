@@ -111,6 +111,7 @@ import { StatusPicker } from './ui/StatusPicker';
 import { TypePicker } from './ui/TypePicker';
 import { DateTimePicker } from './ui/DateTimePicker';
 import { tip } from '@/components/ui/tip';
+import { DropPanel } from '@/components/ui/DropPanel';
 
 /** The panel's width is a FRACTION of the main area, not pixels — so it
  *  grows when the window is maximised and shrinks when it's narrowed, keeping
@@ -647,12 +648,12 @@ export function TaskDetailPanel({
               <MoreHorizontal size={18} />
             </button>
             {menuOpen && (
-              <div className="absolute right-0 top-full z-50 mt-1 max-h-[60vh] w-[320px] overflow-auto rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 shadow-xl">
+              <DropPanel align="end" className="w-[320px] rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 shadow-xl">
                 <div className="mb-2 text-caption uppercase tracking-wide text-[var(--color-fg-dim)]">
                   {t(F.history.labelKey)}
                 </div>
                 <HistoryList estimates={estimates} delays={delays} timeBlocks={timeBlocks} />
-              </div>
+              </DropPanel>
             )}
           </div>
         </div>
@@ -1048,7 +1049,7 @@ function CompletionNote({ task, onSaved }: { task: Task; onSaved: () => Promise<
 }
 
 function Section({ children }: { children: React.ReactNode }) {
-  return <dl className="grid grid-cols-[80px_1fr] gap-y-1.5 gap-x-3 text-body">{children}</dl>;
+  return <dl className="grid grid-cols-[80px_minmax(0,1fr)] gap-y-1.5 gap-x-3 text-body">{children}</dl>;
 }
 
 /** Actual-time value. Static when nothing relevant is running; when the timed
@@ -1109,7 +1110,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return (
     <>
       <dt className="text-[var(--color-fg-dim)] text-label pt-1">{label}</dt>
-      <dd className="flex items-center">{children}</dd>
+      <dd className="flex min-w-0 flex-wrap items-center">{children}</dd>
     </>
   );
 }
@@ -1336,10 +1337,10 @@ function BlockTypePicker({
   };
 
   return (
-    <div
-      ref={rootRef}
+    <DropPanel
+      panelRef={rootRef}
       onMouseDown={(e) => e.stopPropagation()}
-      className="absolute left-0 top-full z-50 mt-1 w-[260px] rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] shadow-xl"
+      className="w-[260px] rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] shadow-xl"
     >
       <input
         ref={inputRef}
@@ -1400,7 +1401,7 @@ function BlockTypePicker({
           </div>
         )}
       </div>
-    </div>
+    </DropPanel>
   );
 }
 
@@ -1445,10 +1446,10 @@ function BlockActionMenu({
   ];
 
   return (
-    <div
-      ref={rootRef}
+    <DropPanel
+      panelRef={rootRef}
       onMouseDown={(e) => e.stopPropagation()}
-      className="absolute left-0 top-full z-50 mt-1 w-[200px] rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] py-1 shadow-xl"
+      className="w-[200px] rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] py-1 shadow-xl"
     >
       {items.map((it) => {
         const Icon = it.icon;
@@ -1468,7 +1469,7 @@ function BlockActionMenu({
           </button>
         );
       })}
-    </div>
+    </DropPanel>
   );
 }
 
@@ -2404,12 +2405,12 @@ function AIEstimateButton({
   };
 
   return (
-    <div className="ml-2 mt-1 flex w-full flex-col items-start gap-1.5">
+    <div className="mt-1 flex w-full min-w-0 flex-col items-start gap-1.5">
       <button
         onClick={run}
         disabled={!available || busy}
         className={clsx(
-          'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-caption transition-colors',
+          'inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-caption transition-colors',
           available
             ? 'border-[var(--color-accent)]/40 text-[var(--color-accent)] hover:bg-[var(--color-accent)]/10 disabled:opacity-50'
             : 'border-[var(--color-border)] text-[var(--color-fg-dim)] cursor-not-allowed',

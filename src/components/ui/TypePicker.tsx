@@ -4,6 +4,7 @@ import clsx from 'clsx';
 import type { TaskType } from '@/types/domain';
 import { useT } from '@/lib/i18n';
 import { useTaskTypes } from '@/hooks/useTaskTypes';
+import { DropPanel } from '@/components/ui/DropPanel';
 
 /** Small inline picker for Task.type. Options are user-editable (see the
  *  Type column header menu in TaskTableView). Click the current row to unset. */
@@ -67,8 +68,8 @@ export function TypePicker({
         <ChevronDown size={11} className="text-[var(--color-fg-dim)]" />
       </button>
       {open && (
-        <div
-          className="absolute left-0 top-full mt-1 z-30 min-w-[8rem] rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] shadow-xl backdrop-blur p-1"
+        <DropPanel
+          className="min-w-[8rem] rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] shadow-xl p-1"
           onClick={(e) => e.stopPropagation()}
         >
           {options.length === 0 && (
@@ -100,7 +101,7 @@ export function TypePicker({
               </button>
             );
           })}
-        </div>
+        </DropPanel>
       )}
     </div>
   );

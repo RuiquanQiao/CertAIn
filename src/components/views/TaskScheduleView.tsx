@@ -79,6 +79,7 @@ import { SessionTree } from '../ui/SessionTree';
 import { ColorSchemePalette } from '../ui/ColorSchemePalette';
 import { useConfirm } from '../ui/ConfirmProvider';
 import { tip } from '@/components/ui/tip';
+import { DropPanel } from '@/components/ui/DropPanel';
 
 /**
  * 课表视图 —— 一张自己的作息表，格子里用自然语言写「这一节我干了什么」。
@@ -456,8 +457,8 @@ export function TaskScheduleView({
   return (
     <div className="flex h-full flex-col">
       {/* 顶栏：翻页 + 尺度 + 行高 + 配色 + 改课表 */}
-      <div className="flex items-center justify-between gap-3 border-b border-[var(--color-border)] px-3 py-2.5">
-        <div className="flex min-w-0 items-center gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-[var(--color-border)] px-3 py-2.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             onClick={() => page(-1)}
             className="rounded p-1 text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)]"
@@ -478,10 +479,10 @@ export function TaskScheduleView({
           >
             <ChevronRight size={16} />
           </button>
-          <div className="ml-3 truncate text-body font-medium">{rangeLabel}</div>
+          <div className="ml-3 whitespace-nowrap text-body font-medium">{rangeLabel}</div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           {/* 模式：课表（按铃走的日子）/ 小时（外出自习，没有铃，K7）。记录锚在
               时间上，所以切换只换"一天怎么切成行"，写过的字两边都在。 */}
           <div className="inline-flex rounded-md border border-[var(--color-border)] p-0.5">
@@ -619,12 +620,12 @@ export function TaskScheduleView({
               <Palette size={15} />
             </button>
             {paletteOpen && (
-              <div className="absolute right-0 top-full z-50 mt-1 w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 text-label shadow-xl">
+              <DropPanel align="end" className="w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 text-label shadow-xl">
                 <ColorSchemePalette
                   scheme={scheme}
                   onChange={(patch) => updateAppPrefs({ schedule: patch })}
                 />
-              </div>
+              </DropPanel>
             )}
           </div>
 
@@ -1112,7 +1113,7 @@ function RowLabel({
           {/* The clock range never truncates ("13:2…" told nothing); when the
               132px column is tight the name gives way — it only restates the
               length the range already shows. */}
-          <span className="min-w-0 truncate">{label}</span>
+          <span data-layout-ok="restates the length the range shows" className="min-w-0 truncate">{label}</span>
           <span className="shrink-0 whitespace-nowrap tabular-nums opacity-70">{rangeLabel}</span>
         </div>
       ) : row.type === 'hour' ? (
@@ -1137,9 +1138,9 @@ function RowLabel({
             {label}
           </div>
           <div className="mt-0.5 text-micro text-[var(--color-fg-dim)]">
-            <span className="tabular-nums">{rangeLabel}</span>
+            <span className="whitespace-nowrap tabular-nums">{rangeLabel}</span>
             {' · '}
-            <span className="tabular-nums">{t('schedule.min', { n: String(row.durationMin) })}</span>
+            <span className="whitespace-nowrap tabular-nums">{t('schedule.min', { n: String(row.durationMin) })}</span>
             {' · '}
             {t(`schedule.kind.${row.slot!.kind}`)}
           </div>

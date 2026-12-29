@@ -180,7 +180,7 @@ export function TaskKanbanView({
       {showPalette && (
         <div
           data-board-palette
-          className="absolute right-3 top-10 z-30 w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 shadow-xl text-label"
+          className="absolute right-3 top-10 z-30 max-h-[calc(100%-3rem)] w-56 overflow-y-auto rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 shadow-xl text-label"
         >
           <ColorSchemePalette
             scheme={scheme}

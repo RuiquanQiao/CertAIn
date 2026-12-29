@@ -8,6 +8,7 @@ import { recoverPrefsFromDb } from '@/lib/prefsVault';
 import { adoptLibraryPrefs } from '@/lib/library/prefs';
 import { startLibrarySync } from '@/lib/library/sync';
 import { TipLayer } from '@/components/ui/TipLayer';
+import { WindowControls } from '@/components/WindowControls';
 import { ConfirmProvider } from '@/components/ui/ConfirmProvider';
 import { useTimeZone } from '@/hooks/useTimeZone';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
@@ -79,6 +80,7 @@ createRoot(document.getElementById('root')!).render(
               <ZoneKeyedApp />
             </ErrorBoundary>
           </ConfirmProvider>
+          <WindowControls />
           <TipLayer />
         </TaskStatusesProvider>
       </TaskTypesProvider>

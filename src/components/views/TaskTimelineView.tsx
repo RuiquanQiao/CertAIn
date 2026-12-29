@@ -25,7 +25,8 @@ import { TimerCell } from '../TimerCell';
 import { ColorSchemePalette } from '../ui/ColorSchemePalette';
 import { tip } from '@/components/ui/tip';
 
-const ROW_HEIGHT = 40;
+/** Two lines of text, at whatever text size is set. */
+const ROW_HEIGHT = 'calc(12px + var(--text-body) * 1.5 + var(--text-micro) * 1.5)';
 const TASK_COL_W = 220;
 
 export function TaskTimelineView({
@@ -318,7 +319,7 @@ export function TaskTimelineView({
       {showPalette && (
         <div
           data-timeline-palette
-          className="absolute right-3 top-12 z-50 w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 shadow-xl text-label"
+          className="absolute right-3 top-12 z-50 max-h-[calc(100%-3.5rem)] w-56 overflow-y-auto rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 shadow-xl text-label"
         >
           <ColorSchemePalette
             scheme={scheme}
@@ -467,7 +468,7 @@ const TimelineRow = memo(function TimelineRow({
   endMs: number;
   totalPx: number;
   taskColWidth: number;
-  rowHeight: number;
+  rowHeight: string;
   ticks: TimelineAxisTick[];
   toPx: (ms: number) => number;
   now: number;

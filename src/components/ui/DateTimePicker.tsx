@@ -18,6 +18,7 @@ import { useDateFmt, useT } from '@/lib/i18n';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { rotateWeekdays } from '@/lib/weekStart';
 import { tip } from './tip';
+import { DropPanel } from '@/components/ui/DropPanel';
 
 export function DateTimePicker({
   value,
@@ -179,8 +180,8 @@ export function DateTimePicker({
         )}
       </button>
       {open && (
-        <div
-          className="absolute left-0 top-full mt-1 z-30 w-72 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] shadow-xl p-3"
+        <DropPanel
+          className="w-72 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] shadow-xl p-3"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Month header */}
@@ -277,7 +278,7 @@ export function DateTimePicker({
               </button>
             )}
           </div>
-        </div>
+        </DropPanel>
       )}
     </div>
   );

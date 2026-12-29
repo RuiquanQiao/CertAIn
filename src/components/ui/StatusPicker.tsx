@@ -3,6 +3,7 @@ import { Check, ChevronDown } from 'lucide-react';
 import clsx from 'clsx';
 import type { TaskStatus } from '@/types/domain';
 import { useTaskStatuses } from '@/hooks/useTaskStatuses';
+import { DropPanel } from '@/components/ui/DropPanel';
 
 export function StatusPicker({
   value,
@@ -61,8 +62,8 @@ export function StatusPicker({
         <ChevronDown size={11} className="text-[var(--color-fg-dim)]" />
       </button>
       {open && (
-        <div
-          className="absolute left-0 top-full mt-1 z-30 w-32 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] shadow-xl backdrop-blur p-1"
+        <DropPanel
+          className="w-32 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] shadow-xl p-1"
           onClick={(e) => e.stopPropagation()}
         >
           {options.map((s) => {
@@ -86,7 +87,7 @@ export function StatusPicker({
               </button>
             );
           })}
-        </div>
+        </DropPanel>
       )}
     </div>
   );

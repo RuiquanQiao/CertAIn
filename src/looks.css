@@ -198,6 +198,16 @@
   border-radius: var(--radius-md);
   color: var(--color-fg-dim);
 }
+/* The window's own buttons (desktop, Windows). As wide as the system's, as tall
+   as the bar; the dimmed glyphs of a window in the background. */
+.wc-room { padding-right: 9.125rem; }
+.wc { color: var(--color-fg-dim); opacity: 0.6; }
+.wc[data-focused] { color: var(--color-fg); opacity: 1; }
+.wc-button { display: grid; width: 46px; height: 100%; place-items: center; transition: background-color 0.1s; }
+.wc-button:is(:hover, .wc-over) { background: color-mix(in srgb, var(--color-fg) 9%, transparent); }
+.wc-button:is(:active, .wc-down) { background: color-mix(in srgb, var(--color-fg) 15%, transparent); }
+.wc-close:hover { background: #c42b1c; color: #fff; }
+.wc-close:active { background: #b0261a; color: #fff; }
 .ws-icon:hover { background: var(--color-bg-hover); color: var(--color-fg); }
 :is(.ws-tab, .ws-icon):focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
 .chat-column { background: var(--color-bg-elev); }

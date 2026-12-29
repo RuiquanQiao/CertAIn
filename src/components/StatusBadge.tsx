@@ -7,7 +7,7 @@ export function StatusBadge({ status }: { status: TaskStatus }) {
   const color = byId(status)?.color ?? 'var(--color-fg-dim)';
   return (
     <span
-      className="inline-block h-2 w-2 rounded-full"
+      className="inline-block h-2 w-2 shrink-0 rounded-full"
       style={{ background: color }}
       aria-label={status}
     />

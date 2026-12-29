@@ -17,6 +17,7 @@ import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { formatDurationMin } from '@/lib/duration';
 import { tip } from '@/components/ui/tip';
 import { loadPersisted, persistDisposable, persistPersisted } from '@/lib/persistedPrefs';
+import { DropPanel } from '@/components/ui/DropPanel';
 
 /**
  * Goal swimlane view — docs/ai-agent.md C3 (安置) 的主战场 + C4 (结算) 的显示屏。
@@ -894,8 +895,8 @@ export function TaskSwimlaneView({
   return (
     <div className="flex h-full flex-col">
       {/* Toolbar */}
-      <div className="flex items-center gap-2 border-b border-[var(--color-border)] px-4 py-1.5">
-        <span className="hidden truncate text-caption text-[var(--color-fg-dim)] md:inline">
+      <div className="@container flex items-center gap-2 border-b border-[var(--color-border)] px-4 py-1.5">
+        <span className="hidden min-w-0 truncate text-caption text-[var(--color-fg-dim)] @3xl:inline">
           {t('swimlane.dragHint')}
         </span>
         <div ref={toolbarRef} className="relative ml-auto flex items-center gap-1">
@@ -960,7 +961,7 @@ export function TaskSwimlaneView({
           </div>
 
           {panel === 'filter' && (
-            <div className="absolute right-0 top-full z-50 mt-1 min-w-[230px] rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] py-2 shadow-xl">
+            <DropPanel align="end" className="min-w-[230px] rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] py-2 shadow-xl">
               <div className="flex items-center justify-between px-3 pb-1">
                 <span className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
                   {t('table.toolbar.filterStatus')}
@@ -1039,11 +1040,11 @@ export function TaskSwimlaneView({
                 </>
               )}
               <ArchivedFilter on={showArchived} onToggle={onShowArchived} />
-            </div>
+            </DropPanel>
           )}
 
           {panel === 'palette' && (
-            <div className="absolute right-0 top-full z-50 mt-1 w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 text-label shadow-xl">
+            <DropPanel align="end" className="w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 text-label shadow-xl">
               <div className="space-y-3">
                 <PaletteRow
                   label={t('graph.palette.titleColor')}
@@ -1061,7 +1062,7 @@ export function TaskSwimlaneView({
                   {t('swimlane.depthNote')}
                 </div>
               </div>
-            </div>
+            </DropPanel>
           )}
         </div>
       </div>
@@ -1281,7 +1282,7 @@ export function TaskSwimlaneView({
                           {g.title}
                         </span>
                       </div>
-                      <div className="flex min-w-0 items-center gap-2 truncate text-micro tabular-nums text-[var(--color-fg-dim)] leading-3">
+                      <div className="flex min-w-0 items-center gap-2 truncate text-micro tabular-nums text-[var(--color-fg)]/80 leading-3">
                         {bar.progress !== null && <span>{Math.round(bar.progress * 100)}%</span>}
                         {daysLeft !== null &&
                           (daysLeft < 0 ? (

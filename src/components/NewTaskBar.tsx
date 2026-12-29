@@ -29,7 +29,7 @@ export function NewTaskBar({
   };
 
   return (
-    <div className="flex items-center gap-2 px-3 py-2.5 border-b border-[var(--color-border)] bg-[var(--color-bg)]">
+    <div className="flex flex-wrap items-center gap-2 px-3 py-2.5 border-b border-[var(--color-border)] bg-[var(--color-bg)]">
       <Plus size={15} className="text-[var(--color-fg-dim)]" />
       <input
         value={title}
@@ -38,7 +38,7 @@ export function NewTaskBar({
           if (e.key === 'Enter' && !e.nativeEvent.isComposing) void submit();
         }}
         placeholder={t('newTask.placeholder')}
-        className="flex-1 bg-transparent outline-none text-body placeholder:text-[var(--color-fg-dim)]"
+        className="min-w-[12rem] flex-1 bg-transparent outline-none text-body placeholder:text-[var(--color-fg-dim)]"
       />
       {trailing}
     </div>

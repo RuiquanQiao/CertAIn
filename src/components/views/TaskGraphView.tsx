@@ -3162,7 +3162,7 @@ export function TaskGraphView({
        *  cut the labels under it in half ("WK" peeking over its top edge, half a
        *  date beside it). A ruler stays fully readable, as in any design tool. */}
       <div
-        className="absolute left-3 z-10 flex items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] px-2 py-1.5 shadow-md"
+        className="absolute left-3 z-10 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] px-2 py-1.5 shadow-md"
         style={{ top: TIME_AXIS_HEADER_H + 8 }}
       >
         <button
@@ -3235,7 +3235,7 @@ export function TaskGraphView({
           </span>
         )}
         {dayFocus && (
-          <div className="flex items-center gap-0.5">
+          <div className="flex shrink-0 items-center gap-0.5">
             <button
               onClick={() => stepDay(-1)}
               {...tip(t('graph.dayPrev'))}
@@ -3269,7 +3269,7 @@ export function TaskGraphView({
             {focusDay !== startOfDayMs(Date.now()) && (
               <button
                 onClick={() => setFocusDay(startOfDayMs(Date.now()))}
-                className="px-1 rounded text-micro text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]"
+                className="px-1 rounded text-micro whitespace-nowrap text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]"
               >
                 {t('graph.dayToday')}
               </button>
@@ -4086,7 +4086,8 @@ const NodeView = memo(function NodeView({
         e.stopPropagation();
         onStartAddChild(task.id);
       }}
-      {...tip('add')}
+      data-layout-ok="sits on the corner of its task"
+      {...tip(t('graph.addChild'))}
       className="absolute -bottom-2 -left-2 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-accent-fill)] text-[var(--color-on-accent)] shadow hover:scale-110 transition-transform"
       style={{ pointerEvents: 'auto' }}
     >
@@ -4410,7 +4411,7 @@ function PalettePopover({
   return (
     <div
       data-graph-palette
-      className="absolute left-3 z-20 mt-1 w-56 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 shadow-lg text-label"
+      className="absolute left-3 z-20 mt-1 max-h-[calc(100%-4rem)] w-56 overflow-y-auto rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 shadow-lg text-label"
       style={{ top: 48 }}
     >
       <ColorSchemePalette scheme={scheme} onChange={onChange} onUnify={onUnify} />

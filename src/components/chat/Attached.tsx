@@ -76,7 +76,7 @@ export function Lightbox({ src, onClose }: { src: string; onClose: () => void })
   return createPortal(
     <div role="dialog" aria-label={t('chat.image.open')} onClick={onClose} className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-8">
       <img src={src} alt="" onClick={(e) => e.stopPropagation()} className="max-h-full max-w-full rounded-lg object-contain" />
-      <button type="button" onClick={onClose} className="absolute right-4 top-4 rounded-full bg-black/50 p-2 text-white hover:bg-black/80" {...tip(t('common.closeEsc'))}>
+      <button type="button" onClick={onClose} className="absolute right-4 top-14 rounded-full bg-black/50 p-2 text-white hover:bg-black/80" {...tip(t('common.closeEsc'))}>
         <X size={18} />
       </button>
     </div>,

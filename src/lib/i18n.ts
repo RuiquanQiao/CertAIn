@@ -497,7 +497,7 @@ export const DICT: Record<string, Entry> = {
   'schedule.util': { zh: '利用 {pct}%', en: '{pct}% used' },
   'schedule.unnamed': { zh: '未命名', en: 'Unnamed' },
   'schedule.min': { zh: '{n} 分', en: '{n} min' },
-  'schedule.gap': { zh: '课间 {n} 分', en: '{n} min break' },
+  'schedule.gap': { zh: '课间 {n} 分', en: '{n} min' },
   'schedule.notes': { zh: '{n} 条记录', en: '{n} note(s)' },
   'schedule.addNote': { zh: '在「{slot}」中添加记录', en: 'Write what you did in “{slot}”' },
   'schedule.noteEdit': { zh: '单击可编辑；清空内容即删除', en: 'Click to edit; clear it to delete' },
@@ -583,7 +583,7 @@ export const DICT: Record<string, Entry> = {
   'ai.err.api.noModels': { zh: '{s} 未返回模型列表。请在“指定模型”中填写模型名称。', en: '{s} returned no list of models. Enter one under “Extra model”.' },
   'ai.err.api.other': { zh: '{s} 返回错误（{c}）。{e}', en: '{s} returned an error ({c}). {e}' },
   'ai.model': { zh: '模型', en: 'Model' },
-  'ai.model.default': { zh: '账号默认', en: 'Account default' },
+  'ai.model.default': { zh: '默认', en: 'Default' },
   'ai.model.images': { zh: '支持图片', en: 'Reads images' },
   'ai.model.text': { zh: '仅文字', en: 'Text only' },
   'ai.noImages': { zh: '{m} 不支持图片，发送后图片内容不会被读取。', en: '{m} cannot read images; the pictures will not be seen.' },
@@ -1382,6 +1382,10 @@ export const DICT: Record<string, Entry> = {
 
   // Sidebar bottom
   'sidebar.profile': { zh: '用户画像', en: 'Profile' },
+  'window.minimise': { zh: '最小化', en: 'Minimize' },
+  'window.maximise': { zh: '最大化', en: 'Maximize' },
+  'window.restore': { zh: '还原', en: 'Restore' },
+  'window.close': { zh: '关闭', en: 'Close' },
   'sidebar.settings': { zh: '设置', en: 'Settings' },
   'sidebar.version': { zh: 'v{v} · {n} 任务', en: 'v{v} · {n} tasks' },
 
@@ -1836,7 +1840,7 @@ export const DICT: Record<string, Entry> = {
     zh: '当天暂无计时记录。在表格中单击 ▶ 即可开始计时。',
     en: 'No work tracked this day yet. Click the ▶ timer in the table to start.',
   },
-  'timeline.rowSummary': { zh: '{n} 段 · 合计 {dur}', en: '{n} sessions · {dur} total' },
+  'timeline.rowSummary': { zh: '{n} 段 · 合计 {dur}', en: 'Sessions: {n} · {dur} total' },
   'timeline.spanTitle': { zh: '时间跨度 {a} → {b}', en: 'Span {a} → {b}' },
 
   // Time blocks view

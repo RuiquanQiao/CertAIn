@@ -24,6 +24,7 @@ import type { TaskTreeIndex } from '@/lib/taskTree';
 import { StatusBadge } from '../StatusBadge';
 import { ColorSchemePalette } from '../ui/ColorSchemePalette';
 import { tip } from '@/components/ui/tip';
+import { DropPanel } from '@/components/ui/DropPanel';
 
 /**
  * Planning calendar: 7 days × 3 five-hour blocks. The day is split into
@@ -155,8 +156,8 @@ export function TaskCalendarView({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between px-3 py-2.5 border-b border-[var(--color-border)]">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-3 py-2.5 border-b border-[var(--color-border)]">
+        <div className="flex items-center gap-2 whitespace-nowrap">
           <button
             onClick={() => setAnchor(subWeeks(anchor, 1))}
             className="p-1 rounded hover:bg-[var(--color-bg-hover)] text-[var(--color-fg-dim)]"
@@ -179,7 +180,7 @@ export function TaskCalendarView({
             {fmt(weekStart, 'fullDate')} — {fmt(weekEnd, 'monthDay')}
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2">
           <div className="text-label text-[var(--color-fg-dim)]">{t('calendar.hint')}</div>
           <div className="relative" ref={paletteRef}>
             <button
@@ -195,7 +196,7 @@ export function TaskCalendarView({
               <Palette size={15} />
             </button>
             {paletteOpen && (
-              <div className="absolute right-0 top-full mt-1 z-50 w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 shadow-xl text-label">
+              <DropPanel align="end" className="w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 shadow-xl text-label">
                 <ColorSchemePalette
                   scheme={scheme}
                   onChange={(patch) => updateAppPrefs({ calendar: patch })}
@@ -208,15 +209,15 @@ export function TaskCalendarView({
                     })
                   }
                 />
-              </div>
+              </DropPanel>
             )}
           </div>
         </div>
       </div>
       <div className="flex-1 overflow-auto">
-        <div className="grid" style={{ gridTemplateColumns: '64px repeat(7, minmax(0, 1fr))' }}>
+        <div className="grid" style={{ gridTemplateColumns: 'max-content repeat(7, minmax(7rem, 1fr))', minWidth: 'calc(5rem + 49rem)' }}>
           {/* Day-of-week header row */}
-          <div />
+          <div className="sticky left-0 z-10 bg-[var(--color-bg)]" />
           {days.map((d) => {
             const isToday = isSameDay(d, today);
             return (
@@ -285,7 +286,7 @@ function BlockRow({
   const hoursLabel = `${String(block.startHour).padStart(2, '0')}–${String(block.endHour).padStart(2, '0')}`;
   return (
     <>
-      <div className="text-micro text-[var(--color-fg-dim)] text-right pr-2 pt-2 border-r border-[var(--color-border)] border-b">
+      <div className="sticky left-0 z-10 bg-[var(--color-bg)] text-micro text-[var(--color-fg-dim)] text-right px-2 pt-2 border-r border-[var(--color-border)] border-b">
         <div className="font-medium">{t(block.labelKey)}</div>
         <div className="tabular-nums opacity-70">{hoursLabel}</div>
       </div>

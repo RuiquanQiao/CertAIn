@@ -41,10 +41,25 @@ export async function open(page: Page, status: Status, lang: 'zh' | 'en' = 'zh')
     w.isTauri = true;
     w.sent = [];
     w.stopped = 0;
+    w.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
     w.__TAURI_INTERNALS__ = {
+      metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main', windowLabel: 'main' } },
       transformCallback: (cb: (m: unknown) => void) => ((cbs[++n] = cb), n),
       unregisterCallback: () => {},
       invoke: async (cmd: string, a: any) => {
+        if (cmd === 'titlebar_max_button') return void (w.maxButton = a);
+        if (cmd === 'plugin:event|listen') return ((w.heard ??= {})[a.event] = cbs[a.handler], n);
+        if (cmd.startsWith('plugin:event|')) return null;
+        if (cmd === 'plugin:window|is_maximized') return !!w.maximised;
+        if (cmd.startsWith('plugin:window|')) {
+          const what = cmd.split('|')[1];
+          (w.windowCalls ??= []).push(what);
+          if (what === 'toggle_maximize') {
+            w.maximised = !w.maximised;
+            w.heard['tauri://resize']?.({ payload: { width: 1, height: 1 } });
+          }
+          return null;
+        }
         if (cmd === 'library_home') return 'D:\\Docs';
         if (cmd === 'library_read') return null;
         if (cmd.startsWith('library_')) return null;
