@@ -904,9 +904,16 @@ export function resolveOverlaps(
     }
     if (movedBySep.size > 0) {
       const finalLayout = settledLayout ?? computeLayout(tasks, index, heights, titleHeights, pos);
+      // A box takes its contents along, and their lines too. Missing those left
+      // the old vector stored: the next pass pulled the box back, this one
+      // shoved it off again, for ever (2026-12-30).
+      const carried = (id: string): boolean => {
+        for (let cur: string | undefined = id, n = 0; cur !== undefined && n < 64; cur = index.parentOf.get(cur), n++) if (movedBySep.has(cur)) return true;
+        return false;
+      };
       for (const rel of rebar.relations) {
         if (rel.type !== 'precedes') continue;
-        if (!movedBySep.has(rel.fromTaskId) && !movedBySep.has(rel.toTaskId)) continue;
+        if (!carried(rel.fromTaskId) && !carried(rel.toTaskId)) continue;
         const a = finalLayout.byId.get(rel.fromTaskId);
         const b = finalLayout.byId.get(rel.toTaskId);
         if (!a || !b) continue;

@@ -76,6 +76,8 @@ for (const lang of ['zh', 'en']) test(`a missed day: the rest moves along, fixed
   });
   const note = page.locator('[data-replanned]');
   await expect(note).toContainText('2');
+  // The notice is saved first, then the dates, one task at a time.
+  await expect.poll(async () => (await tasks(page))[LONG]!.in).toBe(2);
   expect(await tasks(page)).toMatchObject({ a: { in: 0 }, [LONG]: { in: 2 }, exam: { in: 1 }, late: { in: -4 } });
   await note.locator('[aria-expanded]').click();
   for (const width of [1100, 800]) {
@@ -89,6 +91,7 @@ for (const lang of ['zh', 'en']) test(`a missed day: the rest moves along, fixed
   await page.screenshot({ path: `.cache/people/care-today-${lang}.png` });
   await note.getByRole('button', { name: /恢复原日期|Restore/ }).click();
   await expect(note).toHaveCount(0);
+  await expect.poll(async () => (await tasks(page))[LONG]!.in).toBe(0);
   await page.reload();
   await page.locator('nav[data-views]').waitFor();
   await page.waitForTimeout(800);

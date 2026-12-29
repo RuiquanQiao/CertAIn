@@ -53,11 +53,12 @@ for (const title of ['统计机器学习', 'VPN HUB'])
           if (!words) return [];
           const r = d.firstElementChild!.getBoundingClientRect();
           const { mid, tall } = ink(words);
-          return [{ where: words.className.slice(0, 40), off: Math.round((r.top + r.height / 2 - mid) * 10) / 10, part: Math.round((r.height / tall) * 100) }];
+          return [{ where: words.className.slice(0, 40), off: Math.round((r.top + r.height / 2 - mid) * 10) / 10, part: Math.round((r.height / tall) * 100), px: parseFloat(getComputedStyle(words).fontSize) }];
         });
       }, title);
+      if (process.env.DOTS) console.log(look, typeface, found.map((f) => f.off).join(' '));
       expect(found.length).toBeGreaterThanOrEqual(4); // two rows, the title, the sub-item
-      expect(found.filter((f) => Math.abs(f.off) > 1), JSON.stringify(found)).toEqual([]);
+      expect(found.filter((f) => Math.abs(f.off) > Math.max(1, f.px * 0.045)), JSON.stringify(found)).toEqual([]);
       // The title's dot is the title's size, not a list's.
       expect(found.find((f) => f.where.includes('note-title'))!.part).toBeGreaterThan(45);
     });

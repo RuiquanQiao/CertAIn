@@ -1,1 +1,13 @@
-{}
+{
+  "open today": 1.2,
+  "open table": 5.1,
+  "open graph": 8.4,
+  "open analytics": 14.0,
+  "open swimlane": 4.8,
+  "open timeBlocks": 3.3,
+  "open schedule": 3.0,
+  "open stack": 25.1,
+  "graph: zoom": 26.7,
+  "graph: pan": 19.4,
+  "table: scroll": 1.6
+}

@@ -53,7 +53,7 @@ import {
   computeTimeAxisLayout,
 } from '@/lib/graphTimeLayout';
 import { planWeekLabels, WEEK_TICK_INSET } from '@/lib/weekAxisLabels';
-import { settleGraphPositions } from '@/lib/graphSettle';
+import { rootsToPin, settleGraphPositions } from '@/lib/graphSettle';
 import {
   auditRebarVectors,
   auditRestOverlaps,
@@ -883,12 +883,8 @@ export function TaskGraphView({
   // Existing positions are never re-snapped here — only genuinely missing ones
   // are seeded, and only real overlaps are separated.
   const seedingRef = useRef(false);
-  /** Full re-anchor passes left in this entry. Entering is over at the first
-   *  pass that wants to move nothing: sizes are measured and lines captured over
-   *  several passes, and two goals joined by a line were left on top of each
-   *  other when only the first pass was allowed to move them (2026-12-30).
-   *  Capped, so a layout that never comes to rest cannot keep moving. */
-  const enterPassesRef = useRef(8);
+  /** Have we done the once-per-mount full re-anchor yet? */
+  const didFullAnchorRef = useRef(false);
   /** Have real time-blocks ever arrived? They load async (start []), so the
    *  first pass usually runs against no data and must be redone once they land. */
   const sawBlocksRef = useRef(false);
@@ -921,11 +917,7 @@ export function TaskGraphView({
     // it does NOT re-run on a mid-view timer click (that only changes `blocks`,
     // by then `fullAnchor` is false), so clicking a timer never yanks a task
     // while you watch. Children (manual in-container layout) are never touched.
-    if (firstBlocksLoad) enterPassesRef.current = 8;
-    const fullAnchor = enterPassesRef.current > 0;
-    /** Roots that stay put while boxes are pulled apart: all of them, except
-     *  on entering, where only those the week line owns do (as in the settle). */
-    let pinned = new Set(index.rootIds);
+    const fullAnchor = !didFullAnchorRef.current || firstBlocksLoad;
 
     const apply = (
       base: Task[],
@@ -954,9 +946,7 @@ export function TaskGraphView({
       // Full anchor re-lays every root onto the time axis; otherwise only
       // genuinely-missing ones get their slot. Runs on the rebar-corrected
       // positions — the axis layout is a pure translation, so it keeps them.
-      const axis = computeTimeAxisLayout(apply(tasks, seeds), index, blocks, heights, titleHeights);
-      if (fullAnchor) pinned = axis.anchorRoots;
-      const timeSeeds = axis.positions;
+      const timeSeeds = computeTimeAxisLayout(apply(tasks, seeds), index, blocks, heights, titleHeights).positions;
       for (const [id, p] of timeSeeds) {
         if (fullAnchor || taskMap.get(id)?.graphX === undefined) seeds.set(id, p);
       }
@@ -969,11 +959,11 @@ export function TaskGraphView({
     const projected = apply(tasks, seeds);
     const sepFix = separateGroups(projected, index, heights, titleHeights);
     const afterSep = apply(projected, sepFix);
-    // Container-internal siblings too — `separateGroups` is root-only. In view the
-    // roots are pinned (week-X + group rigidity untouched); only siblings move, and a
+    // Container-internal siblings too — `separateGroups` is root-only. Roots are
+    // pinned (`rootsToPin`) unless two of one group overlap; siblings move, and a
     // shoved sibling's own line rebases (P0 way ③). Keeps "no overlap at rest"
     // true for the WHOLE tree while the user watches, not just between roots.
-    const sib = resolveOverlaps(afterSep, index, pinned, heights, titleHeights, {
+    const sib = resolveOverlaps(afterSep, index, rootsToPin(afterSep, index, blocks, heights, titleHeights), heights, titleHeights, {
       relations,
       deform: 'none',
     });
@@ -986,7 +976,7 @@ export function TaskGraphView({
     }
     for (const [id, p] of sepFix) writes.set(id, p);
     for (const [id, p] of sib.positions) writes.set(id, p);
-    enterPassesRef.current = writes.size === 0 ? 0 : Math.max(0, enterPassesRef.current - 1);
+    didFullAnchorRef.current = true;
 
     // Invariant log: audit the rest state this pass produces — ALSO when it
     // produced no writes. "算法觉得没事" is exactly when a lingering violation

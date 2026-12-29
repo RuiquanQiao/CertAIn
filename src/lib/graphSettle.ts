@@ -3,7 +3,9 @@ import type { Task, TaskRelation, TimeBlock } from '@/types/domain';
 import type { TaskTreeIndex } from './taskTree';
 import {
   autoSeedPositions,
+  boxesOverlap,
   captureRebarVectors,
+  computeLayout,
   enforceRebarVectors,
   resolveOverlaps,
   separateGroups,
@@ -58,6 +60,22 @@ export function computeLeafHeights(tasks: Task[], font: string): Map<string, num
     map.set(task.id, Math.max(derived, measured.get(task.id) ?? 0));
   }
   return map;
+}
+
+/**
+ * Which roots stay put while overlaps are cleared in view. Normally all of them:
+ * whole groups have been pulled apart by then. But two goals joined by a line
+ * between their CHILDREN are one group, so nothing had moved them apart, and once
+ * one grew into the other they stayed on top of each other (2026-12-30). Then only
+ * the roots the week line owns are kept, as in the settle below.
+ */
+export function rootsToPin(tasks: Task[], index: TaskTreeIndex, blocks: TimeBlock[], heights?: Map<string, number>, titleHeights?: Map<string, number>): Set<string> {
+  const { byId } = computeLayout(tasks, index, heights, titleHeights);
+  const boxes = index.rootIds.flatMap((id) => byId.get(id) ?? []).sort((a, b) => a.x - b.x);
+  for (let i = 0; i < boxes.length; i++)
+    for (let j = i + 1; j < boxes.length && boxes[j]!.x < boxes[i]!.x + boxes[i]!.w; j++)
+      if (boxesOverlap(boxes[i]!, boxes[j]!)) return computeTimeAxisLayout(tasks, index, blocks, heights, titleHeights).anchorRoots;
+  return new Set(index.rootIds);
 }
 
 export interface GraphSettleResult {

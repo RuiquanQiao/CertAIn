@@ -24,8 +24,10 @@ u.MonitorFromWindow.restype = ctypes.c_void_p
 u.MonitorFromWindow.argtypes = [w.HWND, w.DWORD]
 u.GetMonitorInfoW.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
 u.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
-desk = u.CreateDesktopW("CertAInWindowTest", None, None, 0, 0x10000000, None)
-if not desk or not u.SetThreadDesktop(desk):
+# A machine in the cloud has nobody at its screen: there the ordinary desktop will do.
+CI = bool(os.environ.get("CI"))
+desk = None if CI else u.CreateDesktopW("CertAInWindowTest", None, None, 0, 0x10000000, None)
+if not CI and (not desk or not u.SetThreadDesktop(desk)):
     raise ctypes.WinError(ctypes.get_last_error())
 EACH = ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
 
@@ -46,7 +48,7 @@ class MONITOR(ctypes.Structure):
 def start(data):
     env = {**os.environ, "CERTAIN_LIBRARY_HOME": str(data / "libraries"), "WEBVIEW2_USER_DATA_FOLDER": str(data / "webview"),
            "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": f"--remote-debugging-port={PORT}"}
-    si, p = STARTUPINFO(lpDesktop="CertAInWindowTest"), PROCESS()
+    si, p = STARTUPINFO(lpDesktop=None if CI else "CertAInWindowTest"), PROCESS()
     si.cb = ctypes.sizeof(si)
     block = ctypes.create_unicode_buffer("\0".join(f"{a}={b}" for a, b in env.items()) + "\0\0")
     if not k.CreateProcessW(None, ctypes.create_unicode_buffer(f'"{EXE}"'), None, None, False, 0x400, block, str(data), ctypes.byref(si), ctypes.byref(p)):
@@ -61,6 +63,9 @@ def until(what, test, seconds=30):
         if got:
             return got
         time.sleep(0.1)
+    if CI:
+        ps = "Get-CimInstance Win32_Process | ? { $_.Name -match 'app.exe|webview' } | % { \"$($_.ProcessId) $($_.Name) $($_.CommandLine)\".Substring(0, 400) }"
+        print(subprocess.run(["powershell", "-NoProfile", "-Command", ps + "; netstat -ano | findstr LISTENING | findstr 94"], capture_output=True, text=True).stdout)
     raise SystemExit(f"FAIL  waited {seconds} s for: {what}")
 
 
@@ -113,7 +118,7 @@ def check(what, ok, seen=""):
         failed.append(what)
 
 
-data = Path(tempfile.mkdtemp(prefix="certain-window-"))
+data = Path(tempfile.mkdtemp(prefix="certain-window-")).resolve()
 proc = start(data)
 try:
     h = until("the window", lambda: main_window(proc.pid), 60)

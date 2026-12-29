@@ -79,7 +79,8 @@ jobs:
         with: { node-version: 22, cache: npm }
       - uses: actions/setup-python@v5
         with: { python-version: "3.13" }
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
+        id: rust
         with:
           path: |
             ~/.cargo/registry
@@ -89,4 +90,12 @@ jobs:
       - run: npm ci
       - run: npx vite build
       - run: npx tauri build --no-bundle --config e2e/window/tauri.json
+      # Kept as soon as it is built: a failing test must not cost the next run six minutes.
+      - uses: actions/cache/save@v4
+        if: steps.rust.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cargo/registry
+            .cache/window/target
+          key: ${{ steps.rust.outputs.cache-primary-key }}
       - run: npm run test:window
