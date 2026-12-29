@@ -5,7 +5,7 @@ import type { TaskTreeIndex } from '@/lib/taskTree';
 import { buildEstimationProfile, ratioQuantiles } from '@/lib/estimateStats';
 import { localDateString } from '@/lib/calendarDays';
 import { formatSpread } from './estimateText';
-import { rulesNote } from './rules';
+import { rulesNote, type Rule } from './rules';
 
 /**
  * Filling in what the user left out of a task (docs/ai-agent.md 2.9): how long
@@ -48,7 +48,7 @@ export async function fillTasks(o: {
   blocks: TimeBlock[];
   memory: string;
   /** The user's own requirements, over the defaults below. */
-  rules?: string[];
+  rules?: Rule[];
   now: number;
   signal?: AbortSignal;
 }): Promise<Filled[]> {

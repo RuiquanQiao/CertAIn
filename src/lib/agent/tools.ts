@@ -1,3 +1,4 @@
+import { PRINCIPLES, type Principle, type Rule } from './rules';
 import { addDays, startOfDay } from 'date-fns';
 import { fromDayKey, localDateString, toDayKey } from '@/lib/calendarDays';
 import type {
@@ -96,7 +97,7 @@ export interface ToolContext {
   /** The features the user has on right now — `list_modules` marks them. */
   modules: FeatureKey[];
   /** The user's own requirements, numbered as in this run's prompt. */
-  rules: string[];
+  rules: Rule[];
   /** Sidebar label of a module, in the user's language. */
   moduleLabel: (labelKey: string) => string;
   /** The stack's event stream (征程, docs/ai-agent.md 2.8). */
@@ -126,7 +127,7 @@ export function createToolContext(init: {
   blocks?: TimeBlock[];
   modules?: FeatureKey[];
   moduleLabel?: (labelKey: string) => string;
-  rules?: string[];
+  rules?: Rule[];
   stackEvents?: StackEvent[];
   tuning?: Partial<ToolTuning>;
   scheduleSlots?: ScheduleSlot[];
@@ -331,6 +332,13 @@ export function totalEstimateMin(ctx: ToolContext, taskId: string): number {
   return rollupSum(taskId, ctx.ownEstimate, ctx.index);
 }
 
+/** How a task is named, for every prompt that may name one. */
+export const TITLE_RULE =
+  '短，中文约 12 个字以内，读一眼就懂，并且让人觉得这是一段时间内做得完的一件事。从用户的角度说他要了结的是什么，用他自己的说法，如「补完第一周的课」「交掉操作系统报告」「重做真题错题」。工作量、期限、做到什么程度由估时、日期、doneWhen 表达，不写进标题；不用编号、冒号、括号补充说明，不把几个动作连成一句（反例：「第2章：读完并手推收敛性证明」）。';
+/** Wide characters count one, others about half. */
+const titleWidth = (s: string) => [...s].reduce((n, c) => n + (c.charCodeAt(0) > 0x2e80 ? 1 : 0.45), 0);
+const LONG_TITLE = 18;
+
 /** Static schemas advertised to the model. Read tools answer immediately;
  *  write tools only *queue* a proposal for the user to review. */
 export const TOOL_DEFS: ToolDef[] = [
@@ -387,7 +395,7 @@ export const TOOL_DEFS: ToolDef[] = [
     parameters: {
       type: 'object',
       properties: {
-        title: { type: 'string' },
+        title: { type: 'string', description: TITLE_RULE },
         doneWhen: {
           type: 'string',
           description: '完成标准：做到什么就算完，一句话、能检查（如「习题全部做完并核对答案」）。凡是真正要动手做的任务都填；纯统领的父任务可空。',
@@ -599,6 +607,7 @@ export const TOOL_DEFS: ToolDef[] = [
       properties: {
         text: { type: 'string', description: '要求的内容，一句能照着做的话，写清适用范围，用用户的语言。删除时留空' },
         replaces: { type: 'number', description: '改写或删除「用户的要求」一节里的第几条；新增时不填' },
+        over: { type: 'string', enum: Object.keys(PRINCIPLES), description: `这条要求放弃了哪一条理念，你劝过而他坚持时填：${Object.entries(PRINCIPLES).map(([k, v]) => `${k}=${v}`).join('；')}。只是偏好时不填` },
         why: WHY,
       },
       additionalProperties: false,
@@ -1127,7 +1136,7 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
         ...(typeof a.doneWhen === 'string' && a.doneWhen.trim() ? { doneWhen: a.doneWhen.trim() } : {}),
         ...why,
       });
-      return `已加入提议：新建「${title}」(tempId=${tempId})`;
+      return `已加入提议：新建「${title}」(tempId=${tempId})${titleWidth(title) > LONG_TITLE ? `。标题过长：把细节移进 doneWhen，用 update_task(taskId=${tempId}, title, doneWhen) 改短；用户指定要这个标题时除外` : ''}`;
     }
     case 'outline_plan': {
       // No state change — the value is forcing the model to articulate the
@@ -1140,7 +1149,7 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
         '已收到草稿。落成 create_task 之前，对照下面逐条自检并修订：',
         '1. 有没有一个统领性的父任务（名字就是这个主题本身）？所有步骤都要用 parentRef 挂在它下面。',
         '2. 名字里有没有用前缀（如「【AI Agent】」）假装分组？有就删掉——分组只靠父子层级。',
-        '3. 粒度对吗？半小时内的小步骤（读一节、写一段）应进父/子任务的 Progress（update_progress），值得独立成行的才 create_task。每个子任务是「做完能检查的结果」吗？如果是章节或知识点，改写成结果，并给 doneWhen（用户要求按章节拆的除外：保留章节，给每章一个做完能检查的标准）。',
+        '3. 逐个读标题：短吗、一眼能懂吗、像一件做得完的事吗？有没有他没提过、目标也不需要的作业？有就删。粒度对吗？半小时内的小步骤（读一节、写一段）应进父/子任务的 Progress（update_progress），值得独立成行的才 create_task。每个子任务是「做完能检查的结果」吗？如果是章节或知识点，改写成结果，并给 doneWhen（用户坚持按章节拆的除外：保留章节，给每章一个做完能检查的标准）。',
         '4. 子任务之间该有的先后，都用 link_precedes 串起来了吗？',
         '5. 每个**子任务**给了现实的估时吗？（参考系统提示里的估算校准，别盲目乐观）估时要落在最细的那一层——拆到位了，每个数才好估。',
         '6. 父任务的估时**只写它自己那部分活**了吗？纯统领的父任务（自己没活，全靠子任务完成）应当留空。**别把子任务的时间加进父任务**——合计由 app 自动累加，你不必也不该操这个心。',
@@ -1178,12 +1187,21 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
         // The swimlane's left edge is a day, not a moment: start of that day.
         op.planStartAt = startOfDay(ps).getTime();
       }
-      if (typeof a.title === 'string') op.title = a.title;
+      // A new task's title is corrected where it stands, not as a second line on the card.
+      const fresh = ctx.ops.find((o) => o.kind === 'createTask' && o.tempId === taskId) as Extract<ChangeOp, { kind: 'createTask' }> | undefined;
+      const renamed = !!fresh && typeof a.title === 'string' && !!a.title.trim();
+      if (fresh && renamed) {
+        fresh.title = String(a.title).trim();
+        if (typeof a.doneWhen === 'string' && a.doneWhen.trim()) fresh.doneWhen = a.doneWhen.trim();
+        const rest = Object.keys(a).filter((k) => !['taskId', 'title', 'doneWhen', 'why'].includes(k));
+        if (!rest.length) return `已改为「${fresh.title}」`;
+      }
+      if (!renamed && typeof a.title === 'string') op.title = a.title;
       if (STATUSES.includes(a.status as TaskStatus)) op.status = a.status as TaskStatus;
       if (typeof a.estimateMinutes === 'number' && a.estimateMinutes > 0)
         op.estimateMinutes = Math.round(a.estimateMinutes);
       if (typeof a.description === 'string') op.description = a.description;
-      if (typeof a.doneWhen === 'string') op.doneWhen = a.doneWhen.trim();
+      if (!renamed && typeof a.doneWhen === 'string') op.doneWhen = a.doneWhen.trim();
       const deadline = parseDeadline(a.deadlineIso);
       if (Number.isNaN(deadline)) return `错误：deadlineIso 无法解析（${a.deadlineIso}）`;
       if (deadline !== undefined) op.deadline = deadline; // 0 = clear, >0 = set
@@ -1289,14 +1307,15 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
       const text = String(a.text ?? '').replace(/\s+/g, ' ').trim();
       const { rules } = ctx;
       const n = a.replaces === undefined || a.replaces === null ? undefined : Number(a.replaces);
-      const old = n === undefined ? undefined : rules[n - 1];
+      const old = n === undefined ? undefined : rules[n - 1]?.text;
+      const over = typeof a.over === 'string' && Object.hasOwn(PRINCIPLES, a.over) ? (a.over as Principle) : undefined;
       if (n !== undefined && old === undefined) return `错误：没有第 ${n} 条要求。现有 ${rules.length} 条`;
       if (!text && !old) return '错误：新增时 text 不能为空';
-      if (text && rules.includes(text)) return '这条要求已经记着，不必重复提议';
+      if (text && rules.some((r) => r.text === text && (!over || r.over === over))) return '这条要求已经记着，不必重复提议';
       // The same one again this turn replaces the earlier proposal.
       const at = ctx.ops.findIndex((o) => o.kind === 'setRule' && (old !== undefined ? o.old === old : o.text === text));
       if (at >= 0) ctx.ops.splice(at, 1);
-      ctx.ops.push({ kind: 'setRule', ...(text ? { text } : {}), ...(old !== undefined ? { old } : {}), ...why });
+      ctx.ops.push({ kind: 'setRule', ...(text ? { text } : {}), ...(old !== undefined ? { old } : {}), ...(text && over ? { over } : {}), ...why });
       return `已加入提议：${text ? `以后「${text}」` : `删除要求「${old}」`}。本轮就按它做`;
     }
     case 'propose_change': {

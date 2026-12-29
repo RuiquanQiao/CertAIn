@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { RULES_EVENT, getRules } from '@/lib/agent/rules';
+import { RULES_EVENT, getRules, type Rule } from '@/lib/agent/rules';
 
 /** The user's own requirements for the assistant, wherever they are changed. */
-export function useAgentRules(): string[] {
+export function useAgentRules(): Rule[] {
   const [rules, set] = useState(getRules);
   useEffect(() => {
     const read = () => set(getRules());

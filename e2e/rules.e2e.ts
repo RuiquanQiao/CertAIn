@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { misfits } from './fit';
 
 const LONG = '学习类任务按教材章节拆分，每章一个任务，并注明页码范围和对应的习题编号'.repeat(4);
-const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('certain.agentRules.v1') ?? '[]') as string[]);
+const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('certain.agentRules.v1') ?? '[]').map((r: { text: string }) => r.text) as string[]);
 
 for (const lang of ['zh', 'en'] as const)
   test(`requirements can be added, changed and deleted, and are kept · ${lang}`, async ({ page }) => {
@@ -31,6 +31,17 @@ for (const lang of ['zh', 'en'] as const)
       // All of a long one can be read.
       expect(await fields.nth(1).evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
     }
+    // One that sets a default aside says so in both places, and still does once reworded.
+    await page.evaluate((text) => localStorage.setItem('certain.agentRules.v1', JSON.stringify([{ text: '乙' }, { text, over: 'results', since: Date.now() }])), LONG);
+    await page.reload();
+    await open();
+    await expect(page.locator('[data-rules] p')).toHaveCount(4);
+    await fields.nth(1).fill('照目录拆分');
+    await fields.nth(1).press('Enter');
+    await expect(page.locator('[data-rules] p')).toHaveCount(4);
+    await fields.nth(1).fill(LONG);
+    await fields.nth(1).press('Enter');
+    expect(await misfits(page)).toEqual([]);
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.screenshot({ path: `.cache/playwright/rules-${lang}.png` });
     await page.reload();

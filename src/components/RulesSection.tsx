@@ -3,6 +3,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { useAgentRules } from '@/hooks/useAgentRules';
 import { setRules } from '@/lib/agent/rules';
 import { useT } from '@/lib/i18n';
+import { localDateString } from '@/lib/calendarDays';
 import { ICON } from '@/lib/iconSize';
 import { tip } from './ui/tip';
 
@@ -19,7 +20,7 @@ export function RulesSection() {
   const box = useRef<HTMLTextAreaElement | null>(null);
   const save = () => {
     if (!draft.trim()) return;
-    setRules([...rules, draft]);
+    setRules([...rules, { text: draft }]);
     setDraft('');
   };
   const add = () => {
@@ -32,14 +33,15 @@ export function RulesSection() {
       <p className="mt-0.5 text-label text-[var(--color-fg-dim)]">{t('rules.mine.hint')}</p>
       <div className="mt-3 divide-y divide-[var(--color-border)] rounded-md border border-[var(--color-border)] bg-[var(--color-bg)]">
         {rules.map((r, i) => (
-          <div key={`${i}:${r}`} data-rule className="flex items-start gap-2 py-1.5 pl-3 pr-1.5">
-            <textarea
+          <div key={`${i}:${r.text}`} data-rule className="flex items-start gap-2 py-1.5 pl-3 pr-1.5">
+            <div className="min-w-0 flex-1 py-1">
+              <textarea
               rows={1}
-              defaultValue={r}
+              defaultValue={r.text}
               aria-label={t('rules.item', { n: i + 1 })}
-              className={`${field} py-1`}
+              className={field}
               onBlur={(e) => {
-                if (e.target.value.trim() !== r) setRules(rules.map((x, j) => (j === i ? e.target.value : x)));
+                if (e.target.value.trim() !== r.text) setRules(rules.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)));
               }}
               onKeyDown={(e) => {
                 if (e.nativeEvent.isComposing) return;
@@ -49,6 +51,12 @@ export function RulesSection() {
                 }
               }}
             />
+            {r.over && (
+              <p className="mt-0.5 text-label text-[var(--color-fg-dim)]">
+                {t('rules.over', { t: t(`rules.short.${r.over}`), d: r.since ? localDateString(r.since) : '' })}
+              </p>
+            )}
+            </div>
             <button
               type="button"
               aria-label={t('rules.remove', { n: i + 1 })}
@@ -96,7 +104,12 @@ export function RulesSection() {
       <p className="mt-0.5 text-label text-[var(--color-fg-dim)]">{t('rules.default.hint')}</p>
       <ul className="mt-3 divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
         {DEFAULTS.map((k) => (
-          <li key={k} className="px-1 py-2.5 text-body">{t(`rules.default.${k}`)}</li>
+          <li key={k} className="px-1 py-2.5 text-body">
+            {t(`rules.default.${k}`)}
+            {rules.some((r) => r.over === k) && (
+              <p className="mt-0.5 text-label text-[var(--color-fg-dim)]">{t('rules.replaced', { n: rules.findIndex((r) => r.over === k) + 1 })}</p>
+            )}
+          </li>
         ))}
       </ul>
     </div>

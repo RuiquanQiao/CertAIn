@@ -8,7 +8,7 @@ import { MAX_PICKS, picksOf, withPick, withoutPick } from '@/lib/today';
 import { HABITS, endChange, startChange, type ChangeState, type HabitKey } from '@/lib/habits';
 import { careState, saveChange } from '@/lib/care';
 import { appendMemoryFact, getMemory, setMemory } from './memory';
-import { changeRule, getRules, setRules } from './rules';
+import { PRINCIPLES, changeRule, getRules, setRules, type Principle, type Rule } from './rules';
 
 /** Deadline ms → review-card label; 0 / undefined reads as "cleared". */
 function fmtDeadline(ms: number | undefined): string {
@@ -114,6 +114,8 @@ export type ChangeOp = (
       text?: string;
       /** The requirement it replaces or removes. */
       old?: string;
+      /** The principle it sets aside, against advice. */
+      over?: Principle;
     }
   | {
       kind: 'remember';
@@ -259,7 +261,7 @@ export type UndoStep =
   | { kind: 'deleteDelay'; id: string }
   | { kind: 'deleteJournal'; id: string }
   | { kind: 'restoreMemory'; text: string }
-  | { kind: 'restoreRules'; rules: string[] }
+  | { kind: 'restoreRules'; rules: Rule[] }
   | { kind: 'restoreChange'; state: ChangeState }
   | ({ kind: 'restoreModules' } & Pick<SetupOp, 'add' | 'remove' | 'views' | 'gamification'>)
   | { kind: 'stack'; op: 'stackPush' | 'stackDrop'; taskId: string };
@@ -398,7 +400,7 @@ async function applyOps(ops: ChangeOp[]): Promise<{ idMap: Map<string, string>; 
       appendMemoryFact(op.text, op.section);
     } else if (op.kind === 'setRule') {
       undo.push({ kind: 'restoreRules', rules: getRules() });
-      setRules(changeRule(getRules(), op));
+      setRules(changeRule(getRules(), op, Date.now()));
     } else if (op.kind === 'startChange' || op.kind === 'endChange') {
       const before = careState().change;
       undo.push({ kind: 'restoreChange', state: before });
@@ -609,7 +611,7 @@ export function describeOp(
       return { verb: 'memory', text: `记住${op.section ? `（${op.section}）` : ''}：${preview}` };
     }
     case 'setRule':
-      return { verb: 'memory', text: !op.text ? `删除要求：${op.old}` : op.old ? `更改要求：${op.old} → ${op.text}` : `今后的要求：${op.text}` };
+      return { verb: 'memory', text: !op.text ? `删除要求：${op.old}` : op.old ? `更改要求：${op.old} → ${op.text}` : `今后的要求：${op.text}${op.over ? `（代替默认规则：${PRINCIPLES[op.over]}）` : ''}` };
     case 'setModules':
       return { verb: 'setup', text: `功能：${[...(op.add ?? op.views ?? []).map((k) => `+${k}`), ...(op.remove ?? []).map((k) => `−${k}`)].join('、')}` };
     default:
