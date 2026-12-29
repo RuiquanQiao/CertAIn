@@ -129,12 +129,28 @@ foreach ($it in $items) {
 Step "backup verified: $dest"
 
 # ── 4. install ──────────────────────────────────────────────────────────────
+# A silent install skips a file that is in use and reports nothing (2026-12-29:
+# app.exe was still held just after the app had closed). Wait until it is free.
+function Wait-Free([string]$file) {
+  $deadline = (Get-Date).AddSeconds(30)
+  while (Test-Path $file) {
+    try { [IO.File]::Open($file, 'Open', 'ReadWrite', 'None').Close(); return } catch {
+      if ((Get-Date) -gt $deadline) { Write-Warning "$file is still in use"; return }
+      Start-Sleep -Milliseconds 500
+    }
+  }
+}
 Step 'installing...'
-[void](Start-Unpackaged "`"$($setup.FullName)`" /S" -Wait)
+foreach ($try in 1, 2) {
+  Wait-Free $installed
+  [void](Start-Unpackaged "`"$($setup.FullName)`" /S" -Wait)
+  if ((Test-Path $installed) -and (Get-Item $installed).LastWriteTime -ge $runStart) { break }
+}
 # NSIS keeps the source file's mtime, and tauri re-patches target\release\app.exe on
 # every build (and again AFTER bundling, so a hash compare against it never matches).
 # An installed exe stamped during this run is therefore proof the new build landed.
 if (-not (Test-Path $installed) -or (Get-Item $installed).LastWriteTime -lt $runStart) {
+  if ($wasRunning -and (Test-Path $installed)) { [void](Start-Unpackaged "`"$installed`""); Step 'reopened the version that was there' }
   throw "install did not update $installed"
 }
 
