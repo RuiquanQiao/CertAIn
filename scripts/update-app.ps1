@@ -47,6 +47,16 @@ function Start-Unpackaged([string]$cmdLine, [switch]$Wait) {
   $r.ProcessId
 }
 
+# Closing and reopening a window would throw the user out of a game. Checked before
+# the build and again right before the window is touched.
+function Assert-NoGame {
+  $probe = Join-Path $env:USERPROFILE '.claude\scripts\game_running.ps1'
+  if (-not (Test-Path $probe)) { return }
+  $why = powershell -NoProfile -ExecutionPolicy Bypass -File $probe
+  if ($LASTEXITCODE -eq 1) { throw "a game is running - installed app NOT touched: $why" }
+}
+Assert-NoGame
+
 # ── 1. build ────────────────────────────────────────────────────────────────
 Step 'building installer (nsis only)...'
 Push-Location $root
@@ -62,6 +72,7 @@ Step "installer: $($setup.Name)"
 # ── 2. close the running app ────────────────────────────────────────────────
 # Match any installed copy (a stray one inside a package folder included), never the
 # tauri:dev build in src-tauri\target.
+Assert-NoGame
 $running = @(Get-Process app -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\CertAIn\app.exe' })
 $wasRunning = $running.Count -gt 0
 foreach ($p in $running) {

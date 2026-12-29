@@ -324,7 +324,7 @@ export function Composer({
           }}
           className="block max-h-60 w-full resize-none overflow-y-auto bg-transparent px-4 pb-1 pt-3 text-prose outline-none [field-sizing:content] placeholder:text-[var(--color-fg-dim)] disabled:opacity-60"
         />
-        <div className="flex flex-wrap items-center gap-0.5 p-2 pt-1">
+        <div data-composer-bar className="group/bar flex items-center gap-0.5 p-2 pt-1">
           <input
             ref={file}
             type="file"
@@ -377,8 +377,7 @@ export function Composer({
               <X size={12} className="shrink-0" />
             </button>
           )}
-          {/* Whole on a line of its own where the column is too narrow for both. */}
-          <div className="ml-auto flex min-w-0 max-w-full items-center gap-0.5">
+          <span className="min-w-1 flex-1" />
           <AiMenus />
           {run && draftIsEmpty(draft) ? (
             <button
@@ -400,7 +399,6 @@ export function Composer({
               <ArrowUp size={17} />
             </button>
           )}
-          </div>
         </div>
       </div>
     </div>

@@ -247,3 +247,33 @@ for (const lang of ['zh', 'en'] as const)
     expect(await cut('[role=dialog] [role=radio]')).toEqual([]);
     await page.screenshot({ path: `.cache/playwright/chat-model-mono-${lang}.png` });
   });
+
+for (const [typeface, fontSize] of [['look', 'md'], ['mono', 'lg']] as const)
+  test(`the composer's bar is one line at every width · ${typeface} ${fontSize}`, async ({ page }) => {
+    await page.addInitScript((p) => {
+      if (!localStorage.getItem('certain.appPrefs.v1'))
+        localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded: true, language: 'en', look: 'notion', ...p, modules: { views: ['table', 'agent'] } }));
+      if (p.typeface === 'mono') localStorage.setItem('certain.ai.claudeModel', 'sonnet'); // a longer name
+    }, { typeface, fontSize });
+    await open(page, READY, 'en');
+    const model = typeface === 'mono' ? 'Sonnet 5.6' : 'Opus 5.6';
+    await expect(page.locator('[data-ai-menu=model]')).toContainText(model);
+    const column = page.locator('[data-chat-column]');
+    const seen: string[] = [];
+    for (const width of [320, 340, 360, 380, 420, 480, 560]) {
+      await column.evaluate((el, w) => { el.style.width = `${w}px`; }, width);
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const got = await column.evaluate((el) => {
+        const bar = el.querySelector('textarea')!.parentElement!.querySelector<HTMLElement>('[data-composer-bar]') ?? el.querySelector('[data-ai-menu]')!.parentElement!;
+        const mids = [...el.querySelector('textarea')!.parentElement!.querySelectorAll('button')].map((b) => b.getBoundingClientRect()).filter((r) => r.width).map((r) => Math.round(r.top + r.height / 2));
+        const name = bar.querySelector<HTMLElement>('[data-ai-menu=model] .truncate')!;
+        return { lines: Math.max(...mids) - Math.min(...mids), cut: name.scrollWidth > name.clientWidth, over: bar.scrollWidth > bar.clientWidth, text: [...bar.querySelectorAll<HTMLElement>('[data-ai-menu]')].map((b) => b.innerText.replace(/\s+/g, ' ')).join(' | ') };
+      });
+      expect(got, `${width}px ${JSON.stringify(got)}`).toMatchObject({ lines: 0, cut: false, over: false });
+      seen.push(`${width}: ${got.text}`);
+      if (width === (typeface === 'mono' ? 320 : 380)) await page.screenshot({ path: `.cache/playwright/bar-${typeface}.png` });
+    }
+    if (process.env.LAYOUT_DEBUG) console.log(seen.join('\n'));
+    // Nothing is held back once there is room.
+    expect(seen.at(-1)).toContain(`Claude Code | ${model} Medium`);
+  });
