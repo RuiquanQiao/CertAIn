@@ -59,6 +59,9 @@ html[data-font-size="lg"] { --type-scale: calc(16 / 14); }
   --color-dropped: #ef4444;
   --color-blocked: #ef4444;
 
+  /* Code only. Numbers and clocks use the interface's own face (tabular-nums). */
+  --font-mono: var(--app-font-mono);
+
   /* Task-type colours are now user-editable per option and stored on the
    *  TaskTypeOption record itself (see hooks/useTaskTypes.tsx). The colour
    *  is inlined wherever it's needed — no CSS variable indirection. */
@@ -140,9 +143,12 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-html[data-font="sans"]  { --app-font: var(--app-font-sans); }
-html[data-font="serif"] { --app-font: var(--app-font-serif); }
-html[data-font="mono"]  { --app-font: var(--app-font-mono); }
+/* `look` = the face of the chosen style, its titles included (looks.css). A face
+   picked on its own replaces both, so one screen never mixes two choices. */
+html[data-typeface="look"]  { --app-font: var(--app-font-sans); }
+html[data-typeface="sans"]  { --app-font: var(--app-font-sans);  --look-title-font: var(--app-font-sans); }
+html[data-typeface="serif"] { --app-font: var(--app-font-serif); --look-title-font: var(--app-font-serif); }
+html[data-typeface="mono"]  { --app-font: var(--app-font-mono);  --look-title-font: var(--app-font-mono); }
 
 button {
   font-family: inherit;
@@ -339,7 +345,7 @@ input::-webkit-datetime-edit-minute-field:focus {
   margin: 0.15em 0;
 }
 .markdown-body code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--app-font-mono);
   font-size: 0.85em;
   padding: 0.1em 0.35em;
   border-radius: 4px;
@@ -426,11 +432,7 @@ textarea.auto-grow {
   resize: none;
 }
 
-/* Notion-style block editor — the big page title and the per-block textareas
-   are borderless, transparent, and grow with their content (same
-   `field-sizing: content` trick as `.auto-grow`). They inherit the
-   surrounding type so an editing block reads identically to its rendered
-   Markdown twin, with no layout jump when toggling between the two. */
+/* The page title: borderless, and as tall as its text. */
 textarea.note-title-input {
   field-sizing: content;
   min-height: 1.2em;
@@ -440,8 +442,8 @@ textarea.note-title-input {
   border: none;
   outline: none;
   overflow: hidden;
-  font-size: calc(var(--text-body) * 1.83);
-  font-weight: 700;
+  font-size: calc(var(--text-body) * 2);
+  font-weight: var(--look-title-weight, 700);
   line-height: 1.25;
   color: var(--color-fg);
   white-space: pre-wrap;
@@ -449,41 +451,7 @@ textarea.note-title-input {
 }
 textarea.note-title-input::placeholder {
   color: var(--color-fg-dim);
-  font-weight: 700;
 }
-textarea.note-block-input {
-  field-sizing: content;
-  min-height: 1.55em;
-  resize: none;
-  width: 100%;
-  /* `block`, not the textarea default `inline-block` — an inline-block sits on
-     the text baseline and the line box reserves ~5px of descender space below
-     it, which made a block visibly taller (and the gap to the next block grow)
-     the moment it switched from rendered <div> to editing <textarea>. */
-  display: block;
-  background: transparent;
-  border: none;
-  outline: none;
-  overflow: hidden;
-  color: var(--color-fg);
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-/* Font size/weight live at ZERO specificity (:where) so a heading block's
-   size and weight classes win on the editing <textarea> too —
-   otherwise the higher-specificity `textarea.note-block-input` rule would pin
-   every heading to body size while editing. Plain blocks fall back to these. */
-:where(textarea.note-block-input) {
-  font-family: inherit;
-  font-weight: inherit;
-  font-size: var(--text-body);
-  line-height: 1.55;
-}
-textarea.note-block-input::placeholder {
-  color: var(--color-fg-dim);
-  opacity: 0.6;
-}
-
 /* ── Graph node frames ─────────────────────────────────────────────────────
    The glow around a graph node (selected / search hit / reparent target / on
    the stack), mixed from the theme's accent.

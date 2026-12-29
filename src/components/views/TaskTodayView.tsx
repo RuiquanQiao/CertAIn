@@ -241,7 +241,17 @@ function PickRow({
 }
 
 /** "Done when …", written in place. Saves on Enter or on leaving the field. */
-export function DoneWhenInput({ value, onCommit }: { value: string; onCommit: (v: string) => void }) {
+export function DoneWhenInput({
+  value,
+  onCommit,
+  placeholder,
+  className = 'mt-0.5',
+}: {
+  value: string;
+  onCommit: (v: string) => void;
+  placeholder?: string;
+  className?: string;
+}) {
   const t = useT();
   const [draft, setDraft] = useState(value);
   return (
@@ -249,7 +259,7 @@ export function DoneWhenInput({ value, onCommit }: { value: string; onCommit: (v
       rows={1}
       value={draft}
       aria-label={t('today.doneWhen')}
-      placeholder={t('today.doneWhenHint')}
+      placeholder={placeholder ?? t('today.doneWhenHint')}
       onChange={(e) => setDraft(e.target.value.replace(/\n/g, ' '))}
       onBlur={() => draft.trim() !== value && onCommit(draft.trim())}
       onKeyDown={(e) => {
@@ -258,7 +268,10 @@ export function DoneWhenInput({ value, onCommit }: { value: string; onCommit: (v
           e.currentTarget.blur();
         }
       }}
-      className="mt-0.5 block w-full resize-none bg-transparent text-body text-[var(--color-fg)] outline-none [field-sizing:content] placeholder:text-[var(--color-fg-dim)]/70"
+      className={clsx(
+        'block w-full resize-none bg-transparent text-body text-[var(--color-fg)] outline-none [field-sizing:content] placeholder:text-[var(--color-fg-dim)]/75',
+        className,
+      )}
     />
   );
 }

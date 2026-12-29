@@ -111,4 +111,12 @@ describe('no OS-drawn chrome', () => {
       'the popup list of a native <select> is drawn by the OS — use <Select/>',
     ).toEqual([]);
   });
+
+  it('has none of them in the note editor either, which builds its own DOM', () => {
+    const dir = path.join(SRC, 'blockmd');
+    const hits = (fs.readdirSync(dir, { recursive: true }) as string[])
+      .filter((f) => f.endsWith('.js'))
+      .filter((f) => /\.title\s*=[^=]|\btitle="|<select[\s>]|createElement\('select'\)|\b(alert|confirm|prompt)\(/.test(stripComments(fs.readFileSync(path.join(dir, f), 'utf8'))));
+    expect(hits, 'use tip(el, words) from blockmd/text.js').toEqual([]);
+  });
 });

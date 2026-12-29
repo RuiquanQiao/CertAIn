@@ -296,7 +296,7 @@ export function TimerWidget({
         // hero, the current task is the current "lap" below it. (Analog face is
         // a single hand, so it can't show two clocks — session stays digital.)
         <div className="flex flex-col items-center py-4 px-3">
-          <div className="font-mono text-display tabular-nums tracking-tight text-[var(--color-fg)]">
+          <div className="text-display tabular-nums tracking-tight text-[var(--color-fg)]">
             {formatHMS(sessionElapsed)}
           </div>
           <div className="mt-1 text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
@@ -354,7 +354,7 @@ export function TimerWidget({
                       title={title}
                       onClick={() => (onNavigateToTask ?? onSelectTask)?.(lap.taskId)}
                     />
-                    <span className="font-mono tabular-nums shrink-0">{formatHMS(durMs)}</span>
+                    <span className="tabular-nums shrink-0">{formatHMS(durMs)}</span>
                   </div>
                 );
               })}
@@ -366,13 +366,13 @@ export function TimerWidget({
           {prefs.face === 'analog' ? (
             <AnalogFace progress={progress} mode={prefs.mode} />
           ) : (
-            <div className="font-mono text-display tabular-nums tracking-tight text-[var(--color-fg)]">
+            <div className="text-display tabular-nums tracking-tight text-[var(--color-fg)]">
               {formatHMS(displayMs)}
             </div>
           )}
           <div className="mt-2 text-label text-[var(--color-fg-dim)] flex items-center gap-2">
             {prefs.face === 'analog' && (
-              <span className="font-mono tabular-nums">{formatHMS(displayMs)}</span>
+              <span className="tabular-nums">{formatHMS(displayMs)}</span>
             )}
             <span>
               {prefs.mode === 'pomodoro'
@@ -489,7 +489,7 @@ function KdaRow({
         onBump(field, -1);
       }}
       {...tip(t(`timer.kda.${field}`))}
-      className="rounded-md border border-transparent px-1.5 py-0.5 font-mono text-body tabular-nums leading-none transition-colors hover:border-[var(--color-border)] hover:bg-[var(--color-bg-hover)]"
+      className="rounded-md border border-transparent px-1.5 py-0.5 text-body tabular-nums leading-none transition-colors hover:border-[var(--color-border)] hover:bg-[var(--color-bg-hover)]"
       style={{ color: tone }}
     >
       {value}
@@ -912,7 +912,7 @@ function MatchTimelineSettings({
               <span className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
                 {t('match.settings.preGame')}
               </span>
-              <span className="font-mono text-micro tabular-nums text-[var(--color-fg-dim)]">
+              <span className="text-micro tabular-nums text-[var(--color-fg-dim)]">
                 {t('match.settings.gameStart', { t: formatGameClock(gameStartSec * 1000) })}
               </span>
             </div>
@@ -1144,7 +1144,7 @@ function ClockInput({
         if (e.key === 'Escape') setDraft(null);
       }}
       className={clsx(
-        'shrink-0 rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1 py-0.5 text-center font-mono text-micro tabular-nums outline-none focus:border-[var(--color-accent)]',
+        'shrink-0 rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1 py-0.5 text-center text-micro tabular-nums outline-none focus:border-[var(--color-accent)]',
         className,
       )}
       {...tip(tipText)}

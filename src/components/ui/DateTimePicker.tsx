@@ -83,7 +83,9 @@ export function DateTimePicker({
       if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key !== 'Escape') return;
+      e.preventDefault(); // this menu only, not the panel around it
+      setOpen(false);
     };
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
@@ -148,14 +150,15 @@ export function DateTimePicker({
           setOpen((o) => !o);
         }}
         className={clsx(
-          'inline-flex items-center gap-1.5 rounded-md border border-transparent transition-all w-full text-left',
-          'hover:bg-[var(--color-bg-hover)] hover:border-[var(--color-border)]',
-          open && 'bg-[var(--color-bg-hover)] border-[var(--color-border)]',
-          size === 'sm' ? 'px-1.5 py-0.5 text-label' : 'px-2 py-1 text-body',
-          value === undefined ? 'text-[var(--color-fg-dim)]' : 'text-[var(--color-fg)]',
+          'group inline-flex w-full items-center gap-1.5 border text-left transition-colors hover:bg-[var(--color-bg-hover)]',
+          open && 'bg-[var(--color-bg-hover)]',
+          size === 'sm'
+            ? ['rounded-md px-1.5 py-0.5 text-label hover:border-[var(--color-border)]', open ? 'border-[var(--color-border)]' : 'border-transparent']
+            : 'min-h-[1.875rem] rounded border-transparent px-2 text-body tabular-nums',
+          value === undefined ? 'text-[var(--color-fg-dim)]/75' : 'text-[var(--color-fg)]',
         )}
       >
-        <CalendarIcon size={11} className="text-[var(--color-fg-dim)] shrink-0" />
+        {size === 'sm' && <CalendarIcon size={11} className="text-[var(--color-fg-dim)] shrink-0" />}
         <span className="truncate flex-1">{triggerLabel}</span>
         {allowClear && value !== undefined && (
           <span
@@ -172,10 +175,10 @@ export function DateTimePicker({
                 void clear();
               }
             }}
-            className="text-[var(--color-fg-dim)] hover:text-[var(--color-blocked)] opacity-0 group-hover:opacity-100"
+            className="text-[var(--color-fg-dim)] hover:text-[var(--color-blocked)] opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
             {...tip(t('datepicker.clearTime'))}
           >
-            <X size={11} />
+            <X size={size === 'sm' ? 11 : 14} />
           </span>
         )}
       </button>

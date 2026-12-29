@@ -29,7 +29,7 @@
 /* ── Pi (pi.dev): neutral paper, hairlines, almost square, serif titles,
       black primary buttons, one muted blue ─────────────────────────────── */
 [data-look="pi"] {
-  --app-font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --app-font-sans: 'Segoe UI Variable Text', 'Segoe UI', 'PingFang SC', 'Noto Sans SC', 'Source Han Sans SC', system-ui, sans-serif;
   --app-font-serif: 'Palatino Linotype', 'Iowan Old Style', 'Noto Serif SC', 'Source Han Serif SC', Georgia, serif;
   --radius-xs: 0;
   --radius-sm: 2px;
@@ -67,7 +67,7 @@
 
 /* ── Notion: white page, warm greys, bold titles ─────────────────────── */
 [data-look="notion"] {
-  --app-font-sans: 'Segoe UI Variable Display', 'Segoe UI', ui-sans-serif, system-ui, 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  --app-font-sans: 'Segoe UI Variable Display', 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', ui-sans-serif, system-ui, sans-serif;
   --radius-xs: 3px;
   --radius-sm: 4px;
   --radius-md: 6px;
@@ -99,7 +99,7 @@
 
 /* ── Linear: tight, cool, thin outlines, pill tabs, violet ───────────── */
 [data-look="linear"] {
-  --app-font-sans: Inter, 'Segoe UI Variable Text', 'Segoe UI', system-ui, 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  --app-font-sans: Inter, 'Segoe UI Variable Text', 'Segoe UI', 'Noto Sans SC', 'Source Han Sans SC', system-ui, sans-serif;
   --radius-xs: 3px;
   --radius-sm: 4px;
   --radius-md: 6px;
@@ -131,7 +131,7 @@
 
 /* ── Things: white, airy, soft blue ──────────────────────────────────── */
 [data-look="things"] {
-  --app-font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --app-font-sans: 'Segoe UI Variable Text', 'Segoe UI', 'PingFang SC', 'Noto Sans SC', 'Source Han Sans SC', system-ui, sans-serif;
   --radius-xs: 3px;
   --radius-sm: 4px;
   --radius-md: 6px;
@@ -165,7 +165,8 @@
 
 /* Tailwind writes the bare `rounded` as a number, so it does not follow. */
 [data-look] .rounded { border-radius: var(--radius-sm); }
-.text-title, .text-display, .look-title {
+/* Titles only. Numbers, clocks and states stay in the interface's face. */
+.look-title {
   font-family: var(--look-title-font, inherit);
   font-weight: var(--look-title-weight);
   letter-spacing: var(--look-title-spacing);
@@ -246,7 +247,7 @@
   :scope .chat-column { background: var(--color-bg); }
 }
 @scope ([data-look="pi"]) to ([data-look]) {
-  :scope .markdown-body :is(h1, h2, h3) { font-family: var(--app-font-serif); font-weight: 400; }
+  :scope .markdown-body :is(h1, h2, h3) { font-family: var(--look-title-font, inherit); font-weight: 400; }
   :scope .markdown-body ul:not(:has(> li.task-list-item)) { list-style: square; }
   :scope .chat-code { border-radius: 3px; background: var(--color-bg-hover); }
   :scope [data-chat-composer] { background: var(--color-bg-hover); }

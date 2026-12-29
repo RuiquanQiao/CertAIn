@@ -399,7 +399,7 @@ export function TaskAgentView({
             {empty && (
               // An invitation to talk, not a question to answer (docs/users.md §3).
               <div className="my-auto" data-chat-welcome>
-                <h1 className="text-title">{t('agent.welcome.title')}</h1>
+                <h1 className="look-title text-title">{t('agent.welcome.title')}</h1>
                 <p className="mt-2 text-body leading-relaxed text-[var(--color-fg-dim)]">{t('agent.welcome.body')}</p>
                 {(available || !DEMO) && (
                   <>

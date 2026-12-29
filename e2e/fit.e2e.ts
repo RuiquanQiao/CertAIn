@@ -9,9 +9,9 @@ const EXTRAS = ['timer', 'estimate', 'pace', 'journal', 'usage'];
 /** Window width, and whether the conversation takes its share of it. */
 const WIDTHS: [number, boolean][] = [[1600, true], [1280, true], [1100, false], [880, true]];
 const TYPES = [
-  { language: 'zh', font: 'sans', fontSize: 'md', look: 'pi' },
-  { language: 'en', font: 'mono', fontSize: 'md', look: 'notion' },
-  { language: 'en', font: 'mono', fontSize: 'lg', look: 'certain' },
+  { language: 'zh', typeface: 'sans', fontSize: 'md', look: 'pi' },
+  { language: 'en', typeface: 'mono', fontSize: 'md', look: 'notion' },
+  { language: 'en', typeface: 'mono', fontSize: 'lg', look: 'certain' },
 ];
 
 // Failures are read from the list of faults; a trace of each would triple the run.
@@ -43,7 +43,7 @@ const list = (found: Map<string, string>) => [...found].map(([f, at]) => `[${at}
 
 for (const type of TYPES) {
   for (const view of VIEWS) {
-    test(`${view} · ${type.language} ${type.font} ${type.fontSize}: everything fits`, async ({ page }) => {
+    test(`${view} · ${type.language} ${type.typeface} ${type.fontSize}: everything fits`, async ({ page }) => {
       await page.setViewportSize({ width: 1600, height: 800 });
       await start(page, { ...type, modules: { views: [view, 'agent'] } });
       const found = new Map<string, string>();
@@ -58,7 +58,7 @@ for (const type of TYPES) {
 const BLOCKS = ['rankClimb', 'typeBreakdown', 'goalBreakdown', 'todayTasks', 'timeHistory', 'completionHistory', 'schedule', 'journal', 'goals', 'paceCards', 'paceTrend', 'accuracyTrend', 'tokenUsage'];
 for (const type of TYPES) {
   for (const per of [2, 3]) {
-    test(`analytics in ${per} columns · ${type.language} ${type.font} ${type.fontSize}: everything fits`, async ({ page }) => {
+    test(`analytics in ${per} columns · ${type.language} ${type.typeface} ${type.fontSize}: everything fits`, async ({ page }) => {
       const rows = [];
       for (let i = 0; i < BLOCKS.length; i += per)
         rows.push(BLOCKS.slice(i, i + per).map((kind, c) => ({ id: `c-${kind}`, weight: c === 1 ? 1.6 : 1, blocks: [{ id: kind, kind, breakdownVariant: per === 2 ? 'pie' : 'bar', tasksVariant: per === 2 ? 'pie' : 'list' }] })));
@@ -73,7 +73,7 @@ for (const type of TYPES) {
 
 test('the style cards in Settings start and end level', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 860 });
-  await start(page, { language: 'en', font: 'mono', fontSize: 'md', look: 'notion', modules: { views: ['today', 'agent'] } });
+  await start(page, { language: 'en', typeface: 'mono', fontSize: 'md', look: 'notion', modules: { views: ['today', 'agent'] } });
   await page.locator('[data-open-settings]').click();
   await page.locator('[data-settings] nav button').nth(1).click();
   const rows = await page.locator('[data-look-choice]').evaluateAll((els) => {
@@ -92,7 +92,7 @@ test('the style cards in Settings start and end level', async ({ page }) => {
 const TRIGGERS = 'main button:not([data-layout-skip])';
 for (const type of TYPES) {
   for (const view of VIEWS) {
-    test(`${view} · ${type.language} ${type.font} ${type.fontSize}: what its buttons open fits`, async ({ page }) => {
+    test(`${view} · ${type.language} ${type.typeface} ${type.fontSize}: what its buttons open fits`, async ({ page }) => {
       await page.setViewportSize({ width: 960, height: 700 });
       await start(page, { ...type, modules: { views: [view, 'agent'] } });
       const found = new Set<string>();
@@ -126,7 +126,7 @@ for (const type of TYPES) {
     });
   }
 
-  test(`panels · ${type.language} ${type.font} ${type.fontSize}: a task's details, the timer, settings, profile, right-click`, async ({ page }) => {
+  test(`panels · ${type.language} ${type.typeface} ${type.fontSize}: a task's details, the timer, settings, profile, right-click`, async ({ page }) => {
     await page.setViewportSize({ width: 960, height: 700 });
     await start(page, { ...type, modules: { views: ['table', 'graph', 'analytics', 'agent'] } });
     const found = new Set<string>();
@@ -192,7 +192,7 @@ for (const look of ['certain', 'pi', 'notion', 'linear', 'things']) {
     await openDesktop(page, READY, 'en');
     await page.evaluate((look) => {
       const key = 'certain.appPrefs.v1';
-      localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), look, font: 'mono' }));
+      localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), look, typeface: 'mono' }));
     }, look);
     await page.reload();
     await page.evaluate((text) => ((window as any).script = () => ({ text })), ANSWER);
@@ -241,7 +241,7 @@ test('an empty table says so where it can be read', async ({ page }) => {
 test('ranked climb in a half-width column: a game is one line, activity and types share a row', async ({ page }) => {
   // The user's own window: maximised, conversation open, two columns.
   await page.setViewportSize({ width: 1707, height: 900 });
-  await start(page, { language: 'en', font: 'mono', fontSize: 'md', look: 'notion', chat: { open: true }, modules: { views: ['analytics', 'agent'], extras: ['game'] } }, {
+  await start(page, { language: 'en', typeface: 'mono', fontSize: 'md', look: 'notion', chat: { open: true }, modules: { views: ['analytics', 'agent'], extras: ['game'] } }, {
     'certain.analyticsBlocks.v3': [['rankClimb', 'typeBreakdown'].map((kind) => ({ id: `c-${kind}`, weight: 1, blocks: [{ id: kind, kind }] }))],
   });
   await page.evaluate(async () => {

@@ -603,7 +603,7 @@ function BoundInput({
           }
           if (e.key === 'Escape') setDraft(null);
         }}
-        className="w-14 shrink-0 rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1 py-0.5 text-center font-mono tabular-nums text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]"
+        className="w-14 shrink-0 rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1 py-0.5 text-center tabular-nums text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]"
       />
       <span>:00</span>
     </label>
@@ -1467,7 +1467,7 @@ function TimeBlockInspector({
               if (editing?.id === b.id) {
                 const inputCls = (bad: boolean) =>
                   clsx(
-                    'w-[150px] rounded-md border bg-[var(--color-bg)] px-1.5 py-0.5 font-mono tabular-nums outline-none',
+                    'w-[150px] rounded-md border bg-[var(--color-bg)] px-1.5 py-0.5 tabular-nums outline-none',
                     bad
                       ? 'border-[var(--color-blocked)]'
                       : 'border-[var(--color-border)] focus:border-[var(--color-accent)]',
@@ -1571,10 +1571,10 @@ function TimeBlockInspector({
                       </span>
                     </button>
                   </td>
-                  <td className="px-3 py-1.5 font-mono tabular-nums whitespace-nowrap">
+                  <td className="px-3 py-1.5 tabular-nums whitespace-nowrap">
                     {format(b.startedAt, 'yyyy-MM-dd HH:mm:ss')}
                   </td>
-                  <td className="px-3 py-1.5 font-mono tabular-nums whitespace-nowrap">
+                  <td className="px-3 py-1.5 tabular-nums whitespace-nowrap">
                     {isOpen ? (
                       <span className="text-[var(--color-accent)]">{t('timeBlocks.inspector.running')}</span>
                     ) : (
@@ -1585,7 +1585,7 @@ function TimeBlockInspector({
                     {formatDurationMs(durMs)}
                   </td>
                   <td className="px-3 py-1.5 text-[var(--color-fg-dim)]">{b.source}</td>
-                  <td className="px-3 py-1.5 font-mono text-micro text-[var(--color-fg-dim)] truncate max-w-[120px]">
+                  <td className="px-3 py-1.5 text-micro text-[var(--color-fg-dim)] truncate max-w-[120px]">
                     {b.id}
                   </td>
                   <td className="px-3 py-1.5 text-right whitespace-nowrap">

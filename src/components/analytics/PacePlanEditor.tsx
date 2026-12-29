@@ -123,7 +123,7 @@ export function PacePlanEditorModal({
                   const min = parseHHMM(e.target.value);
                   if (min !== null) patch(s.id, { startMin: min });
                 }}
-                className={clsx(fieldCls, 'font-mono tabular-nums')}
+                className={clsx(fieldCls, 'tabular-nums')}
               />
               <span className="text-[var(--color-fg-dim)]">–</span>
               <input
@@ -134,7 +134,7 @@ export function PacePlanEditorModal({
                   // 00:00 as an END means midnight at the end of the day.
                   if (min !== null) patch(s.id, { endMin: min === 0 ? 24 * 60 : min });
                 }}
-                className={clsx(fieldCls, 'font-mono tabular-nums')}
+                className={clsx(fieldCls, 'tabular-nums')}
               />
               <div className="flex shrink-0 overflow-hidden rounded border border-[var(--color-border)]">
                 {(['away', 'desk'] as PaceSegmentKind[]).map((k) => (
@@ -254,7 +254,7 @@ function PctInput({
           e.currentTarget.blur();
         }
       }}
-      className={clsx(className, 'w-14 font-mono tabular-nums')}
+      className={clsx(className, 'w-14 tabular-nums')}
     />
   );
 }

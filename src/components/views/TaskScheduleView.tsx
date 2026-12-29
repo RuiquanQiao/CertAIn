@@ -1989,7 +1989,7 @@ function ScheduleEditorModal({
                 const min = parseHHMM(e.target.value);
                 if (min !== null) patchSlot(slot.id, { startMin: min });
               }}
-              className="rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1.5 py-1 font-mono text-label tabular-nums text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]"
+              className="rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1.5 py-1 text-label tabular-nums text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]"
             />
             <span className="text-[var(--color-fg-dim)]">–</span>
             <input
@@ -1999,7 +1999,7 @@ function ScheduleEditorModal({
                 const min = parseHHMM(e.target.value);
                 if (min !== null) patchSlot(slot.id, { endMin: min });
               }}
-              className="rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1.5 py-1 font-mono text-label tabular-nums text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]"
+              className="rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1.5 py-1 text-label tabular-nums text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]"
             />
             <div className="w-24 shrink-0">
               <Select
@@ -2060,7 +2060,7 @@ function HourlyRangeControls({
 }) {
   const t = useT();
   const timeCls =
-    'rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1 py-0.5 font-mono text-caption tabular-nums text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]';
+    'rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1 py-0.5 text-caption tabular-nums text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]';
   return (
     <div className="inline-flex items-center gap-1" {...tip(t('schedule.hourly.rangeTip'))}>
       <input
@@ -2139,7 +2139,7 @@ function NumberInput({
           }
           if (e.key === 'Escape') setDraft(null);
         }}
-        className="w-11 rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1 py-0.5 text-center font-mono text-caption tabular-nums text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]"
+        className="w-11 rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1 py-0.5 text-center text-caption tabular-nums text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]"
       />
       {suffix && <span className="text-micro text-[var(--color-fg-dim)]">{suffix}</span>}
     </span>

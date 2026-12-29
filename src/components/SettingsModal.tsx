@@ -4,7 +4,7 @@ import { Blocks, Clock, Coffee, Database, Leaf, Monitor, Moon, Palette, Search, 
 import {
   FEATURE_GROUPS, featureInfo, featuresOf, modulePitch, switchFeatures, type FeatureKey,
 } from '@/lib/modules';
-import { LOOKS, type AppPrefs, type FontFamily, type FontSize, type Language, type Look, type ThemeMode, type WeekStartDay } from '@/types/prefs';
+import { LOOKS, TYPEFACES, type AppPrefs, type Typeface, type FontSize, type Language, type Look, type ThemeMode, type WeekStartDay } from '@/types/prefs';
 import { resolveTheme, type AppPrefsPatch } from '@/hooks/useAppPrefs';
 import type { SettingsPage } from '@/lib/openSettings';
 import { useT } from '@/lib/i18n';
@@ -202,7 +202,7 @@ function Looks({ prefs, onChange }: SettingsProps) {
               role="radio"
               aria-checked={prefs.look === look}
               data-look-choice={look}
-              onClick={() => onChange({ look })}
+              onClick={() => onChange({ look, typeface: 'look' })}
               className="group flex min-w-0 flex-col text-left"
             >
               <Sample look={look} theme={theme} on={prefs.look === look} />
@@ -220,10 +220,10 @@ function Looks({ prefs, onChange }: SettingsProps) {
         />
       </Row>
       <Row label={t('settings.font')}>
-        <Segments<FontFamily>
-          value={prefs.font}
-          onChange={(v) => onChange({ font: v })}
-          options={(['sans', 'serif', 'mono'] as const).map((f) => ({ value: f, label: t(`settings.font.${f}`), font: f }))}
+        <Segments<Typeface>
+          value={prefs.typeface}
+          onChange={(v) => onChange({ typeface: v })}
+          options={TYPEFACES.map((f) => ({ value: f, label: t(`settings.font.${f}`), font: f === 'look' ? 'sans' : f }))}
         />
       </Row>
       <Row label={t('settings.fontSize')}>
@@ -426,7 +426,7 @@ function Row({ label, hint, stacked, children }: { label: string; hint?: string;
 function Segments<T extends string>({ value, onChange, options }: {
   value: T;
   onChange: (v: T) => void;
-  options: { value: T; label: string; icon?: React.ReactNode; font?: FontFamily }[];
+  options: { value: T; label: string; icon?: React.ReactNode; font?: Exclude<Typeface, 'look'> }[];
 }) {
   return (
     <div role="radiogroup" className="flex flex-wrap gap-1">

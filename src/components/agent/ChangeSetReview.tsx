@@ -437,7 +437,7 @@ export function ChangeSetReview({
                           <button
                             disabled={!onSelectTask}
                             onClick={() => onSelectTask?.(anchor)}
-                            className="rounded border border-[var(--color-border)] bg-[var(--color-bg-elev)] px-1 font-mono text-caption text-[var(--color-fg)] enabled:hover:border-[var(--color-accent)]/60"
+                            className="rounded border border-[var(--color-border)] bg-[var(--color-bg-elev)] px-1 text-caption text-[var(--color-fg)] enabled:hover:border-[var(--color-accent)]/60"
                           >
                             {pathOf(anchor)}
                           </button>
@@ -487,7 +487,7 @@ export function ChangeSetReview({
                         >
                           {titleOf(o.taskId)}
                         </button>
-                        <span className="mt-px shrink-0 font-mono text-caption tabular-nums">
+                        <span className="mt-px shrink-0 text-caption tabular-nums">
                           <span className="text-[var(--color-fg-dim)] line-through">{date(before)}</span>
                           {' → '}
                           <span className="text-[var(--color-doing)]">{date(o.deadline)}</span>
@@ -523,7 +523,7 @@ export function ChangeSetReview({
                           onClick={() => canOpen && onSelectTask!(target.ref)}
                           {...tip(canOpen ? t('agent.openTask') : undefined)}
                           className={clsx(
-                            'min-w-0 max-w-full truncate rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] px-1.5 py-0.5 text-left font-mono text-label text-[var(--color-fg)]',
+                            'min-w-0 max-w-full truncate rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] px-1.5 py-0.5 text-left text-label text-[var(--color-fg)]',
                             canOpen
                               ? 'cursor-pointer hover:border-[var(--color-accent)]/60 hover:bg-[var(--color-bg-hover)]'
                               : 'cursor-default',

@@ -268,7 +268,8 @@ export function App() {
   useEffect(() => {
     if (!selectedId) return;
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSelectedId(null);
+      // Not when something inside already used it: a menu that closed, a block selected.
+      if (e.key === 'Escape' && !e.defaultPrevented) setSelectedId(null);
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);

@@ -180,9 +180,9 @@ test('"/" lists the commands, "@" the tasks', async ({ page }) => {
   await input(page).press('Enter');
   await expect.poll(() => page.evaluate(() => (window as any).asked.at(-1)), FIRST_REPLY).toMatch(/提到的任务：「写周报」id=/);
   await page.locator('[data-message=user]').getByRole('button', { name: '@写周报' }).click();
-  await expect(page.locator('textarea.note-title-input, .note-title-input').or(page.getByText('选择或新建父任务')).first()).toBeVisible();
+  await expect(page.locator('textarea.note-title-input, .note-title-input').or(page.locator('aside dl')).first()).toBeVisible();
   // The task's panel stands beside the conversation, not on top of it.
-  const panel = (await page.getByText('选择或新建父任务').boundingBox())!;
+  const panel = (await page.locator('aside dl').boundingBox())!;
   const composer = (await page.locator('[data-chat-composer]').boundingBox())!;
   expect(composer.x + composer.width).toBeLessThan(panel.x);
   await page.getByRole('button', { name: '快捷指令（/）' }).click();

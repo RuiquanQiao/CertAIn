@@ -26,9 +26,11 @@ import {
   DEFAULT_SCHEDULE_PREFS,
   DEFAULT_SCHEDULE_VIEW_PREFS,
   LOOKS,
+  TYPEFACES,
   normaliseChatPanel,
   type AppPrefs,
   type Look,
+  type Typeface,
   type ThemeMode,
 } from '@/types/prefs';
 import { normaliseBounds } from '@/lib/dayParts';
@@ -101,7 +103,7 @@ export function migrateAppPrefs(stored: unknown): AppPrefs {
   };
   const beforeToday = Array.isArray(parsed.sidebarOrder) && !parsed.sidebarOrder.includes('today');
   // The old "go through setup again" put the sidebar aside under `replay`.
-  const { replay, ...current } = parsed as Partial<AppPrefs> & { replay?: { views?: unknown } };
+  const { replay, font: oldFont, ...current } = parsed as Partial<AppPrefs> & { replay?: { views?: unknown }; font?: string };
   const replayed = Array.isArray(replay?.views) ? (replay.views as unknown[]) : undefined;
   const neverSetUp = parsed.onboarded === false && !(parsed.modules?.views ?? []).some((v) => v !== 'agent');
   return {
@@ -182,6 +184,11 @@ export function migrateAppPrefs(stored: unknown): AppPrefs {
       ? normaliseExtras(parsed.extras)
       : neverSetUp && !replayed ? [] : normaliseExtras(ALL_EXTRAS),
     look: LOOKS.includes(parsed.look as Look) ? (parsed.look as Look) : 'certain',
+    // `font` was from before a style brought its own face, and overrode all of
+    // them. It is kept only by someone still on the style of that time.
+    typeface: TYPEFACES.includes(parsed.typeface as Typeface)
+      ? (parsed.typeface as Typeface)
+      : (parsed.look ?? 'certain') === 'certain' && (oldFont === 'serif' || oldFont === 'mono') ? oldFont : 'look',
     chat: normaliseChatPanel(parsed.chat),
     sidebarOrder: normaliseOrder([...(beforeToday ? ['today'] : []), ...(Array.isArray(parsed.sidebarOrder) ? parsed.sidebarOrder : [])]),
     onboarded: replayed ? true : typeof parsed.onboarded === 'boolean' ? parsed.onboarded : true,
@@ -227,9 +234,9 @@ export function AppPrefsProvider({ children }: { children: ReactNode }) {
   // Apply font + size
   useEffect(() => {
     const root = document.documentElement;
-    root.setAttribute('data-font', prefs.font);
+    root.setAttribute('data-typeface', prefs.typeface);
     root.setAttribute('data-font-size', prefs.fontSize);
-  }, [prefs.font, prefs.fontSize]);
+  }, [prefs.typeface, prefs.fontSize]);
 
   // Apply language to <html lang=...>
   useEffect(() => {

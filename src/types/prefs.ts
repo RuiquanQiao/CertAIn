@@ -44,7 +44,9 @@ export const DEFAULT_TIMER_PREFS: TimerPrefs = {
 // — App-level appearance ———————————————————————————————————————————
 
 export type ThemeMode = 'dark' | 'light' | 'sepia' | 'mint' | 'system';
-export type FontFamily = 'sans' | 'serif' | 'mono';
+/** `look`: the face of the chosen style. Choosing a style sets this again. */
+export type Typeface = 'look' | 'sans' | 'serif' | 'mono';
+export const TYPEFACES = ['look', 'sans', 'serif', 'mono'] as const satisfies readonly Typeface[];
 export type FontSize = 'sm' | 'md' | 'lg';
 export type Language = 'zh' | 'en';
 
@@ -425,7 +427,7 @@ export const DEFAULT_DAILY_PREFS: DailyPrefs = {
 
 export interface AppPrefs {
   theme: ThemeMode;
-  font: FontFamily;
+  typeface: Typeface;
   fontSize: FontSize;
   language: Language;
   /** Which weekday a week starts on. See `WeekStartDay`. */
@@ -536,7 +538,7 @@ export const DEFAULT_APP_PREFS: AppPrefs = {
   theme: 'system',
   look: 'pi',
   chat: DEFAULT_CHAT_PANEL,
-  font: 'sans',
+  typeface: 'look',
   fontSize: 'md',
   language: 'zh',
   // Monday by default — matches the existing Calendar / Timeline / Time

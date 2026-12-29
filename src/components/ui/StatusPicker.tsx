@@ -4,6 +4,7 @@ import clsx from 'clsx';
 import type { TaskStatus } from '@/types/domain';
 import { useTaskStatuses } from '@/hooks/useTaskStatuses';
 import { DropPanel } from '@/components/ui/DropPanel';
+import { OptionTag } from '@/components/ui/OptionTag';
 
 export function StatusPicker({
   value,
@@ -24,7 +25,9 @@ export function StatusPicker({
       if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key !== 'Escape') return;
+      e.preventDefault(); // this menu only, not the panel around it
+      setOpen(false);
     };
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
@@ -41,25 +44,29 @@ export function StatusPicker({
   const curLabel = cur?.label || value;
 
   return (
-    <div ref={rootRef} className="relative inline-block" data-stop-row-click>
+    <div ref={rootRef} className={clsx('relative', size === 'sm' ? 'inline-block' : 'w-full')} data-stop-row-click>
       <button
         onClick={(e) => {
           e.stopPropagation();
           setOpen((o) => !o);
         }}
         className={clsx(
-          'inline-flex items-center gap-1.5 rounded-md border border-transparent transition-all',
-          'hover:bg-[var(--color-bg-hover)] hover:border-[var(--color-border)]',
-          open && 'bg-[var(--color-bg-hover)] border-[var(--color-border)]',
-          size === 'sm' ? 'px-1.5 py-0.5 text-label' : 'px-2 py-1 text-body',
+          'inline-flex items-center gap-1.5 border transition-colors hover:bg-[var(--color-bg-hover)]',
+          open && 'bg-[var(--color-bg-hover)]',
+          size === 'sm'
+            ? ['rounded-md px-1.5 py-0.5 text-label hover:border-[var(--color-border)]', open ? 'border-[var(--color-border)]' : 'border-transparent']
+            : 'min-h-[1.875rem] w-full rounded border-transparent px-2 text-left text-body',
         )}
       >
-        <span
-          className="h-1.5 w-1.5 rounded-full shrink-0"
-          style={{ background: curColor }}
-        />
-        <span>{curLabel}</span>
-        <ChevronDown size={11} className="text-[var(--color-fg-dim)]" />
+        {size === 'md' ? (
+          <OptionTag color={curColor} label={curLabel} dot />
+        ) : (
+          <>
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: curColor }} />
+            <span>{curLabel}</span>
+            <ChevronDown size={11} className="text-[var(--color-fg-dim)]" />
+          </>
+        )}
       </button>
       {open && (
         <DropPanel

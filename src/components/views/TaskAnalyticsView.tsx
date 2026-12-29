@@ -5038,7 +5038,7 @@ function RankKdaCells({
         onBump(field, -1);
       }}
       {...tip(t(`timer.kda.${field}`))}
-      className="rounded border border-transparent px-1 font-mono text-caption tabular-nums transition-colors hover:border-[var(--color-border)] hover:bg-[var(--color-bg-hover)]"
+      className="rounded border border-transparent px-1 text-caption tabular-nums transition-colors hover:border-[var(--color-border)] hover:bg-[var(--color-bg-hover)]"
       style={{ color: tone }}
     >
       {counts[field]}
@@ -5537,7 +5537,7 @@ function PaceTrendBlock({ ctx }: { ctx: RenderCtx }) {
                     recent: String(ts.recentCount),
                   }))}
                 >
-                  <span className="font-mono">{trendIcon[ts.kind]}</span>
+                  <span>{trendIcon[ts.kind]}</span>
                   <span>
                     {ts.lifetimeBiasPct} → {ts.recentBiasPct}
                   </span>

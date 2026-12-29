@@ -72,6 +72,7 @@ import { useDateFmt, useT } from '@/lib/i18n';
 import { formatDurationMin, formatDurationMs } from '@/lib/duration';
 import { useTaskTypes } from '@/hooks/useTaskTypes';
 import { useTaskStatuses } from '@/hooks/useTaskStatuses';
+import { useFontTick } from '@/hooks/useFontTick';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { featuresOf } from '@/lib/modules';
 import type { GraphPrefs } from '@/types/prefs';
@@ -355,9 +356,8 @@ export function TaskGraphView({
   const [hoverNodeId, setHoverNodeId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [addingChildFor, setAddingChildFor] = useState<string | null>(null);
-  // Bumped when web fonts finish loading so titles get re-measured with the
-  // real font metrics (a custom --app-font loads after first paint).
-  const [fontTick, setFontTick] = useState(0);
+  // Titles are measured again when the face changes or finishes loading.
+  const fontTick = useFontTick();
   // Measured title-bar height per container (its title wraps and grows); fed
   // back into the layout so children sit below the taller bar. Seeded from the
   // persisted cache so the FIRST render already has real heights (not just the
@@ -1078,23 +1078,6 @@ export function TaskGraphView({
           console.warn('[graph] exit-settle write batch failed', err);
         }
       })();
-    };
-  }, []);
-
-  // Re-measure titles after web fonts finish loading; their real metrics can
-  // differ from the fallback used at first paint, which changes wrap counts.
-  useEffect(() => {
-    const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
-    if (!fonts) return;
-    let alive = true;
-    const bump = () => {
-      if (alive) setFontTick((n) => n + 1);
-    };
-    void fonts.ready.then(bump);
-    fonts.addEventListener?.('loadingdone', bump);
-    return () => {
-      alive = false;
-      fonts.removeEventListener?.('loadingdone', bump);
     };
   }, []);
 
@@ -2069,7 +2052,7 @@ export function TaskGraphView({
     const onKey = (e: KeyboardEvent) => {
       // Ignore when the user is typing in an input / textarea.
       const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement).isContentEditable) return;
       if (e.key === 'Backspace' || e.key === 'Delete') {
         e.preventDefault();
         void deleteEdge(selectedEdgeId);
@@ -2150,7 +2133,7 @@ export function TaskGraphView({
     if (selectedIds.size === 0) return;
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement).isContentEditable) return;
       if (e.key === 'Escape') {
         setSelectedIds(new Set());
         return;
@@ -3092,7 +3075,7 @@ export function TaskGraphView({
           </div>
         );
       });
-  }, [timeAxis, t, locale, labelK]);
+  }, [timeAxis, t, locale, labelK, fontTick]);
   const axisLineElements = useMemo(() => {
     const currentWeek = timeAxis.weeks.find((w) => w.col === timeAxis.currentWeekCol);
     const x = currentWeek?.colX ?? 0;

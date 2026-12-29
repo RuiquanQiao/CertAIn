@@ -30,7 +30,7 @@ for (const lang of ['zh', 'en'] as const)
   for (const [width, height] of [[1333, 712], [880, 560]] as const)
     test(`the notice is never covered, in every state, ${lang}, ${width}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
-      const notice = await chat(page, lang, OUT, { font: 'mono', look: 'notion' });
+      const notice = await chat(page, lang, OUT, { typeface: 'mono', look: 'notion' });
       const check = async (name: string) => {
         await page.screenshot({ path: `.cache/playwright/signin-${name}-${lang}-${width}.png` });
         expect(await whole(page), name).toBe(true);

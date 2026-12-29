@@ -30,8 +30,8 @@ describe('type scale', () => {
     expect(hits).toEqual([]);
   });
 
-  it('is the only place in the stylesheet with absolute sizes', () => {
-    const css = fs.readFileSync(path.join(SRC, 'styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  it.each(['styles.css', 'looks.css', 'blockmd/blockmd.css'])('is the only place with absolute sizes: %s', (file) => {
+    const css = fs.readFileSync(path.join(SRC, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     const bad = [...css.matchAll(/font-size:\s*([^;]+);/g)].map((m) => m[1]!).filter((v) => /\d(px|rem)/.test(v));
     expect(bad).toEqual([]);
   });

@@ -175,7 +175,7 @@ export function DayPartPanel({
           {t(DAY_PART_LABEL_KEY[summary.key])}
         </span>
         {!empty && (
-          <span className="font-mono text-micro tabular-nums text-[var(--color-fg-dim)]">
+          <span className="text-micro tabular-nums text-[var(--color-fg-dim)]">
             {formatDurationMs(summary.totalMs)}
           </span>
         )}
@@ -319,7 +319,7 @@ function MainTaskLine({
       {/* Fixed-width, right-aligned duration column so every bar in the panel
        *  ends at the same x — bars stay the same length regardless of how wide
        *  the number is. */}
-      <span className="w-10 shrink-0 text-right font-mono text-micro tabular-nums text-[var(--color-fg-dim)]">
+      <span className="w-10 shrink-0 text-right text-micro tabular-nums text-[var(--color-fg-dim)]">
         {formatDurationMs(slice.ms)}
       </span>
     </div>
@@ -341,7 +341,7 @@ function DayPartCard({
     <div className="w-60">
       <div className="mb-1 flex items-baseline justify-between gap-2 border-b border-[var(--color-border)] pb-1 text-micro text-[var(--color-fg-dim)]">
         <span>{t(DAY_PART_LABEL_KEY[summary.key])}</span>
-        <span className="font-mono tabular-nums">{formatDurationMs(summary.totalMs)}</span>
+        <span className="tabular-nums">{formatDurationMs(summary.totalMs)}</span>
       </div>
       <SessionTree groups={groups} onSelectTask={onSelectTask} className="text-caption" />
     </div>

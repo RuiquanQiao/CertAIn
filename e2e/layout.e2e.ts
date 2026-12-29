@@ -57,9 +57,9 @@ const SIZES = [
 /** Settings → font. Monospace digits are ~50% wider than Segoe UI's; the
  *  2026-11-13 clipping only happened in mono, so the default font alone
  *  would have passed. */
-interface Typo { font: 'sans' | 'mono'; fontSize: 'md' | 'lg' }
-const DEFAULT_TYPO: Typo = { font: 'sans', fontSize: 'md' };
-const TYPOS: Typo[] = [DEFAULT_TYPO, { font: 'mono', fontSize: 'md' }, { font: 'mono', fontSize: 'lg' }];
+interface Typo { typeface: 'sans' | 'mono'; fontSize: 'md' | 'lg' }
+const DEFAULT_TYPO: Typo = { typeface: 'sans', fontSize: 'md' };
+const TYPOS: Typo[] = [DEFAULT_TYPO, { typeface: 'mono', fontSize: 'md' }, { typeface: 'mono', fontSize: 'lg' }];
 
 async function openView(page: Page, view: ViewKey, lang: Lang, typo: Typo = DEFAULT_TYPO) {
   await page.addInitScript(
@@ -76,7 +76,7 @@ async function openView(page: Page, view: ViewKey, lang: Lang, typo: Typo = DEFA
           modules: { views: [view, 'agent'] },
           // Turns on the game record (Today's record) in Analytics.
           gamification: true,
-          font: typo.font,
+          typeface: typo.typeface,
           fontSize: typo.fontSize,
         }),
       );
@@ -239,7 +239,7 @@ for (const view of VIEWS) {
       ...TYPOS.filter((t) => t !== DEFAULT_TYPO).map((typo) => ({ size: SIZES[0]!, typo })),
     ];
     for (const { size, typo } of cases) {
-      const typoName = typo === DEFAULT_TYPO ? '' : ` · ${typo.font} ${typo.fontSize}`;
+      const typoName = typo === DEFAULT_TYPO ? '' : ` · ${typo.typeface} ${typo.fontSize}`;
       test(`${view} · ${lang} · ${size.name} ${size.width}px${typoName}: time labels read whole`, async ({ page }) => {
         await page.setViewportSize({ width: size.width, height: size.height });
         await openView(page, view, lang, typo);

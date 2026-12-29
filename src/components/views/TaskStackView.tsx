@@ -1,4 +1,5 @@
 ﻿import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useFontTick } from '@/hooks/useFontTick';
 import { textPx } from '@/lib/typeScale';
 import {
   ChevronLeft,
@@ -860,7 +861,7 @@ export function TaskStackView({
           <button
             onClick={() => setNaming({ mode: 'rename', draft: shown.name ?? '' })}
             {...tip(t('stack.renameTip'))}
-            className="rounded px-1 font-mono text-title font-semibold tracking-tight transition-colors hover:bg-[var(--color-bg-hover)]"
+            className="rounded px-1 text-title font-semibold tracking-tight transition-colors hover:bg-[var(--color-bg-hover)]"
           >
             {shown.version}
           </button>
@@ -1185,7 +1186,7 @@ export function TaskStackView({
                   key={v.version}
                   className="flex items-baseline gap-2 rounded px-2 py-1 text-label hover:bg-[var(--color-bg-hover)]"
                 >
-                  <span className="font-mono text-[var(--color-fg)]">{v.version}</span>
+                  <span className="text-[var(--color-fg)]">{v.version}</span>
                   <span className="text-[var(--color-fg-dim)]">{fmtDayTime(v.at)}</span>
                   <span className="text-[var(--color-fg-dim)]">
                     {t('stack.versionScope', {
@@ -1684,6 +1685,7 @@ function LegMonthBand({
   const gridRef = useRef<HTMLDivElement>(null);
   const [gridW, setGridW] = useState(0);
   const [labelFont, setLabelFont] = useState('');
+  const fontTick = useFontTick();
   useLayoutEffect(() => {
     const el = gridRef.current;
     if (!el) return;
@@ -1692,7 +1694,7 @@ function LegMonthBand({
     const ro = new ResizeObserver(() => setGridW(el.clientWidth));
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [fontTick]);
 
   /** leg → week index → its piece of the name. */
   const labelPieces = useMemo(() => {

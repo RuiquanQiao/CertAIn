@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
+import clsx from 'clsx';
 import type { Task } from '@/types/domain';
 import { useT } from '@/lib/i18n';
 import { RelationChip } from './RelationChip';
@@ -26,10 +27,10 @@ export interface RelationCellProps {
   multi?: boolean;
   /** Placeholder text in the empty state. */
   placeholder?: string;
-  /** Keep the "+" add control always visible. Table cells reveal it on row
-   *  hover (a `group` ancestor); contexts without one (e.g. the detail panel)
-   *  must opt in or the button stays invisible and unclickable. */
-  alwaysShowAdd?: boolean;
+  /** `cell`: chips in a table cell, the "+" shown when the row is pointed at (a
+   *  `group` ancestor). `property`: a row of the detail panel, one task a line;
+   *  empty, the whole row opens the picker. */
+  variant?: 'cell' | 'property';
   /** Hard cap on chips rendered before collapsing the rest under a "+N"
    *  overflow button. Used by the table view to keep wide-fan-out cells
    *  (e.g. a course with 12 weeks of sub-items) from blowing up the row
@@ -50,7 +51,7 @@ export function RelationCell({
   onSelectTask,
   multi = true,
   placeholder,
-  alwaysShowAdd = false,
+  variant = 'cell',
   maxVisible,
   onShowMore,
 }: RelationCellProps) {
@@ -73,6 +74,7 @@ export function RelationCell({
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault(); // the picker only, not the panel around it
         setOpen(false);
         setFilter('');
       }
@@ -105,12 +107,37 @@ export function RelationCell({
     maxVisible !== undefined && linked.length > maxVisible ? linked.length - maxVisible : 0;
   const visibleLinked = overflow > 0 ? linked.slice(0, maxVisible) : linked;
 
+  const property = variant === 'property';
+  const toggle = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setOpen((o) => !o);
+  };
+  if (property && linked.length === 0 && !open) {
+    return (
+      <button
+        onClick={toggle}
+        {...tip(resolvedPlaceholder)}
+        className="flex min-h-[1.875rem] w-full items-center rounded border border-transparent px-2 text-left text-body text-[var(--color-fg-dim)]/75 transition-colors hover:bg-[var(--color-bg-hover)]"
+      >
+        {t('detail.empty')}
+      </button>
+    );
+  }
+
   return (
-    <div ref={rootRef} className="relative flex flex-wrap items-center gap-1 min-h-[24px]">
+    <div
+      ref={rootRef}
+      className={
+        property
+          ? clsx('group relative flex min-h-[1.875rem] w-full flex-col justify-center rounded focus-within:pr-7 hover:pr-7', open && 'bg-[var(--color-bg-hover)]')
+          : 'relative flex flex-wrap items-center gap-1 min-h-[24px]'
+      }
+    >
       {visibleLinked.map((t) => (
         <RelationChip
           key={t.id}
           task={t}
+          variant={variant}
           onSelect={onSelectTask}
           onUnlink={() => void onUnlink(t.id)}
         />
@@ -129,16 +156,15 @@ export function RelationCell({
       )}
       {canAddMore && (
         <button
-          onClick={(e) => {
-            e.stopPropagation();
-            setOpen((o) => !o);
-          }}
-          className={`inline-flex items-center gap-0.5 px-1 py-0.5 rounded text-caption text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)] transition-opacity ${
-            alwaysShowAdd ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'
-          }`}
+          onClick={toggle}
+          {...tip(property ? resolvedPlaceholder : undefined)}
+          className={clsx(
+            'inline-flex items-center gap-0.5 rounded text-[var(--color-fg-dim)] opacity-0 transition-opacity hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] group-hover:opacity-100 focus:opacity-100',
+            property ? 'absolute right-0.5 top-[0.1875rem] p-1' : 'px-1 py-0.5 text-caption',
+          )}
         >
-          <Plus size={11} />
-          {linked.length === 0 && <span>{resolvedPlaceholder.replace(/^\+\s*/, '')}</span>}
+          <Plus size={property ? 16 : 11} />
+          {!property && linked.length === 0 && <span>{resolvedPlaceholder.replace(/^\+\s*/, '')}</span>}
         </button>
       )}
       {open && (
@@ -191,7 +217,7 @@ export function RelationCell({
                   setOpen(false);
                   setFilter('');
                 }}
-                className="flex items-center gap-2 w-full px-2 py-1 text-body text-left text-[var(--color-accent)] hover:bg-[var(--color-bg-hover)] border-t border-[var(--color-border)]"
+                className="flex items-center gap-2 w-full px-2 py-1 text-body text-left text-[var(--color-accent)] hover:bg-[var(--color-bg-hover)]"
               >
                 <Plus size={12} />
                 <span className="truncate">{t('relation.create', { title: trimmedFilter })}</span>

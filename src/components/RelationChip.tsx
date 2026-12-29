@@ -7,14 +7,43 @@ import { tip } from '@/components/ui/tip';
 
 export function RelationChip({
   task,
+  variant = 'cell',
   onSelect,
   onUnlink,
 }: {
   task: Task;
+  variant?: 'cell' | 'property';
   onSelect?: (id: string) => void;
   onUnlink?: () => void;
 }) {
   const t = useT();
+  if (variant === 'property') {
+    return (
+      <span
+        className={clsx(
+          'group/chip flex min-h-[1.875rem] w-full min-w-0 items-center gap-2 rounded border border-transparent px-2 text-body transition-colors hover:bg-[var(--color-bg-hover)]',
+          task.status === 'done' && 'text-[var(--color-fg-dim)]',
+        )}
+      >
+        <StatusBadge status={task.status} />
+        <button
+          onClick={() => onSelect?.(task.id)}
+          className="min-w-0 truncate text-left underline decoration-[var(--color-border)] underline-offset-4 hover:decoration-current"
+        >
+          {task.title}
+        </button>
+        {onUnlink && (
+          <button
+            onClick={onUnlink}
+            className="ml-auto hidden shrink-0 rounded p-0.5 text-[var(--color-fg-dim)] hover:text-[var(--color-blocked)] group-focus-within/chip:block group-hover/chip:block"
+            {...tip(t('relation.unlink'))}
+          >
+            <X size={14} />
+          </button>
+        )}
+      </span>
+    );
+  }
   return (
     <span
       className={clsx(

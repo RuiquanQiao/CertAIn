@@ -1,0 +1,575 @@
+/* The note editor (src/blockmd). Taken from BlockMD's stylesheet; its fixed palette is
+   replaced by the look's own colours, so a note reads as part of the page around it.
+
+   Two rules worth keeping:
+     - Greys are the ink at some alpha, never separate greys: they then sit well on
+       every theme's background.
+     - Vertical rhythm comes from block padding (3px 2px) plus a 1px gap, not from
+       margins on every element. Blocks are things you drag; they need hit areas. */
+
+:root {
+  --bmd-gutter: 44px; /* the handle: two 19px buttons, a 1px gap, 4px to the text */
+  --bmd-bg: var(--color-bg);
+  --bmd-ink: var(--color-fg);
+  --bmd-ink-2: var(--color-fg-dim);
+  --bmd-ink-3: color-mix(in srgb, var(--color-fg) 50%, transparent);
+  --bmd-rule: color-mix(in srgb, var(--color-fg) 9%, transparent);
+  --bmd-rule-strong: color-mix(in srgb, var(--color-fg) 17%, transparent);
+  --bmd-hover: color-mix(in srgb, var(--color-fg) 6%, transparent);
+  --bmd-active: color-mix(in srgb, var(--color-fg) 10%, transparent);
+  --bmd-bg-sunken: color-mix(in srgb, var(--color-fg) 4.5%, transparent);
+  --bmd-accent: var(--color-accent-fill, var(--color-accent));
+  --bmd-accent-text: var(--color-accent);
+  --bmd-accent-soft: color-mix(in srgb, var(--color-accent) 16%, transparent);
+  --bmd-select: color-mix(in srgb, var(--color-accent) 22%, transparent);
+  --bmd-code-ink: #c4342d;
+  --bmd-code-bg: color-mix(in srgb, var(--color-fg) 8%, transparent);
+  --bmd-shadow: 0 0 0 1px var(--color-border), 0 3px 6px rgb(0 0 0 / 0.08), 0 9px 24px rgb(0 0 0 / 0.14);
+}
+[data-theme="dark"] {
+  --bmd-code-ink: #ff8a80;
+  --bmd-shadow: 0 0 0 1px var(--color-border), 0 3px 6px rgb(0 0 0 / 0.25), 0 9px 24px rgb(0 0 0 / 0.45);
+}
+
+/* The whole page is the text column; the editor reaches back over the gutter beside it,
+   so the handle also answers the pointer there. */
+.note-editor {
+  position: relative; /* the handle and the menus are placed from here */
+  margin-left: calc(var(--bmd-gutter) * -1);
+  font-size: var(--text-prose);
+  line-height: 1.6;
+  color: var(--bmd-ink);
+}
+.note-editor .milkdown > .ProseMirror {
+  padding: 0 0 max(96px, 20vh) var(--bmd-gutter);
+  overflow-wrap: anywhere;
+  white-space: break-spaces;
+  user-select: text;
+}
+
+/* What an empty line says. */
+.milkdown .bmd-prompt::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--bmd-ink-3);
+  pointer-events: none;
+}
+.milkdown .ProseMirror:not(.ProseMirror-focused) .bmd-prompt-line::before { content: none; }
+/* Indented text: every line of it, not only the first. */
+.milkdown p.bmd-indent { padding-left: calc(2px + var(--level) * 2em); text-indent: calc(var(--level) * -2em); }
+
+/* The part of ProseMirror's own stylesheet that is used. */
+.milkdown .ProseMirror pre { white-space: pre-wrap; }
+.milkdown .ProseMirror-hideselection *::selection { background: transparent; }
+
+.bmd-icon { display: grid; flex: none; place-items: center; width: 18px; height: 18px; color: var(--bmd-ink-2); }
+.bmd-icon svg, .bmd-toolbar svg {
+  width: 16px; height: 16px; fill: none; stroke: currentColor;
+  stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;
+}
+
+.milkdown { outline: none; }
+.milkdown .ProseMirror {
+  outline: none;
+  /* One caret colour everywhere, as Notion sets it. Left to inherit, the caret takes the
+     text's colour — red and 2.96:1 right after inline code, faint in a finished task. */
+  caret-color: var(--bmd-ink);
+}
+
+/* Every top-level node is a block: a hit area with its own padding, a 1px gap to the
+   next one, and a positioning context for the hover handle.
+
+   :where() is load-bearing, not decoration. Written as `.milkdown .ProseMirror > *`
+   this selector scores two classes and silently outranks every single-class element
+   rule below it — headings lost their top margin, lists their indent (bullets then
+   rendered outside the text column, underneath the drag handle), code blocks their
+   padding. :where() contributes nothing to specificity, so this reads as a genuine
+   default that the rules below are free to override. */
+:where(.milkdown .ProseMirror) > * {
+  position: relative;
+  margin: 1px 0;
+  padding: 3px 2px;
+}
+
+.milkdown h1, .milkdown h2, .milkdown h3,
+.milkdown h4, .milkdown h5, .milkdown h6 {
+  font-family: var(--look-title-font, inherit);
+  font-weight: var(--look-title-weight, 600);
+  letter-spacing: var(--look-title-spacing, normal);
+  line-height: 1.3;
+  color: var(--bmd-ink);
+}
+.milkdown h1 { font-size: 1.875em; margin-top: 2em; margin-bottom: 4px; }
+.milkdown h2 { font-size: 1.5em; margin-top: 1.4em; margin-bottom: 2px; }
+.milkdown h3 { font-size: 1.25em; margin-top: 1em; margin-bottom: 1px; }
+.milkdown h4 { font-size: 1.1em; margin-top: 1em; }
+/* The first block should not be pushed down by a heading's top margin. */
+.milkdown .ProseMirror > :first-child { margin-top: 0; }
+
+.milkdown p { margin: 1px 0; padding: 3px 2px; min-height: 1.5em; }
+
+.milkdown ul, .milkdown ol { padding-left: 1.7em; margin: 1px 0; }
+.milkdown ul { list-style: disc; }
+.milkdown ul ul { list-style: circle; }
+.milkdown ul ul ul { list-style: square; }
+.milkdown ol { list-style: decimal; }
+.milkdown ol ol { list-style: lower-alpha; }
+.milkdown ol ol ol { list-style: lower-roman; }
+.milkdown li { margin: 1px 0; padding: 1px 2px; }
+.milkdown li::marker { color: var(--bmd-ink-2); }
+.milkdown li p { margin: 0; padding: 0; }
+/* Task items: the GFM preset renders `- [ ]` as a plain `li` with data-checked and
+   draws nothing else, so the box is a pseudo-element in the marker's place. Clicks
+   on it are handled in editor/task-list.js. Checked items look like Notion's: a
+   filled accent box, and the text struck through and faded. */
+.milkdown li[data-item-type="task"] { list-style: none; position: relative; }
+.milkdown li[data-item-type="task"]::before {
+  content: "";
+  position: absolute;
+  left: -1.45em;
+  top: 5px;                      /* 1px item padding + (24px line − 16px box) / 2 */
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--bmd-ink-2);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.milkdown li[data-item-type="task"]:hover::before { background: var(--bmd-hover); }
+.milkdown li[data-item-type="task"][data-checked="true"]::before {
+  border-color: var(--bmd-accent);
+  background: var(--bmd-accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.2l2.6 2.6L12 5.4' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px no-repeat;
+}
+.milkdown li[data-item-type="task"][data-checked="true"] > p {
+  color: var(--bmd-ink-3);
+  text-decoration: line-through;
+  text-decoration-color: var(--bmd-ink-3);
+}
+
+.milkdown blockquote {
+  margin: 6px 0;
+  padding: 3px 0 3px 14px;
+  border-left: 3px solid currentColor;
+  font-size: 1em;
+}
+
+.milkdown pre {
+  background: var(--bmd-bg-sunken);
+  border-radius: var(--radius-sm);
+  padding: 16px;
+  margin: 6px 0;
+  overflow-x: auto;
+  font-family: var(--app-font-mono);
+  font-size: 85%;
+  line-height: 1.5;
+  tab-size: 2;
+}
+/* font-family must be inherited explicitly: the browser's own `code { font-family:
+   monospace }` otherwise wins, and on Chinese Windows "monospace" is NSimSun (宋体). */
+.milkdown pre code { color: var(--bmd-ink); background: none; padding: 0; font-size: inherit; font-family: inherit; }
+.milkdown :not(pre) > code {
+  font-family: var(--app-font-mono);
+  font-size: 85%;
+  color: var(--bmd-code-ink);
+  background: var(--bmd-code-bg);
+  border-radius: var(--radius-sm);
+  padding: 0.2em 0.4em;
+}
+
+.milkdown hr {
+  border: 0;
+  border-top: 1px solid var(--bmd-rule-strong);
+  margin: 6px 0;
+  padding: 3px 0;
+}
+
+.milkdown table { border-collapse: collapse; font-size: 0.95em; margin: 6px 0; }
+.milkdown th, .milkdown td {
+  border: 1px solid var(--bmd-rule-strong);
+  padding: 7px 9px;
+  text-align: left;
+  vertical-align: top;
+}
+.milkdown th { background: var(--bmd-hover); font-weight: 500; }
+
+.milkdown a { color: inherit; text-decoration: underline; text-decoration-color: var(--bmd-ink-3); text-underline-offset: 3px; }
+.milkdown a:hover { text-decoration-color: var(--bmd-ink); }
+.milkdown img { max-width: 100%; border-radius: var(--radius-sm); }
+.milkdown strong { font-weight: 600; }
+
+/* Footnotes. Milkdown renders a definition as <dl><dt>label</dt><dd>content</dd></dl>,
+   which without styling reads as a stray number above an indented paragraph. */
+.milkdown dl[data-type="footnote_definition"] {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 8px;
+  margin: 4px 0;
+  font-size: 0.875em;
+  color: var(--bmd-ink-2);
+}
+.milkdown dl[data-type="footnote_definition"] dt {
+  color: var(--bmd-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.milkdown dl[data-type="footnote_definition"] dt::before { content: "["; }
+.milkdown dl[data-type="footnote_definition"] dt::after { content: "]"; }
+.milkdown dl[data-type="footnote_definition"] dd { margin: 0; }
+.milkdown dl[data-type="footnote_definition"] dd > * { margin: 0; padding: 0; }
+.milkdown sup[data-type="footnote_reference"] {
+  color: var(--bmd-accent-text);
+  font-size: 0.7em;
+  padding: 0 1px;
+  cursor: default;
+}
+
+/* Front matter: reads as metadata about the page, not as part of the prose. */
+.milkdown div[data-bmd="frontmatter"] {
+  font-family: var(--app-font-mono); font-size: 0.85em; line-height: 1.6;
+  white-space: pre-wrap;
+  background: var(--bmd-bg-sunken);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  color: var(--bmd-ink-2);
+  margin: 0 0 12px;
+}
+
+/* ——— Floating-layer contract ———
+   The plugin-block and plugin-slash providers only toggle a data-show attribute.
+   They set neither display nor position, so the stylesheet must own both.
+   Use :not([data-show="true"]) rather than [data-show="false"], because the
+   attribute does not exist at all until the first show. */
+.bmd-handle,
+.bmd-slash,
+.bmd-menu { position: absolute; top: 0; left: 0; }
+/* Hidden with visibility, never display: none. Both providers compute the position
+   *before* flipping data-show on, and a display: none element has no offsetParent —
+   floating-ui then falls back to viewport coordinates, which are wrong by exactly the
+   offset of .editor-host (100px in practice: the handle landed a block too low). */
+.bmd-handle:not([data-show='true']),
+.bmd-slash:not([data-show='true']),
+.bmd-menu:not([data-show='true']) { visibility: hidden; pointer-events: none; }
+
+/* The handle stays invisible until handle-guard.js has checked its position against
+   the active block. data-show alone is not enough: the plugin sets it from an async
+   callback that may carry the previous block's coordinates. Reserving the layout box
+   (visibility, not display) keeps the measurement the guard needs meaningful. */
+.bmd-handle:not([data-valid='1']) { visibility: hidden; }
+
+/* ——— Drag handle ——— */
+.bmd-handle { display: flex; align-items: center; gap: 1px; }
+.bmd-handle-btn {
+  display: grid; place-items: center;
+  width: 24px; height: 24px; padding: 0;
+  border: 0; border-radius: var(--radius-sm); background: transparent;
+  color: var(--bmd-ink-3); cursor: pointer;
+  transition: background 20ms ease-in;
+}
+.bmd-handle-btn:hover { background: var(--bmd-hover); color: var(--bmd-ink-2); }
+.bmd-handle-btn svg { width: 14px; height: 14px; }
+.bmd-handle-grip { cursor: grab; }
+.bmd-handle-grip:active { cursor: grabbing; background: var(--bmd-active); }
+.bmd-handle-grip svg { fill: currentColor; width: 10px; height: 16px; }
+.bmd-handle-add svg { stroke: currentColor; }
+
+
+/* ——— Slash menu ——— */
+.bmd-slash {
+  width: 280px; max-height: 330px; overflow-y: auto;
+  /* position is set by the floating-layer contract above */
+  background: var(--bmd-bg);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--bmd-shadow);
+  padding: 6px 4px;
+  z-index: 40;
+}
+.bmd-slash-item {
+  display: flex; align-items: baseline; gap: 10px; width: 100%;
+  font: inherit; font-size: var(--text-body); text-align: left;
+  padding: 6px 10px; border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: var(--bmd-ink); cursor: pointer;
+}
+.bmd-slash-item.is-active { background: var(--bmd-hover); }
+.bmd-slash-label { font-weight: 400; }
+.bmd-slash-hint {
+  margin-left: auto; font-family: var(--app-font-mono);
+  font-size: var(--text-label); color: var(--bmd-ink-3);
+}
+.bmd-slash-empty { padding: 12px; font-size: var(--text-label); color: var(--bmd-ink-3); text-align: center; }
+
+/* ——— Block menu (click the grip) ——— */
+.bmd-menu {
+  min-width: 220px; max-height: 360px; overflow-y: auto;
+  background: var(--bmd-bg);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--bmd-shadow);
+  padding: 6px 4px;
+  z-index: 41;
+}
+.bmd-menu-item {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  font: inherit; font-size: var(--text-body); text-align: left;
+  padding: 5px 10px; border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: var(--bmd-ink); cursor: pointer;
+}
+.bmd-menu-item.is-active,
+.bmd-menu-item.is-open { background: var(--bmd-hover); }
+.bmd-menu-item.is-disabled { color: var(--bmd-ink-3); cursor: default; }
+.bmd-menu-tail {
+  margin-left: auto; display: inline-flex; align-items: center;
+  font-size: var(--text-label); color: var(--bmd-ink-3);
+}
+.bmd-menu-tail svg { width: 14px; height: 14px; stroke: currentColor; }
+.bmd-menu-item[aria-checked='true'] .bmd-menu-tail { color: var(--bmd-ink); }
+
+/* ——— Callouts: `> [!NOTE]` rendered as Notion's callout block ———
+   Decorations from callout.js add the classes; the document is an ordinary blockquote. */
+:root {
+  --bmd-callout-gray: var(--bmd-hover);
+  --bmd-callout-blue: rgba(231, 243, 248, 1);
+  --bmd-callout-green: rgba(237, 243, 236, 1);
+  --bmd-callout-purple: rgba(244, 240, 247, 1);
+  --bmd-callout-yellow: rgba(251, 243, 219, 1);
+  --bmd-callout-red: rgba(253, 235, 236, 1);
+}
+[data-theme="dark"] {
+  --bmd-callout-gray: var(--bmd-hover);
+  --bmd-callout-blue: rgba(35, 131, 226, 0.14);
+  --bmd-callout-green: rgba(45, 153, 100, 0.14);
+  --bmd-callout-purple: rgba(154, 109, 215, 0.16);
+  --bmd-callout-yellow: rgba(223, 171, 1, 0.13);
+  --bmd-callout-red: rgba(255, 115, 105, 0.13);
+}
+.milkdown blockquote.bmd-callout {
+  --bmd-callout-bg: var(--bmd-callout-gray);
+  --bmd-callout-icon: '💡';
+  position: relative;
+  margin: 6px 0;
+  padding: 14px 16px 14px 46px;
+  border-left: 0;
+  border-radius: var(--radius-sm);
+  background: var(--bmd-callout-bg);
+}
+.milkdown blockquote.bmd-callout::before {
+  content: var(--bmd-callout-icon);
+  position: absolute; left: 16px; top: 15px;
+  font-size: 1.15em; line-height: 1.3;
+  pointer-events: none;
+}
+.milkdown blockquote.bmd-callout[data-callout='note']      { --bmd-callout-bg: var(--bmd-callout-blue);   --bmd-callout-icon: 'ℹ️'; }
+.milkdown blockquote.bmd-callout[data-callout='tip']       { --bmd-callout-bg: var(--bmd-callout-green);  --bmd-callout-icon: '💡'; }
+.milkdown blockquote.bmd-callout[data-callout='important'] { --bmd-callout-bg: var(--bmd-callout-purple); --bmd-callout-icon: '❗'; }
+.milkdown blockquote.bmd-callout[data-callout='warning']   { --bmd-callout-bg: var(--bmd-callout-yellow); --bmd-callout-icon: '⚠️'; }
+.milkdown blockquote.bmd-callout[data-callout='caution']   { --bmd-callout-bg: var(--bmd-callout-red);    --bmd-callout-icon: '🛑'; }
+/* The marker stays real, editable text — change NOTE to TIP and the callout follows —
+   but reads as a quiet label rather than as syntax. */
+.bmd-callout-marker {
+  font-size: 0.8em; font-weight: 600; letter-spacing: 0.04em;
+  color: var(--bmd-ink-2);
+}
+.bmd-callout-punct { opacity: 0.4; font-weight: 400; }
+/* The soft break after the marker renders as a space by default; here it ends the
+   title line. */
+.milkdown .bmd-callout-break { display: block; height: 0; overflow: hidden; }
+
+
+/* ——— Images (editor/image.js) ——— */
+.milkdown img.bmd-image { max-width: 100%; height: auto; border-radius: var(--radius-sm); vertical-align: bottom; }
+/* A reference that can't be read: show the alt text in a quiet box rather than the
+   browser's broken-image icon. */
+.milkdown img.bmd-image-missing {
+  display: inline-block; min-width: 120px; min-height: 1.5em;
+  padding: 6px 10px; border: 1px dashed var(--bmd-rule-strong); border-radius: var(--radius-sm);
+  color: var(--bmd-ink-3); font-size: var(--text-body);
+}
+
+/* ——— Selected block (Esc, or a click on the handle) ——— */
+.milkdown .ProseMirror-selectednode { outline: none; background: var(--bmd-select); border-radius: var(--radius-sm); }
+.milkdown li.ProseMirror-selectednode::after { display: none; }
+
+/* ——— Floating editor UI shared look: the menus' card ——— */
+.bmd-toolbar, .bmd-link-editor, .bmd-find {
+  position: fixed;
+  z-index: 45;
+  background: var(--bmd-bg);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--bmd-shadow);
+}
+
+/* Formatting toolbar (editor/toolbar.js). Hidden with visibility, never display:none,
+   so its size can be measured before it is placed. */
+.bmd-toolbar { display: flex; gap: 1px; padding: 3px; }
+.bmd-toolbar[data-show="false"] { visibility: hidden; left: -9999px; top: -9999px; }
+.bmd-toolbar button {
+  font: inherit; font-size: var(--text-body); min-width: 30px; height: 28px; padding: 0 8px;
+  border: 0; border-radius: var(--radius-sm); background: none; color: var(--bmd-ink); cursor: pointer;
+}
+.bmd-toolbar button:hover { background: var(--bmd-hover); }
+.bmd-toolbar button.is-active { color: var(--bmd-accent-text); }
+
+/* Link editor (editor/link.js) */
+.bmd-link-editor { padding: 6px; width: 320px; }
+.bmd-link-editor input, .bmd-find input, .bmd-lang-search {
+  font: inherit; font-size: var(--text-body); width: 100%;
+  padding: 5px 8px; border: 1px solid var(--bmd-rule-strong); border-radius: var(--radius-sm);
+  background: var(--bmd-bg-sunken); color: var(--bmd-ink); outline: none;
+}
+.bmd-link-editor input:focus, .bmd-find input:focus, .bmd-lang-search:focus { border-color: var(--bmd-accent); box-shadow: 0 0 0 2px var(--bmd-accent-soft); }
+
+/* Find (editor/find.js) */
+.bmd-find { top: 52px; right: 16px; display: flex; align-items: center; gap: 4px; padding: 6px; width: 340px; }
+.bmd-find[data-show="false"] { visibility: hidden; }
+.bmd-find input { flex: 1; min-width: 0; }
+.bmd-find-count { font-size: var(--text-label); color: var(--bmd-ink-3); min-width: 56px; text-align: right; white-space: nowrap; }
+.bmd-find button {
+  font: inherit; font-size: var(--text-label); width: 26px; height: 26px; border: 0; border-radius: var(--radius-sm);
+  background: none; color: var(--bmd-ink-2); cursor: pointer;
+}
+.bmd-find button:hover { background: var(--bmd-hover); color: var(--bmd-ink); }
+.milkdown .bmd-find-match { background: rgba(255, 212, 0, 0.35); border-radius: 2px; }
+.milkdown .bmd-find-current { background: rgba(255, 170, 0, 0.7); }
+
+/* Drop line (editor/drop.js) */
+.bmd-drop-indicator {
+  position: fixed; z-index: 44; height: 4px; margin-top: -2px;
+  background: var(--bmd-accent); opacity: 0.55; border-radius: 2px; pointer-events: none;
+}
+
+/* Code block language button (editor/code-block.js) */
+.milkdown .bmd-code { position: relative; }
+.milkdown .bmd-code > pre { margin: 0; }
+.bmd-code-lang {
+  position: absolute; top: 6px; right: 8px; z-index: 1;
+  font: inherit; font-size: var(--text-label); padding: 2px 6px; border: 0; border-radius: var(--radius-sm);
+  background: none; color: var(--bmd-ink-3); cursor: pointer; user-select: none;
+}
+.bmd-code:hover .bmd-code-lang, .bmd-code-lang:focus-visible { color: var(--bmd-ink-2); }
+.bmd-code-lang:hover { background: var(--bmd-hover); }
+.bmd-lang-menu { width: 220px; max-height: 300px; overflow-y: auto; padding: 6px 4px; z-index: 46; }
+.bmd-lang-menu .bmd-lang-search { margin: 0 0 4px; }
+.bmd-lang-menu .bmd-menu-item { display: block; width: 100%; text-align: left; }
+
+/* ——— Equations (editor/math.js) ——— */
+.milkdown .bmd-math { cursor: pointer; border-radius: var(--radius-sm); }
+.milkdown .bmd-math:hover, .milkdown .ProseMirror-selectednode.bmd-math { background: var(--bmd-hover); }
+.milkdown .bmd-math-block { display: block; padding: 8px 4px; text-align: center; overflow-x: auto; }
+.milkdown .bmd-math-block .katex-display { margin: 0; }
+.milkdown .bmd-math-inline { padding: 0 2px; }
+.milkdown .bmd-math-empty { color: var(--bmd-ink-3); font-size: var(--text-body); }
+.bmd-math-editor {
+  position: fixed; z-index: 45; width: 412px; padding: 8px;
+  background: var(--bmd-bg); border-radius: var(--radius-lg);
+  box-shadow: var(--bmd-shadow);
+}
+.bmd-math-editor textarea {
+  display: block; width: 100%; resize: vertical;
+  font-family: var(--app-font-mono); font-size: var(--text-label); padding: 6px 8px;
+  border: 1px solid var(--bmd-rule-strong); border-radius: var(--radius-sm); background: var(--bmd-bg-sunken); color: var(--bmd-ink); outline: none;
+}
+.bmd-math-editor textarea:focus { border-color: var(--bmd-accent); box-shadow: 0 0 0 2px var(--bmd-accent-soft); }
+.bmd-math-preview { padding: 10px 4px 4px; min-height: 28px; overflow-x: auto; text-align: center; }
+.bmd-math-hint { font-size: var(--text-label); color: var(--bmd-ink-3); padding-top: 4px; }
+
+/* ——— Code highlighting (editor/highlight.js): highlight.js classes, GitHub-like
+   colours that sit well on Notion's code background ——— */
+.milkdown pre .hljs-comment, .milkdown pre .hljs-quote { color: #6e7781; font-style: italic; }
+.milkdown pre .hljs-keyword, .milkdown pre .hljs-selector-tag, .milkdown pre .hljs-doctag,
+.milkdown pre .hljs-template-tag, .milkdown pre .hljs-meta .hljs-keyword { color: #cf222e; }
+.milkdown pre .hljs-string, .milkdown pre .hljs-regexp, .milkdown pre .hljs-meta .hljs-string,
+.milkdown pre .hljs-addition { color: #0a3069; }
+.milkdown pre .hljs-number, .milkdown pre .hljs-literal, .milkdown pre .hljs-attr, .milkdown pre .hljs-attribute,
+.milkdown pre .hljs-symbol, .milkdown pre .hljs-variable.constant_, .milkdown pre .hljs-selector-attr { color: #0550ae; }
+.milkdown pre .hljs-title, .milkdown pre .hljs-title.function_, .milkdown pre .hljs-section,
+.milkdown pre .hljs-selector-id, .milkdown pre .hljs-selector-class { color: #8250df; }
+.milkdown pre .hljs-built_in, .milkdown pre .hljs-type, .milkdown pre .hljs-title.class_,
+.milkdown pre .hljs-variable, .milkdown pre .hljs-params, .milkdown pre .hljs-name, .milkdown pre .hljs-tag { color: #953800; }
+.milkdown pre .hljs-meta, .milkdown pre .hljs-deletion { color: #82071e; }
+.milkdown pre .hljs-emphasis { font-style: italic; }
+.milkdown pre .hljs-strong { font-weight: 600; }
+[data-theme="dark"] .milkdown pre .hljs-comment, [data-theme="dark"] .milkdown pre .hljs-quote { color: #8b949e; }
+[data-theme="dark"] .milkdown pre .hljs-keyword, [data-theme="dark"] .milkdown pre .hljs-selector-tag, [data-theme="dark"] .milkdown pre .hljs-doctag,
+[data-theme="dark"] .milkdown pre .hljs-template-tag, [data-theme="dark"] .milkdown pre .hljs-meta .hljs-keyword { color: #ff7b72; }
+[data-theme="dark"] .milkdown pre .hljs-string, [data-theme="dark"] .milkdown pre .hljs-regexp, [data-theme="dark"] .milkdown pre .hljs-meta .hljs-string,
+[data-theme="dark"] .milkdown pre .hljs-addition { color: #a5d6ff; }
+[data-theme="dark"] .milkdown pre .hljs-number, [data-theme="dark"] .milkdown pre .hljs-literal, [data-theme="dark"] .milkdown pre .hljs-attr, [data-theme="dark"] .milkdown pre .hljs-attribute,
+[data-theme="dark"] .milkdown pre .hljs-symbol, [data-theme="dark"] .milkdown pre .hljs-variable.constant_, [data-theme="dark"] .milkdown pre .hljs-selector-attr { color: #79c0ff; }
+[data-theme="dark"] .milkdown pre .hljs-title, [data-theme="dark"] .milkdown pre .hljs-title.function_, [data-theme="dark"] .milkdown pre .hljs-section,
+[data-theme="dark"] .milkdown pre .hljs-selector-id, [data-theme="dark"] .milkdown pre .hljs-selector-class { color: #d2a8ff; }
+[data-theme="dark"] .milkdown pre .hljs-built_in, [data-theme="dark"] .milkdown pre .hljs-type, [data-theme="dark"] .milkdown pre .hljs-title.class_,
+[data-theme="dark"] .milkdown pre .hljs-variable, [data-theme="dark"] .milkdown pre .hljs-params, [data-theme="dark"] .milkdown pre .hljs-name, [data-theme="dark"] .milkdown pre .hljs-tag { color: #ffa657; }
+[data-theme="dark"] .milkdown pre .hljs-meta, [data-theme="dark"] .milkdown pre .hljs-deletion { color: #ffa198; }
+
+/* ——— Toggles and columns (editor/containers.js) ——— */
+.milkdown .bmd-toggle { position: relative; }
+.bmd-toggle-head { display: flex; align-items: flex-start; gap: 2px; }
+.bmd-toggle-arrow {
+  flex: none; width: 24px; height: 24px; margin-right: 2px; padding: 0; border: 0; border-radius: var(--radius-sm);
+  background: none; color: var(--bmd-ink); cursor: pointer; transition: transform 0.15s;
+}
+.bmd-toggle-arrow::before {
+  content: ""; display: block; width: 100%; height: 100%; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 6l7 6-7 6z'/%3E%3C/svg%3E") center / 16px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 6l7 6-7 6z'/%3E%3C/svg%3E") center / 16px no-repeat;
+}
+.bmd-toggle-arrow:hover { background: var(--bmd-hover); }
+.bmd-toggle[data-open="true"] > .bmd-toggle-head .bmd-toggle-arrow { transform: rotate(90deg); }
+.bmd-toggle-summary { flex: 1; min-height: 24px; outline: none; }
+.bmd-toggle-summary:empty::before { content: attr(data-placeholder); color: var(--bmd-ink-3); }
+.bmd-toggle-body { padding-left: 26px; }
+.bmd-toggle[data-open="false"] > .bmd-toggle-body { display: none; }
+.bmd-nested { outline: none; min-height: 1.5em; }
+.bmd-columns { display: grid; grid-template-columns: repeat(var(--bmd-cols, 2), minmax(0, 1fr)); gap: 24px; }
+.bmd-column { min-width: 0; border-radius: var(--radius-sm); }
+.bmd-column:hover { box-shadow: inset 0 0 0 1px var(--bmd-rule); }
+
+/* ——— Media previews under a lone link (editor/media.js) ——— */
+.milkdown .bmd-media { margin: 2px 0 8px; border-radius: 6px; overflow: hidden; }
+.milkdown .bmd-media-video video, .milkdown .bmd-media-el { display: block; max-width: 100%; border: 0; }
+.milkdown .bmd-media-audio audio { width: 100%; }
+.milkdown .bmd-media-missing { font-size: var(--text-label); color: var(--bmd-ink-3); padding: 8px 10px; border: 1px dashed var(--bmd-rule-strong); }
+
+
+/* ——— Block range selection (editor/select.js) ——— */
+.milkdown .bmd-block-selected { background: var(--bmd-select); border-radius: var(--radius-sm); }
+
+/* ——— Emoji picker (editor/emoji.js) ——— */
+.bmd-emoji {
+  position: fixed; z-index: 46; width: 336px; max-height: 220px; overflow-y: auto; padding: 6px;
+  display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px;
+  background: var(--bmd-bg); border-radius: var(--radius-lg);
+  box-shadow: var(--bmd-shadow);
+}
+.bmd-emoji[data-show="false"] { visibility: hidden; left: -9999px; top: -9999px; }
+.bmd-emoji-item { font-size: var(--text-title); line-height: 1; padding: 5px 0; border: 0; border-radius: var(--radius-sm); background: none; cursor: pointer; }
+.bmd-emoji-item:hover, .bmd-emoji-item.is-active { background: var(--bmd-hover); }
+
+
+/* ——— Replace row in the find bar (editor/find.js) ——— */
+.bmd-find { flex-direction: column; align-items: stretch; gap: 4px; }
+.bmd-find-row { display: flex; align-items: center; gap: 4px; }
+.bmd-replace-row { display: none; }
+.bmd-find[data-replace="true"] .bmd-replace-row { display: flex; }
+.bmd-replace-input { flex: 1; min-width: 0; }
+.bmd-find .bmd-replace-btn { width: auto; padding: 0 8px; font-size: var(--text-label); }
+
+
+/* ——— Fitted to the app ——— */
+.bmd-handle { --bmd-ink-3: color-mix(in srgb, var(--color-fg) 38%, transparent); }
+.bmd-handle-btn { width: 19px; }
+.bmd-menu, .bmd-slash, .bmd-toolbar, .bmd-link-editor, .bmd-find, .bmd-math-editor, .bmd-emoji { color: var(--bmd-ink); }
+.bmd-menu, .bmd-lang-menu { position: fixed; z-index: 60; min-width: 200px; }
+.bmd-slash { z-index: 45; width: 260px; }
+.bmd-toolbar, .bmd-link-editor, .bmd-find, .bmd-math-editor, .bmd-emoji { z-index: 60; max-width: calc(100vw - 16px); }
+.bmd-drop-indicator { z-index: 59; }
+.bmd-drop-indicator[hidden] { display: none; }
+.bmd-menu-item, .bmd-slash-item { align-items: center; }
+.bmd-menu-label, .bmd-slash-label { white-space: nowrap; }
+.bmd-slash-hint { letter-spacing: 0; }
+.bmd-toolbar button { display: grid; place-items: center; }
+.milkdown li[data-item-type="task"]::before { top: calc(1px + (1.6em - 16px) / 2); }
+.milkdown .bmd-code > pre { padding-top: 30px; }
+/* `> 💡 text`: the emoji in the text is the icon, and the lines line up after it. */
+.milkdown blockquote.bmd-callout[data-callout='emoji'] { padding: 12px 14px 12px 40px; }
+.milkdown blockquote.bmd-callout[data-callout='emoji']::before { content: none; }
+.milkdown blockquote.bmd-callout[data-callout='emoji'] > p:first-child { margin-left: -26px; padding-left: 26px; text-indent: -26px; }
+.milkdown blockquote { border-left-color: var(--bmd-ink-2); }

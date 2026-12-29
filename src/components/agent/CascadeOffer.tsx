@@ -113,7 +113,7 @@ export function CascadeOffer({ dailyHours, onChange }: { dailyHours: number; onC
             {offer.shifts.map((s) => (
               <li key={s.taskId} className="flex items-center gap-2">
                 <span className="min-w-0 flex-1 truncate">{offer.titles.get(s.taskId)}</span>
-                <span className="shrink-0 font-mono tabular-nums">
+                <span className="shrink-0 tabular-nums">
                   <span className="text-[var(--color-fg-dim)] line-through">{s.from ? localDateString(s.from) : '—'}</span>
                   {' → '}
                   <span className="text-[var(--color-doing)]">{localDateString(s.to)}</span>

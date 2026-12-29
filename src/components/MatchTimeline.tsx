@@ -170,7 +170,7 @@ export function MatchClockStrip({ timeline }: { timeline: MatchTimeline }) {
           </span>
           <span
             className={clsx(
-              'font-mono text-heading tabular-nums leading-none',
+              'text-heading tabular-nums leading-none',
               started ? 'text-[var(--color-fg)]' : 'text-[var(--color-fg-dim)]',
             )}
           >
@@ -212,7 +212,7 @@ export function MatchClockStrip({ timeline }: { timeline: MatchTimeline }) {
             </span>
             <NextIcon size={13} className="shrink-0" style={{ color: matchTone(timeline.next.kind) }} />
             <span className="min-w-0 truncate text-[var(--color-fg)]">{label(timeline.next)}</span>
-            <span className="ml-auto shrink-0 font-mono tabular-nums text-[var(--color-fg-dim)]">
+            <span className="ml-auto shrink-0 tabular-nums text-[var(--color-fg-dim)]">
               {t('match.inN', { t: formatGameClock(Math.max(0, nextInMs)) })}
             </span>
           </div>
@@ -271,7 +271,7 @@ export function MatchTimelineCard({ timeline }: { timeline: MatchTimeline }) {
             <span className="ml-1 opacity-60">{t('match.nth', { n: e.occurrence })}</span>
           )}
         </span>
-        <span className="shrink-0 font-mono tabular-nums opacity-80">
+        <span className="shrink-0 tabular-nums opacity-80">
           {formatGameClock(e.gameMs ?? 0)}
         </span>
       </div>
@@ -299,7 +299,7 @@ export function MatchTimelineCard({ timeline }: { timeline: MatchTimeline }) {
             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-accent)]" />
             <span className="uppercase tracking-wide">{t('match.now')}</span>
             <span className="h-px flex-1 bg-[var(--color-accent)]/40" />
-            <span className="font-mono tabular-nums">{formatGameClock(timeline.gameMs)}</span>
+            <span className="tabular-nums">{formatGameClock(timeline.gameMs)}</span>
           </div>
           {shownFuture.map(row)}
           {moreAfter && (
