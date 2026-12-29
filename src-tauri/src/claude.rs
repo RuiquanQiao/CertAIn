@@ -13,6 +13,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use tauri::ipc::Channel;
 use tauri::{Manager, State};
 
@@ -65,6 +66,11 @@ fn find_claude() -> Option<PathBuf> {
     }
   }
   None
+}
+
+/// A folder of the app's own, so no project's instructions are picked up.
+fn own_folder(app: &tauri::AppHandle) -> PathBuf {
+  app.path().app_local_data_dir().ok().filter(|d| d.is_dir()).unwrap_or_else(env::temp_dir)
 }
 
 fn command(exe: &PathBuf) -> Command {
@@ -130,11 +136,9 @@ pub fn claude_start(
   on_event: Channel<ClaudeEvent>,
 ) -> Result<(), String> {
   let exe = find_claude().ok_or("notInstalled")?;
-  // A folder of the app's own, so no project's instructions are picked up.
-  let cwd = app.path().app_local_data_dir().ok().filter(|d| d.is_dir()).unwrap_or_else(env::temp_dir);
   let mut child = command(&exe)
     .args(args(&model, &effort, web)?)
-    .current_dir(cwd)
+    .current_dir(own_folder(&app))
     .stdin(Stdio::piped())
     .stdout(Stdio::piped())
     .stderr(Stdio::piped())
@@ -171,6 +175,52 @@ pub fn claude_start(
   Ok(())
 }
 
+/// Sign in with Claude Code's own command, which opens the browser and waits
+/// for the user to confirm there. Resolves once it is over: the sign-in is
+/// between Claude Code and the browser, and nothing of it passes through here.
+/// `claude_stop` with the same id calls it off (the error is then "cancelled").
+#[tauri::command]
+pub async fn claude_login(app: tauri::AppHandle, id: String) -> Result<(), String> {
+  tauri::async_runtime::spawn_blocking(move || {
+    let exe = find_claude().ok_or("notInstalled")?;
+    login(command(&exe).args(["auth", "login"]).current_dir(own_folder(&app)), &app.state::<Runs>(), id)
+  })
+  .await
+  .map_err(|e| e.to_string())?
+}
+
+fn login(cmd: &mut Command, runs: &Runs, id: String) -> Result<(), String> {
+  // Its input stays open: it also listens there, for a code typed by hand.
+  let mut child = cmd.stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn().map_err(|e| e.to_string())?;
+  let (Some(stdin), Some(mut stderr)) = (child.stdin.take(), child.stderr.take()) else {
+    return Err("pipes".into());
+  };
+  let child: Running = Arc::new(Mutex::new(child));
+  runs.0.lock().map_err(|e| e.to_string())?.insert(id.clone(), (child.clone(), stdin));
+  let (said, errors) = std::sync::mpsc::channel();
+  std::thread::spawn(move || {
+    let mut b = Vec::new();
+    let _ = stderr.read_to_end(&mut b);
+    let _ = said.send(String::from_utf8_lossy(&b).trim().to_string());
+  });
+  // Asked now and then rather than waited for, so that it can be stopped.
+  let status = loop {
+    if let Some(s) = child.lock().map_err(|e| e.to_string())?.try_wait().map_err(|e| e.to_string())? {
+      break s;
+    }
+    std::thread::sleep(Duration::from_millis(150));
+  };
+  // Whoever stops it takes it off the list first.
+  if runs.0.lock().map_err(|e| e.to_string())?.remove(&id).is_none() {
+    return Err("cancelled".into());
+  }
+  if status.success() {
+    return Ok(());
+  }
+  // The browser it opened may hold the other end; do not wait for that.
+  Err(errors.recv_timeout(Duration::from_secs(1)).unwrap_or_default())
+}
+
 #[tauri::command(async)]
 pub fn claude_send(runs: State<'_, Runs>, id: String, line: String) -> Result<(), String> {
   let mut r = runs.0.lock().map_err(|e| e.to_string())?;
@@ -188,7 +238,8 @@ pub fn claude_stop(runs: State<'_, Runs>, id: String) {
   }
 }
 
-/// A reload of the page (switching libraries) forgets the runs it had: end them.
+/// A reload of the page (switching libraries) forgets the runs it had, and a
+/// closed app has no use for them: end them.
 pub fn stop_all(runs: &Runs) {
   if let Ok(mut r) = runs.0.lock() {
     for (_, (child, _)) in r.drain() {
@@ -202,6 +253,34 @@ pub fn stop_all(runs: &Runs) {
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  /// Stands in for `claude auth login`.
+  fn script(line: &str) -> Command {
+    let mut c = Command::new(if cfg!(windows) { "cmd" } else { "sh" });
+    c.args([if cfg!(windows) { "/c" } else { "-c" }, line]);
+    c
+  }
+
+  #[test]
+  fn a_login_reports_how_it_ended() {
+    let runs = Runs::default();
+    assert_eq!(login(&mut script("exit 0"), &runs, "a".into()), Ok(()));
+    assert_eq!(login(&mut script("echo Login failed: no network>&2&& exit 1"), &runs, "b".into()), Err("Login failed: no network".into()));
+    assert!(runs.0.lock().unwrap().is_empty());
+  }
+
+  #[test]
+  fn a_login_can_be_called_off() {
+    let runs = Arc::new(Runs::default());
+    let r = runs.clone();
+    // Waits on its input, as the real one does.
+    let waiting = std::thread::spawn(move || login(&mut script(if cfg!(windows) { "set /p x=" } else { "read x" }), &r, "a".into()));
+    while runs.0.lock().unwrap().is_empty() {
+      std::thread::sleep(Duration::from_millis(20));
+    }
+    stop_all(&runs);
+    assert_eq!(waiting.join().unwrap(), Err("cancelled".into()));
+  }
 
   #[test]
   fn the_page_cannot_add_options() {

@@ -80,6 +80,13 @@ export function Composer({
     focusEnd();
   }, [chatId]);
 
+  // Just signed in: back to what was being written.
+  const could = useRef(available);
+  useEffect(() => {
+    if (available && !could.current && (!document.activeElement || document.activeElement === document.body)) focusEnd();
+    could.current = available;
+  }, [available]);
+
   // Voice: what is heard is added to what was there.
   const before = useRef('');
   const mic = useSpeechRecognition({ onTranscript: (heard) => setText(before.current + heard) });
@@ -101,7 +108,10 @@ export function Composer({
     // What was typed before the button was pressed is not the command's to drop.
     const kept = showAll ? draft.text.trimEnd() : '';
     setShowAll(false);
-    if (c.ask) {
+    if (c.ask && !available) {
+      setText([kept, t(c.ask)].filter(Boolean).join('\n\n'));
+      onUnavailable?.();
+    } else if (c.ask) {
       send(chatId, { ...emptyDraft(), text: t(c.ask) });
       setText(kept);
       onSent();

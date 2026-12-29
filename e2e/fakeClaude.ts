@@ -70,7 +70,12 @@ export async function open(page: Page, status: Status, lang: 'zh' | 'en' = 'zh')
           else delete kept[a.id];
           return void localStorage.setItem('test.secrets', JSON.stringify(kept));
         }
-        if (cmd === 'claude_status') return status;
+        if (cmd === 'claude_status') return { ...status };
+        // The browser's part: a test ends it with `w.loginEnds()` or `w.loginEnds('why not')`.
+        if (cmd === 'claude_login') {
+          (w.logins ??= []).push(a.id);
+          return new Promise<void>((ok, no) => (w.loginEnds = (why?: string) => (why === undefined ? ((status.loggedIn = true), (status.plan = 'pro'), ok()) : no(why))));
+        }
         if (cmd === 'claude_start') {
           w.startedWith = { model: a.model, effort: a.effort, web: a.web };
           let i = 0;

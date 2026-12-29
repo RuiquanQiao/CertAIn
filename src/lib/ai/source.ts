@@ -77,6 +77,56 @@ export function aiSource(): AiSource {
   return state === 'ready' || state === 'unknown' ? 'claude' : 'api';
 }
 
+/** Claude Code refused to answer for want of a sign-in. Its own status only
+ *  says whether a sign-in is stored, not whether it still works. */
+let refused = false;
+export function claudeRefused(): void {
+  refused = true;
+  state = 'loggedOut';
+  changed();
+}
+
+/** Signing in, which happens in the browser. `error` is set when it did not work. */
+export interface SignIn {
+  id: string | null;
+  error: string | null;
+}
+let signIn: SignIn = { id: null, error: null };
+export const claudeSignIn = () => signIn;
+const setSignIn = (id: string | null, error: string | null = null) => {
+  signIn = { id, error };
+  changed();
+};
+
+/** Open the sign-in page; again, when it is already waiting, to open it once more. */
+export async function signInClaude(): Promise<void> {
+  cancelSignIn();
+  const id = crypto.randomUUID();
+  setSignIn(id);
+  let error: string | null = null;
+  try {
+    await invoke('claude_login', { id });
+  } catch (e) {
+    error = String(e);
+  }
+  if (signIn.id !== id) return; // called off, or started afresh
+  if (error === null) {
+    refused = false;
+    await checking; // one begun before the sign-in would report the old state
+    await checkClaude();
+    if (signIn.id !== id) return;
+    // Whoever signs in means to use it, whatever was chosen before.
+    if (state === 'ready') writeSetting(SOURCE_KEY, 'claude');
+    else error = '';
+  }
+  setSignIn(null, error);
+}
+export function cancelSignIn(): void {
+  if (!signIn.id) return;
+  void invoke('claude_stop', { id: signIn.id });
+  setSignIn(null);
+}
+
 let checking: Promise<void> | null = null;
 /** Ask the computer whether Claude Code is there and signed in. */
 export function checkClaude(): Promise<void> {
@@ -84,7 +134,7 @@ export function checkClaude(): Promise<void> {
   checking ??= invoke<{ installed: boolean; loggedIn: boolean; plan: string | null }>('claude_status')
     .then(
       (s) => {
-        state = !s.installed ? 'missing' : s.loggedIn ? 'ready' : 'loggedOut';
+        state = !s.installed ? 'missing' : s.loggedIn && !refused ? 'ready' : 'loggedOut';
         plan = s.plan;
       },
       () => {

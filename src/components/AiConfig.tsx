@@ -11,7 +11,7 @@ import {
 } from '@/lib/ai/source';
 import { aiErrorText } from '@/lib/ai/errors';
 import { openSettings } from '@/lib/openSettings';
-import { openExternal } from '@/lib/openExternal';
+import { ClaudeAccess } from './ClaudeAccess';
 import { useDateFmt, useT } from '@/lib/i18n';
 
 /**
@@ -20,7 +20,6 @@ import { useDateFmt, useT } from '@/lib/i18n';
  * whatever comes next: one row each) and THE MODEL it uses. Under the API the
  * models are grouped by service, so picking one picks the service too.
  */
-const INSTALL_URL = 'https://code.claude.com/docs/en/setup';
 export const CLAUDE_NAMES: Record<string, string> = { opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku' };
 const dim = 'text-[var(--color-fg-dim)]';
 export const smallButton =
@@ -165,15 +164,7 @@ function ClaudeSettings() {
   useEffect(() => void checkClaude(), []);
   if (state === 'missing' || state === 'loggedOut')
     return (
-      <div className="space-y-2 px-2 py-1">
-        <p className={`text-label ${dim}`}>{t(`ai.claude.${state}Help`)}</p>
-        <div className="flex flex-wrap gap-1.5">
-          <button type="button" className={smallButton} onClick={() => void checkClaude()}>{t('ai.claude.recheck')}</button>
-          {state === 'missing' && (
-            <button type="button" className={smallButton} onClick={() => void openExternal(INSTALL_URL)}>{t('ai.claude.install')}</button>
-          )}
-        </div>
-      </div>
+      <div className="px-2 py-1"><ClaudeAccess /></div>
     );
   const usage = claudeUsage();
   return (

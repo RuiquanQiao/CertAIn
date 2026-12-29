@@ -26,6 +26,7 @@ pub fn run() {
       secrets::secret_delete,
       claude::claude_status,
       claude::claude_start,
+      claude::claude_login,
       claude::claude_send,
       claude::claude_stop,
       titlebar::titlebar_max_button
@@ -46,6 +47,11 @@ pub fn run() {
       }
       Ok(())
     })
-    .run(tauri::generate_context!())
-    .expect("error while running tauri application");
+    .build(tauri::generate_context!())
+    .expect("error while running tauri application")
+    .run(|app, event| {
+      if let tauri::RunEvent::Exit = event {
+        claude::stop_all(&app.state::<claude::Runs>());
+      }
+    });
 }

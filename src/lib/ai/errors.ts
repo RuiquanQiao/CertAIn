@@ -1,6 +1,6 @@
 import { ClaudeError } from './claudeCode';
 import { ApiError } from './http';
-import { checkClaude } from './source';
+import { checkClaude, claudeRefused } from './source';
 
 /** What went wrong in an AI call, in the user's language. */
 export function aiErrorText(t: (key: string, vars?: Record<string, string>) => string, e: unknown): string {
@@ -9,6 +9,7 @@ export function aiErrorText(t: (key: string, vars?: Record<string, string>) => s
     return t(`ai.err.api.${kind}`, { s: e.service, c: String(e.status), e: e.message }).trim();
   }
   if (!(e instanceof ClaudeError)) return e instanceof Error ? e.message : String(e);
-  if (e.code === 'login' || e.code === 'notInstalled') void checkClaude();
+  if (e.code === 'login') claudeRefused();
+  if (e.code === 'notInstalled') void checkClaude();
   return t(`ai.err.${e.code}`, { e: e.message === e.code ? '' : e.message }).trim();
 }

@@ -11,7 +11,7 @@ import { isSameDay } from 'date-fns';
 import type { Task, TaskRelation, ViewKey } from '@/types/domain';
 import type { TaskTreeIndex } from '@/lib/taskTree';
 import { aiProvider } from '@/lib/ai';
-import { claudeState, useAiSource } from '@/lib/ai/source';
+import { claudeSignIn, claudeState, useAiSource } from '@/lib/ai/source';
 import {
   activeChat, chatsReady, deleteChat, draftOf, emptyDraft, forkChat, messagesOf, newChat, patchMessage, resend,
   retry, runOf, send, setDraft, stopReply, useChats, watchChat, withReferences, type ChatInfo,
@@ -24,6 +24,7 @@ import { loadTitleHeightCache } from '@/lib/graphTitleHeightCache';
 import { canSpeak, setSpeaksReplies, useSpeaksReplies } from '@/lib/speech';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { useT } from '@/lib/i18n';
+import { ClaudeAccess } from '../ClaudeAccess';
 import { ChangeSetReview } from '../agent/ChangeSetReview';
 import { ChatHistory, useChatTitle } from '../chat/ChatHistory';
 import { CHAT_COMMANDS } from '../chat/commands';
@@ -395,7 +396,6 @@ export function TaskAgentView({
       <div className="relative min-h-0 flex-1">
         <div ref={scroller} onScroll={onScroll} className="h-full overflow-y-auto [overflow-anchor:none]">
           <div ref={content} className="mx-auto flex min-h-full w-full max-w-[46rem] flex-col gap-5 px-4 pb-6 pt-6 @2xl:px-6">
-            {!empty && !available && <Unavailable source={aiSource} />}
             {empty && (
               // An invitation to talk, not a question to answer (docs/users.md §3).
               <div className="my-auto" data-chat-welcome>
@@ -432,7 +432,6 @@ export function TaskAgentView({
                     </div>
                   </>
                 )}
-                {!available && <div className="mt-6"><Unavailable source={aiSource} /></div>}
               </div>
             )}
 
@@ -496,10 +495,12 @@ export function TaskAgentView({
       </div>
 
       <div className="mx-auto w-full max-w-[46rem] shrink-0 px-3 pb-3 pt-2 @2xl:px-4 @2xl:pb-4">
+        {/* Outside the part that scrolls: always whole, whatever is above it. */}
+        {!available && <Unavailable source={aiSource} />}
         <Composer
           chatId={id}
           available={available && ready}
-          onUnavailable={!available && !DEMO ? () => openSettings('ai') : undefined}
+          onUnavailable={!available && !DEMO ? toService : undefined}
           blockedText={aiSource === 'api' && providers().length ? 'ai.model.noneShort' : undefined}
           tasks={tasks}
           index={index}
@@ -569,12 +570,23 @@ export function TaskAgentView({
   );
 }
 
+/** Sent with nobody to answer: to the button that signs in, where there is one. */
+function toService() {
+  const signIn = document.querySelector<HTMLElement>('[data-chat-unavailable] [data-claude-sign-in]');
+  if (signIn) signIn.focus();
+  else if (!claudeSignIn().id) openSettings('ai');
+}
+
 /** No service to answer: what is missing, and the way to it. */
 function Unavailable({ source }: { source: ReturnType<typeof useAiSource> }) {
   const t = useT();
+  const frame = 'mb-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3.5 py-3 text-label text-[var(--color-fg-dim)]';
+  // With Claude Code installed and nothing else set up, signing in is the short way.
+  if (!DEMO && (source === 'claude' || (claudeState() === 'loggedOut' && !providers().length)))
+    return <div data-chat-unavailable className={frame}><ClaudeAccess offerApi /></div>;
   return (
-    <div data-chat-unavailable className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3.5 py-3 text-label text-[var(--color-fg-dim)]">
-      {DEMO ? t('agent.notConfigured') : source === 'claude' ? t(`ai.claude.${claudeState()}Help`) : t(providers().length ? 'ai.model.none' : 'agent.notConfigured')}
+    <div data-chat-unavailable className={frame}>
+      {DEMO ? t('agent.notConfigured') : t(providers().length ? 'ai.model.none' : 'agent.notConfigured')}
       {!DEMO && (
         <button type="button" onClick={() => openSettings('ai')} className="mt-1.5 block font-medium text-[var(--color-accent)] hover:underline">
           {t('agent.connect')}
