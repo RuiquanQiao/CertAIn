@@ -154,6 +154,19 @@ test('library · each one is a whole user: features, look, memory and conversati
   expect(await saved(page, 'certain.agentMemory.v1')).toBe('# 养猫的人');
 });
 
+test('library · choices recorded at the start reach the folder without another change', async ({ page }) => {
+  await open(page, true);
+  await create(page, '课程');
+  const file = `${HOME}\\课程\\data\\kv.jsonl`;
+  await expect.poll(async () => (await disk(page))[file] ?? '', { timeout: 6000 }).toContain('prefs:complete');
+  await page.waitForTimeout(3000);
+  await page.evaluate(() => localStorage.setItem('certain.agentMemory.v1', '记忆甲'));
+  await page.reload();
+  await ready(page);
+  await expect.poll(async () => (await disk(page))[file], { timeout: 6000 }).toContain('记忆甲');
+  await expect(page.locator('[data-library-notice]')).toHaveCount(0);
+});
+
 test('library · one saved before settings were kept leaves the memory alone', async ({ page }) => {
   await open(page, false);
   await create(page, '早期资料库');

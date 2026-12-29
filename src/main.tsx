@@ -41,9 +41,9 @@ window.addEventListener('keyup', swallowLoneAlt);
 // BEFORE the first render, so every store's synchronous read sees the repaired
 // value. A failure here must never block startup — the stores fall back to
 // defaults exactly as they would have.
-await adoptLibraryPrefs().catch(() => undefined);
+const unsaved = await adoptLibraryPrefs().catch(() => false);
 await recoverPrefsFromDb().catch(() => []);
-if (!DEMO) void startLibrarySync();
+if (!DEMO) void startLibrarySync(unsaved);
 
 /** The app, remounted whenever the time zone changes (you landed somewhere
  *  with it open) so every view recomputes its days in the new zone at once

@@ -170,7 +170,9 @@ export const setFolder = (dir: string) =>
     await write(await currentFiles(), seen);
   });
 
-export async function startLibrarySync(): Promise<void> {
+/** `unsaved`: the start itself wrote to the library, before this was listening.
+ *  Said after the folder was looked at, so it never turns into a conflict. */
+export async function startLibrarySync(unsaved = false): Promise<void> {
   onLibraryChange(changed);
   if (!hasFolders()) return;
   try {
@@ -178,6 +180,7 @@ export async function startLibrarySync(): Promise<void> {
     if (!activeLibrary().dir && !import.meta.env.DEV) {
       await setFolder(await freeFolder(await libraryHome(), libraryName(activeLibrary().name)));
     } else await saveNow();
+    if (unsaved) changed();
   } catch (e) {
     setStatus({ state: 'error', detail: e instanceof Error ? e.message : String(e) });
   }

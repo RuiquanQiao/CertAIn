@@ -52,8 +52,9 @@ export function withThisComputer(raw: string, current: string | null): string {
 
 /** Before the first render: when a different library has been opened, put its
  *  choices in place. Otherwise make sure the library holds a current copy of
- *  every choice, so a saved or exported one is complete. */
-export async function adoptLibraryPrefs(): Promise<void> {
+ *  every choice, so a saved or exported one is complete. Returns whether that
+ *  copy changed: the folder then has to be written too. */
+export async function adoptLibraryPrefs(): Promise<boolean> {
   const { id } = activeLibrary();
   const from = localStorage.getItem(ADOPTED_KEY);
   if (from !== null && from !== id) {
@@ -68,21 +69,28 @@ export async function adoptLibraryPrefs(): Promise<void> {
     });
   }
   localStorage.setItem(ADOPTED_KEY, id);
-  await flushPrefs();
+  return await flushPrefs();
 }
 
 /** The library's content was replaced from its folder: the next start takes
  *  the choices in it too, instead of writing the present ones over them. */
 export const readoptLibraryPrefs = () => localStorage.setItem(ADOPTED_KEY, '');
 
-export async function flushPrefs(): Promise<void> {
+export async function flushPrefs(): Promise<boolean> {
+  let wrote = false;
   for (const k of LIBRARY_PREF_KEYS) {
     const raw = localStorage.getItem(k);
     if (raw === null) continue;
     const had = await store.getKV<{ raw: string }>(mirrorKey(k));
-    if (had?.raw !== raw) await store.setKV(mirrorKey(k), { raw, updatedAt: Date.now() });
+    if (had?.raw === raw) continue;
+    await store.setKV(mirrorKey(k), { raw, updatedAt: Date.now() });
+    wrote = true;
   }
-  if ((await store.getKV(COMPLETE_KEY)) === undefined) await store.setKV(COMPLETE_KEY, true);
+  if ((await store.getKV(COMPLETE_KEY)) === undefined) {
+    await store.setKV(COMPLETE_KEY, true);
+    wrote = true;
+  }
+  return wrote;
 }
 
 /** What a new library starts with: the present settings and memory, or nothing,
