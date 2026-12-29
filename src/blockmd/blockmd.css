@@ -8,7 +8,7 @@
        margins on every element. Blocks are things you drag; they need hit areas. */
 
 :root {
-  --bmd-gutter: 44px; /* the handle: two 19px buttons, a 1px gap, 4px to the text */
+  --bmd-gutter: 52px; /* the handle: two 19px buttons, a 1px gap, 4px to the text; 9px clear of the edge */
   --bmd-bg: var(--color-bg);
   --bmd-ink: var(--color-fg);
   --bmd-ink-2: var(--color-fg-dim);

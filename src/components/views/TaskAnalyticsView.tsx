@@ -1,3 +1,4 @@
+import { Dot } from '@/components/ui/Dot';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   addDays,
@@ -3067,10 +3068,7 @@ function CompletionHistoryBlock({
                       {depth > 0 && (
                         <span className="mr-1.5 h-full w-px bg-[var(--color-border)]" />
                       )}
-                      <span
-                        className="inline-block h-2 w-2 rounded-full"
-                        style={{ background: fill, boxShadow: `inset 0 0 0 1px ${hue}` }}
-                      />
+                      <Dot color={fill} ring={hue} />
                     </span>
                     <span
                       className="min-w-[7rem] flex-1 truncate text-body"
@@ -3116,10 +3114,7 @@ function CompletionHistoryBlock({
                   const pct = (r.count / current.items.length) * 100;
                   return (
                     <li key={r.tid} className="flex items-center gap-2 text-label">
-                      <span
-                        className="inline-block h-2 w-2 rounded-full shrink-0"
-                        style={{ background: r.color }}
-                      />
+                      <Dot color={r.color} />
                       <span className="truncate" style={{ color: r.color }}>
                         {r.label}
                       </span>
@@ -3153,10 +3148,7 @@ function TodayTasksBlock({ ctx, variant }: { ctx: RenderCtx; variant: TasksVaria
             const pct = totalDurMs > 0 ? (durMs / totalDurMs) * 100 : 0;
             return (
               <li key={task.id} className="p-3 flex flex-wrap items-center gap-x-3 gap-y-0.5">
-                <span
-                  className="inline-block h-2 w-2 rounded-full shrink-0"
-                  style={{ background: fill, boxShadow: `inset 0 0 0 1px ${hue}` }}
-                />
+                <Dot color={fill} ring={hue} />
                 <span
                   className="min-w-[7rem] truncate text-body flex-1"
                   style={title ? { color: title } : undefined}
@@ -3189,10 +3181,7 @@ function TodayTasksBlock({ ctx, variant }: { ctx: RenderCtx; variant: TasksVaria
               const pct = totalDurMs > 0 ? (durMs / totalDurMs) * 100 : 0;
               return (
                 <li key={task.id} className="flex items-center gap-2 text-body">
-                  <span
-                    className="inline-block h-2 w-2 rounded-full shrink-0"
-                    style={{ background: fill, boxShadow: `inset 0 0 0 1px ${hue}` }}
-                  />
+                  <Dot color={fill} ring={hue} />
                   <span
                     className="truncate flex-1"
                     style={title ? { color: title } : undefined}
@@ -5519,10 +5508,7 @@ function PaceTrendBlock({ ctx }: { ctx: RenderCtx }) {
               key={row.typeId ?? '__none'}
               className="flex items-center gap-2 px-3 py-2 border-b border-[var(--color-border)]/40 last:border-b-0"
             >
-              <span
-                className="h-2 w-2 rounded-full shrink-0"
-                style={{ background: dotColor }}
-              />
+              <Dot color={dotColor} />
               <span className="flex-1 text-body font-medium truncate">{label}</span>
               <span className="text-caption text-[var(--color-fg-dim)] tabular-nums">
                 {t('analytics.paceTrend.samples', { n: String(row.samples.length) })}

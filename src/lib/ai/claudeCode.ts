@@ -1,6 +1,6 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { formatAttachmentsForPrompt } from '@/lib/agent/attachments';
-import { setClaudeUsage } from './source';
+import { setClaudeModels, setClaudeUsage } from './source';
 import type { AIProvider, ChatMessage, ChatResult, TokenUsage, ToolCall, ToolDef, ToolRun, ToolRunResult } from './provider';
 
 /**
@@ -57,6 +57,41 @@ const openNative: OpenClaude = async ({ model, effort, web, onEvent }) => {
     stop: () => void invoke('claude_stop', { id }),
   };
 };
+
+let listing: Promise<void> | null = null;
+/** Ask Claude Code which models it offers: it says so when it starts, before
+ *  anything is asked of a model. Once per opening of the app. */
+export function loadClaudeModels(open: OpenClaude = openNative): Promise<void> {
+  listing ??= new Promise<void>((resolve) => {
+    let proc: ClaudeProcess | undefined;
+    let over = false;
+    const end = () => {
+      over = true;
+      clearTimeout(timer);
+      proc?.stop();
+      resolve();
+    };
+    const timer = setTimeout(end, 30_000);
+    const onEvent = (e: Event) => {
+      if (over) return;
+      if (e.kind !== 'line') return end();
+      try {
+        const m = JSON.parse(e.text) as Wire;
+        if (m.type !== 'control_response') return;
+        setClaudeModels(m.response?.response?.models);
+        end();
+      } catch {
+        /* not a message */
+      }
+    };
+    open({ model: '', effort: '', web: false, onEvent }).then((p) => {
+      proc = p;
+      if (over) return p.stop();
+      return p.send(JSON.stringify({ type: 'control_request', request_id: 'models', request: { subtype: 'initialize' } }));
+    }).catch(end);
+  });
+  return listing;
+}
 
 /** Claude Code has its own web tools; ours need the app's HTTP plugin and are
  *  a poorer version of the same thing. */
@@ -129,7 +164,7 @@ interface Wire {
   subtype?: string;
   request_id?: string;
   request?: { subtype?: string; message?: Rpc };
-  response?: { subtype?: string; error?: string };
+  response?: { subtype?: string; error?: string; response?: { models?: Parameters<typeof setClaudeModels>[0] } };
   event?: { type?: string; delta?: { type?: string; text?: string } };
   error?: string;
   model?: string;
@@ -247,6 +282,8 @@ export class ClaudeCodeProvider implements AIProvider {
         }
       } else if (m.type === 'control_response' && m.response?.subtype === 'error') {
         settle.reject(new Error(m.response.error ?? 'Claude Code'));
+      } else if (m.type === 'control_response') {
+        setClaudeModels(m.response?.response?.models);
       } else if (m.type === 'stream_event') {
         if (m.event?.type === 'message_start') onStreamReset?.();
         else if (m.event?.delta?.type === 'text_delta' && m.event.delta.text) onStreamDelta?.(m.event.delta.text);

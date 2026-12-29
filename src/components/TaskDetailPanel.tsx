@@ -479,7 +479,7 @@ export function TaskDetailPanel({
   return (
     <aside
       ref={asideRef}
-      className="absolute inset-y-0 right-0 z-40 border-l border-[var(--color-border)] bg-[var(--color-bg)] flex flex-col shadow-2xl"
+      className="@container absolute inset-y-0 right-0 z-40 border-l border-[var(--color-border)] bg-[var(--color-bg)] flex flex-col shadow-2xl"
       style={{
         width: `${panelRatio * 100}%`,
         minWidth: `min(${PANEL_WIDTH_MIN_PX}px, 100%)`,
@@ -617,13 +617,13 @@ export function TaskDetailPanel({
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto pb-4 pl-11 pr-4">
+      <div className="flex-1 overflow-y-auto pb-4 pl-[3.25rem] pr-4 @max-[21rem]:pr-2">
         {/* Everything on the page starts on one line, the notes included; what
          *  belongs beside it (the state here, a block's handle there) hangs in
          *  the margin to the left. Textarea so long titles wrap and grow. */}
-        <div className="relative pt-2">
-          <span className="absolute -left-6 top-[1.35rem]">
-            <StatusBadge status={task.status} />
+        <div className="note-title look-title relative mt-2">
+          <span className="absolute right-full mr-2">
+            <StatusBadge status={task.status} size="0.5em" />
           </span>
           <textarea
             value={titleDraft}
@@ -642,7 +642,7 @@ export function TaskDetailPanel({
                 (e.target as HTMLTextAreaElement).blur();
               }
             }}
-            className="note-title-input look-title"
+            className="note-title-input"
           />
         </div>
         <dl className="mt-3 grid grid-cols-[clamp(7.25rem,34%,9.5rem)_minmax(0,1fr)] gap-x-1 text-body">

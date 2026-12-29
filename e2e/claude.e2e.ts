@@ -10,7 +10,7 @@ test('Claude Code answers, its tool call becomes a proposal, and the API is one 
   const run = page.locator('[data-ai-menu=run]');
   const model = page.locator('[data-ai-menu=model]');
   await expect(run).toHaveText('Claude Code');
-  await expect(model).toHaveText('默认');
+  await expect(model).toHaveText('Opus 5.6中');
   await page.locator('textarea').last().fill('帮我建一个写周报的任务');
   await page.locator('textarea').last().press('Enter');
   await expect(page.getByText('已提议新建「写周报」。')).toBeVisible(FIRST_REPLY);
@@ -18,7 +18,7 @@ test('Claude Code answers, its tool call becomes a proposal, and the API is one 
   await expect(page.getByText('建议的改动（1）')).toBeVisible();
   await page.screenshot({ path: '.cache/playwright/chat-proposal.png' });
   const w = await page.evaluate(() => ({ sent: (window as any).sent, start: (window as any).startedWith, stopped: (window as any).stopped }));
-  expect(w.start).toEqual({ model: '', effort: '', web: true });
+  expect(w.start).toEqual({ model: 'opus', effort: 'medium', web: true });
   expect(w.stopped).toBe(1);
   expect(w.sent[0].request.systemPrompt).toContain('CertAIn');
   expect(JSON.stringify(w.sent[1])).toContain('帮我建一个写周报的任务');
@@ -214,8 +214,8 @@ for (const lang of ['zh', 'en'] as const)
       expect(over).toEqual([]);
       await page.screenshot({ path: `.cache/playwright/ai-${name}-${lang}.png` });
       if (name === 'ready') {
-        await box.getByRole('radio', { name: 'Sonnet' }).click();
-        await expect(box.getByRole('radio', { name: 'Sonnet' })).toBeChecked();
+        await box.getByRole('radio', { name: 'Sonnet 5.6' }).click();
+        await expect(box.getByRole('radio', { name: 'Sonnet 5.6' })).toBeChecked();
         await box.getByRole('radio', { name: /^API/ }).click();
         await box.getByRole('radio', { name: /V4 Pro/ }).click();
         await box.evaluate((el) => el.scrollIntoView({ block: 'start' }));

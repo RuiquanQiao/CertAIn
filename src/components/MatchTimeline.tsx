@@ -1,3 +1,4 @@
+import { Dot } from '@/components/ui/Dot';
 import {
   Bug,
   CircleDot,
@@ -296,7 +297,7 @@ export function MatchTimelineCard({ timeline }: { timeline: MatchTimeline }) {
           )}
           {shownPast.map(row)}
           <div className="flex items-center gap-1.5 py-0.5 text-micro font-medium text-[var(--color-accent)]">
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-accent)]" />
+            <Dot color="var(--color-accent)" size="0.375rem" />
             <span className="uppercase tracking-wide">{t('match.now')}</span>
             <span className="h-px flex-1 bg-[var(--color-accent)]/40" />
             <span className="tabular-nums">{formatGameClock(timeline.gameMs)}</span>

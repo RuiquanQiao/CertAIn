@@ -6,9 +6,10 @@ import {
   apiEffort, apiPick, loadApiModels, modelsOf, providers, providerState, setApiEffort, setApiPick, shortName,
 } from '@/lib/ai/api';
 import {
-  canUseClaude, checkClaude, CLAUDE_EFFORTS, CLAUDE_MODELS, claudeEffort, claudeModel, claudePlan, claudeState, claudeUsage,
+  canUseClaude, checkClaude, claudeEffort, claudeModel, claudeModels, claudePlan, claudeState, claudeUsage,
   setAiSource, setClaudeEffort, setClaudeModel, useAiSource, type AiSource,
 } from '@/lib/ai/source';
+import { loadClaudeModels } from '@/lib/ai/claudeCode';
 import { aiErrorText } from '@/lib/ai/errors';
 import { openSettings } from '@/lib/openSettings';
 import { ClaudeAccess } from './ClaudeAccess';
@@ -20,7 +21,6 @@ import { useDateFmt, useT } from '@/lib/i18n';
  * whatever comes next: one row each) and THE MODEL it uses. Under the API the
  * models are grouped by service, so picking one picks the service too.
  */
-export const CLAUDE_NAMES: Record<string, string> = { opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku' };
 const dim = 'text-[var(--color-fg-dim)]';
 export const smallButton =
   'inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--color-border)] px-3 py-1.5 text-label text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:pointer-events-none disabled:opacity-40';
@@ -134,7 +134,7 @@ export function ModelSettings({ inMenu }: { inMenu?: boolean }) {
 
 const Head = ({ children }: { children: React.ReactNode }) => <div className={`mb-1 px-2 text-label ${dim}`}>{children}</div>;
 
-function Efforts({ value, options, onPick }: { value: string; options: Option[]; onPick: (v: string) => void }) {
+function Efforts({ value, preset, options, onPick }: { value: string; preset?: string; options: Option[]; onPick: (v: string) => void }) {
   const t = useT();
   return (
     <div>
@@ -150,7 +150,12 @@ function Efforts({ value, options, onPick }: { value: string; options: Option[];
             'h-7 truncate rounded-md px-1 text-label transition-colors',
             on ? 'bg-[var(--color-accent)]/15 font-medium text-[var(--color-fg)]' : `${dim} hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]`,
           ),
-          children: o.label,
+          children: (
+            <>
+              {o.label}
+              {o.value === preset && <span className={`ml-1 text-caption font-normal ${dim}`}>{t('ai.model.default')}</span>}
+            </>
+          ),
         })}
       />
     </div>
@@ -162,22 +167,34 @@ function ClaudeSettings() {
   const { locale } = useDateFmt();
   const state = claudeState();
   useEffect(() => void checkClaude(), []);
+  const [asked, setAsked] = useState(false);
+  useEffect(() => {
+    if (state === 'ready') void loadClaudeModels().then(() => setAsked(true));
+  }, [state]);
   if (state === 'missing' || state === 'loggedOut')
     return (
       <div className="px-2 py-1"><ClaudeAccess /></div>
     );
   const usage = claudeUsage();
+  const models = claudeModels();
+  const model = claudeModel();
   return (
     <>
-      <Choice
-        label={t('ai.model')}
-        value={claudeModel()}
-        groups={[{ id: 'claude', options: CLAUDE_MODELS.map((m) => ({ value: m, label: m ? CLAUDE_NAMES[m]! : t('ai.model.default') })) }]}
-        onPick={setClaudeModel}
-        className="flex flex-col"
-        item={row}
-      />
-      <Efforts value={claudeEffort()} onPick={setClaudeEffort} options={CLAUDE_EFFORTS.map((e) => ({ value: e, label: t(`chat.effort.${e || 'default'}`) }))} />
+      {models.length > 0 ? (
+        <Choice
+          label={t('ai.model')}
+          value={model?.value ?? ''}
+          groups={[{ id: 'claude', options: models.map((m) => ({ value: m.value, label: m.name, ...(m.isDefault ? { note: t('ai.model.default') } : {}) })) }]}
+          onPick={setClaudeModel}
+          className="flex max-h-64 flex-col overflow-y-auto"
+          item={row}
+        />
+      ) : (
+        <p className={`px-2 py-1 text-label ${dim}`}>{t(asked ? 'ai.claude.noModels' : 'ai.claude.models')}</p>
+      )}
+      {model && model.efforts.length > 0 && (
+        <Efforts value={claudeEffort()} preset={model.defaultEffort} onPick={setClaudeEffort} options={model.efforts.map((e) => ({ value: e, label: t(`chat.effort.${e}`) }))} />
+      )}
       {usage.length > 0 && (
         <div>
           <Head>{t('chat.usage')}</Head>
@@ -300,10 +317,12 @@ function ApiSettings({ inMenu }: { inMenu?: boolean }) {
       </div>
       {efforts.length > 0 && (
         <Efforts
-          value={apiEffort()}
+          value={apiEffort() || (defaultEffort ?? '')}
+          preset={defaultEffort}
           onPick={setApiEffort}
           options={[
-            { value: '', label: defaultEffort ? t('chat.effort.defaultOf', { e: level(defaultEffort) }) : t('chat.effort.default') },
+            // A service that does not say which level it uses by itself.
+            ...(defaultEffort ? [] : [{ value: '', label: t('chat.effort.default') }]),
             ...['none', ...efforts].map((e) => ({ value: e, label: level(e) })),
           ]}
         />

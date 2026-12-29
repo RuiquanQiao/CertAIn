@@ -1,3 +1,4 @@
+import { Dot } from '@/components/ui/Dot';
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import clsx from 'clsx';
@@ -66,10 +67,7 @@ export function TypePicker({
           )
         ) : cur ? (
           <>
-            <span
-              className="h-1.5 w-1.5 rounded-full shrink-0"
-              style={{ background: cur.color }}
-            />
+            <Dot color={cur.color} size="0.375rem" />
             <span style={{ color: cur.color }}>{cur.label || t('type.unset')}</span>
           </>
         ) : (
@@ -103,7 +101,7 @@ export function TypePicker({
                   isCurrent && 'bg-[var(--color-bg-hover)]/70',
                 )}
               >
-                <span className="h-2 w-2 rounded-full" style={{ background: s.color }} />
+                <Dot color={s.color} />
                 <span className="flex-1 text-left truncate" style={{ color: s.color }}>
                   {s.label}
                 </span>

@@ -44,13 +44,94 @@ export const writeSetting = (key: string, value: string) => {
 export const canUseClaude = (): boolean => isTauri();
 export const claudeState = (): ClaudeState => (canUseClaude() ? state : 'missing');
 export const claudePlan = () => plan;
-export const claudeModel = () => readSetting(MODEL_KEY);
 export const setClaudeModel = (m: string) => writeSetting(MODEL_KEY, m);
 const EFFORT_KEY = 'certain.ai.claudeEffort';
-export const claudeEffort = () => readSetting(EFFORT_KEY);
 export const setClaudeEffort = (e: string) => writeSetting(EFFORT_KEY, e);
-export const CLAUDE_MODELS = ['', 'opus', 'sonnet', 'haiku'] as const;
-export const CLAUDE_EFFORTS = ['', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
+
+/** A model as Claude Code offers it. */
+export interface ClaudeModel {
+  /** What Claude Code takes for it: `opus`, `claude-opus-4-8`, … */
+  value: string;
+  /** With its version: `Opus 5.5`. */
+  name: string;
+  efforts: string[];
+  /** Used when nothing is chosen. */
+  isDefault: boolean;
+  defaultEffort?: string;
+}
+interface WireModel {
+  value?: string;
+  resolvedModel?: string;
+  displayName?: string;
+  supportedEffortLevels?: string[];
+}
+const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+
+/** `claude-opus-4-8-20260101[1m]` → `Opus 4.8`. */
+export function claudeName(id: string): string {
+  const m = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?![\d])/.exec(id);
+  return m ? `${m[1]![0]!.toUpperCase()}${m[1]!.slice(1)} ${m[2]}${m[3] ? `.${m[3]}` : ''}` : id;
+}
+/** Claude Code does not report this; the rule is from its documentation
+ *  (code.claude.com/docs/en/model-config). What is shown is also what is sent. */
+function effortOf(id: string): string {
+  const m = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?!\d)/.exec(id);
+  if (!m) return 'high';
+  const v = Number(m[2]) + Number(m[3] ?? 0) / 100;
+  if (m[1] === 'opus' && v === 4.07) return 'xhigh';
+  return v >= (m[1] === 'fable' ? 5.02 : 5.05) ? 'medium' : 'high';
+}
+/** Claude Code's list, in which "default" is an entry of its own, as a list of
+ *  models of which one is the default. */
+export function readClaudeModels(wire: WireModel[]): ClaudeModel[] {
+  const preset = wire.find((m) => m.value === 'default');
+  const rest = wire.filter((m) => m.value && m !== preset);
+  const same = rest.find((m) => m.resolvedModel && m.resolvedModel === preset?.resolvedModel);
+  return [...(preset?.resolvedModel && !same ? [{ ...preset, value: preset.resolvedModel, displayName: '' }] : []), ...rest].map((m) => {
+    const id = m.resolvedModel ?? m.value!;
+    const efforts = (m.supportedEffortLevels ?? []).filter((e) => EFFORTS.includes(e));
+    const effort = effortOf(id);
+    return {
+      value: m.value!,
+      name: /\d/.test(m.displayName ?? '') ? m.displayName! : claudeName(id),
+      efforts,
+      isDefault: m === same || id === preset?.resolvedModel && !same,
+      ...(efforts.includes(effort) ? { defaultEffort: effort } : {}),
+    };
+  });
+}
+
+// Kept from the last time, so that the name is there as soon as the app opens.
+const LIST_KEY = 'certain.ai.claudeModels';
+let models: ClaudeModel[] | null = null;
+export function claudeModels(): ClaudeModel[] {
+  if (!models) {
+    try {
+      models = JSON.parse(readSetting(LIST_KEY) || '[]') as ClaudeModel[];
+    } catch {
+      models = [];
+    }
+  }
+  return models;
+}
+export function setClaudeModels(wire: WireModel[] | undefined): void {
+  const got = readClaudeModels(wire ?? []);
+  if (!got.length || JSON.stringify(got) === JSON.stringify(claudeModels())) return;
+  models = got;
+  writeSetting(LIST_KEY, JSON.stringify(got));
+}
+/** The model in use: the one chosen, else the default; none until the list is known. */
+export function claudeModel(): ClaudeModel | undefined {
+  const value = readSetting(MODEL_KEY);
+  const list = claudeModels();
+  return list.find((m) => m.value === value) ?? list.find((m) => m.isDefault) ?? list[0];
+}
+/** The effort in use, '' where the model has none to choose. */
+export function claudeEffort(): string {
+  const m = claudeModel();
+  const e = readSetting(EFFORT_KEY);
+  return m?.efforts.includes(e) ? e : m?.defaultEffort ?? '';
+}
 
 /** How much of the plan is used up, as Claude last reported it. */
 export interface PlanWindow {

@@ -1,3 +1,4 @@
+import { Dot } from '@/components/ui/Dot';
 import { useLayoutEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { MessageSquareText, Plus, Settings, UserCircle2 } from 'lucide-react';
@@ -190,10 +191,9 @@ function ChatMark() {
     <span
       data-chat-mark={state}
       {...tip(t(state === 'running' ? 'chat.running' : 'chat.unread'))}
-      className={clsx(
-        'h-1.5 w-1.5 shrink-0 rounded-full',
-        state === 'running' ? 'ring-1 ring-[var(--color-accent)]' : 'bg-[var(--color-accent)]',
-      )}
-    />
+      className="flex shrink-0"
+    >
+      <Dot color={state === 'running' ? 'transparent' : 'var(--color-accent)'} ring="var(--color-accent)" size="0.375rem" />
+    </span>
   );
 }

@@ -1,3 +1,4 @@
+import { Dot } from '@/components/ui/Dot';
 import { ArchivedFilter } from '@/components/ui/ArchivedFilter';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { addDays, differenceInCalendarDays, format, startOfDay } from 'date-fns';
@@ -999,7 +1000,7 @@ export function TaskSwimlaneView({
                           : 'border-[var(--color-border)] text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)]',
                       )}
                     >
-                      <span className="h-2 w-2 rounded-full" style={{ background: s.color }} />
+                      <Dot color={s.color} />
                       {s.label || s.id}
                     </button>
                   );
@@ -1031,7 +1032,7 @@ export function TaskSwimlaneView({
                               : 'border-[var(--color-border)] text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)]',
                           )}
                         >
-                          <span className="h-2 w-2 rounded-full" style={{ background: o.color }} />
+                          <Dot color={o.color} />
                           {o.label}
                         </button>
                       );
@@ -1375,12 +1376,12 @@ export function TaskSwimlaneView({
               const verdict = g.goalFeasibility?.verdict;
               const dotColor =
                 verdict === 'overdue' || (daysLeft !== null && daysLeft < 0)
-                  ? 'bg-[var(--color-blocked)]'
+                  ? 'var(--color-blocked)'
                   : verdict === 'tight'
-                    ? 'bg-[var(--color-doing)]'
+                    ? 'var(--color-doing)'
                     : verdict === 'ok'
-                      ? 'bg-[var(--color-done)]'
-                      : 'bg-[var(--color-fg-dim)]';
+                      ? 'var(--color-done)'
+                      : 'var(--color-fg-dim)';
               return (
                 <button
                   key={g.id}
@@ -1412,7 +1413,7 @@ export function TaskSwimlaneView({
                     </div>
                   )}
                   <div className="mt-1 flex items-center gap-1.5 text-micro tabular-nums text-[var(--color-fg-dim)]">
-                    <span className={clsx('h-1.5 w-1.5 shrink-0 rounded-full', dotColor)} />
+                    <Dot color={dotColor} size="0.375rem" />
                     {daysLeft === null ? (
                       <span>{t('swimlane.noDeadline')}</span>
                     ) : daysLeft < 0 ? (

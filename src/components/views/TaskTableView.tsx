@@ -1,3 +1,4 @@
+import { Dot } from '@/components/ui/Dot';
 import { ArchivedFilter } from '@/components/ui/ArchivedFilter';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -2488,7 +2489,7 @@ function TableToolbar({
                       : 'border-[var(--color-border)] text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)]',
                   )}
                 >
-                  <span className="h-2 w-2 rounded-full" style={{ background: s.color }} />
+                  <Dot color={s.color} />
                   {s.label || s.id}
                 </button>
               );
@@ -2513,7 +2514,7 @@ function TableToolbar({
                           : 'border-[var(--color-border)] text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)]',
                       )}
                     >
-                      <span className="h-2 w-2 rounded-full" style={{ background: o.color }} />
+                      <Dot color={o.color} />
                       <span style={{ color: on ? o.color : undefined }}>
                         {o.label || t('table.headerMenu.optionPlaceholder')}
                       </span>

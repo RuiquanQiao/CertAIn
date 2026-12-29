@@ -433,7 +433,14 @@ textarea.auto-grow {
 }
 
 /* The page title: borderless, and as tall as its text. */
+.note-title {
+  font-size: calc(var(--text-body) * 2);
+  font-weight: var(--look-title-weight, 700);
+  line-height: 1.25;
+}
 textarea.note-title-input {
+  font: inherit;
+  letter-spacing: inherit;
   field-sizing: content;
   min-height: 1.2em;
   resize: none;
@@ -442,9 +449,6 @@ textarea.note-title-input {
   border: none;
   outline: none;
   overflow: hidden;
-  font-size: calc(var(--text-body) * 2);
-  font-weight: var(--look-title-weight, 700);
-  line-height: 1.25;
   color: var(--color-fg);
   white-space: pre-wrap;
   word-break: break-word;

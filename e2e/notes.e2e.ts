@@ -144,6 +144,9 @@ test('the handle: add, move by dragging, turn into, duplicate, delete', async ({
     await expect(handle).toHaveAttribute('data-valid', '1');
     await expect.poll(async () => Math.abs((await handle.boundingBox())!.y + (await handle.boundingBox())!.height / 2 - b.y - b.height / 2)).toBeLessThan(4);
     const h = (await handle.boundingBox())!;
+    // Clear of the panel's edge, and still beside its block.
+    expect(h.x - (await page.locator('aside:has(dl)').boundingBox())!.x).toBeGreaterThanOrEqual(8);
+    expect(b.x - h.x - h.width).toBeLessThan(10);
     // Beside the text, inside the panel.
     const text = await blocks(page).nth(n).evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().left; });
     expect(h.x + h.width).toBeLessThanOrEqual(text);

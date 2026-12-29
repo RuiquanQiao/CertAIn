@@ -1,3 +1,4 @@
+import { Dot } from '@/components/ui/Dot';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Pencil, Search, SquarePen, Trash2 } from 'lucide-react';
 import { format, isSameDay, isSameYear } from 'date-fns';
@@ -85,7 +86,7 @@ export function ChatHistory({ onDelete }: { onDelete: (c: ChatInfo) => void }) {
         )}
       >
         <span className="truncate">{titleOf(active)}</span>
-        {others && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-accent)]" />}
+        {others && <Dot color="var(--color-accent)" size="0.375rem" />}
         <ChevronDown size={14} className="shrink-0 text-[var(--color-fg-dim)]" />
       </button>
       {open && (
@@ -159,13 +160,9 @@ export function ChatHistory({ onDelete }: { onDelete: (c: ChatInfo) => void }) {
                     <button type="button" onClick={() => pick(c)} className="min-w-0 flex-1 px-2.5 py-2 text-left">
                       <span className="flex items-center gap-2">
                         {(c.unread || runOf(c.id)) && (
-                          <span
-                            {...tip(t(runOf(c.id) ? 'chat.running' : 'chat.unread'))}
-                            className={clsx(
-                              'h-1.5 w-1.5 shrink-0 rounded-full',
-                              runOf(c.id) ? 'ring-1 ring-[var(--color-accent)]' : 'bg-[var(--color-accent)]',
-                            )}
-                          />
+                          <span className="flex shrink-0 text-body" {...tip(t(runOf(c.id) ? 'chat.running' : 'chat.unread'))}>
+                            <Dot color={runOf(c.id) ? 'transparent' : 'var(--color-accent)'} ring="var(--color-accent)" size="0.375rem" />
+                          </span>
                         )}
                         <span className={clsx('min-w-0 flex-1 truncate text-body', c.id === active.id && 'font-medium text-[var(--color-accent)]')}>
                           {titleOf(c)}

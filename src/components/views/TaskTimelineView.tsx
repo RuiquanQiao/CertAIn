@@ -1,3 +1,4 @@
+import { Dot } from '@/components/ui/Dot';
 import { memo, useEffect, useMemo, useState } from 'react';
 import { addDays, format } from 'date-fns';
 import { ChevronLeft, ChevronRight, ListEnd, Palette, Target } from 'lucide-react';
@@ -549,10 +550,7 @@ const TimelineRow = memo(function TimelineRow({
           className="flex-1 min-w-0 h-full pr-3 text-left flex flex-col justify-center gap-0.5"
         >
           <div className="flex items-center gap-1.5">
-            <span
-              className="h-1.5 w-1.5 rounded-full shrink-0"
-              style={{ background: statusColor ?? 'var(--color-fg-dim)' }}
-            />
+            <Dot color={statusColor ?? 'var(--color-fg-dim)'} size="0.375rem" />
             <span className="truncate text-body" style={titleColor ? { color: titleColor } : undefined}>
               {task.title}
             </span>

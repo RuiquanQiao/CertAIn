@@ -1,3 +1,4 @@
+import { Dot } from '@/components/ui/Dot';
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import clsx from 'clsx';
@@ -62,7 +63,7 @@ export function StatusPicker({
           <OptionTag color={curColor} label={curLabel} dot />
         ) : (
           <>
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: curColor }} />
+            <Dot color={curColor} size="0.375rem" />
             <span>{curLabel}</span>
             <ChevronDown size={11} className="text-[var(--color-fg-dim)]" />
           </>
@@ -88,7 +89,7 @@ export function StatusPicker({
                   isCurrent && 'bg-[var(--color-bg-hover)]/70',
                 )}
               >
-                <span className="h-2 w-2 rounded-full shrink-0" style={{ background: s.color }} />
+                <Dot color={s.color} />
                 <span className="flex-1 text-left truncate">{s.label}</span>
                 {isCurrent && <Check size={13} className="text-[var(--color-accent)] shrink-0" />}
               </button>

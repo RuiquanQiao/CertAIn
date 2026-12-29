@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import clsx from 'clsx';
 import { apiEffort, apiPick, providers, shortName } from '@/lib/ai/api';
-import { canUseClaude, claudeEffort, claudeModel, useAiSource } from '@/lib/ai/source';
+import { loadClaudeModels } from '@/lib/ai/claudeCode';
+import { canUseClaude, claudeEffort, claudeModel, claudeState, useAiSource } from '@/lib/ai/source';
 import { onOpenSettings } from '@/lib/openSettings';
-import { CLAUDE_NAMES, ModelSettings, RUN_NAMES, RunModes } from '@/components/AiConfig';
+import { ModelSettings, RUN_NAMES, RunModes } from '@/components/AiConfig';
 import { Popover } from '@/components/ui/Popover';
 import { useT } from '@/lib/i18n';
 
@@ -15,8 +16,12 @@ export function AiMenus() {
   const claude = source === 'claude';
   const picked = claude ? null : apiPick();
   const model = claude
-    ? CLAUDE_NAMES[claudeModel()] ?? (claudeModel() || t('ai.model.default'))
+    ? claudeModel()?.name ?? 'Claude'
     : picked ? shortName(picked) : t(providers().length ? 'ai.model.choose' : 'ai.provider.addShort');
+  const ready = claude && claudeState() === 'ready';
+  useEffect(() => {
+    if (ready) void loadClaudeModels();
+  }, [ready]);
   const effort = claude ? claudeEffort() : apiEffort();
   const known = t(`chat.effort.${effort}`);
   return (

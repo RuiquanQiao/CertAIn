@@ -79,7 +79,7 @@ class LoggingProvider implements AIProvider {
 }
 
 export const apiProvider: AIProvider = new LoggingProvider(new OpenAICompatProvider(apiOptions));
-const claudeProvider: AIProvider = new LoggingProvider(new ClaudeCodeProvider(() => ({ model: claudeModel(), effort: claudeEffort() })));
+const claudeProvider: AIProvider = new LoggingProvider(new ClaudeCodeProvider(() => ({ model: claudeModel()?.value ?? '', effort: claudeEffort() })));
 
 /** The AI the user has chosen (source.ts), looked up at every call. Components
  *  that show whether it is available also call `useAiSource`. */

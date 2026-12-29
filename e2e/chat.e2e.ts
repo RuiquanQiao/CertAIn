@@ -217,9 +217,12 @@ test('the model menu: model, effort, plan usage; and the floating window fits it
   await page.locator('[data-ai-menu=model]').click();
   await expect(page.getByText('已用 93%')).toBeVisible();
   await page.screenshot({ path: '.cache/playwright/chat-model.png' });
+  // Every model with its version, the default marked rather than listed.
+  const names = await page.getByRole('dialog').getByRole('radio').allTextContents();
+  expect(names).toEqual(['Opus 5.6默认', 'Sonnet 5.6', 'Haiku 4.5', 'Opus 4.7', '低', '中默认', '高', '很高', '最高']);
   await page.getByRole('radio', { name: '很高' }).click();
-  await page.getByRole('radio', { name: 'Sonnet' }).click();
-  await expect(page.locator('[data-ai-menu=model]')).toHaveText('Sonnet很高');
+  await page.getByRole('radio', { name: 'Sonnet 5.6' }).click();
+  await expect(page.locator('[data-ai-menu=model]')).toHaveText('Sonnet 5.6很高');
   await say(page, '二');
   await expect.poll(() => page.evaluate(() => (window as any).startedWith)).toEqual({ model: 'sonnet', effort: 'xhigh', web: true });
   await toFloat(page);

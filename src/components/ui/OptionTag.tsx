@@ -1,3 +1,4 @@
+import { Dot } from '@/components/ui/Dot';
 /** A chosen option as a tag in its own colour, mixed into the theme's ink so that
  *  any colour the user picks stays readable on any background. */
 export function OptionTag({ color, label, dot = false }: { color: string; label: string; dot?: boolean }) {
@@ -9,7 +10,7 @@ export function OptionTag({ color, label, dot = false }: { color: string; label:
         color: `color-mix(in srgb, ${color} 35%, var(--color-fg))`,
       }}
     >
-      {dot && <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: color }} />}
+      {dot && <Dot color={color} />}
       <span className="truncate">{label}</span>
     </span>
   );

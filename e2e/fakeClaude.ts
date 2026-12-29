@@ -77,7 +77,7 @@ export async function open(page: Page, status: Status, lang: 'zh' | 'en' = 'zh')
           return new Promise<void>((ok, no) => (w.loginEnds = (why?: string) => (why === undefined ? ((status.loggedIn = true), (status.plan = 'pro'), ok()) : no(why))));
         }
         if (cmd === 'claude_start') {
-          w.startedWith = { model: a.model, effort: a.effort, web: a.web };
+          if (a.model || a.web) w.startedWith = { model: a.model, effort: a.effort, web: a.web };
           let i = 0;
           emit = (o) => cbs[a.onEvent.id]!({ index: i++, message: { kind: 'line', text: JSON.stringify(o) } });
           return null;
@@ -92,7 +92,20 @@ export async function open(page: Page, status: Status, lang: 'zh' | 'en' = 'zh')
           emit({ type: 'stream_event', event: { type: 'message_start' } });
           for (const ch of text) emit({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: ch } } });
         };
-        if (m.type === 'user' && w.script) {
+        if (m.request_id === 'models') {
+          // The app asking for the list is not one of the runs a test counts.
+          w.sent.pop();
+          w.stopped--;
+          const levels = ['low', 'medium', 'high', 'xhigh', 'max'];
+          const model = (value: string, resolvedModel: string, displayName: string, supportedEffortLevels?: string[]) => ({ value, resolvedModel, displayName, supportedEffortLevels });
+          emit({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response: { models: [
+            model('default', 'claude-opus-5-6', 'Default (recommended)', levels),
+            model('opus', 'claude-opus-5-6', 'Opus 5.6', levels),
+            model('sonnet', 'claude-sonnet-5-6', 'Sonnet 5.6', levels),
+            model('haiku', 'claude-haiku-4-5-20251001', 'Haiku 4.5'),
+            model('claude-opus-4-7', 'claude-opus-4-7', 'Opus 4.7', levels),
+          ] } } });
+        } else if (m.type === 'user' && w.script) {
           // A test's own answer: {steps, text, wait, usage}.
           const asked = m.message.content.map((c: any) => c.text ?? '').join('');
           const s = w.script(asked);
