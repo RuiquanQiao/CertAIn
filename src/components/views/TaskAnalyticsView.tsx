@@ -4167,7 +4167,7 @@ function RankClimbBlock({
                       <div className="text-[var(--color-fg-dim)] tabular-nums">
                         {format(p.startedAt, 'M/d HH:mm', { locale })} · {modeLabel(p.kind)} ·{' '}
                         {manualTitleById.has(p.id)
-                          ? manualTitleById.get(p.id) || t('analytics.rank.manualUntitled')
+                          ? manualTitleById.get(p.id) || t('analytics.rank.manualTag')
                           : formatDurationMs(p.durationMs)}
                       </div>
                       <div style={{ color: describeRank(p.lpAfter).tier.color }}>
@@ -4221,7 +4221,7 @@ function RankClimbBlock({
       </div>
 
       {/* ── Companion panels: when you played, and what as ───────────── */}
-      <div className="grid gap-2 @2xl:grid-cols-[1.6fr_1fr]">
+      <div data-rank-companions className="grid gap-2 @lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <RankActivityGrid
           games={ladder.points}
           weeks={activityWeeks}
@@ -4336,9 +4336,9 @@ function RankClimbBlock({
               {todayRows.map((r) => {
                 const open = expandedSessions.has(r.id);
                 return (
-                  <li key={r.id} className="px-3 py-2 text-body">
+                  <li key={r.id} data-game-row className="px-3 py-2 text-body">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-                      <div className="flex min-w-0 flex-[1_1_21rem] flex-wrap items-center gap-x-2 gap-y-1">
+                      <div data-game-what className="flex min-w-0 flex-[1_1_19.5rem] flex-wrap items-center gap-x-2 gap-y-1">
                       {r.manual ? (
                         <>
                           {/* A hand-added game has no session to unfold, so the
@@ -4377,9 +4377,6 @@ function RankClimbBlock({
                           >
                             {modeLabel(r.kind)}
                           </button>
-                          <span className="shrink-0 text-caption text-[var(--color-fg-dim)]">
-                            {t('analytics.rank.manualTag')}
-                          </span>
                           {editingTitleId === r.id ? (
                             <input
                               autoFocus
@@ -4397,11 +4394,11 @@ function RankClimbBlock({
                               onClick={() => setEditingTitleId(r.id)}
                               {...tip(t('analytics.rank.manualRenameTip'))}
                               className={clsx(
-                                'min-w-[7rem] flex-1 truncate rounded px-1.5 py-0.5 -mx-1.5 text-left hover:bg-[var(--color-bg-hover)]',
+                                'min-w-[5rem] flex-1 truncate rounded px-1.5 py-0.5 -mx-1.5 text-left hover:bg-[var(--color-bg-hover)]',
                                 !r.goalTitle && 'text-[var(--color-fg-dim)]',
                               )}
                             >
-                              {r.goalTitle || t('analytics.rank.manualUntitled')}
+                              {r.goalTitle || t('analytics.rank.manualTag')}
                             </button>
                           )}
                         </>
@@ -4457,7 +4454,7 @@ function RankClimbBlock({
                           }
                         >
                           <span
-                            className="min-w-[7rem] flex-1 truncate"
+                            className="min-w-[5rem] flex-1 truncate"
                             style={r.goalColor ? { color: r.goalColor } : undefined}
                           >
                             {r.goalTitle}

@@ -1126,7 +1126,6 @@ export const DICT: Record<string, Entry> = {
     en: 'Log a game played away from the desk (no timer), name it, then judge it',
   },
   'analytics.rank.manualTag': { zh: '课桌外', en: 'Off-desk' },
-  'analytics.rank.manualUntitled': { zh: '未命名的一局', en: 'Untitled game' },
   'analytics.rank.manualPlaceholder': { zh: '这一局是什么？', en: 'What was this game?' },
   'analytics.rank.manualRenameTip': { zh: '点击改名', en: 'Click to rename' },
   'analytics.rank.manualModeTip': {

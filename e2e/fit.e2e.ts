@@ -237,3 +237,32 @@ test('an empty table says so where it can be read', async ({ page }) => {
     expect(at.x + at.width).toBeLessThanOrEqual(main.x + main.width + 1);
   }
 });
+
+test('ranked climb in a half-width column: a game is one line, activity and types share a row', async ({ page }) => {
+  // The user's own window: maximised, conversation open, two columns.
+  await page.setViewportSize({ width: 1707, height: 900 });
+  await start(page, { language: 'en', font: 'mono', fontSize: 'md', look: 'notion', chat: { open: true }, modules: { views: ['analytics', 'agent'], extras: ['game'] } }, {
+    'certain.analyticsBlocks.v3': [['rankClimb', 'typeBreakdown'].map((kind) => ({ id: `c-${kind}`, weight: 1, blocks: [{ id: kind, kind }] }))],
+  });
+  await page.evaluate(async () => {
+    const url = '/src/db/index.ts';
+    const { store } = await import(/* @vite-ignore */ url);
+    await store.createManualGame({ title: '', mode: 'ranked', playedAt: Date.now() - 60_000 });
+  });
+  await page.reload();
+  const rows = page.locator('[data-game-row]');
+  await expect(rows.first()).toContainText('Off-desk');
+  await expect(rows.first().getByText('Off-desk')).toHaveCount(1);
+  const tall = await rows.evaluateAll((all) => all.map((r) => r.getBoundingClientRect().height));
+  expect(Math.max(...tall), String(tall)).toBeLessThan(50);
+  // With verdicts, so the types card has its rows: name, record and rate on one line.
+  for (let i = 0; i < 5; i++) await rows.nth(i).getByRole('button', { name: i % 2 ? 'Loss' : 'Win' }).click();
+  const types = page.locator('[data-rank-companions] > :last-child li');
+  await expect(types.first()).toBeVisible();
+  expect(Math.max(...(await types.evaluateAll((all) => all.map((r) => r.firstElementChild!.getBoundingClientRect().height))))).toBeLessThan(26);
+  const tops = await page.locator('[data-rank-companions] > *').evaluateAll((all) => all.map((c) => c.getBoundingClientRect().top));
+  expect(tops[0]).toBe(tops[1]);
+  await page.locator('[data-rank-companions]').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: '.cache/playwright/rank-half.png' });
+  expect(await misfits(page)).toEqual([]);
+});
