@@ -78,7 +78,16 @@ $wasRunning = $running.Count -gt 0
 foreach ($p in $running) {
   Step "closing CertAIn (pid $($p.Id))..."
   [void]$p.CloseMainWindow()
-  if (-not $p.WaitForExit(15000)) { throw 'CertAIn did not close within 15s - aborting, nothing installed' }
+  if (-not $p.WaitForExit(15000)) {
+    # Seen 2026-12-29: window and WebView2 gone, app.exe still there. The database is
+    # held by WebView2 alone, so with that gone the shell can be ended. Otherwise: abort.
+    $p.Refresh()
+    $web = @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -match 'ai\.certain\.app' })
+    if ($p.MainWindowHandle -ne 0 -or $web.Count) { throw 'CertAIn did not close within 15s - aborting, nothing installed' }
+    Step 'window and database are closed; ending the leftover process'
+    Stop-Process -Id $p.Id -Force
+    [void]$p.WaitForExit(5000)
+  }
 }
 # its WebView2 helpers hold the LevelDB files; wait until they are gone too
 $deadline = (Get-Date).AddSeconds(15)
