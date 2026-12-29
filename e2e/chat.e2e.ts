@@ -230,3 +230,20 @@ test('the model menu: model, effort, plan usage; and the floating window fits it
   expect(await outside(page)).toEqual([]);
   await page.screenshot({ path: '.cache/playwright/chat-dock.png' });
 });
+
+for (const lang of ['zh', 'en'] as const)
+  test(`the model button and its menu read whole in a wide font and a narrow column · ${lang}`, async ({ page }) => {
+    await page.addInitScript((language) => {
+      if (!localStorage.getItem('certain.appPrefs.v1'))
+        localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded: true, language, typeface: 'mono', fontSize: 'lg', modules: { views: ['table', 'agent'] } }));
+    }, lang);
+    await open(page, READY, lang);
+    const button = page.locator('[data-ai-menu=model]');
+    await expect(button).toContainText('Opus 5.6');
+    const cut = (sel: string) => page.locator(sel).evaluateAll((els) => els.flatMap((el) => [el, ...el.querySelectorAll<HTMLElement>('*')]).filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map((e) => e.textContent));
+    expect(await cut('[data-ai-menu]')).toEqual([]);
+    await button.click();
+    await expect(page.getByRole('dialog').getByRole('radio').first()).toBeVisible();
+    expect(await cut('[role=dialog] [role=radio]')).toEqual([]);
+    await page.screenshot({ path: `.cache/playwright/chat-model-mono-${lang}.png` });
+  });

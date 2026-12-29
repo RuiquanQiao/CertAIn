@@ -144,16 +144,16 @@ function Efforts({ value, preset, options, onPick }: { value: string; preset?: s
         value={value}
         groups={[{ id: 'all', options }]}
         onPick={onPick}
-        className="grid grid-cols-3 gap-1"
+        className="flex flex-wrap gap-1"
         item={(o, on) => ({
           className: clsx(
-            'h-7 truncate rounded-md px-1 text-label transition-colors',
+            'min-h-7 min-w-14 whitespace-nowrap rounded-md px-2 text-label transition-colors',
             on ? 'bg-[var(--color-accent)]/15 font-medium text-[var(--color-fg)]' : `${dim} hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]`,
           ),
           children: (
             <>
               {o.label}
-              {o.value === preset && <span className={`ml-1 text-caption font-normal ${dim}`}>{t('ai.model.default')}</span>}
+              {o.value === preset && <span className={clsx('ml-1.5 text-caption font-normal', on ? 'text-[color-mix(in_srgb,var(--color-fg)_80%,transparent)]' : dim)}>{t('ai.model.default')}</span>}
             </>
           ),
         })}
