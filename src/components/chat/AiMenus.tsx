@@ -1,32 +1,29 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown, Cloud, SquareTerminal } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import clsx from 'clsx';
 import { apiEffort, apiPick, providers, shortName } from '@/lib/ai/api';
 import { loadClaudeModels } from '@/lib/ai/claudeCode';
 import { canUseClaude, claudeEffort, claudeModel, claudeState, useAiSource } from '@/lib/ai/source';
 import { onOpenSettings } from '@/lib/openSettings';
 import { ModelSettings, RUN_NAMES, RunModes } from '@/components/AiConfig';
+import { RunIcon } from '@/components/ui/RunIcon';
 import { Popover } from '@/components/ui/Popover';
 import { useT } from '@/lib/i18n';
 
 /**
  * The composer's bar is one line at any width. What does not fit steps back in
- * order of how little it is missed: the arrows (1), the effort (2, it is in the
- * menu and the tip), then "Code" (3), then the run button
- * keeps only its icon (4). `data-fit` on the bar says how far.
+ * order of how little it is missed: the arrows (1), then the effort (2, it is in
+ * the menu and the tip). `data-fit` on the bar says how far.
  */
 function useBarFit(ref: React.RefObject<HTMLElement | null>) {
   const fit = useCallback(() => {
     const bar = ref.current?.closest<HTMLElement>('[data-composer-bar]');
     if (!bar) return;
     const cut = () => bar.scrollWidth > bar.clientWidth || [...bar.querySelectorAll<HTMLElement>('[data-ai-menu] .truncate')].some((e) => e.scrollWidth > e.clientWidth);
-    for (let n = 0; n <= 4; n++) {
+    for (let n = 0; n <= 2; n++) {
       bar.dataset.fit = String(n);
       if (!cut()) return;
     }
-    // A name too long for any of these is cut in any case; the rest need not go for it.
-    bar.dataset.fit = '2';
-    if ((bar.querySelector('[data-ai-menu=model] .truncate')?.clientWidth ?? 0) < 80) bar.dataset.fit = '4';
   }, [ref]);
   useLayoutEffect(fit); // the words may have changed
   useEffect(() => {
@@ -58,7 +55,6 @@ export function AiMenus() {
   const effort = claude ? claudeEffort() : apiEffort();
   const known = t(`chat.effort.${effort}`);
   const level = effort && (effort === 'none' ? t('chat.effort.noneLong') : known === `chat.effort.${effort}` ? effort : known);
-  const RunIcon = claude ? SquareTerminal : Cloud;
   const here = useRef<HTMLSpanElement | null>(null);
   useBarFit(here);
   return (
@@ -66,12 +62,7 @@ export function AiMenus() {
       <span ref={here} hidden />
       {/* Only the desktop app has more than the API to run. */}
       {canUseClaude() && (
-        <Menu id="run" title={t('ai.run')} width="w-[min(18rem,calc(100vw-16px))]" now={RUN_NAMES[source]} label={
-          <>
-            <RunIcon size={16} className="hidden shrink-0 group-data-[fit=4]/bar:block" />
-            <span className="truncate group-data-[fit=4]/bar:hidden">{claude ? <>Claude<span className="group-data-[fit=3]/bar:hidden"> Code</span></> : RUN_NAMES[source]}</span>
-          </>
-        }>
+        <Menu id="run" title={t('ai.run')} width="w-[min(18rem,calc(100vw-16px))]" now={RUN_NAMES[source]} label={<RunIcon source={source} />}>
           {(close) => <RunModes onPicked={close} />}
         </Menu>
       )}
@@ -83,7 +74,7 @@ export function AiMenus() {
         label={
           <>
             <span className="truncate">{model}</span>
-            {level && <span className="ml-0.5 shrink-0 opacity-75 group-data-[fit=2]/bar:hidden group-data-[fit=3]/bar:hidden group-data-[fit=4]/bar:hidden">{level}</span>}
+            {level && <span className="ml-0.5 shrink-0 opacity-75 group-data-[fit=2]/bar:hidden">{level}</span>}
           </>
         }
       >
@@ -123,6 +114,7 @@ function Menu({ id, title, now, label, width, children }: {
         ref={btn}
         type="button"
         data-ai-menu={id}
+        aria-label={now ? `${title}: ${now}` : undefined}
         aria-haspopup="dialog"
         aria-expanded={open}
         data-tip={open ? undefined : now ? `${title}: ${now}` : title}
@@ -134,7 +126,7 @@ function Menu({ id, title, now, label, width, children }: {
         )}
       >
         {label}
-        <ChevronDown size={13} className="shrink-0 opacity-70 group-data-[fit=1]/bar:hidden group-data-[fit=2]/bar:hidden group-data-[fit=3]/bar:hidden group-data-[fit=4]/bar:hidden" />
+        <ChevronDown size={13} className="shrink-0 opacity-70 group-data-[fit=1]/bar:hidden group-data-[fit=2]/bar:hidden" />
       </button>
       {open && (
         <Popover anchor={btn.current} side="top" align="end" onClose={() => setOpen(false)} className={clsx(width, 'p-1.5')} role="dialog" aria-label={title}>

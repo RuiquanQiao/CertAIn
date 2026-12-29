@@ -271,9 +271,10 @@ for (const [typeface, fontSize] of [['look', 'md'], ['mono', 'lg']] as const)
       });
       expect(got, `${width}px ${JSON.stringify(got)}`).toMatchObject({ lines: 0, cut: false, over: false });
       seen.push(`${width}: ${got.text}`);
+      expect(await page.locator('[data-ai-menu=run] svg').first().boundingBox()).toMatchObject({ width: 16, height: 16 });
       if (width === (typeface === 'mono' ? 320 : 380)) await page.screenshot({ path: `.cache/playwright/bar-${typeface}.png` });
     }
     if (process.env.LAYOUT_DEBUG) console.log(seen.join('\n'));
     // Nothing is held back once there is room.
-    expect(seen.at(-1)).toContain(`Claude Code | ${model} Medium`);
+    expect(seen.at(-1)).toContain(`${model} Medium`);
   });

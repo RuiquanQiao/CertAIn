@@ -9,7 +9,7 @@ test('Claude Code answers, its tool call becomes a proposal, and the API is one 
   await toAgent(page, /AI/);
   const run = page.locator('[data-ai-menu=run]');
   const model = page.locator('[data-ai-menu=model]');
-  await expect(run).toHaveText('Claude Code');
+  await expect(run).toHaveAccessibleName('运行方式: Claude Code');
   await expect(model).toHaveText('Opus 5.6中');
   await page.locator('textarea').last().fill('帮我建一个写周报的任务');
   await page.locator('textarea').last().press('Enter');
@@ -26,12 +26,12 @@ test('Claude Code answers, its tool call becomes a proposal, and the API is one 
   await run.click();
   await page.getByRole('radio', { name: /^API/ }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(run).toHaveText('API');
+  await expect(run).toHaveAccessibleName('运行方式: API');
   await expect(model).toHaveText('V4.1 Flash');
   await page.reload();
   await page.locator('nav[data-views]').waitFor();
   await toAgent(page, /AI/);
-  await expect(run).toHaveText('API');
+  await expect(run).toHaveAccessibleName('运行方式: API');
   await expect(model).toHaveText('V4.1 Flash');
 });
 
@@ -247,7 +247,7 @@ for (const theme of ['light', 'dark'] as const)
         const menu = document.querySelector('[role=dialog]')!;
         const box = menu.getBoundingClientRect();
         const pick = document.querySelector('[data-ai-menu=model]')!.getBoundingClientRect();
-        const run = document.querySelector('[data-ai-menu=run] span')!;
+        const run = document.querySelector('[data-ai-menu=run] svg')!;
         return { run: run.clientWidth > 0 && run.scrollWidth <= run.clientWidth, inside: box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight, sideways: menu.scrollWidth > menu.clientWidth, pick: pick.width > 90 && pick.right <= document.querySelector('[data-chat-composer]')!.getBoundingClientRect().right, page: document.documentElement.scrollWidth > innerWidth };
       });
       expect(out).toEqual({ run: true, inside: true, sideways: false, pick: true, page: false });

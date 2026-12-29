@@ -10,6 +10,7 @@ import {
   setAiSource, setClaudeEffort, setClaudeModel, useAiSource, type AiSource,
 } from '@/lib/ai/source';
 import { loadClaudeModels } from '@/lib/ai/claudeCode';
+import { RunIcon } from '@/components/ui/RunIcon';
 import { aiErrorText } from '@/lib/ai/errors';
 import { openSettings } from '@/lib/openSettings';
 import { ClaudeAccess } from './ClaudeAccess';
@@ -29,6 +30,7 @@ interface Option {
   value: string;
   label: string;
   note?: string;
+  icon?: React.ReactNode;
 }
 
 /** One of several, as a group of the app's own radio buttons: Tab reaches the
@@ -93,6 +95,7 @@ const row = (o: Option, on: boolean) => ({
   className: 'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-body hover:bg-[var(--color-bg-hover)]',
   children: (
     <>
+      {o.icon}
       <span className={clsx('min-w-0 flex-1 truncate', on && 'font-medium')}>{o.label}</span>
       {o.note && <span className={`max-w-[60%] shrink-0 truncate text-caption ${dim}`}>{o.note}</span>}
       <Check size={13} className={clsx('shrink-0 text-[var(--color-accent)]', !on && 'invisible')} />
@@ -118,7 +121,7 @@ export function RunModes({ onPicked }: { onPicked?: () => void }) {
     <Choice
       label={t('ai.run')}
       value={source}
-      groups={[{ id: 'all', options: (['claude', 'api'] as const).filter((s) => s === 'api' || canUseClaude()).map((s) => ({ value: s, label: RUN_NAMES[s], note: notes[s] })) }]}
+      groups={[{ id: 'all', options: (['claude', 'api'] as const).filter((s) => s === 'api' || canUseClaude()).map((s) => ({ value: s, label: RUN_NAMES[s], note: notes[s], icon: <RunIcon source={s} /> })) }]}
       onPick={(v) => setAiSource(v as AiSource)}
       className="flex flex-col"
       onCommit={onPicked}

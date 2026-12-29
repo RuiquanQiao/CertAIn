@@ -11,6 +11,7 @@
    `textPx()` in lib/typeScale.ts, which reads it from here.
    Settings → Font size scales the whole table. */
 @theme {
+  --color-claude: #d97757; /* Claude's own mark, the same in every look */
   --text-*: initial;
   /* ticks on charts and timelines, counts inside dense nodes */
   --text-micro: calc(10px * var(--type-scale));
