@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Plus } from 'lucide-react';
 import { store } from '@/db';
 import { useT } from '@/lib/i18n';
+import { ICON } from '@/lib/iconSize';
 
 export function NewTaskBar({
   onCreated,
@@ -30,7 +31,7 @@ export function NewTaskBar({
 
   return (
     <div className="flex flex-wrap items-center gap-2 px-3 py-2.5 border-b border-[var(--color-border)] bg-[var(--color-bg)]">
-      <Plus size={15} className="text-[var(--color-fg-dim)]" />
+      <Plus size={ICON.lg} className="text-[var(--color-fg-dim)]" />
       <input
         value={title}
         onChange={(e) => setTitle(e.target.value)}

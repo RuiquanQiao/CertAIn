@@ -20,6 +20,7 @@ import { tip } from '@/components/ui/tip';
 import { loadPersisted, persistDisposable, persistPersisted } from '@/lib/persistedPrefs';
 import { DropPanel } from '@/components/ui/DropPanel';
 import { cursor } from '@/lib/cursors';
+import { ICON } from '@/lib/iconSize';
 
 /**
  * Goal swimlane view — docs/ai-agent.md C3 (安置) 的主战场 + C4 (结算) 的显示屏。
@@ -918,14 +919,14 @@ export function TaskSwimlaneView({
             aria-pressed={showEdges}
             onClick={toggleEdges}
           >
-            <Waypoints size={15} />
+            <Waypoints size={ICON.lg} />
           </button>
           <button
             className={btnCls(filterCount > 0 || panel === 'filter')}
             {...tip(t('table.toolbar.filter'))}
             onClick={() => setPanel((p) => (p === 'filter' ? null : 'filter'))}
           >
-            <ListFilter size={15} />
+            <ListFilter size={ICON.lg} />
             {filterCount > 0 && (
               <span className="ml-0.5 text-micro font-medium tabular-nums">{filterCount}</span>
             )}
@@ -935,16 +936,16 @@ export function TaskSwimlaneView({
             {...tip(t('graph.palette'))}
             onClick={() => setPanel((p) => (p === 'palette' ? null : 'palette'))}
           >
-            <Palette size={15} />
+            <Palette size={ICON.lg} />
           </button>
           <div className="inline-flex items-center rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] p-0.5">
             <button
               onClick={() => zoomStep(-1)}
               disabled={dayW === ZOOMS[0]}
-              className="rounded px-1 py-0.5 text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-[var(--color-fg-dim)]"
+              className="rounded p-1.5 text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-[var(--color-fg-dim)]"
               {...tip(t('swimlane.zoomOut'))}
             >
-              <Minus size={11} />
+              <Minus size={ICON.sm} />
             </button>
             <span
               className="min-w-[3.5rem] px-1 text-center text-micro tabular-nums text-[var(--color-fg-dim)]"
@@ -955,17 +956,17 @@ export function TaskSwimlaneView({
             <button
               onClick={() => zoomStep(1)}
               disabled={dayW === ZOOMS[ZOOMS.length - 1]}
-              className="rounded px-1 py-0.5 text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-[var(--color-fg-dim)]"
+              className="rounded p-1.5 text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-[var(--color-fg-dim)]"
               {...tip(t('swimlane.zoomIn'))}
             >
-              <Plus size={11} />
+              <Plus size={ICON.sm} />
             </button>
           </div>
 
           {panel === 'filter' && (
             <DropPanel align="end" className="min-w-[230px] rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] py-2 shadow-xl">
               <div className="flex items-center justify-between px-3 pb-1">
-                <span className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
+                <span className="text-micro text-[var(--color-fg-dim)]">
                   {t('table.toolbar.filterStatus')}
                 </span>
                 {filterCount > 0 && (
@@ -1009,7 +1010,7 @@ export function TaskSwimlaneView({
               </div>
               {typeOptions.length > 0 && (
                 <>
-                  <div className="px-3 pb-1 text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
+                  <div className="px-3 pb-1 text-micro text-[var(--color-fg-dim)]">
                     {t('table.toolbar.filterType')}
                   </div>
                   <div className="flex flex-wrap gap-1 px-3">
@@ -1273,7 +1274,7 @@ export function TaskSwimlaneView({
                     {/* content */}
                     <div className="pointer-events-none flex h-full flex-col justify-center gap-0 overflow-hidden px-2">
                       <div className="flex min-w-0 items-center gap-1 leading-4">
-                        <Star size={10} className="shrink-0 fill-current text-[#f59e0b]" />
+                        <Star size={ICON.xs} className="shrink-0 fill-current text-[#f59e0b]" />
                         <span
                           className={clsx(
                             'truncate text-label font-medium',
@@ -1387,10 +1388,10 @@ export function TaskSwimlaneView({
                 <button
                   key={g.id}
                   onClick={() => onSelect(g.id)}
-                  className="w-52 shrink-0 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)]/50 px-2.5 py-1.5 text-left transition-colors hover:border-[var(--color-accent)]/50 hover:bg-[var(--color-bg-hover)]"
+                  className="w-60 shrink-0 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)]/50 px-2.5 py-1.5 text-left transition-colors hover:border-[var(--color-accent)]/50 hover:bg-[var(--color-bg-hover)]"
                 >
                   <div className="flex items-center gap-1">
-                    <Star size={9} className="shrink-0 fill-current text-[#f59e0b]" />
+                    <Star size={ICON.xs} className="shrink-0 fill-current text-[#f59e0b]" />
                     <span className="truncate text-caption font-medium">{g.title}</span>
                     {p !== null && (
                       <span className="ml-auto shrink-0 tabular-nums text-[var(--color-fg-dim)]">
@@ -1456,7 +1457,7 @@ function PaletteRow<V extends string>({
   const t = useT();
   return (
     <div className="flex flex-col gap-1">
-      <div className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">{label}</div>
+      <div className="text-micro text-[var(--color-fg-dim)]">{label}</div>
       <div className="flex items-center gap-0.5 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] p-0.5">
         {options.map((opt) => (
           <button

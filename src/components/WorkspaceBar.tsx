@@ -12,6 +12,7 @@ import { tip } from '@/components/ui/tip';
 import { OWN_TITLE_BAR } from '@/lib/titleBar';
 import { AppMark } from './AppMark';
 import { FEATURE_ICONS } from './featureIcons';
+import { ICON } from '@/lib/iconSize';
 
 /** How much of a tab there is room for: icon and name, the name, or the icon
  *  (the open tab keeps its name). Every view stays in reach at any width. */
@@ -82,7 +83,7 @@ export function WorkspaceBar({
       className="ws-tab relative shrink-0"
       data-on={chatShown || undefined}
     >
-      <MessageSquareText size={15} />
+      <MessageSquareText size={ICON.lg} />
       <span>{t('chat.panel')}</span>
       <ChatMark />
     </button>
@@ -111,7 +112,7 @@ export function WorkspaceBar({
           </SortableContext>
         </DndContext>
         <button type="button" data-add-feature className={small} onClick={onAddFeature} {...tip(t('features.add'))}>
-          <Plus size={15} />
+          <Plus size={ICON.lg} />
         </button>
       </nav>
       {/* The same tabs at each density, never seen: what the choice is made from. */}
@@ -127,10 +128,10 @@ export function WorkspaceBar({
         ))}
       </div>
       <button type="button" className={small} onClick={onOpenProfile} {...tip(t('sidebar.profile'))}>
-        <UserCircle2 size={16} />
+        <UserCircle2 size={ICON.lg} />
       </button>
       <button type="button" data-open-settings className={small} onClick={onOpenSettings} {...tip(t('sidebar.settings'))}>
-        <Settings size={16} />
+        <Settings size={ICON.lg} />
       </button>
       {chatSide === 'right' && (
         <>
@@ -147,7 +148,7 @@ function TabFace({ id, density, on }: { id: ViewKey; density: Density; on: boole
   const Icon = FEATURE_ICONS[id];
   return (
     <>
-      {density !== 'name' && <Icon size={15} />}
+      {density !== 'name' && <Icon size={ICON.lg} />}
       {(density !== 'icon' || on) && <span>{t(featureInfo(id).labelKey)}</span>}
     </>
   );

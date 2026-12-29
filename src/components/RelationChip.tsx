@@ -4,6 +4,7 @@ import type { Task } from '@/types/domain';
 import { useT } from '@/lib/i18n';
 import { StatusBadge } from './StatusBadge';
 import { tip } from '@/components/ui/tip';
+import { ICON } from '@/lib/iconSize';
 
 export function RelationChip({
   task,
@@ -35,10 +36,10 @@ export function RelationChip({
         {onUnlink && (
           <button
             onClick={onUnlink}
-            className="ml-auto hidden shrink-0 rounded p-0.5 text-[var(--color-fg-dim)] hover:text-[var(--color-blocked)] group-focus-within/chip:block group-hover/chip:block"
+            className="ml-auto hidden shrink-0 rounded p-1 hit text-[var(--color-fg-dim)] hover:text-[var(--color-blocked)] group-focus-within/chip:block group-hover/chip:block"
             {...tip(t('relation.unlink'))}
           >
-            <X size={14} />
+            <X size={ICON.md} />
           </button>
         )}
       </span>
@@ -70,10 +71,10 @@ export function RelationChip({
             e.stopPropagation();
             onUnlink();
           }}
-          className="text-[var(--color-fg-dim)] hover:text-[var(--color-blocked)] opacity-0 group-hover/chip:opacity-100 transition-opacity"
+          className="hit text-[var(--color-fg-dim)] hover:text-[var(--color-blocked)] opacity-0 group-hover/chip:opacity-100 transition-opacity"
           {...tip(t('relation.unlink'))}
         >
-          <X size={11} />
+          <X size={ICON.sm} />
         </button>
       )}
     </span>

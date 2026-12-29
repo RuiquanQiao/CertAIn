@@ -26,6 +26,7 @@ import {
 } from '@/lib/matchTimeline';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { MATCH_ICON_PATHS, MATCH_ICON_VB } from '@/components/ui/matchIconPaths';
+import { ICON } from '@/lib/iconSize';
 
 /**
  * The match clock's presentation layer: ONE strip above the lap list.
@@ -166,7 +167,7 @@ export function MatchClockStrip({ timeline }: { timeline: MatchTimeline }) {
           {/* Before kickoff the big number counts DOWN to game clock 0, so the
            *  label has to say which of the two it is — "赛前 6:59" would read as
            *  "you've been here 6:59". */}
-          <span className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
+          <span className="text-micro text-[var(--color-fg-dim)]">
             {started ? t('match.gameClock') : t('match.untilStart')}
           </span>
           <span
@@ -182,7 +183,7 @@ export function MatchClockStrip({ timeline }: { timeline: MatchTimeline }) {
               {(() => {
                 const CurIcon = matchIcon(timeline.current.kind);
                 return (
-                  <CurIcon size={13} className="shrink-0" style={{ color: matchTone(timeline.current.kind) }} />
+                  <CurIcon size={ICON.md} className="shrink-0" style={{ color: matchTone(timeline.current.kind) }} />
                 );
               })()}
               <span className="truncate">{label(timeline.current)}</span>
@@ -208,10 +209,10 @@ export function MatchClockStrip({ timeline }: { timeline: MatchTimeline }) {
 
         {timeline.next && NextIcon && (
           <div className="mt-1 flex items-center gap-1 text-micro">
-            <span className="uppercase tracking-wide text-[var(--color-fg-dim)]">
+            <span className="text-[var(--color-fg-dim)]">
               {t('match.next')}
             </span>
-            <NextIcon size={13} className="shrink-0" style={{ color: matchTone(timeline.next.kind) }} />
+            <NextIcon size={ICON.md} className="shrink-0" style={{ color: matchTone(timeline.next.kind) }} />
             <span className="min-w-0 truncate text-[var(--color-fg)]">{label(timeline.next)}</span>
             <span className="ml-auto shrink-0 tabular-nums text-[var(--color-fg-dim)]">
               {t('match.inN', { t: formatGameClock(Math.max(0, nextInMs)) })}
@@ -262,7 +263,7 @@ export function MatchTimelineCard({ timeline }: { timeline: MatchTimeline }) {
         )}
       >
         <Icon
-          size={13}
+          size={ICON.md}
           className="shrink-0 translate-y-[2px]"
           style={{ color: matchTone(e.kind), opacity: e.passed ? 1 : 0.5 }}
         />
@@ -298,7 +299,7 @@ export function MatchTimelineCard({ timeline }: { timeline: MatchTimeline }) {
           {shownPast.map(row)}
           <div className="flex items-center gap-1.5 py-0.5 text-micro font-medium text-[var(--color-accent)]">
             <Dot color="var(--color-accent)" size="0.375rem" />
-            <span className="uppercase tracking-wide">{t('match.now')}</span>
+            <span className="">{t('match.now')}</span>
             <span className="h-px flex-1 bg-[var(--color-accent)]/40" />
             <span className="tabular-nums">{formatGameClock(timeline.gameMs)}</span>
           </div>

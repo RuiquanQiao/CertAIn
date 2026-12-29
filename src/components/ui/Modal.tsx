@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { OWN_TITLE_BAR } from '@/lib/titleBar';
 import { tip } from './tip';
+import { ICON } from '@/lib/iconSize';
 
 /**
  * Centered modal dialog with backdrop. Esc and backdrop-click close it.
@@ -58,10 +59,10 @@ export function Modal({
           <div className="look-title text-heading flex-1">{title}</div>
           <button
             onClick={onClose}
-            className="p-1 rounded-md text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]"
+            className="p-1.5 rounded-md text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]"
             {...tip(t('common.closeEsc'))}
           >
-            <X size={15} />
+            <X size={ICON.lg} />
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-auto">{children}</div>

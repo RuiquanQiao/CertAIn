@@ -73,6 +73,7 @@ import { taskMenuEntries } from '../ui/taskMenu';
 import { tip } from '@/components/ui/tip';
 import { loadPersisted, persistPersisted } from '@/lib/persistedPrefs';
 import { DropPanel } from '@/components/ui/DropPanel';
+import { ICON } from '@/lib/iconSize';
 
 type ColKey =
   | 'node'
@@ -88,16 +89,20 @@ type ColKey =
 
 const DEFAULT_WIDTHS: Record<ColKey, number> = {
   node: 320,
-  type: 96,
-  estimate: 100,
-  actual: 110,
+  type: 124,
+  estimate: 132,
+  actual: 124,
   timePeriod: 240,
-  status: 110,
+  status: 120,
   parent: 200,
   subItems: 280,
   predecessor: 280,
   successor: 280,
 };
+
+/** Defaults before the larger type (2026-12-29): a width equal to one was never
+ *  chosen by the user, so it moves to the new default. */
+const FORMER_WIDTHS: Partial<Record<ColKey, number>> = { type: 96, estimate: 100, actual: 110, status: 110 };
 
 /** Footer aggregate a column can show (Notion-style calculation bar). */
 type AggKind =
@@ -697,6 +702,7 @@ export function TaskTableView({
   const { widths, setWidth } = useColumnWidths<ColKey>(
     DEFAULT_WIDTHS,
     'certain.tableColWidths.v1',
+    FORMER_WIDTHS,
   );
 
   // --- Relation mutation helpers ----------------------------------------
@@ -1265,10 +1271,10 @@ function Th({
           onClick={(e) =>
             onOpenMenu!(colKey!, fieldKey!, e.currentTarget.getBoundingClientRect())
           }
-          className="flex items-center gap-1.5 w-full text-left hover:text-[var(--color-fg)] cursor-pointer"
+          className="flex items-center gap-1.5 w-full min-w-0 text-left hover:text-[var(--color-fg)] cursor-pointer"
         >
-          {icon}
-          {children}
+          <span className="shrink-0">{icon}</span>
+          <span className="truncate">{children}</span>
         </button>
       ) : (
         <div className="flex items-center gap-1.5">
@@ -1312,7 +1318,7 @@ function FieldTh({
   const t = useT();
   return (
     <Th
-      icon={<Icon size={12} />}
+      icon={<Icon size={ICON.sm} />}
       colKey={colKey}
       fieldKey={fieldKey}
       widths={widths}
@@ -1366,7 +1372,7 @@ function ColumnHeaderMenu({
     >
       <div className="flex items-center gap-1.5 px-2 py-1.5 border-b border-[var(--color-border)]">
         <span className="text-[var(--color-fg-dim)] flex">
-          <Icon size={12} />
+          <Icon size={ICON.sm} />
         </span>
         <input
           autoFocus
@@ -1391,7 +1397,7 @@ function ColumnHeaderMenu({
         className="w-full text-left px-3 py-1.5 text-body hover:bg-[var(--color-bg-hover)] flex items-center justify-between"
       >
         <span>{t('table.headerMenu.wrap')}</span>
-        {isWrapped && <Check size={14} className="text-[var(--color-accent)]" />}
+        {isWrapped && <Check size={ICON.md} className="text-[var(--color-accent)]" />}
       </button>
       <button
         data-table-headermenu
@@ -1399,7 +1405,7 @@ function ColumnHeaderMenu({
         className="w-full text-left px-3 py-1.5 text-body hover:bg-[var(--color-bg-hover)] flex items-center justify-between"
       >
         <span>{t('table.headerMenu.freeze')}</span>
-        {isFrozen && <Check size={14} className="text-[var(--color-accent)]" />}
+        {isFrozen && <Check size={ICON.md} className="text-[var(--color-accent)]" />}
       </button>
       {/* Per-column "select"-style option editors. Type and Status are both
        *  user-customisable enums — renaming / recolouring / adding / deleting
@@ -1416,7 +1422,7 @@ function TypeOptionsEditor() {
   const { options, addOption, updateOption, removeOption } = useTaskTypes();
   return (
     <div className="border-t border-[var(--color-border)] mt-1 pt-2 px-2 pb-1">
-      <div className="px-1 mb-1 text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
+      <div className="px-1 mb-1 text-micro text-[var(--color-fg-dim)]">
         {t('table.headerMenu.options')}
       </div>
       <div className="flex flex-col gap-0.5">
@@ -1435,7 +1441,7 @@ function TypeOptionsEditor() {
         onClick={() => addOption({ label: '', color: TYPE_COLOR_SWATCHES[0] })}
         className="mt-1 w-full flex items-center gap-1.5 px-2 py-1 text-label text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)] rounded transition-colors"
       >
-        <Plus size={12} />
+        <Plus size={ICON.sm} />
         {t('table.headerMenu.addOption')}
       </button>
     </div>
@@ -1449,7 +1455,7 @@ function StatusOptionsEditor() {
   const { options, addOption, updateOption, removeOption } = useTaskStatuses();
   return (
     <div className="border-t border-[var(--color-border)] mt-1 pt-2 px-2 pb-1">
-      <div className="px-1 mb-1 text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
+      <div className="px-1 mb-1 text-micro text-[var(--color-fg-dim)]">
         {t('table.headerMenu.options')}
       </div>
       <div className="flex flex-col gap-0.5">
@@ -1468,7 +1474,7 @@ function StatusOptionsEditor() {
         onClick={() => addOption({ label: '', color: STATUS_COLOR_SWATCHES[0] })}
         className="mt-1 w-full flex items-center gap-1.5 px-2 py-1 text-label text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)] rounded transition-colors"
       >
-        <Plus size={12} />
+        <Plus size={ICON.sm} />
         {t('table.headerMenu.addOption')}
       </button>
     </div>
@@ -1526,10 +1532,10 @@ function TypeOptionRow({
         <button
           data-table-headermenu
           onClick={onRemove}
-          className="shrink-0 text-[var(--color-fg-dim)] hover:text-[var(--color-blocked)] opacity-0 group-hover/opt:opacity-100 transition-opacity"
+          className="hit shrink-0 text-[var(--color-fg-dim)] hover:text-[var(--color-blocked)] opacity-0 group-hover/opt:opacity-100 transition-opacity"
           {...tip(t('table.headerMenu.deleteOption'))}
         >
-          <X size={11} />
+          <X size={ICON.sm} />
         </button>
       </div>
       {pickingColor && (
@@ -1772,10 +1778,10 @@ const Row = memo(function Row({
                 e.stopPropagation();
                 onToggleExpand(task.id);
               }}
-              className="shrink-0 text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]"
+              className="hit shrink-0 text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]"
               {...tip(isExpanded ? t('tree.collapse') : t('tree.expand'))}
             >
-              {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+              {isExpanded ? <ChevronDown size={ICON.md} /> : <ChevronRight size={ICON.md} />}
             </button>
           ) : (
             <span className="inline-block w-3.5 shrink-0" aria-hidden />
@@ -2030,10 +2036,10 @@ const Row = memo(function Row({
             await store.deleteTask(task.id);
             await onChange();
           }}
-          className="text-[var(--color-fg-dim)] hover:text-[var(--color-blocked)] opacity-0 group-hover:opacity-100 transition-opacity"
+          className="hit text-[var(--color-fg-dim)] hover:text-[var(--color-blocked)] opacity-0 group-hover:opacity-100 transition-opacity"
           {...tip(t('table.delete'))}
         >
-          <Trash2 size={14} />
+          <Trash2 size={ICON.md} />
         </button>
       </td>
     </tr>
@@ -2136,7 +2142,7 @@ function SortMenu({
 
   return (
     <DropPanel align="end" className="min-w-[300px] rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] py-1.5 shadow-xl">
-      <div className="px-3 pb-1 text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
+      <div className="px-3 pb-1 text-micro text-[var(--color-fg-dim)]">
         {t('table.toolbar.sortBy')}
       </div>
       {sorts.length === 0 ? (
@@ -2170,7 +2176,7 @@ function SortMenu({
           disabled={!firstUnused}
           className="flex w-full items-center gap-1.5 px-3 py-1.5 text-body text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
         >
-          <Plus size={13} />
+          <Plus size={ICON.md} />
           {t('table.toolbar.addSort')}
         </button>
         {sorts.length > 0 && (
@@ -2178,7 +2184,7 @@ function SortMenu({
             onClick={() => onChange([])}
             className="flex w-full items-center gap-1.5 px-3 py-1.5 text-body text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
           >
-            <Trash2 size={13} />
+            <Trash2 size={ICON.md} />
             {t('table.toolbar.deleteSort')}
           </button>
         )}
@@ -2218,25 +2224,25 @@ function SortRow({
       <button
         {...attributes}
         {...listeners}
-        className="shrink-0 cursor-grab touch-none text-[var(--color-fg-dim)] transition-colors hover:text-[var(--color-fg)] active:cursor-grabbing"
+        className="hit shrink-0 cursor-grab touch-none text-[var(--color-fg-dim)] transition-colors hover:text-[var(--color-fg)] active:cursor-grabbing"
         {...tip(t('table.toolbar.reorderSort'))}
       >
-        <GripVertical size={14} />
+        <GripVertical size={ICON.md} />
       </button>
       <SortFieldPicker value={spec.col} options={options} onChange={onField} />
       <button
         onClick={() => onDir(spec.dir === 'asc' ? 'desc' : 'asc')}
         className="flex shrink-0 items-center gap-1 rounded-md border border-[var(--color-border)] px-2 py-1 text-label text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
       >
-        {spec.dir === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />}
+        {spec.dir === 'asc' ? <ArrowUp size={ICON.sm} /> : <ArrowDown size={ICON.sm} />}
         {t(spec.dir === 'asc' ? 'table.toolbar.ascending' : 'table.toolbar.descending')}
       </button>
       <button
         onClick={onRemove}
-        className="shrink-0 text-[var(--color-fg-dim)] transition-colors hover:text-[var(--color-blocked)]"
+        className="hit shrink-0 text-[var(--color-fg-dim)] transition-colors hover:text-[var(--color-blocked)]"
         {...tip(t('table.toolbar.removeSort'))}
       >
-        <X size={14} />
+        <X size={ICON.md} />
       </button>
     </div>
   );
@@ -2270,7 +2276,7 @@ function SortFieldPicker({
     return (
       <>
         <span className="flex shrink-0 text-[var(--color-fg-dim)]">
-          <Icon size={12} />
+          <Icon size={ICON.sm} />
         </span>
         <span className="truncate">{t(sortKeyLabelKey(key))}</span>
       </>
@@ -2287,7 +2293,7 @@ function SortFieldPicker({
         )}
       >
         <span className="flex min-w-0 flex-1 items-center gap-1.5 text-left">{renderKey(value)}</span>
-        <ChevronDown size={11} className="shrink-0 text-[var(--color-fg-dim)]" />
+        <ChevronDown size={ICON.sm} className="shrink-0 text-[var(--color-fg-dim)]" />
       </button>
       {open && (
         <DropPanel className="w-44 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-1 shadow-xl">
@@ -2304,7 +2310,7 @@ function SortFieldPicker({
               )}
             >
               {renderKey(key)}
-              {key === value && <Check size={12} className="ml-auto shrink-0 text-[var(--color-accent)]" />}
+              {key === value && <Check size={ICON.sm} className="ml-auto shrink-0 text-[var(--color-accent)]" />}
             </button>
           ))}
         </DropPanel>
@@ -2390,7 +2396,7 @@ function TableToolbar({
     <div ref={rootRef} className="relative flex items-center gap-1">
       {searchOpen || search ? (
         <div className="flex items-center gap-1 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] px-2 h-7">
-          <Search size={13} className="text-[var(--color-fg-dim)]" />
+          <Search size={ICON.md} className="text-[var(--color-fg-dim)]" />
           <input
             autoFocus
             value={search}
@@ -2409,15 +2415,15 @@ function TableToolbar({
               onSearch('');
               setSearchOpen(false);
             }}
-            className="text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]"
+            className="hit text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]"
             {...tip(t('table.toolbar.clear'))}
           >
-            <X size={13} />
+            <X size={ICON.md} />
           </button>
         </div>
       ) : (
         <button className={btnCls(false)} {...tip(t('table.toolbar.search'))} onClick={() => setSearchOpen(true)}>
-          <Search size={15} />
+          <Search size={ICON.lg} />
         </button>
       )}
 
@@ -2426,7 +2432,7 @@ function TableToolbar({
         {...tip(t('table.toolbar.sort'))}
         onClick={() => setPanel((p) => (p === 'sort' ? null : 'sort'))}
       >
-        <ArrowUpDown size={15} />
+        <ArrowUpDown size={ICON.lg} />
         {sorts.length > 0 && (
           <span className="ml-0.5 text-micro font-medium tabular-nums">{sorts.length}</span>
         )}
@@ -2437,7 +2443,7 @@ function TableToolbar({
         {...tip(t('table.toolbar.filter'))}
         onClick={() => setPanel((p) => (p === 'filter' ? null : 'filter'))}
       >
-        <ListFilter size={15} />
+        <ListFilter size={ICON.lg} />
         {filterCount > 0 && <span className="ml-0.5 text-micro font-medium tabular-nums">{filterCount}</span>}
       </button>
 
@@ -2446,7 +2452,7 @@ function TableToolbar({
         {...tip(t('graph.palette'))}
         onClick={() => setPanel((p) => (p === 'palette' ? null : 'palette'))}
       >
-        <Palette size={15} />
+        <Palette size={ICON.lg} />
       </button>
 
       {panel === 'palette' && (
@@ -2460,7 +2466,7 @@ function TableToolbar({
       {panel === 'filter' && (
         <DropPanel align="end" className="min-w-[230px] rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] py-2 shadow-xl">
           <div className="flex items-center justify-between px-3 pb-1">
-            <span className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
+            <span className="text-micro text-[var(--color-fg-dim)]">
               {t('table.toolbar.filterStatus')}
             </span>
             {filterCount > 0 && (
@@ -2497,7 +2503,7 @@ function TableToolbar({
           </div>
           {typeOptions.length > 0 && (
             <>
-              <div className="px-3 pb-1 text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
+              <div className="px-3 pb-1 text-micro text-[var(--color-fg-dim)]">
                 {t('table.toolbar.filterType')}
               </div>
               <div className="flex flex-wrap gap-1 px-3">
@@ -2707,7 +2713,7 @@ function SummaryCell({
           </span>
         ) : (
           <>
-            <span className="uppercase tracking-wide text-[var(--color-fg-dim)]">
+            <span className="text-[var(--color-fg-dim)]">
               {t(`table.calc.short.${agg}`)}
             </span>
             <span className="font-medium text-[var(--color-fg)] tabular-nums">{value}</span>
@@ -2743,11 +2749,11 @@ function SummaryMenu({
       className="w-full text-left px-3 py-1.5 text-body hover:bg-[var(--color-bg-hover)] flex items-center justify-between gap-4"
     >
       <span>{t(`table.calc.${agg}`)}</span>
-      {current === agg && <Check size={14} className="text-[var(--color-accent)]" />}
+      {current === agg && <Check size={ICON.md} className="text-[var(--color-accent)]" />}
     </button>
   );
   const Section = ({ label }: { label: string }) => (
-    <div className="px-3 pt-2 pb-0.5 text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
+    <div className="px-3 pt-2 pb-0.5 text-micro text-[var(--color-fg-dim)]">
       {label}
     </div>
   );
@@ -2767,7 +2773,7 @@ function SummaryMenu({
         className="w-full text-left px-3 py-1.5 text-body hover:bg-[var(--color-bg-hover)] flex items-center justify-between gap-4"
       >
         <span>{t('table.calc.none')}</span>
-        {(current === 'none' || !current) && <Check size={14} className="text-[var(--color-accent)]" />}
+        {(current === 'none' || !current) && <Check size={ICON.md} className="text-[var(--color-accent)]" />}
       </button>
       <Section label={t('table.calc.sectionCount')} />
       {COUNT_AGGS.map((a) => (

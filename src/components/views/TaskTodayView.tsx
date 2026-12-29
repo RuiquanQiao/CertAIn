@@ -16,6 +16,7 @@ import { LONG_PICK_MIN, MAX_PICKS, carriedOver, dayResult, donePatch, finishedBy
 import { TimerCell } from '../TimerCell';
 import { Popover } from '../ui/Popover';
 import { tip } from '../ui/tip';
+import { ICON } from '@/lib/iconSize';
 
 /**
  * Today: up to three concrete things. When they are done, the day is done
@@ -99,7 +100,7 @@ export function TaskTodayView({
           )}
         </div>
         <div className={clsx('mt-1 flex items-center gap-2 text-title font-semibold', complete && 'text-[var(--color-done)]')} data-today-state>
-          {complete && <Check size={22} strokeWidth={3} className="shrink-0" />}
+          {complete && <Check size={ICON.xxl} strokeWidth={3} className="shrink-0" />}
           {complete ? t('today.complete') : total > 0 ? t('today.progress', { a: done, b: total }) : t('today.choose')}
         </div>
         <div className="mt-1 text-body text-[var(--color-fg-dim)]">
@@ -200,13 +201,13 @@ function PickRow({
         aria-label={task.title}
         onClick={onToggleDone}
         className={clsx(
-          'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors',
+          'mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded border transition-colors',
           done
             ? 'border-[var(--color-done)] bg-[var(--color-done)] text-white'
             : 'border-[var(--color-fg-dim)]/60 hover:border-[var(--color-accent)]',
         )}
       >
-        {done && <Check size={14} strokeWidth={3} />}
+        {done && <Check size={ICON.md} strokeWidth={3} />}
       </button>
       <div className="min-w-0 flex-1">
         <button
@@ -231,9 +232,9 @@ function PickRow({
           onClick={onRemove}
           aria-label={t('today.remove')}
           {...tip(t('today.remove'))}
-          className="flex h-6 w-6 items-center justify-center rounded-md text-[var(--color-fg-dim)]/60 hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+          className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
         >
-          <X size={14} />
+          <X size={ICON.md} />
         </button>
       </div>
     </div>
@@ -310,7 +311,7 @@ function AddPick({
   };
   return (
     <div ref={boxRef} className="flex items-center gap-3 rounded-lg border border-dashed border-[var(--color-border)] px-4 py-3 focus-within:border-[var(--color-accent)]">
-      <Plus size={18} className="shrink-0 text-[var(--color-fg-dim)]" />
+      <Plus size={ICON.xl} className="shrink-0 text-[var(--color-fg-dim)]" />
       <input
         value={text}
         role="combobox"
@@ -390,7 +391,7 @@ function Choices({
           onClick={() => onPick(x.id)}
           className="flex w-full items-center gap-3 rounded-md px-1 py-1.5 text-left text-body hover:bg-[var(--color-bg-hover)]"
         >
-          <Plus size={14} className="shrink-0 text-[var(--color-fg-dim)]" />
+          <Plus size={ICON.md} className="shrink-0 text-[var(--color-fg-dim)]" />
           <span className="min-w-0 flex-1 truncate">{x.title}</span>
           {goalTitle(x.id) && <span className="max-w-[35%] shrink-0 truncate text-caption text-[var(--color-fg-dim)]">{goalTitle(x.id)}</span>}
           {estimateOf(x.id) > 0 && (
@@ -440,10 +441,10 @@ function Week({
         <h2 className="text-body font-medium">{back === 0 ? t('today.week') : `${date(days[0]!, md)} – ${date(days[6]!, md)}`}</h2>
         <div className="ml-auto flex">
           <button className={arrow} aria-label={t('today.weekPrev')} {...tip(t('today.weekPrev'))} onClick={() => setBack((b) => b + 1)}>
-            <ChevronLeft size={15} />
+            <ChevronLeft size={ICON.lg} />
           </button>
           <button className={arrow} aria-label={t('today.weekNext')} {...tip(t('today.weekNext'))} disabled={back === 0} onClick={() => setBack((b) => b - 1)}>
-            <ChevronRight size={15} />
+            <ChevronRight size={ICON.lg} />
           </button>
         </div>
       </div>
@@ -460,7 +461,7 @@ function Week({
                   r.complete ? 'font-medium text-[var(--color-done)]' : 'text-[var(--color-fg-dim)]',
                 )}
               >
-                {r.complete && <Check size={12} strokeWidth={3} />}
+                {r.complete && <Check size={ICON.sm} strokeWidth={3} />}
                 {r.total > 0 && `${r.done}/${r.total}`}
               </div>
             </div>
@@ -483,7 +484,7 @@ function Week({
                 onClick={() => onSelect(x.id)}
                 className="flex w-full items-baseline gap-2 rounded-md py-1 text-left text-body hover:bg-[var(--color-bg-hover)]"
               >
-                <Check size={13} strokeWidth={3} className="shrink-0 translate-y-0.5 text-[var(--color-done)]" />
+                <Check size={ICON.md} strokeWidth={3} className="shrink-0 translate-y-0.5 text-[var(--color-done)]" />
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{x.title}</span>
                 <span className="shrink-0 whitespace-nowrap text-caption tabular-nums text-[var(--color-fg-dim)]">
                   {date(x.completedAt!, md)}

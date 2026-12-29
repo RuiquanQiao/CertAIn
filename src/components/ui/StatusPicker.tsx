@@ -6,6 +6,7 @@ import type { TaskStatus } from '@/types/domain';
 import { useTaskStatuses } from '@/hooks/useTaskStatuses';
 import { DropPanel } from '@/components/ui/DropPanel';
 import { OptionTag } from '@/components/ui/OptionTag';
+import { ICON } from '@/lib/iconSize';
 
 export function StatusPicker({
   value,
@@ -65,7 +66,7 @@ export function StatusPicker({
           <>
             <Dot color={curColor} size="0.375rem" />
             <span>{curLabel}</span>
-            <ChevronDown size={11} className="text-[var(--color-fg-dim)]" />
+            <ChevronDown size={ICON.sm} className="text-[var(--color-fg-dim)]" />
           </>
         )}
       </button>
@@ -91,7 +92,7 @@ export function StatusPicker({
               >
                 <Dot color={s.color} />
                 <span className="flex-1 text-left truncate">{s.label}</span>
-                {isCurrent && <Check size={13} className="text-[var(--color-accent)] shrink-0" />}
+                {isCurrent && <Check size={ICON.md} className="text-[var(--color-accent)] shrink-0" />}
               </button>
             );
           })}

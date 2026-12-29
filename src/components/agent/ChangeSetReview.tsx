@@ -39,6 +39,7 @@ import { localDateString } from '@/lib/calendarDays';
 import { useTaskTypes } from '@/hooks/useTaskTypes';
 import { useT } from '@/lib/i18n';
 import { tip } from '@/components/ui/tip';
+import { ICON } from '@/lib/iconSize';
 
 /**
  * The review card for what the agent proposes (docs/ai-agent.md 4.3, X3, X5).
@@ -272,7 +273,7 @@ export function ChangeSetReview({
         )}
         {...tip(tipText)}
       >
-        {on && <Check size={11} />}
+        {on && <Check size={ICON.sm} />}
       </button>
     ) : null;
 
@@ -338,7 +339,7 @@ export function ChangeSetReview({
           className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]"
           {...tip(t(collapsed ? 'agent.expand' : 'agent.collapse'))}
         >
-          {collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
+          {collapsed ? <ChevronRight size={ICON.md} /> : <ChevronDown size={ICON.md} />}
         </button>
         <span className="text-label font-medium text-[var(--color-fg-dim)]">
           {t('agent.proposedChanges', { n: shown.length })}
@@ -351,7 +352,7 @@ export function ChangeSetReview({
               className="flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-caption text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-40"
               {...tip(t('agent.undoHint'))}
             >
-              <Undo2 size={12} />
+              <Undo2 size={ICON.sm} />
               {t('agent.undo')}
             </button>
           )}
@@ -374,7 +375,7 @@ export function ChangeSetReview({
           {setup && (
             <div className={clsx('border-b border-[var(--color-border)] px-3 py-2', off.has(setupIdx) && 'opacity-40')}>
               <div className="mb-1.5 flex items-center gap-2 text-label font-medium text-[var(--color-fg-dim)]">
-                <LayoutGrid size={13} className="text-[var(--color-accent)]" />
+                <LayoutGrid size={ICON.md} className="text-[var(--color-accent)]" />
                 {t('agent.setup.title')}
               </div>
               {[...(setup.add ?? setup.views ?? []), ...(setup.remove ?? [])]
@@ -460,7 +461,7 @@ export function ChangeSetReview({
             return (
               <div key={`cascade-${origin}`} className="border-b border-[var(--color-border)] px-3 py-2">
                 <div className="mb-1 flex items-center gap-2 text-label font-medium text-[var(--color-fg-dim)]">
-                  <CalendarClock size={13} className="text-[var(--color-doing)]" />
+                  <CalendarClock size={ICON.md} className="text-[var(--color-doing)]" />
                   {t('agent.cascade.title')}
                 </div>
                 <div className="mb-1 text-body leading-snug">
@@ -515,7 +516,7 @@ export function ChangeSetReview({
                   <li key={i} className={clsx('flex flex-col gap-1 px-3 py-2 text-body', isOff && 'opacity-40')}>
                     <div className="flex items-start gap-2">
                       {tick(!isOff, () => toggle(i), isOff ? t('agent.include') : t('agent.exclude'))}
-                      <Icon size={13} className={clsx('mt-1 shrink-0', verbStyle[d.verb])} />
+                      <Icon size={ICON.md} className={clsx('mt-1 shrink-0', verbStyle[d.verb])} />
                       {target ? (
                         <button
                           type="button"
@@ -571,7 +572,7 @@ export function ChangeSetReview({
                   disabled={busy}
                   className="mr-auto flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-label text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-40"
                 >
-                  <Network size={13} />
+                  <Network size={ICON.md} />
                   {t('agent.showInGraph')}
                 </button>
               )}
@@ -580,7 +581,7 @@ export function ChangeSetReview({
                 disabled={busy}
                 className="flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-label text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-40"
               >
-                <X size={13} />
+                <X size={ICON.md} />
                 {t('agent.reject')}
               </button>
               <button
@@ -588,7 +589,7 @@ export function ChangeSetReview({
                 disabled={busy || chosen.length === 0}
                 className="flex items-center gap-1 whitespace-nowrap rounded-md bg-[var(--color-accent-fill)] px-2.5 py-1 text-label font-medium text-[var(--color-on-accent)] hover:opacity-90 disabled:opacity-40"
               >
-                <Check size={13} />
+                <Check size={ICON.md} />
                 {t('agent.accept', { n: shownChosen })}
               </button>
             </div>
@@ -605,7 +606,7 @@ export function ChangeSetReview({
                     onClick={() => onShowTasks(ch.key, createdIds)}
                     className="flex items-center gap-1 rounded-md border border-[var(--color-border)] px-2 py-0.5 text-label text-[var(--color-fg)] hover:border-[var(--color-accent)]/60 hover:bg-[var(--color-bg-hover)]"
                   >
-                    <Icon size={12} />
+                    <Icon size={ICON.sm} />
                     {t(ch.labelKey)}
                   </button>
                 );

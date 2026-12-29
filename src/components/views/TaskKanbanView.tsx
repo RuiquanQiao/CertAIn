@@ -16,6 +16,7 @@ import { StatusBadge } from '../StatusBadge';
 import { TimerCell } from '../TimerCell';
 import { ColorSchemePalette } from '../ui/ColorSchemePalette';
 import { tip } from '@/components/ui/tip';
+import { ICON } from '@/lib/iconSize';
 
 /** One board card, memoised so the app's 1 Hz elapsed-time tick only re-renders
  *  the card whose `elapsed` actually changed (the running timer) instead of all
@@ -167,14 +168,14 @@ export function TaskKanbanView({
         data-board-palette
         onClick={() => setShowPalette((v) => !v)}
         className={clsx(
-          'absolute top-2 right-2 z-20 p-1 rounded-md transition-colors',
+          'absolute top-2 right-2 z-20 p-1.5 rounded-md transition-colors',
           showPalette
             ? 'text-[var(--color-accent)] bg-[var(--color-bg-hover)]'
             : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]',
         )}
         {...tip(t('graph.palette'))}
       >
-        <Palette size={14} />
+        <Palette size={ICON.md} />
       </button>
 
       {showPalette && (

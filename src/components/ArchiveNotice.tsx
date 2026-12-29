@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Undo2, X } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { tip } from '@/components/ui/tip';
+import { ICON } from '@/lib/iconSize';
 
 export interface ArchiveAction {
   ids: string[];
@@ -38,16 +39,16 @@ export function ArchiveNotice({
         onClick={onUndo}
         className="flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-[var(--color-accent)] transition-colors hover:bg-[var(--color-bg-hover)]"
       >
-        <Undo2 size={14} />
+        <Undo2 size={ICON.md} />
         {t('archive.undo')}
       </button>
       <button
         onClick={onClose}
         aria-label={t('archive.close')}
         {...tip(t('archive.close'))}
-        className="rounded p-1 text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+        className="rounded p-1.5 text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
       >
-        <X size={14} />
+        <X size={ICON.md} />
       </button>
     </div>
   );

@@ -15,6 +15,7 @@ import {
   type PaceSegmentKind,
 } from '@/lib/dailySchedule';
 import { minutesToHHMM, parseHHMM } from '@/lib/schedule';
+import { ICON } from '@/lib/iconSize';
 
 /**
  * Editor for the pace plan (lib/dailySchedule.ts): every range's name, start,
@@ -142,7 +143,7 @@ export function PacePlanEditorModal({
                     key={k}
                     onClick={() => patch(s.id, { kind: k })}
                     className={clsx(
-                      'px-2 py-1 text-micro uppercase tracking-wide transition-colors',
+                      'px-2 py-1 text-micro transition-colors',
                       s.kind === k
                         ? k === 'desk'
                           ? 'bg-[var(--color-accent)]/20 text-[var(--color-accent)]'
@@ -173,10 +174,10 @@ export function PacePlanEditorModal({
               </div>
               <button
                 onClick={() => void remove(s)}
-                className="rounded p-1 text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-blocked)]"
+                className="rounded p-1.5 text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-blocked)]"
                 {...tip(t('analytics.plan.delete'))}
               >
-                <Trash2 size={13} />
+                <Trash2 size={ICON.md} />
               </button>
             </div>
           );
@@ -192,14 +193,14 @@ export function PacePlanEditorModal({
           onClick={add}
           className="flex items-center gap-1.5 rounded-md border border-[var(--color-border)] px-2.5 py-1.5 text-label hover:bg-[var(--color-bg-hover)]"
         >
-          <Plus size={13} />
+          <Plus size={ICON.md} />
           {t('analytics.plan.add')}
         </button>
         <button
           onClick={() => void restore()}
           className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-label text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
         >
-          <RotateCcw size={13} />
+          <RotateCcw size={ICON.md} />
           {t('analytics.plan.restore')}
         </button>
       </div>

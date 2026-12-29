@@ -94,6 +94,7 @@ import { layoutProposal } from '@/lib/agent/proposalLayout';
 import { placeProposal, withPlacement } from '@/lib/agent/placement';
 import { makeRefTitleResolver } from '@/lib/agent/changeset';
 import { cursor } from '@/lib/cursors';
+import { ICON } from '@/lib/iconSize';
 
 /** Comfortable zoom-out baseline. For a small graph this is the floor you can
  *  reach with the wheel / − button. For a graph too wide to fit at this zoom,
@@ -3052,7 +3053,7 @@ export function TaskGraphView({
                 {tier === 'full' && (
                   <div
                     className={clsx(
-                      'text-micro uppercase tracking-wider leading-none mb-0.5',
+                      'text-micro leading-none mb-0.5',
                       isCurrent ? 'text-[var(--color-accent)]' : 'text-[var(--color-fg-dim)]',
                     )}
                   >
@@ -3111,7 +3112,7 @@ export function TaskGraphView({
   if (layout.nodes.length === 0 && !hasGhosts) {
     return (
       <div className="flex h-full items-center justify-center text-[var(--color-fg-dim)] text-body flex-col gap-1">
-        <GitBranch size={32} className="opacity-50" />
+        <GitBranch size={ICON.xxl} className="opacity-50" />
         <div>{t('graph.emptyTitle')}</div>
         <div className="text-label">{t('graph.emptyHint')}</div>
       </div>
@@ -3158,27 +3159,27 @@ export function TaskGraphView({
             })
           }
           className={clsx(
-            'p-1 rounded-md transition-colors',
+            'p-1.5 rounded-md transition-colors',
             cursorMode === 'select'
               ? 'text-[var(--color-accent)] bg-[var(--color-bg-hover)]'
               : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]',
           )}
           {...tip(t(cursorMode === 'select' ? 'graph.cursorSelect' : 'graph.cursorPan'))}
         >
-          {cursorMode === 'select' ? <MousePointer2 size={12} /> : <Hand size={12} />}
+          {cursorMode === 'select' ? <MousePointer2 size={ICON.sm} /> : <Hand size={ICON.sm} />}
         </button>
         <div className="h-4 w-px bg-[var(--color-border)]" />
         <button
           onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
           className={clsx(
-            'p-1 rounded-md transition-colors',
+            'p-1.5 rounded-md transition-colors',
             searchOpen
               ? 'text-[var(--color-accent)] bg-[var(--color-bg-hover)]'
               : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]',
           )}
           {...tip(t('graph.search'))}
         >
-          <Search size={12} />
+          <Search size={ICON.sm} />
         </button>
         <div className="h-4 w-px bg-[var(--color-border)]" />
         {/* Day-focus: light up only tasks worked on the selected day (+ their
@@ -3187,28 +3188,28 @@ export function TaskGraphView({
         <button
           onClick={() => setDayFocus((v) => !v)}
           className={clsx(
-            'p-1 rounded-md transition-colors',
+            'p-1.5 rounded-md transition-colors',
             dayFocus
               ? 'text-[var(--color-accent)] bg-[var(--color-bg-hover)]'
               : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]',
           )}
           {...tip(t('graph.dayFocus'))}
         >
-          <CalendarClock size={12} />
+          <CalendarClock size={ICON.sm} />
         </button>
         {/* Stack focus — same shape as day-focus, aimed at the campaign: light
          *  the stack, fade everything else, and say how many tasks that is. */}
         <button
           onClick={() => setStackFocus((v) => !v)}
           className={clsx(
-            'p-1 rounded-md transition-colors',
+            'p-1.5 rounded-md transition-colors',
             stackFocus
               ? 'text-[var(--color-accent)] bg-[var(--color-bg-hover)]'
               : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]',
           )}
           {...tip(t('graph.stackFocus'))}
         >
-          <Layers size={12} />
+          <Layers size={ICON.sm} />
         </button>
         {stackFocus && (
           <span
@@ -3223,9 +3224,9 @@ export function TaskGraphView({
             <button
               onClick={() => stepDay(-1)}
               {...tip(t('graph.dayPrev'))}
-              className="p-0.5 rounded text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]"
+              className="p-1.5 rounded text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]"
             >
-              <ChevronLeft size={12} />
+              <ChevronLeft size={ICON.sm} />
             </button>
             {/* App's own themed calendar (date-only) so the picker matches the
              *  rest of the UI instead of the browser-native date popup. `w-max`
@@ -3246,9 +3247,9 @@ export function TaskGraphView({
             <button
               onClick={() => stepDay(1)}
               {...tip(t('graph.dayNext'))}
-              className="p-0.5 rounded text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]"
+              className="p-1.5 rounded text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]"
             >
-              <ChevronRight size={12} />
+              <ChevronRight size={ICON.sm} />
             </button>
             {focusDay !== startOfDayMs(Date.now()) && (
               <button
@@ -3274,23 +3275,23 @@ export function TaskGraphView({
             setShowPalette(false);
           }}
           className={clsx(
-            'p-1 rounded-md transition-colors',
+            'p-1.5 rounded-md transition-colors',
             showDisplayMenu
               ? 'text-[var(--color-accent)] bg-[var(--color-bg-hover)]'
               : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]',
           )}
           {...tip(t('graph.display'))}
         >
-          <Eye size={12} />
+          <Eye size={ICON.sm} />
         </button>
         <div className="h-4 w-px bg-[var(--color-border)]" />
         <button
           onClick={fitToView}
           disabled={zoomLocked}
-          className="p-1 rounded-md text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)] disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-[var(--color-fg-dim)] disabled:cursor-not-allowed"
+          className="p-1.5 rounded-md text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)] disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-[var(--color-fg-dim)] disabled:cursor-not-allowed"
           {...tip(t('graph.fit'))}
         >
-          <Maximize2 size={12} />
+          <Maximize2 size={ICON.sm} />
         </button>
         <ZoomBtns
           setTransform={setTransform}
@@ -3310,14 +3311,14 @@ export function TaskGraphView({
         <button
           onClick={() => setZoomLocked((v) => !v)}
           className={clsx(
-            'p-1 rounded-md transition-colors',
+            'p-1.5 rounded-md transition-colors',
             zoomLocked
               ? 'text-[var(--color-accent)] bg-[var(--color-bg-hover)]'
               : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]',
           )}
           {...tip(t(zoomLocked ? 'graph.zoomUnlock' : 'graph.zoomLock'))}
         >
-          {zoomLocked ? <Lock size={12} /> : <Unlock size={12} />}
+          {zoomLocked ? <Lock size={ICON.sm} /> : <Unlock size={ICON.sm} />}
         </button>
         <div className="h-4 w-px bg-[var(--color-border)]" />
         <button
@@ -3327,14 +3328,14 @@ export function TaskGraphView({
             setShowDisplayMenu(false);
           }}
           className={clsx(
-            'p-1 rounded-md transition-colors',
+            'p-1.5 rounded-md transition-colors',
             showPalette
               ? 'text-[var(--color-accent)] bg-[var(--color-bg-hover)]'
               : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]',
           )}
           {...tip(t('graph.palette'))}
         >
-          <Palette size={12} />
+          <Palette size={ICON.sm} />
         </button>
       </div>
 
@@ -3343,7 +3344,7 @@ export function TaskGraphView({
       {searchOpen && (
         <div style={{ top: TIME_AXIS_HEADER_H + 54 }} className="absolute left-3 z-20 flex w-80 flex-col overflow-hidden rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] shadow-md">
           <div className="flex items-center gap-1.5 px-2 py-1.5">
-          <Search size={12} className="shrink-0 text-[var(--color-fg-dim)]" />
+          <Search size={ICON.sm} className="shrink-0 text-[var(--color-fg-dim)]" />
           <input
             ref={searchInputRef}
             value={searchQuery}
@@ -3382,7 +3383,7 @@ export function TaskGraphView({
             className="p-0.5 rounded text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)] disabled:opacity-40 disabled:hover:bg-transparent"
             {...tip(t('graph.searchPrev'))}
           >
-            <ChevronUp size={13} />
+            <ChevronUp size={ICON.md} />
           </button>
           <button
             onClick={() => stepSearch(1)}
@@ -3390,14 +3391,14 @@ export function TaskGraphView({
             className="p-0.5 rounded text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)] disabled:opacity-40 disabled:hover:bg-transparent"
             {...tip(t('graph.searchNext'))}
           >
-            <ChevronDown size={13} />
+            <ChevronDown size={ICON.md} />
           </button>
           <button
             onClick={closeSearch}
-            className="p-0.5 rounded text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]"
+            className="p-1.5 rounded text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]"
             {...tip(t('graph.searchClose'))}
           >
-            <X size={13} />
+            <X size={ICON.md} />
           </button>
           </div>
           {/* All matches at a glance — click any to jump the camera there. */}
@@ -4075,7 +4076,7 @@ const NodeView = memo(function NodeView({
       className="absolute -bottom-2 -left-2 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-accent-fill)] text-[var(--color-on-accent)] shadow hover:scale-110 transition-transform"
       style={{ pointerEvents: 'auto' }}
     >
-      <Plus size={12} />
+      <Plus size={ICON.sm} />
     </button>
   ) : null;
 
@@ -4454,7 +4455,7 @@ function DisplayPopover({
             : 'border-[var(--color-border)]',
         )}
       >
-        {on && <Check size={10} strokeWidth={3} />}
+        {on && <Check size={ICON.xs} strokeWidth={3} />}
       </span>
       <svg width="14" height="6" viewBox="0 0 14 6" className="shrink-0">
         <line x1="0" y1="3" x2="14" y2="3" stroke="var(--color-accent)" strokeWidth="1.5" strokeDasharray="3 2" />
@@ -4469,7 +4470,7 @@ function DisplayPopover({
       className="absolute left-3 z-20 mt-1 w-52 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-1.5 shadow-lg"
       style={{ top: 48 }}
     >
-      <div className="px-1.5 pb-1 pt-0.5 text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
+      <div className="px-1.5 pb-1 pt-0.5 text-micro text-[var(--color-fg-dim)]">
         {t('graph.display')}
       </div>
       <Row on={showPrecedes} onToggle={onTogglePrecedes} label={t('graph.display.precedes')} />
@@ -4513,7 +4514,7 @@ function ZoomBtns({
     });
   };
   const btnCls =
-    'px-1 py-0.5 rounded text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)] disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-[var(--color-fg-dim)] disabled:cursor-not-allowed';
+    'p-1.5 rounded text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)] disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-[var(--color-fg-dim)] disabled:cursor-not-allowed';
   return (
     <div className="inline-flex items-center rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] p-0.5">
       <button
@@ -4522,7 +4523,7 @@ function ZoomBtns({
         className={btnCls}
         {...tip(t('graph.zoomOut'))}
       >
-        <Minus size={11} />
+        <Minus size={ICON.sm} />
       </button>
       <button
         onClick={onReset}
@@ -4538,7 +4539,7 @@ function ZoomBtns({
         className={btnCls}
         {...tip(t('graph.zoomIn'))}
       >
-        <Plus size={11} />
+        <Plus size={ICON.sm} />
       </button>
     </div>
   );

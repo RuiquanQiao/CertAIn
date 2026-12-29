@@ -9,6 +9,7 @@ import { tip } from '@/components/ui/tip';
 import { useDateFmt, useT } from '@/lib/i18n';
 import { ChatMarkdown, CopyButton } from './ChatMarkdown';
 import { FileChips, Pictures } from './Attached';
+import { ICON } from '@/lib/iconSize';
 
 /** "38 秒" / "2 分 5 秒". */
 export function useSpent() {
@@ -36,7 +37,7 @@ function Steps({ steps, live }: { steps: ChatStep[]; live?: boolean }) {
             <>
               <span className="shrink-0">{name(s.tool!)}</span>
               {s.about && <span className="min-w-0 truncate opacity-75">{s.about}</span>}
-              {live && i === steps.length - 1 && <Loader2 size={11} className="shrink-0 animate-spin self-center" />}
+              {live && i === steps.length - 1 && <Loader2 size={ICON.sm} className="shrink-0 animate-spin self-center" />}
             </>
           )}
         </li>
@@ -115,7 +116,7 @@ export const Message = memo(function Message({
   );
   const branch = (
     <button type="button" className={tool} {...tip(t('chat.branch'))} onClick={() => act.branch(idx)}>
-      <GitBranch size={14} />
+      <GitBranch size={ICON.md} />
     </button>
   );
   const bar = clsx(
@@ -183,7 +184,7 @@ export const Message = memo(function Message({
               {m.content && <CopyButton text={m.content} className={tool} />}
               {!running && (
                 <button type="button" className={tool} {...tip(t('chat.edit'))} onClick={() => setEditing(m.content)}>
-                  <Pencil size={14} />
+                  <Pencil size={ICON.md} />
                 </button>
               )}
               {branch}
@@ -203,7 +204,7 @@ export const Message = memo(function Message({
             onClick={() => setShowSteps((v) => !v)}
             className="-ml-1 flex items-center gap-1 rounded-md px-1 py-0.5 text-label text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]"
           >
-            <ChevronRight size={13} className={clsx('transition-transform', showSteps && 'rotate-90')} />
+            <ChevronRight size={ICON.md} className={clsx('transition-transform', showSteps && 'rotate-90')} />
             {t('chat.steps', { n: m.steps.length })}
             {m.ms !== undefined && t('chat.stepsSpent', { d: spent(m.ms) })}
           </button>
@@ -214,7 +215,7 @@ export const Message = memo(function Message({
       {m.stopped && <div className="text-label text-[var(--color-fg-dim)]">{t('chat.stopped')}</div>}
       {m.error && (
         <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-[var(--color-blocked)]/40 bg-[var(--color-blocked)]/8 px-3.5 py-2.5 text-body">
-          <AlertCircle size={15} className="mt-0.5 shrink-0 text-[var(--color-blocked)]" />
+          <AlertCircle size={ICON.lg} className="mt-0.5 shrink-0 text-[var(--color-blocked)]" />
           <span data-chat-text className="min-w-0 flex-1 [overflow-wrap:anywhere]">{m.error}</span>
           {last && !running && (
             <button type="button" onClick={act.retry} className="-my-0.5 shrink-0 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1 text-label hover:bg-[var(--color-bg-hover)]">
@@ -228,12 +229,12 @@ export const Message = memo(function Message({
         {m.content && <CopyButton text={m.content} className={tool} />}
         {m.content && canSpeak() && (
           <button type="button" className={tool} {...tip(t('chat.speak'))} onClick={() => toggleSpeak(m.content)}>
-            <Volume2 size={14} />
+            <Volume2 size={ICON.md} />
           </button>
         )}
         {last && !running && !m.error && (
           <button type="button" className={tool} {...tip(t('chat.regenerate'))} onClick={act.retry}>
-            <RotateCcw size={14} />
+            <RotateCcw size={ICON.md} />
           </button>
         )}
         {branch}
@@ -259,7 +260,7 @@ export function LiveReply({ run }: { run: Run }) {
         <div data-chat-text><ChatMarkdown content={run.text} /></div>
       ) : (
         <div className="flex items-center gap-2 text-label tabular-nums text-[var(--color-fg-dim)]">
-          <Loader2 size={13} className="animate-spin" />
+          <Loader2 size={ICON.md} className="animate-spin" />
           {t(run.steps.length ? 'chat.working' : 'chat.thinking', { d: spent(now - run.startedAt) })}
         </div>
       )}

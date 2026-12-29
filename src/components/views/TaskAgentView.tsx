@@ -3,9 +3,7 @@ import { openSettings } from '@/lib/openSettings';
 import { DEMO } from '@/demo/demo';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import {
-  AppWindow, ArrowDown, Check, Copy, Maximize2, Minimize2, MoreHorizontal, PanelLeft, PanelRight, Quote, SquarePen, Trash2, Volume2, X,
-} from 'lucide-react';
+import { AppWindow, ArrowDown, Check, Copy, Maximize2, Minimize2, MoreHorizontal, PanelLeft, PanelRight, Quote, SquarePen, Trash2, Volume2, ChevronDown, PanelRightClose, PanelLeftClose } from 'lucide-react';
 import type { ChatPanelPrefs } from '@/types/prefs';
 import { isSameDay } from 'date-fns';
 import type { Task, TaskRelation, ViewKey } from '@/types/domain';
@@ -34,6 +32,7 @@ import { Lightbox } from '../chat/Attached';
 import { ContextMenu } from '@/components/ui/ContextMenu';
 import { useConfirm } from '@/components/ui/ConfirmProvider';
 import { tip } from '@/components/ui/tip';
+import { ICON } from '@/lib/iconSize';
 
 /** How many of the newest messages are drawn; scrolling to the top draws more. */
 const STARTERS = ['tooMuch', 'putOff', 'behind', 'tired'] as const;
@@ -361,7 +360,7 @@ export function TaskAgentView({
       <header className="flex h-12 shrink-0 items-center gap-1 border-b border-[var(--color-border)] px-2.5">
         <div className="flex min-w-0 flex-1"><ChatHistory onDelete={(c) => void remove(c)} /></div>
         <button type="button" className={bar} {...tip(t('chat.new'))} onClick={() => { newChat(); focusInput(); }}>
-          <SquarePen size={16} />
+          <SquarePen size={ICON.lg} />
         </button>
         <button
           type="button"
@@ -374,7 +373,7 @@ export function TaskAgentView({
             setMore({ x: r.left, y: r.bottom + 4 });
           }}
         >
-          <MoreHorizontal size={16} />
+          <MoreHorizontal size={ICON.lg} />
         </button>
         {place !== 'cover' && (
           <button
@@ -383,12 +382,12 @@ export function TaskAgentView({
             {...tip(t(place === 'full' ? 'chat.place.restore' : 'chat.place.full'))}
             onClick={() => onPlace(place === 'full' ? prefs.chat.place : 'full')}
           >
-            {place === 'full' ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+            {place === 'full' ? <Minimize2 size={ICON.lg} /> : <Maximize2 size={ICON.lg} />}
           </button>
         )}
         {place !== 'full' && (
           <button type="button" data-chat-hide className={bar} {...tip(t('chat.panel.hide'))} onClick={onHide}>
-            <X size={16} />
+            {place === 'float' ? <ChevronDown size={ICON.lg} /> : place === 'right' ? <PanelRightClose size={ICON.lg} /> : <PanelLeftClose size={ICON.lg} />}
           </button>
         )}
       </header>
@@ -489,7 +488,7 @@ export function TaskAgentView({
             className="absolute bottom-3 left-1/2 flex h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--color-bg-elev)] text-[var(--color-fg-dim)] shadow-md hover:text-[var(--color-fg)]"
             {...tip(t('chat.toEnd'))}
           >
-            <ArrowDown size={15} />
+            <ArrowDown size={ICON.lg} />
           </button>
         )}
       </div>
@@ -534,14 +533,14 @@ export function TaskAgentView({
                 focusInput();
               }}
             >
-              <Quote size={13} />{t('chat.quote')}
+              <Quote size={ICON.md} />{t('chat.quote')}
             </button>
             <button
               type="button"
               className="flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 hover:bg-[var(--color-bg-hover)]"
               onClick={() => void navigator.clipboard.writeText(picked.text).then(endSelection)}
             >
-              <Copy size={13} />{t('chat.copy')}
+              <Copy size={ICON.md} />{t('chat.copy')}
             </button>
           </div>,
           document.body,

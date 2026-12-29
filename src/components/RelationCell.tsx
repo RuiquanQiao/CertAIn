@@ -7,6 +7,7 @@ import { RelationChip } from './RelationChip';
 import { StatusBadge } from './StatusBadge';
 import { tip } from '@/components/ui/tip';
 import { DropPanel } from '@/components/ui/DropPanel';
+import { ICON } from '@/lib/iconSize';
 
 export interface RelationCellProps {
   /** Currently linked tasks (shown as chips). */
@@ -159,11 +160,11 @@ export function RelationCell({
           onClick={toggle}
           {...tip(property ? resolvedPlaceholder : undefined)}
           className={clsx(
-            'inline-flex items-center gap-0.5 rounded text-[var(--color-fg-dim)] opacity-0 transition-opacity hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] group-hover:opacity-100 focus:opacity-100',
+            'hit inline-flex items-center gap-0.5 rounded text-[var(--color-fg-dim)] opacity-0 transition-opacity hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] group-hover:opacity-100 focus:opacity-100',
             property ? 'absolute right-0.5 top-[0.1875rem] p-1' : 'px-1 py-0.5 text-caption',
           )}
         >
-          <Plus size={property ? 16 : 11} />
+          <Plus size={property ? ICON.lg : ICON.sm} />
           {!property && linked.length === 0 && <span>{resolvedPlaceholder.replace(/^\+\s*/, '')}</span>}
         </button>
       )}
@@ -219,7 +220,7 @@ export function RelationCell({
                 }}
                 className="flex items-center gap-2 w-full px-2 py-1 text-body text-left text-[var(--color-accent)] hover:bg-[var(--color-bg-hover)]"
               >
-                <Plus size={12} />
+                <Plus size={ICON.sm} />
                 <span className="truncate">{t('relation.create', { title: trimmedFilter })}</span>
               </button>
             )}

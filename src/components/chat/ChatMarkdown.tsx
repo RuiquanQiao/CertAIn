@@ -8,6 +8,7 @@ import { MarkdownLink } from '@/components/MarkdownLink';
 import { tip } from '@/components/ui/tip';
 import { useT } from '@/lib/i18n';
 import { normaliseDisplayMath } from '@/lib/markdownMath';
+import { ICON } from '@/lib/iconSize';
 
 /** Copy, and say so on the button for a moment. */
 export function CopyButton({ text, className, size = 14 }: { text: string | (() => string); className?: string; size?: number }) {
@@ -38,7 +39,7 @@ function CodeBlock({ children, node: _node, ...rest }: ComponentPropsWithoutRef<
     <div className="chat-code">
       <div className="chat-code-bar">
         <span>{lang ?? ''}</span>
-        <CopyButton text={() => ref.current?.textContent?.replace(/\n$/, '') ?? ''} className="chat-code-copy" size={13} />
+        <CopyButton text={() => ref.current?.textContent?.replace(/\n$/, '') ?? ''} className="chat-code-copy" size={ICON.md} />
       </div>
       <pre ref={ref} {...rest}>{children}</pre>
     </div>

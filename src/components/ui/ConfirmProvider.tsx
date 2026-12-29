@@ -3,6 +3,7 @@ import { AlertTriangle } from 'lucide-react';
 import clsx from 'clsx';
 import { useT } from '@/lib/i18n';
 import { Modal } from './Modal';
+import { ICON } from '@/lib/iconSize';
 
 /**
  * In-app replacement for `window.confirm`.
@@ -112,7 +113,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
             <div className="flex gap-3">
               {pending.danger && (
                 <AlertTriangle
-                  size={18}
+                  size={ICON.xl}
                   className="mt-0.5 shrink-0 text-[var(--color-blocked)]"
                 />
               )}

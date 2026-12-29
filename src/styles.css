@@ -96,29 +96,58 @@
   --color-claude: #d97757; /* Claude's own mark, the same in every look */
   --text-*: initial;
   /* ticks on charts and timelines, counts inside dense nodes */
-  --text-micro: calc(10px * var(--type-scale));
+  --text-micro: calc(12px * var(--type-scale));
   /* secondary lines: times, hints, notes under a control */
-  --text-caption: calc(11px * var(--type-scale));
+  --text-caption: calc(13px * var(--type-scale));
   /* controls: buttons, menus, chips, table cells */
-  --text-label: calc(12px * var(--type-scale));
+  --text-label: calc(14px * var(--type-scale));
   --text-label--line-height: calc(4 / 3);
   /* what the user works on: titles of tasks, fields, inputs */
-  --text-body: calc(14px * var(--type-scale));
+  --text-body: calc(15px * var(--type-scale));
   --text-body--line-height: calc(10 / 7);
   /* text that is read at length: the conversation */
-  --text-prose: calc(15px * var(--type-scale));
+  --text-prose: calc(16px * var(--type-scale));
   --text-prose--line-height: 1.7;
   /* headings: a section, a page or a key figure, the running clock */
-  --text-heading: calc(16px * var(--type-scale));
+  --text-heading: calc(18px * var(--type-scale));
   --text-heading--line-height: 1.5;
-  --text-title: calc(20px * var(--type-scale));
+  --text-title: calc(22px * var(--type-scale));
   --text-title--line-height: 1.4;
   --text-display: calc(36px * var(--type-scale));
   --text-display--line-height: calc(10 / 9);
 }
 html { --type-scale: 1; }
-html[data-font-size="sm"] { --type-scale: calc(13 / 14); }
+html[data-font-size="sm"] { --type-scale: calc(12 / 14); }
 html[data-font-size="lg"] { --type-scale: calc(16 / 14); }
+
+/* A bare icon inside a row: the row stays as tight, the target is 8px larger
+   on every side (WCAG 2.5.8 asks for 24 x 24). */
+@utility hit {
+  position: relative;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
+}
+
+/* ── Charts ────────────────────────────────────────────────────────────────
+   A colour in a chart means something, so it is the same in every look: only
+   what is around the data (card, bar ends, titles, swatches) follows the look,
+   in looks.css. A task's own type colour always comes before these eight. */
+:root {
+  --data-win: #2ea36a;
+  --data-loss: #e05555;
+  --data-even: #c08a1e;
+  --data-1: #d9930b;
+  --data-2: #3b82f6;
+  --data-3: #16a34a;
+  --data-4: #e11d48;
+  --data-5: #8b5cf6;
+  --data-6: #0d9488;
+  --data-7: #ea580c;
+  --data-8: #db2777;
+}
 
 @theme {
   /* Dark palette (default). Light overrides live below via [data-theme="..."]. */

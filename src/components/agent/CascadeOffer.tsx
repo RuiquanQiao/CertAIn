@@ -7,6 +7,7 @@ import { buildTaskTreeIndex } from '@/lib/taskTree';
 import { applyChangeSetWithUndo, undoChangeSet, type ChangeOp, type UndoStep } from '@/lib/agent/changeset';
 import { localDateString } from '@/lib/calendarDays';
 import { useT } from '@/lib/i18n';
+import { ICON } from '@/lib/iconSize';
 
 /**
  * "You moved X; the N tasks after it no longer fit — push them too?"
@@ -98,15 +99,15 @@ export function CascadeOffer({ dailyHours, onChange }: { dailyHours: number; onC
       {offer ? (
         <>
           <div className="flex items-start gap-2">
-            <CalendarClock size={14} className="mt-0.5 shrink-0 text-[var(--color-doing)]" />
+            <CalendarClock size={ICON.md} className="mt-0.5 shrink-0 text-[var(--color-doing)]" />
             <div className="min-w-0 flex-1 leading-snug">
               {t('cascade.offer', { t: offer.originTitle, d: localDateString(offer.originDate), n: offer.shifts.length })}
             </div>
             <button
               onClick={() => setOffer(null)}
-              className="shrink-0 rounded p-0.5 text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+              className="shrink-0 rounded p-1.5 text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
             >
-              <X size={13} />
+              <X size={ICON.md} />
             </button>
           </div>
           <ul className="my-1.5 ml-6 space-y-0.5 text-label">
@@ -144,14 +145,14 @@ export function CascadeOffer({ dailyHours, onChange }: { dailyHours: number; onC
               onClick={() => void revert()}
               className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
             >
-              <Undo2 size={12} />
+              <Undo2 size={ICON.sm} />
               {t('cascade.undo')}
             </button>
             <button
               onClick={() => setDone(null)}
-              className="rounded p-0.5 text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+              className="rounded p-1.5 text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
             >
-              <X size={13} />
+              <X size={ICON.md} />
             </button>
           </div>
         )

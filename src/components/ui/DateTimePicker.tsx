@@ -19,6 +19,7 @@ import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { rotateWeekdays } from '@/lib/weekStart';
 import { tip } from './tip';
 import { DropPanel } from '@/components/ui/DropPanel';
+import { ICON } from '@/lib/iconSize';
 
 export function DateTimePicker({
   value,
@@ -158,7 +159,7 @@ export function DateTimePicker({
           value === undefined ? 'text-[var(--color-fg-dim)]/75' : 'text-[var(--color-fg)]',
         )}
       >
-        {size === 'sm' && <CalendarIcon size={11} className="text-[var(--color-fg-dim)] shrink-0" />}
+        {size === 'sm' && <CalendarIcon size={ICON.sm} className="text-[var(--color-fg-dim)] shrink-0" />}
         <span className="truncate flex-1">{triggerLabel}</span>
         {allowClear && value !== undefined && (
           <span
@@ -175,10 +176,10 @@ export function DateTimePicker({
                 void clear();
               }
             }}
-            className="text-[var(--color-fg-dim)] hover:text-[var(--color-blocked)] opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+            className="hit text-[var(--color-fg-dim)] hover:text-[var(--color-blocked)] opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
             {...tip(t('datepicker.clearTime'))}
           >
-            <X size={size === 'sm' ? 11 : 14} />
+            <X size={size === 'sm' ? ICON.sm : ICON.md} />
           </span>
         )}
       </button>
@@ -193,14 +194,14 @@ export function DateTimePicker({
               onClick={() => setMonth(subMonths(month, 1))}
               className="p-1 rounded hover:bg-[var(--color-bg-hover)] text-[var(--color-fg-dim)]"
             >
-              <ChevronLeft size={14} />
+              <ChevronLeft size={ICON.md} />
             </button>
             <div className="text-body font-medium">{fmt(month, 'yearMonth')}</div>
             <button
               onClick={() => setMonth(addMonths(month, 1))}
               className="p-1 rounded hover:bg-[var(--color-bg-hover)] text-[var(--color-fg-dim)]"
             >
-              <ChevronRight size={14} />
+              <ChevronRight size={ICON.md} />
             </button>
           </div>
           {/* Weekday header */}

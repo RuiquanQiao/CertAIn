@@ -1,6 +1,7 @@
 import { TriangleAlert } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { resolveConflict, saveNow, useSyncStatus } from '@/lib/library/sync';
+import { ICON } from '@/lib/iconSize';
 
 /** Shown only when the library's folder could not be brought up to date. */
 export function LibraryNotice() {
@@ -15,7 +16,7 @@ export function LibraryNotice() {
       data-library-notice={s.state}
       className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-bg-elev)] px-4 py-2 text-label"
     >
-      <TriangleAlert size={14} className="shrink-0 text-[#f59e0b]" />
+      <TriangleAlert size={ICON.md} className="shrink-0 text-[#f59e0b]" />
       <span className="min-w-0 flex-1 basis-64 break-words">
         {s.state === 'conflict' ? t('library.conflict') : t('library.saveFailed', { e: s.detail ?? '' })}
       </span>

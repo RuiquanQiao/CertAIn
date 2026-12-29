@@ -25,6 +25,7 @@ import { Tooltip } from '../ui/Tooltip';
 import { TimerCell } from '../TimerCell';
 import { ColorSchemePalette } from '../ui/ColorSchemePalette';
 import { tip } from '@/components/ui/tip';
+import { ICON } from '@/lib/iconSize';
 
 /** Two lines of text, at whatever text size is set. */
 const ROW_HEIGHT = 'calc(12px + var(--text-body) * 1.5 + var(--text-micro) * 1.5)';
@@ -211,13 +212,13 @@ export function TaskTimelineView({
          *  space on each side of the range picker is always split evenly. This
          *  pins the picker to the toolbar's true centre — it no longer drifts
          *  when the date label (left) or goals summary (right) change length. */}
-        <div className="flex min-w-60 flex-1 basis-0 items-center gap-1.5">
+        <div className="flex min-w-72 flex-1 basis-0 items-center gap-1.5">
           <button
             onClick={() => setAnchor(range.step(anchor, -1))}
             className="p-1 rounded hover:bg-[var(--color-bg-hover)] text-[var(--color-fg-dim)]"
             {...tip(t('timeline.prev'))}
           >
-            <ChevronLeft size={16} />
+            <ChevronLeft size={ICON.lg} />
           </button>
           <button
             onClick={() => setAnchor(new Date())}
@@ -236,7 +237,7 @@ export function TaskTimelineView({
             className="p-1 rounded hover:bg-[var(--color-bg-hover)] text-[var(--color-fg-dim)]"
             {...tip(t('timeline.next'))}
           >
-            <ChevronRight size={16} />
+            <ChevronRight size={ICON.lg} />
           </button>
           <div className="ml-3 text-body font-medium truncate">{rangeLabel}</div>
           {isCurrent && (
@@ -275,7 +276,7 @@ export function TaskTimelineView({
            *  the window is narrow, so it shrinks rather than shoving the picker
            *  off-centre. The icon and toggle buttons stay fixed (`shrink-0`). */}
           <div className="text-label text-[var(--color-fg-dim)] flex items-center gap-1.5 min-w-0">
-            <ListEnd size={12} className="shrink-0" />
+            <ListEnd size={ICON.sm} className="shrink-0" />
             <span className="truncate">
               {rowsWithActivity.length > 0
                 ? t(collapseToGoals ? 'timeline.summaryGoals' : 'timeline.summary', {
@@ -287,7 +288,7 @@ export function TaskTimelineView({
           <button
             onClick={() => updateAppPrefs({ timelineView: { collapseToGoals: !collapseToGoals } })}
             className={clsx(
-              'p-1 rounded-md transition-colors shrink-0',
+              'p-1.5 rounded-md transition-colors shrink-0',
               collapseToGoals
                 ? 'text-[var(--color-accent)] bg-[var(--color-bg-hover)]'
                 : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]',
@@ -295,20 +296,20 @@ export function TaskTimelineView({
             {...tip(t('timeline.collapseToGoals'))}
             aria-pressed={collapseToGoals}
           >
-            <Target size={14} />
+            <Target size={ICON.md} />
           </button>
           <button
             data-timeline-palette
             onClick={() => setShowPalette((v) => !v)}
             className={clsx(
-              'p-1 rounded-md transition-colors shrink-0',
+              'p-1.5 rounded-md transition-colors shrink-0',
               showPalette
                 ? 'text-[var(--color-accent)] bg-[var(--color-bg-hover)]'
                 : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]',
             )}
             {...tip(t('graph.palette'))}
           >
-            <Palette size={14} />
+            <Palette size={ICON.md} />
           </button>
         </div>
       </div>

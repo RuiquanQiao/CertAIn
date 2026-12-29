@@ -9,6 +9,7 @@ import { ModelSettings, RUN_NAMES, RunModes } from '@/components/AiConfig';
 import { RunIcon } from '@/components/ui/RunIcon';
 import { Popover } from '@/components/ui/Popover';
 import { useT } from '@/lib/i18n';
+import { ICON } from '@/lib/iconSize';
 
 /**
  * The composer's bar is one line at any width. What does not fit steps back in
@@ -120,13 +121,13 @@ function Menu({ id, title, now, label, width, children }: {
         data-tip={open ? undefined : now ? `${title}: ${now}` : title}
         onClick={() => setOpen((v) => !v)}
         className={clsx(
-          'flex h-8 max-w-56 items-center gap-1 rounded-lg px-1.5 text-label text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]',
+          'flex h-8 max-w-56 items-center gap-1 rounded-lg px-1.5 text-label text-[var(--color-fg-dim)] group-data-[fit=2]/bar:px-0.5 group-data-[fit=2]/bar:text-caption transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]',
           id === 'run' ? 'shrink-0' : 'min-w-0', // a long model name gives way first
           open && 'bg-[var(--color-bg-hover)] text-[var(--color-fg)]',
         )}
       >
         {label}
-        <ChevronDown size={13} className="shrink-0 opacity-70 group-data-[fit=1]/bar:hidden group-data-[fit=2]/bar:hidden" />
+        <ChevronDown size={ICON.md} className="shrink-0 opacity-70 group-data-[fit=1]/bar:hidden group-data-[fit=2]/bar:hidden" />
       </button>
       {open && (
         <Popover anchor={btn.current} side="top" align="end" onClose={() => setOpen(false)} className={clsx(width, 'p-1.5')} role="dialog" aria-label={title}>

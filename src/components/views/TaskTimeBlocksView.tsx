@@ -46,6 +46,7 @@ import {
 import { tip } from '@/components/ui/tip';
 import { localMinuteOfDay } from '@/lib/calendarDays';
 import { DropPanel } from '@/components/ui/DropPanel';
+import { ICON } from '@/lib/iconSize';
 
 const HOUR_PX = 40;
 const DAY_HOURS = 24;
@@ -344,7 +345,7 @@ export function TaskTimeBlocksView({
             onClick={() => setAnchor(subWeeks(anchor, 1))}
             className="p-1 rounded hover:bg-[var(--color-bg-hover)] text-[var(--color-fg-dim)]"
           >
-            <ChevronLeft size={16} />
+            <ChevronLeft size={ICON.lg} />
           </button>
           <button
             onClick={() => setAnchor(new Date())}
@@ -356,7 +357,7 @@ export function TaskTimeBlocksView({
             onClick={() => setAnchor(addWeeks(anchor, 1))}
             className="p-1 rounded hover:bg-[var(--color-bg-hover)] text-[var(--color-fg-dim)]"
           >
-            <ChevronRight size={16} />
+            <ChevronRight size={ICON.lg} />
           </button>
           <div className="ml-3 text-body font-medium">
             {fmt(weekStart, 'fullDate')} — {fmt(weekEnd, 'monthDay')}
@@ -386,14 +387,14 @@ export function TaskTimeBlocksView({
                 key={key}
                 onClick={() => updateAppPrefs({ timeBlocksMode: key })}
                 className={clsx(
-                  'flex items-center gap-1 rounded px-1.5 py-0.5 text-label transition-colors',
+                  'flex min-h-6 items-center gap-1 rounded px-1.5 py-0.5 text-label transition-colors',
                   mode === key
                     ? 'bg-[var(--color-bg-hover)] text-[var(--color-fg)]'
                     : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
                 )}
                 {...tip(t(`timeBlocks.mode.${key}`))}
               >
-                <Icon size={13} />
+                <Icon size={ICON.md} />
                 {t(`timeBlocks.mode.${key}`)}
               </button>
             ))}
@@ -409,13 +410,13 @@ export function TaskTimeBlocksView({
               )}
               {...tip(t('graph.palette'))}
             >
-              <Palette size={15} />
+              <Palette size={ICON.lg} />
             </button>
             {paletteOpen && (
               <DropPanel align="end" className="w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 shadow-xl text-label">
                 {mode === 'dayParts' && (
                   <div className="mb-3 space-y-1.5 border-b border-[var(--color-border)] pb-3">
-                    <div className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
+                    <div className="text-micro text-[var(--color-fg-dim)]">
                       {t('dayParts.bounds')}
                     </div>
                     {/* Outer bound: where the morning panel is painted from
@@ -485,10 +486,10 @@ export function TaskTimeBlocksView({
           </div>
           <button
             onClick={() => setInspectorOpen(true)}
-            className="p-1 rounded-md text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]"
+            className="p-1.5 rounded-md text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]"
             {...tip(t('timeBlocks.inspector.open'))}
           >
-            <Database size={14} />
+            <Database size={ICON.md} />
           </button>
         </div>
       </div>
@@ -1534,17 +1535,17 @@ function TimeBlockInspector({
                       <button
                         onClick={() => void saveEdit()}
                         disabled={!!draftError || busyId === b.id}
-                        className="p-1 rounded-md text-[var(--color-fg-dim)] hover:text-[var(--color-accent)] hover:bg-[var(--color-bg-hover)] disabled:opacity-40 disabled:cursor-not-allowed"
+                        className="p-1.5 rounded-md text-[var(--color-fg-dim)] hover:text-[var(--color-accent)] hover:bg-[var(--color-bg-hover)] disabled:opacity-40 disabled:cursor-not-allowed"
                         {...tip(t('common.save'))}
                       >
-                        <Check size={13} />
+                        <Check size={ICON.md} />
                       </button>
                       <button
                         onClick={() => setEditing(null)}
-                        className="p-1 rounded-md text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]"
+                        className="p-1.5 rounded-md text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]"
                         {...tip(t('common.cancel'))}
                       >
-                        <X size={13} />
+                        <X size={ICON.md} />
                       </button>
                     </td>
                   </tr>
@@ -1592,22 +1593,22 @@ function TimeBlockInspector({
                     <button
                       onClick={() => startEdit(b)}
                       disabled={busyId === b.id || isLive}
-                      className="p-1 rounded-md text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-[var(--color-fg-dim)]"
+                      className="p-1.5 rounded-md text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-[var(--color-fg-dim)]"
                       {...tip(isLive
                           ? t('timeBlocks.inspector.cantEditActive')
                           : t('timeBlocks.inspector.edit'))}
                     >
-                      <Pencil size={13} />
+                      <Pencil size={ICON.md} />
                     </button>
                     <button
                       onClick={() => void handleDelete(b)}
                       disabled={busyId === b.id || isLive}
-                      className="p-1 rounded-md text-[var(--color-fg-dim)] hover:text-[var(--color-blocked)] hover:bg-[var(--color-bg-hover)] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-[var(--color-fg-dim)]"
+                      className="p-1.5 rounded-md text-[var(--color-fg-dim)] hover:text-[var(--color-blocked)] hover:bg-[var(--color-bg-hover)] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-[var(--color-fg-dim)]"
                       {...tip(isLive
                           ? t('timeBlocks.inspector.cantDeleteActive')
                           : t('timeBlocks.inspector.delete'))}
                     >
-                      <Trash2 size={13} />
+                      <Trash2 size={ICON.md} />
                     </button>
                   </td>
                 </tr>

@@ -81,6 +81,7 @@ import { useConfirm } from '../ui/ConfirmProvider';
 import { tip } from '@/components/ui/tip';
 import { DropPanel } from '@/components/ui/DropPanel';
 import { cursor } from '@/lib/cursors';
+import { ICON } from '@/lib/iconSize';
 
 /**
  * 课表视图 —— 一张自己的作息表，格子里用自然语言写「这一节我干了什么」。
@@ -465,7 +466,7 @@ export function TaskScheduleView({
             className="rounded p-1 text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)]"
             {...tip(t('schedule.prev', { n: String(windowDays) }))}
           >
-            <ChevronLeft size={16} />
+            <ChevronLeft size={ICON.lg} />
           </button>
           <button
             onClick={goToday}
@@ -478,7 +479,7 @@ export function TaskScheduleView({
             className="rounded p-1 text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)]"
             {...tip(t('schedule.next', { n: String(windowDays) }))}
           >
-            <ChevronRight size={16} />
+            <ChevronRight size={ICON.lg} />
           </button>
           <div className="ml-3 whitespace-nowrap text-body font-medium">{rangeLabel}</div>
         </div>
@@ -506,7 +507,7 @@ export function TaskScheduleView({
 
           {/* 尺度：四个预设按钮 + 一个随便填的输入框（V2：预设 + 可调 + 可翻页） */}
           <div className="inline-flex items-center gap-1 rounded-md border border-[var(--color-border)] p-0.5">
-            <CalendarRange size={13} className="mx-1 text-[var(--color-fg-dim)]" />
+            <CalendarRange size={ICON.md} className="mx-1 text-[var(--color-fg-dim)]" />
             {SCHEDULE_DAY_PRESETS.map((n) => (
               <button
                 key={n}
@@ -544,14 +545,14 @@ export function TaskScheduleView({
                 onClick={() => updateAppPrefs({ scheduleView: { dayAlign: key } })}
                 aria-pressed={view.dayAlign === key}
                 className={clsx(
-                  'flex items-center gap-1 rounded px-1.5 py-0.5 text-label transition-colors',
+                  'flex min-h-6 items-center gap-1 rounded px-1.5 py-0.5 text-label transition-colors',
                   view.dayAlign === key
                     ? 'bg-[var(--color-bg-hover)] text-[var(--color-fg)]'
                     : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
                 )}
                 {...tip(t(`schedule.dayAlign.${key}Tip`))}
               >
-                <Icon size={13} />
+                <Icon size={ICON.md} />
               </button>
             ))}
           </div>
@@ -568,14 +569,14 @@ export function TaskScheduleView({
                 key={key}
                 onClick={() => updateAppPrefs({ scheduleView: { rowScale: key } })}
                 className={clsx(
-                  'flex items-center gap-1 rounded px-1.5 py-0.5 text-label transition-colors',
+                  'flex min-h-6 items-center gap-1 rounded px-1.5 py-0.5 text-label transition-colors',
                   view.rowScale === key
                     ? 'bg-[var(--color-bg-hover)] text-[var(--color-fg)]'
                     : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
                 )}
                 {...tip(t(`schedule.rowScale.${key}`))}
               >
-                <Icon size={13} />
+                <Icon size={ICON.md} />
               </button>
             ))}
           </div>
@@ -604,7 +605,7 @@ export function TaskScheduleView({
             )}
             {...tip(t('schedule.trackedToggle'))}
           >
-            <Clock size={13} />
+            <Clock size={ICON.md} />
           </button>
 
           <div className="relative" ref={paletteRef}>
@@ -618,7 +619,7 @@ export function TaskScheduleView({
               )}
               {...tip(t('graph.palette'))}
             >
-              <Palette size={15} />
+              <Palette size={ICON.lg} />
             </button>
             {paletteOpen && (
               <DropPanel align="end" className="w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 text-label shadow-xl">
@@ -645,7 +646,7 @@ export function TaskScheduleView({
               className="flex h-7 items-center gap-1 rounded-md px-1.5 text-label text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
               {...tip(t('schedule.editTip'))}
             >
-              <Settings2 size={14} />
+              <Settings2 size={ICON.md} />
               {t('schedule.edit')}
             </button>
           )}
@@ -669,7 +670,7 @@ export function TaskScheduleView({
             }
             className="flex items-center gap-1.5 rounded-md border border-[var(--color-border)] px-2.5 py-1.5 text-label hover:bg-[var(--color-bg-hover)]"
           >
-            <RotateCcw size={13} />
+            <RotateCcw size={ICON.md} />
             {t('schedule.restoreDefault')}
           </button>
         </div>
@@ -1056,7 +1057,7 @@ function LogDragLayer({
                 : 'border-[var(--color-fg-dim)]/70',
             )}
           >
-            {log.checked && <Check size={9} strokeWidth={3.5} />}
+            {log.checked && <Check size={ICON.xs} strokeWidth={3.5} />}
           </span>
         )}
         <span className="line-clamp-3 whitespace-pre-wrap break-words">{log.text}</span>
@@ -1498,7 +1499,7 @@ const ScheduleCell = memo(function ScheduleCell({
               className="mt-[3px] flex h-[13px] w-[11px] shrink-0 cursor-grab items-center justify-center rounded-sm text-[var(--color-fg-dim)] opacity-0 transition-opacity hover:bg-[var(--color-fg)]/[0.08] group-hover/block:opacity-70"
               {...tip(t('schedule.blockDrag'))}
             >
-              <GripVertical size={11} />
+              <GripVertical size={ICON.sm} />
             </button>
             {log.todo === true && (
               <button
@@ -1518,7 +1519,7 @@ const ScheduleCell = memo(function ScheduleCell({
                 )}
                 {...tip(t('schedule.blockCheck'))}
               >
-                {log.checked && <Check size={9} strokeWidth={3.5} />}
+                {log.checked && <Check size={ICON.xs} strokeWidth={3.5} />}
               </button>
             )}
             <button
@@ -1791,7 +1792,7 @@ function NoteEditor({
           )}
           {...tip(t('schedule.blockCheck'))}
         >
-          {done && <Check size={9} strokeWidth={3.5} />}
+          {done && <Check size={ICON.xs} strokeWidth={3.5} />}
         </button>
       )}
       <textarea
@@ -1841,7 +1842,7 @@ function NoteEditor({
             className="rounded p-0.5 text-[var(--color-fg-dim)] transition-colors hover:text-[var(--color-fg)]"
             {...tip(t(todo ? 'schedule.turnIntoText' : 'schedule.turnIntoTodo'))}
           >
-            {todo ? <AlignLeft size={12} /> : <ListTodo size={12} />}
+            {todo ? <AlignLeft size={ICON.sm} /> : <ListTodo size={ICON.sm} />}
           </button>
           {micSupported && (
             <button
@@ -1864,7 +1865,7 @@ function NoteEditor({
               )}
               {...tip(t(listening ? 'schedule.micStop' : 'schedule.micStart'))}
             >
-              {listening ? <MicOff size={12} /> : <Mic size={12} />}
+              {listening ? <MicOff size={ICON.sm} /> : <Mic size={ICON.sm} />}
             </button>
           )}
           {onDelete && (
@@ -1879,7 +1880,7 @@ function NoteEditor({
               className="rounded p-0.5 text-[var(--color-fg-dim)] transition-colors hover:text-[var(--color-blocked)]"
               {...tip(t('schedule.noteDelete'))}
             >
-              <Trash2 size={12} />
+              <Trash2 size={ICON.sm} />
             </button>
           )}
         </div>
@@ -2015,10 +2016,10 @@ function ScheduleEditorModal({
             </div>
             <button
               onClick={() => void removeSlot(slot)}
-              className="rounded p-1 text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-blocked)]"
+              className="rounded p-1.5 text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-blocked)]"
               {...tip(t('schedule.deleteSlot'))}
             >
-              <Trash2 size={13} />
+              <Trash2 size={ICON.md} />
             </button>
           </div>
         ))}
@@ -2033,14 +2034,14 @@ function ScheduleEditorModal({
           onClick={addSlot}
           className="flex items-center gap-1.5 rounded-md border border-[var(--color-border)] px-2.5 py-1.5 text-label hover:bg-[var(--color-bg-hover)]"
         >
-          <Plus size={13} />
+          <Plus size={ICON.md} />
           {t('schedule.addSlot')}
         </button>
         <button
           onClick={() => void restoreDefault()}
           className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-label text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
         >
-          <RotateCcw size={13} />
+          <RotateCcw size={ICON.md} />
           {t('schedule.restoreDefault')}
         </button>
       </div>

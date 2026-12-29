@@ -6,6 +6,7 @@ import type { ProposalLayout } from '@/lib/agent/proposalLayout';
 import { localDateString } from '@/lib/calendarDays';
 import { useT } from '@/lib/i18n';
 import { tip } from '@/components/ui/tip';
+import { ICON } from '@/lib/iconSize';
 
 /**
  * The agent's undecided proposal drawn ON the relation graph (docs/ai-agent.md
@@ -83,7 +84,7 @@ export const ProposalGhostLayer = memo(function ProposalGhostLayer({
               className="absolute -top-6 right-0 max-w-[320px] cursor-pointer truncate rounded-md bg-[var(--color-accent-fill)] px-1.5 py-0.5 text-caption text-[var(--color-on-accent)] shadow"
               style={{ pointerEvents: 'auto' }}
             >
-              <Sparkles size={10} className="mr-1 inline" />
+              <Sparkles size={ICON.xs} className="mr-1 inline" />
               {short}
             </span>
           </div>
@@ -161,7 +162,7 @@ export const ProposalGhostLayer = memo(function ProposalGhostLayer({
                   : 'border-[var(--color-accent)] bg-[var(--color-accent)]/15 text-[var(--color-accent)]',
               )}
             >
-              {!isOff && <Check size={10} />}
+              {!isOff && <Check size={ICON.xs} />}
             </span>
             <span
               className={clsx(
@@ -235,7 +236,7 @@ export function ProposalBar({
       onPointerDown={(e) => e.stopPropagation()}
       className="pointer-events-auto flex items-center gap-2 whitespace-nowrap rounded-lg border border-[var(--color-accent)]/50 bg-[var(--color-bg-elev)] px-3 py-1.5 text-label shadow-lg"
     >
-      <Sparkles size={13} className="shrink-0 text-[var(--color-accent)]" />
+      <Sparkles size={ICON.md} className="shrink-0 text-[var(--color-accent)]" />
       <span className="text-[var(--color-fg)]" {...tip(t('graph.proposal.hint'))}>
         {t('graph.proposal.title')}
       </span>
@@ -245,7 +246,7 @@ export function ProposalBar({
           onClick={onFocus}
           className="flex items-center gap-1 rounded-md px-2 py-0.5 text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
         >
-          <Crosshair size={12} />
+          <Crosshair size={ICON.sm} />
           {t('graph.proposal.focus')}
         </button>
       )}
@@ -254,7 +255,7 @@ export function ProposalBar({
         disabled={busy}
         className="flex items-center gap-1 rounded-md px-2 py-0.5 text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-40"
       >
-        <X size={12} />
+        <X size={ICON.sm} />
         {t('agent.reject')}
       </button>
       <button
@@ -262,7 +263,7 @@ export function ProposalBar({
         disabled={busy || chosen === 0}
         className="flex items-center gap-1 rounded-md bg-[var(--color-accent-fill)] px-2 py-0.5 font-medium text-[var(--color-on-accent)] hover:opacity-90 disabled:opacity-40"
       >
-        <Check size={12} />
+        <Check size={ICON.sm} />
         {t('agent.accept', { n: String(chosen) })}
       </button>
     </div>

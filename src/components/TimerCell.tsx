@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import { useT } from '@/lib/i18n';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { tip } from '@/components/ui/tip';
+import { ICON } from '@/lib/iconSize';
 
 /** The play glyph drawn with CSS borders instead of an inline <svg>, sized to
  *  lucide's Play inside its 10-px box (fill + 2-unit stroke on a 24 grid:
@@ -69,11 +70,11 @@ export function TimerCell({
         {...tip(isActive ? t('timerCell.stop') : t('timerCell.start'))}
       >
         {isActive ? (
-          <Square size={10} fill="currentColor" />
+          <Square size={ICON.xs} fill="currentColor" />
         ) : lite ? (
           <LitePlay />
         ) : (
-          <Play size={10} fill="currentColor" />
+          <Play size={ICON.xs} fill="currentColor" />
         )}
       </button>
     </div>

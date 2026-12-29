@@ -52,7 +52,9 @@ for (const view of ['table', 'graph']) {
     await expect(page.locator('[data-scope-bar]')).toHaveCount(0);
     // Archive everything, so the bar that leads to the archive appears.
     for (const name of ['Goal Alpha', 'Solo Gamma']) {
-      await seen(page, name).first().click({ button: 'right' });
+      const word = seen(page, name).first();
+      // The right end of the title: on the graph the toolbar can lie over its middle.
+      await word.click({ button: 'right', position: { x: (await word.boundingBox())!.width - 4, y: 10 } });
       await page.getByRole('menuitem', { name: '归档', exact: true }).click();
       await expect(seen(page, name)).toHaveCount(0);
     }

@@ -15,6 +15,9 @@
   --look-title-weight: 600;
   --look-title-spacing: normal;
   --look-switch-radius: 999px;
+  --data-card-bg: var(--color-bg-elev);
+  --data-card-line: var(--color-border);
+  --data-mark-radius: 999px;
 }
 [data-look="certain"] {
   --radius-xs: 0.125rem;
@@ -236,6 +239,35 @@
 }
 [aria-checked="true"] > .look-switch { background: var(--color-accent-fill); }
 [aria-checked="true"] > .look-switch::after { transform: translateX(0.8125rem); background: var(--color-on-accent); }
+
+/* ── What surrounds data: cards, titles, bars, swatches, small controls ── */
+[data-look="pi"] { --data-card-bg: transparent; --data-mark-radius: 0; }
+[data-look="notion"] { --data-card-bg: transparent; --data-mark-radius: 3px; }
+[data-look="linear"] { --data-card-bg: transparent; --data-mark-radius: 3px; }
+[data-look="things"] { --data-card-line: transparent; }
+.data-title { color: var(--color-fg); font-size: var(--text-heading); line-height: 1.4; }
+.data-card { border: 1px solid var(--data-card-line); border-radius: var(--radius-lg); background: var(--data-card-bg); }
+.data-seg { border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.data-bar { height: 0.625rem; gap: 2px; overflow: hidden; border-radius: var(--data-mark-radius); background: var(--color-bg-hover); }
+.data-swatch { display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: var(--data-mark-radius); }
+/* Quiet until chosen, so a list of rows is not a wall of red and green. */
+.data-verdict {
+  min-height: 1.75rem;
+  padding: 0 0.4375rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-fg-dim);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+  transition: background-color 120ms, color 120ms, border-color 120ms;
+}
+.data-verdict:hover { border-color: var(--verdict); color: var(--color-fg); }
+.data-verdict[aria-pressed="true"] {
+  border-color: var(--verdict);
+  background: color-mix(in srgb, var(--verdict) 18%, transparent);
+  color: var(--color-fg);
+  font-weight: 500;
+}
 
 /* Rules of one look stop at a box wearing another (the samples in Settings). */
 @scope ([data-look="notion"], [data-look="things"]) to ([data-look]) {

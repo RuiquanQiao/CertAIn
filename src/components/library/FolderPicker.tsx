@@ -4,6 +4,7 @@ import { browseFolder, type FolderList } from '@/lib/library/native';
 import { useT } from '@/lib/i18n';
 import { tip } from '@/components/ui/tip';
 import { Modal } from '@/components/ui/Modal';
+import { ICON } from '@/lib/iconSize';
 
 const btn =
   'whitespace-nowrap rounded-md px-3 py-1.5 text-label font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40';
@@ -66,7 +67,7 @@ export function FolderPicker({
             {...tip(t('library.pick.up'))}
             className="flex w-8 shrink-0 items-center justify-center rounded-md border border-[var(--color-border)] text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] disabled:opacity-40"
           >
-            <ArrowUp size={14} />
+            <ArrowUp size={ICON.md} />
           </button>
           <input
             value={typed}
@@ -87,9 +88,9 @@ export function FolderPicker({
               className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-label transition-colors hover:bg-[var(--color-bg-hover)]"
             >
               {f.library ? (
-                <BookOpen size={14} className="shrink-0 text-[var(--color-accent)]" />
+                <BookOpen size={ICON.md} className="shrink-0 text-[var(--color-accent)]" />
               ) : (
-                <Folder size={14} className="shrink-0 text-[var(--color-fg-dim)]" />
+                <Folder size={ICON.md} className="shrink-0 text-[var(--color-fg-dim)]" />
               )}
               <span className="min-w-0 flex-1 truncate">{f.name}</span>
               {f.library && <span className="shrink-0 text-[var(--color-accent)]">{t('library.title')}</span>}

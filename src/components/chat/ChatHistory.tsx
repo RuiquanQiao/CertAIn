@@ -7,6 +7,7 @@ import { activeChat, chatList, loadAllChats, messagesOf, newChat, openChat, rena
 import { Popover } from '@/components/ui/Popover';
 import { tip } from '@/components/ui/tip';
 import { useDateFmt, useT } from '@/lib/i18n';
+import { ICON } from '@/lib/iconSize';
 
 export const useChatTitle = () => {
   const t = useT();
@@ -87,7 +88,7 @@ export function ChatHistory({ onDelete }: { onDelete: (c: ChatInfo) => void }) {
       >
         <span className="truncate">{titleOf(active)}</span>
         {others && <Dot color="var(--color-accent)" size="0.375rem" />}
-        <ChevronDown size={14} className="shrink-0 text-[var(--color-fg-dim)]" />
+        <ChevronDown size={ICON.md} className="shrink-0 text-[var(--color-fg-dim)]" />
       </button>
       {open && (
         <Popover
@@ -98,7 +99,7 @@ export function ChatHistory({ onDelete }: { onDelete: (c: ChatInfo) => void }) {
           className="max-h-[min(30rem,80vh)] w-[min(24rem,calc(100vw-16px))] overflow-hidden"
         >
           <div className="flex shrink-0 items-center gap-2 border-b border-[var(--color-border)] px-3 py-2">
-            <Search size={14} className="shrink-0 text-[var(--color-fg-dim)]" />
+            <Search size={ICON.md} className="shrink-0 text-[var(--color-fg-dim)]" />
             <input
               autoFocus
               value={query}
@@ -129,7 +130,7 @@ export function ChatHistory({ onDelete }: { onDelete: (c: ChatInfo) => void }) {
                 setOpen(false);
               }}
             >
-              <SquarePen size={14} />
+              <SquarePen size={ICON.md} />
             </button>
           </div>
           <div ref={rows} className="min-h-0 flex-1 overflow-y-auto p-1.5">
@@ -174,7 +175,7 @@ export function ChatHistory({ onDelete }: { onDelete: (c: ChatInfo) => void }) {
                     {i === at && (
                       <>
                         <button type="button" className={icon} {...tip(t('chat.rename'))} onClick={() => setEditing({ id: c.id, text: titleOf(c) })}>
-                          <Pencil size={13} />
+                          <Pencil size={ICON.md} />
                         </button>
                         <button
                           type="button"
@@ -185,7 +186,7 @@ export function ChatHistory({ onDelete }: { onDelete: (c: ChatInfo) => void }) {
                             onDelete(c);
                           }}
                         >
-                          <Trash2 size={13} />
+                          <Trash2 size={ICON.md} />
                         </button>
                       </>
                     )}

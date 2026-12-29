@@ -2,6 +2,7 @@ import { RotateCcw } from 'lucide-react';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { useConfirm } from '@/components/ui/ConfirmProvider';
 import { resetDemo } from './demo';
+import { ICON } from '@/lib/iconSize';
 
 const TEXT = {
   en: {
@@ -39,7 +40,7 @@ export function DemoBar() {
         onClick={onReset}
         className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--color-border)] px-2 py-0.5 text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]"
       >
-        <RotateCcw size={12} />
+        <RotateCcw size={ICON.sm} />
         {s.reset}
       </button>
       <a

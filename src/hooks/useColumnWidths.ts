@@ -8,6 +8,9 @@ import { loadPersisted, persistPersisted } from '@/lib/persistedPrefs';
 export function useColumnWidths<K extends string>(
   defaults: Record<K, number>,
   storageKey: string,
+  /** Defaults of an earlier version: a stored width equal to one of these was
+   *  never set by hand, so today's default takes its place. */
+  former: Partial<Record<K, number>> = {},
 ): {
   widths: Record<K, number>;
   setWidth: (key: K, width: number) => void;
@@ -18,7 +21,9 @@ export function useColumnWidths<K extends string>(
   const [{ value: initial, ok: loadOk }] = useState(() =>
     loadPersisted<Record<K, number>>(storageKey, defaults, (stored) => ({
       ...defaults,
-      ...((stored ?? {}) as Partial<Record<K, number>>),
+      ...(Object.fromEntries(
+        Object.entries((stored ?? {}) as Partial<Record<K, number>>).filter(([k, w]) => former[k as K] !== w),
+      ) as Partial<Record<K, number>>),
     })),
   );
   const [widths, setWidths] = useState<Record<K, number>>(initial);

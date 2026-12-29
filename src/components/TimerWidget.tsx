@@ -32,6 +32,7 @@ import {
 } from '@/lib/matchTimeline';
 import { Select } from '@/components/ui/Select';
 import { MatchClockStrip, matchIcon, matchTone } from './MatchTimeline';
+import { ICON } from '@/lib/iconSize';
 
 /** localStorage key for the user's dragged timer-widget position. */
 const POS_KEY = 'certain.timerPos.v1';
@@ -261,7 +262,7 @@ export function TimerWidget({
           className="flex h-6 w-5 shrink-0 cursor-grab touch-none items-center justify-center rounded text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)] active:cursor-grabbing"
           {...tip(t('timer.drag'))}
         >
-          <GripVertical size={14} />
+          <GripVertical size={ICON.md} />
         </div>
         <button
           onClick={() => task && onSelectTask?.(task.id)}
@@ -274,19 +275,19 @@ export function TimerWidget({
           data-timer-settings-btn
           onClick={() => setSettingsOpen((o) => !o)}
           className={clsx(
-            'p-1 rounded-md text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]',
+            'p-1.5 rounded-md text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]',
             settingsOpen && 'bg-[var(--color-bg-hover)] text-[var(--color-fg)]',
           )}
           {...tip(t('common.settings'))}
         >
-          <SettingsIcon size={14} />
+          <SettingsIcon size={ICON.md} />
         </button>
         <button
           onClick={() => void onStop()}
-          className="p-1 rounded-md text-[var(--color-fg-dim)] hover:text-[var(--color-blocked)] hover:bg-[var(--color-bg-hover)]"
+          className="p-1.5 rounded-md text-[var(--color-fg-dim)] hover:text-[var(--color-blocked)] hover:bg-[var(--color-bg-hover)]"
           {...tip(t('timer.stopSave'))}
         >
-          <X size={14} />
+          <X size={ICON.md} />
         </button>
       </div>
 
@@ -299,7 +300,7 @@ export function TimerWidget({
           <div className="text-display tabular-nums tracking-tight text-[var(--color-fg)]">
             {formatHMS(sessionElapsed)}
           </div>
-          <div className="mt-1 text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
+          <div className="mt-1 text-micro text-[var(--color-fg-dim)]">
             {t('timer.sessionTotal')}
           </div>
 
@@ -319,7 +320,7 @@ export function TimerWidget({
            *  passed, in one chronological column, with NOW ruled across it and
            *  the next couple of beats dimmed below. */}
           <div className="mt-3 w-full border-t border-[var(--color-border)] pt-2">
-            <div className="mb-1 flex items-center justify-between text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
+            <div className="mb-1 flex items-center justify-between text-micro text-[var(--color-fg-dim)]">
               <span>{t('timer.sessionLaps')}</span>
               <span className="tabular-nums">{sessionLaps.length}</span>
             </div>
@@ -397,7 +398,7 @@ export function TimerWidget({
           onClick={() => void onStop()}
           className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-md bg-[var(--color-bg)] border border-[var(--color-border)] hover:border-[var(--color-blocked)]/40 hover:text-[var(--color-blocked)] text-body"
         >
-          <Square size={11} fill="currentColor" />
+          <Square size={ICON.sm} fill="currentColor" />
           {t('timer.stop')}
         </button>
       </div>
@@ -497,7 +498,7 @@ function KdaRow({
   );
   return (
     <div className="mt-2 flex w-full items-center gap-1.5">
-      <span className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
+      <span className="text-micro text-[var(--color-fg-dim)]">
         {t('timer.kda.label')}
       </span>
       <span className="ml-auto flex items-center">
@@ -749,7 +750,7 @@ function SettingsPanel({
 
       {/* Mode — three peers now, so it stacks full-width instead of inline. */}
       <div className="space-y-1.5">
-        <div className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
+        <div className="text-micro text-[var(--color-fg-dim)]">
           {t('timer.mode')}
         </div>
         <Segmented<TimerMode>
@@ -775,7 +776,7 @@ function SettingsPanel({
       {/* Duration (pomodoro presets) */}
       {mode === 'pomodoro' && (
         <div className="space-y-1.5">
-          <div className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
+          <div className="text-micro text-[var(--color-fg-dim)]">
             {t('timer.duration')}
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -879,10 +880,10 @@ function MatchTimelineSettings({
       <div className="flex items-center justify-between gap-2">
         <button
           onClick={onToggleOpen}
-          className="flex min-w-0 items-center gap-1 text-micro uppercase tracking-wide text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]"
+          className="flex min-w-0 items-center gap-1 text-micro text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]"
         >
           <ChevronRight
-            size={11}
+            size={ICON.sm}
             className={clsx('shrink-0 transition-transform', open && 'rotate-90')}
           />
           {t('match.settings.title')}
@@ -909,7 +910,7 @@ function MatchTimelineSettings({
           {/* Pre-game phases */}
           <div className="space-y-1">
             <div className="flex items-baseline justify-between">
-              <span className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
+              <span className="text-micro text-[var(--color-fg-dim)]">
                 {t('match.settings.preGame')}
               </span>
               <span className="text-micro tabular-nums text-[var(--color-fg-dim)]">
@@ -946,7 +947,7 @@ function MatchTimelineSettings({
 
           {/* Objectives */}
           <div className="space-y-1">
-            <div className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
+            <div className="text-micro text-[var(--color-fg-dim)]">
               {t('match.settings.milestones')}
             </div>
             {[...match.milestones]
@@ -1053,7 +1054,7 @@ function EditorRow({
   const Icon = matchIcon(kind);
   return (
     <div className="flex items-center gap-1.5">
-      <Icon size={12} className="shrink-0" style={{ color: matchTone(kind) }} />
+      <Icon size={ICON.sm} className="shrink-0" style={{ color: matchTone(kind) }} />
       {/* The kind drives the icon, the colour and the default name — so a row
        *  you add yourself can be a real dragon, not a generic dot. */}
       <div className="w-20 shrink-0">
@@ -1094,7 +1095,7 @@ function EditorRow({
         className="shrink-0 rounded p-0.5 text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-blocked)]"
         {...tip(t('match.settings.remove'))}
       >
-        <X size={11} />
+        <X size={ICON.sm} />
       </button>
     </div>
   );
@@ -1159,7 +1160,7 @@ function AddRowButton({ onClick }: { onClick: () => void }) {
       onClick={onClick}
       className="flex w-full items-center justify-center gap-1 rounded border border-dashed border-[var(--color-border)] py-0.5 text-micro text-[var(--color-fg-dim)] transition-colors hover:border-[var(--color-fg-dim)] hover:text-[var(--color-fg)]"
     >
-      <Plus size={10} />
+      <Plus size={ICON.xs} />
       {t('match.settings.add')}
     </button>
   );
@@ -1168,7 +1169,7 @@ function AddRowButton({ onClick }: { onClick: () => void }) {
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <div className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)] shrink-0">
+      <div className="text-micro text-[var(--color-fg-dim)] shrink-0">
         {label}
       </div>
       {children}

@@ -7,6 +7,7 @@ import { useT } from '@/lib/i18n';
 import { useTaskTypes } from '@/hooks/useTaskTypes';
 import { DropPanel } from '@/components/ui/DropPanel';
 import { OptionTag } from '@/components/ui/OptionTag';
+import { ICON } from '@/lib/iconSize';
 
 /** Small inline picker for Task.type. Options are user-editable (see the
  *  Type column header menu in TaskTableView). Click the current row to unset. */
@@ -52,7 +53,7 @@ export function TypePicker({
           setOpen((o) => !o);
         }}
         className={clsx(
-          'inline-flex items-center gap-1.5 border transition-colors hover:bg-[var(--color-bg-hover)]',
+          'inline-flex items-center gap-1.5 whitespace-nowrap border transition-colors hover:bg-[var(--color-bg-hover)]',
           open && 'bg-[var(--color-bg-hover)]',
           size === 'sm'
             ? ['rounded-md px-1.5 py-0.5 text-label hover:border-[var(--color-border)]', open ? 'border-[var(--color-border)]' : 'border-transparent']
@@ -73,7 +74,7 @@ export function TypePicker({
         ) : (
           <span className="text-[var(--color-fg-dim)]">{t('type.unset')}</span>
         )}
-        {size === 'sm' && <ChevronDown size={11} className="text-[var(--color-fg-dim)]" />}
+        {size === 'sm' && <ChevronDown size={ICON.sm} className="text-[var(--color-fg-dim)]" />}
       </button>
       {open && (
         <DropPanel
@@ -105,7 +106,7 @@ export function TypePicker({
                 <span className="flex-1 text-left truncate" style={{ color: s.color }}>
                   {s.label}
                 </span>
-                {isCurrent && <Check size={13} className="text-[var(--color-accent)]" />}
+                {isCurrent && <Check size={ICON.md} className="text-[var(--color-accent)]" />}
               </button>
             );
           })}

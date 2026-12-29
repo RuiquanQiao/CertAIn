@@ -15,6 +15,7 @@ import { aiErrorText } from '@/lib/ai/errors';
 import { openSettings } from '@/lib/openSettings';
 import { ClaudeAccess } from './ClaudeAccess';
 import { useDateFmt, useT } from '@/lib/i18n';
+import { ICON } from '@/lib/iconSize';
 
 /**
  * The two choices about the AI, each a panel of its own (the composer has a
@@ -98,7 +99,7 @@ const row = (o: Option, on: boolean) => ({
       {o.icon}
       <span className={clsx('min-w-0 flex-1 truncate', on && 'font-medium')}>{o.label}</span>
       {o.note && <span className={`max-w-[60%] shrink-0 truncate text-caption ${dim}`}>{o.note}</span>}
-      <Check size={13} className={clsx('shrink-0 text-[var(--color-accent)]', !on && 'invisible')} />
+      <Check size={ICON.md} className={clsx('shrink-0 text-[var(--color-accent)]', !on && 'invisible')} />
     </>
   ),
 });
@@ -247,7 +248,7 @@ function ApiSettings({ inMenu }: { inMenu?: boolean }) {
     return (
       <div className="space-y-2 px-2 py-1">
         <p className={`text-label ${dim}`}>{t('agent.notConfigured')}</p>
-        {inMenu && <button type="button" className={smallButton} onClick={() => openSettings('ai')}><Plus size={13} />{t('ai.provider.add')}</button>}
+        {inMenu && <button type="button" className={smallButton} onClick={() => openSettings('ai')}><Plus size={ICON.md} />{t('ai.provider.add')}</button>}
       </div>
     );
 
@@ -281,7 +282,7 @@ function ApiSettings({ inMenu }: { inMenu?: boolean }) {
       <div>
         {total >= SEARCH_FROM && (
           <label className="mb-1 flex items-center gap-2 border-b border-[var(--color-border)] px-2 pb-2 pt-1">
-            <Search size={13} className={`shrink-0 ${dim}`} />
+            <Search size={ICON.md} className={`shrink-0 ${dim}`} />
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}

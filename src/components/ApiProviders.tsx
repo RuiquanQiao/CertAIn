@@ -14,6 +14,7 @@ import { smallButton } from './AiConfig';
 import { useConfirm } from './ui/ConfirmProvider';
 import { Select } from './ui/Select';
 import { tip } from './ui/tip';
+import { ICON } from '@/lib/iconSize';
 
 const dim = 'text-[var(--color-fg-dim)]';
 const field =
@@ -78,7 +79,7 @@ export function ApiProviders() {
       {editing === 'new' ? (
         <div className="rounded-md border border-[var(--color-border)] p-3"><Form onDone={() => setEditing(null)} /></div>
       ) : (
-        <button type="button" className={smallButton} onClick={() => setEditing('new')}><Plus size={13} />{t('ai.provider.add')}</button>
+        <button type="button" className={smallButton} onClick={() => setEditing('new')}><Plus size={ICON.md} />{t('ai.provider.add')}</button>
       )}
     </div>
   );
@@ -186,7 +187,7 @@ function Form({ provider, onDone }: { provider?: Provider; onDone: () => void })
             onChange={(e) => edit(setKey)(e.target.value)}
           />
           <button type="button" className={`absolute inset-y-0 right-0 px-2 ${dim} hover:text-[var(--color-fg)]`} {...tip(t(shown ? 'ai.provider.hideKey' : 'ai.provider.showKey'))} onClick={() => setShown((v) => !v)}>
-            {shown ? <EyeOff size={13} /> : <Eye size={13} />}
+            {shown ? <EyeOff size={ICON.md} /> : <Eye size={ICON.md} />}
           </button>
         </div>
       </div>

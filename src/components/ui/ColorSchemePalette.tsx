@@ -9,6 +9,7 @@ import type {
   GraphPrefs,
   GraphTitleColor,
 } from '@/types/prefs';
+import { ICON } from '@/lib/iconSize';
 
 /** The colour-scheme controls shared by the graph and table palettes:
  *  title-colour source, block-colour source, block-depth source — each one
@@ -63,7 +64,7 @@ export function ColorSchemePalette({
           {...tip(t('palette.unifyHint'))}
           className="flex w-full items-center justify-center gap-1.5 rounded-md border border-[var(--color-border)] py-1.5 text-caption text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
         >
-          <Link2 size={12} />
+          <Link2 size={ICON.sm} />
           {t('palette.unify')}
         </button>
       )}
@@ -90,7 +91,7 @@ function DepthBounds({
     `color-mix(in srgb, var(--color-fg) ${Math.round(a * 100)}%, transparent)`;
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
+      <div className="text-micro text-[var(--color-fg-dim)]">
         {t('graph.palette.depthRange')}
       </div>
       <div
@@ -139,7 +140,7 @@ function Row<V extends string>({
   const t = useT();
   return (
     <div className="flex flex-col gap-1">
-      <div className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">{label}</div>
+      <div className="text-micro text-[var(--color-fg-dim)]">{label}</div>
       <div className="flex items-center gap-0.5 rounded-md border border-[var(--color-border)] p-0.5 bg-[var(--color-bg)]">
         {options.map((opt) => (
           <button

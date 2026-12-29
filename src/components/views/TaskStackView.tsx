@@ -62,6 +62,7 @@ import { StatusBadge } from '../StatusBadge';
 import { TimerCell } from '../TimerCell';
 import { tip } from '../ui/tip';
 import { DropPanel } from '@/components/ui/DropPanel';
+import { ICON } from '@/lib/iconSize';
 
 /**
  * 征程 (the Stack view) — docs/ai-agent.md 2.8.
@@ -831,7 +832,7 @@ export function TaskStackView({
   if (!shown) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 px-10 text-center">
-        <Layers size={28} className="text-[var(--color-fg-dim)]" />
+        <Layers size={ICON.xxl} className="text-[var(--color-fg-dim)]" />
         <div className="max-w-lg text-body text-[var(--color-fg-dim)] leading-relaxed">
           {t('stack.empty')}
         </div>
@@ -848,9 +849,9 @@ export function TaskStackView({
             disabled={shownIdx <= 0}
             onClick={() => setLegCursor(Math.max(0, shownIdx - 1))}
             {...tip(t('stack.prevLeg'))}
-            className="rounded p-1 text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-30 disabled:hover:bg-transparent"
+            className="rounded p-1.5 text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-30 disabled:hover:bg-transparent"
           >
-            <ChevronLeft size={14} />
+            <ChevronLeft size={ICON.md} />
           </button>
           {/* The version number IS the naming handle (user, 2026-10-01: "点击版本
            *  号即可命名"), on every leg — running or called. A campaign can be
@@ -886,9 +887,9 @@ export function TaskStackView({
             disabled={shownIdx >= legs.length - 1}
             onClick={() => setLegCursor(Math.min(legs.length - 1, shownIdx + 1))}
             {...tip(t('stack.nextLeg'))}
-            className="rounded p-1 text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-30 disabled:hover:bg-transparent"
+            className="rounded p-1.5 text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-30 disabled:hover:bg-transparent"
           >
-            <ChevronRight size={14} />
+            <ChevronRight size={ICON.md} />
           </button>
         </div>
 
@@ -940,11 +941,11 @@ export function TaskStackView({
               )}
               {...tip(t('stack.unestimatedTip'))}
             >
-              <span className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
+              <span className="text-micro text-[var(--color-fg-dim)]">
                 {t('stack.stat.unestimated')}
               </span>
               <span className="flex items-center gap-1 text-body text-[var(--color-fg-dim)]">
-                <HelpCircle size={12} />
+                <HelpCircle size={ICON.sm} />
                 {t('stack.items', { n: unestimated.length })}
               </span>
             </button>
@@ -989,7 +990,7 @@ export function TaskStackView({
               )}
               {...tip(t('stack.musterTip'))}
             >
-              <Flag size={13} />
+              <Flag size={ICON.md} />
               {t('stack.muster')}
             </button>
           )}
@@ -1007,7 +1008,7 @@ export function TaskStackView({
                 : 'text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]',
             )}
           >
-            <Settings2 size={14} />
+            <Settings2 size={ICON.md} />
           </button>
           <button
             data-stack-pop
@@ -1023,7 +1024,7 @@ export function TaskStackView({
                 : 'text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]',
             )}
           >
-            <Palette size={14} />
+            <Palette size={ICON.md} />
           </button>
         </div>
       </div>
@@ -1243,7 +1244,7 @@ export function TaskStackView({
               onClick={() => onAskAgent(t('agent.ask.leg', { v: shown.version, name: shown.name ? `「${shown.name}」` : '' }))}
               className="inline-flex items-center gap-1 rounded-md border border-[var(--color-border)] px-2 py-1 text-label text-[var(--color-fg-dim)] hover:border-[var(--color-accent)]/60 hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
             >
-              <MessageCircle size={12} />
+              <MessageCircle size={ICON.sm} />
               {t('stack.askDebrief')}
             </button>
           )}
@@ -1392,7 +1393,7 @@ function DailyInputBars({
             {...tip(t('stack.dailyOlder'))}
             className="rounded p-0.5 text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
           >
-            <ChevronLeft size={13} />
+            <ChevronLeft size={ICON.md} />
           </button>
           <button
             onClick={() => onPage(-1)}
@@ -1400,7 +1401,7 @@ function DailyInputBars({
             {...tip(t('stack.dailyNewer'))}
             className="rounded p-0.5 text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-30 disabled:hover:bg-transparent"
           >
-            <ChevronRight size={13} />
+            <ChevronRight size={ICON.md} />
           </button>
         </div>
       </div>
@@ -1734,7 +1735,7 @@ function LegMonthBand({
             {...tip(t('stack.monthPrev'))}
             className="rounded p-0.5 text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
           >
-            <ChevronLeft size={13} />
+            <ChevronLeft size={ICON.md} />
           </button>
           <button
             onClick={onThisMonth}
@@ -1748,14 +1749,14 @@ function LegMonthBand({
             {...tip(t('stack.monthNext'))}
             className="rounded p-0.5 text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
           >
-            <ChevronRight size={13} />
+            <ChevronRight size={ICON.md} />
           </button>
         </div>
       </div>
 
       <div className="grid grid-cols-7 pb-0.5">
         {dayNames.map((d, i) => (
-          <div key={i} className="text-center text-micro uppercase text-[var(--color-fg-dim)]">
+          <div key={i} className="text-center text-micro text-[var(--color-fg-dim)]">
             {d}
           </div>
         ))}
@@ -2200,7 +2201,7 @@ function LegNameDialog({
 function Stat({ label, value, ...rest }: { label: string; value: string } & Record<string, unknown>) {
   return (
     <div className="flex flex-col leading-tight" {...rest}>
-      <span className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
+      <span className="text-micro text-[var(--color-fg-dim)]">
         {label}
       </span>
       <span className="text-body">{value}</span>
@@ -2210,7 +2211,7 @@ function Stat({ label, value, ...rest }: { label: string; value: string } & Reco
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mb-1.5 text-caption uppercase tracking-wide text-[var(--color-fg-dim)]">
+    <div className="mb-1.5 text-caption text-[var(--color-fg-dim)]">
       {children}
     </div>
   );
@@ -2365,7 +2366,7 @@ const StackRow = memo(function StackRow({
           className="-ml-1 shrink-0 rounded p-0.5 text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
         >
           <ChevronRight
-            size={14}
+            size={ICON.md}
             className={clsx('transition-transform', expanded && 'rotate-90')}
           />
         </button>
@@ -2409,7 +2410,7 @@ const StackRow = memo(function StackRow({
             {...tip(t('stack.dropTip'))}
             className="rounded p-1.5 text-[var(--color-fg-dim)] opacity-0 transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] group-hover:opacity-100"
           >
-            <ArrowUpFromLine size={15} strokeWidth={3} />
+            <ArrowUpFromLine size={ICON.lg} strokeWidth={3} />
           </button>
         )}
       </div>

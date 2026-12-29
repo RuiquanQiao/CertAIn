@@ -2,6 +2,7 @@ import { Component, useState, type ErrorInfo, type ReactNode } from 'react';
 import { AlertTriangle, Check, Copy, RotateCcw, X } from 'lucide-react';
 import clsx from 'clsx';
 import { useT } from '@/lib/i18n';
+import { ICON } from '@/lib/iconSize';
 
 /**
  * Keeps one part of the app crashing from blanking the whole window. A render
@@ -103,7 +104,7 @@ function CrashCard({
         className ?? 'h-full w-full',
       )}
     >
-      <AlertTriangle size={22} className="text-[var(--color-blocked)]" />
+      <AlertTriangle size={ICON.xxl} className="text-[var(--color-blocked)]" />
       <div className="text-body text-[var(--color-fg)]">{t('error.crashed', { name })}</div>
       <div className="max-w-[560px] break-words font-mono text-label text-[var(--color-fg-dim)]">
         {error.name}: {error.message}
@@ -113,16 +114,16 @@ function CrashCard({
           onClick={onRetry}
           className="flex items-center gap-1 rounded-md bg-[var(--color-accent-fill)] px-2.5 py-1 text-label font-medium text-[var(--color-on-accent)] hover:opacity-90"
         >
-          <RotateCcw size={12} />
+          <RotateCcw size={ICON.sm} />
           {t('error.retry')}
         </button>
         <button onClick={copy} className={ghostBtn}>
-          {copied ? <Check size={12} /> : <Copy size={12} />}
+          {copied ? <Check size={ICON.sm} /> : <Copy size={ICON.sm} />}
           {t(copied ? 'error.copied' : 'error.copy')}
         </button>
         {onClose && (
           <button onClick={onClose} className={ghostBtn}>
-            <X size={12} />
+            <X size={ICON.sm} />
             {t('error.close')}
           </button>
         )}

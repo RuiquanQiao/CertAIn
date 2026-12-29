@@ -18,6 +18,7 @@ import { LibrarySection } from './library/LibrarySection';
 import { useConfirm } from './ui/ConfirmProvider';
 import { Modal } from './ui/Modal';
 import { Select } from './ui/Select';
+import { ICON } from '@/lib/iconSize';
 
 const PAGES: { key: SettingsPage; icon: LucideIcon }[] = [
   { key: 'features', icon: Blocks },
@@ -73,7 +74,7 @@ export function SettingsModal({ page, onPage, onClose, ...props }: SettingsProps
                     page === key ? 'bg-[var(--color-bg-hover)] font-medium' : 'text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]',
                   )}
                 >
-                  <Icon size={15} className="shrink-0" />
+                  <Icon size={ICON.lg} className="shrink-0" />
                   <span className="whitespace-nowrap">{t(`settings.page.${key}`)}</span>
                 </button>
               ))}
@@ -115,7 +116,7 @@ function Features({ prefs, onChange, onAskAgent, onReplayOnboarding }: SettingsP
       <p className="text-body text-[var(--color-fg-dim)]">{t('features.intro')}</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <label className="flex h-8 min-w-48 flex-1 items-center gap-2 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 focus-within:border-[var(--color-accent)]">
-          <Search size={14} className="shrink-0 text-[var(--color-fg-dim)]" />
+          <Search size={ICON.md} className="shrink-0 text-[var(--color-fg-dim)]" />
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -151,7 +152,7 @@ function Features({ prefs, onChange, onAskAgent, onReplayOnboarding }: SettingsP
                   onClick={() => onChange(active ? switchFeatures(prefs, [], [k]) : switchFeatures(prefs, [k]))}
                   className="flex w-full items-center gap-3 px-1 py-2.5 text-left transition-colors hover:bg-[var(--color-bg-hover)]/60"
                 >
-                  <Icon size={17} className={clsx('shrink-0', active ? 'text-[var(--color-fg)]' : 'text-[var(--color-fg-dim)]')} />
+                  <Icon size={ICON.xl} className={clsx('shrink-0', active ? 'text-[var(--color-fg)]' : 'text-[var(--color-fg-dim)]')} />
                   <span className="min-w-0 flex-1">
                     <span className="block text-body font-medium">{name(k)}</span>
                     <span className="mt-0.5 block text-label text-[var(--color-fg-dim)]">
@@ -217,7 +218,7 @@ function Looks({ prefs, onChange }: SettingsProps) {
         <Segments<ThemeMode>
           value={prefs.theme}
           onChange={(v) => onChange({ theme: v })}
-          options={THEMES.map(({ value, icon: Icon }) => ({ value, label: t(`settings.theme.${value}`), icon: <Icon size={14} /> }))}
+          options={THEMES.map(({ value, icon: Icon }) => ({ value, label: t(`settings.theme.${value}`), icon: <Icon size={ICON.md} /> }))}
         />
       </Row>
       <Row label={t('settings.font')}>

@@ -19,6 +19,7 @@ import { useAiSource } from '@/lib/ai/source';
 import { consolidateMemory } from '@/lib/agent/memory';
 import { Modal } from './ui/Modal';
 import { tip } from '@/components/ui/tip';
+import { ICON } from '@/lib/iconSize';
 
 export function UserProfileModal({
   open,
@@ -104,7 +105,7 @@ export function UserProfileModal({
                 className="-mt-1 flex items-center gap-1 rounded-md border border-[var(--color-accent)]/40 px-1.5 py-0.5 text-caption text-[var(--color-accent)] hover:bg-[var(--color-accent)]/10 disabled:opacity-50"
                 {...tip(t('profile.memoryConsolidateHint'))}
               >
-                {consolidating ? <Loader2 size={11} className="animate-spin" /> : <Sparkles size={11} />}
+                {consolidating ? <Loader2 size={ICON.sm} className="animate-spin" /> : <Sparkles size={ICON.sm} />}
                 {t('profile.memoryConsolidate')}
               </button>
             )}
@@ -122,7 +123,7 @@ export function UserProfileModal({
           )}
           {cleaned !== null && (
             <div className="mt-2 rounded-lg border border-[var(--color-accent)]/40 bg-[var(--color-accent)]/5 p-2.5">
-              <div className="mb-1 text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
+              <div className="mb-1 text-micro text-[var(--color-fg-dim)]">
                 {t('profile.memoryCleanedPreview')}
               </div>
               <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words text-label leading-relaxed">
@@ -189,7 +190,7 @@ export function UserProfileModal({
 
 function Heading({ children }: { children: React.ReactNode }) {
   return (
-    <div className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)] mb-2">
+    <div className="text-micro text-[var(--color-fg-dim)] mb-2">
       {children}
     </div>
   );
@@ -198,7 +199,7 @@ function Heading({ children }: { children: React.ReactNode }) {
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2.5">
-      <div className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">{label}</div>
+      <div className="text-micro text-[var(--color-fg-dim)]">{label}</div>
       <div className="mt-0.5 text-title font-semibold tabular-nums">{value}</div>
       {sub && <div className="text-micro text-[var(--color-fg-dim)] mt-0.5">{sub}</div>}
     </div>
@@ -276,15 +277,15 @@ function TrendBadge({ signal }: { signal: TrendSignal }) {
   });
   const icon =
     signal.kind === 'improved' ? (
-      <TrendingUp size={13} className="text-[var(--color-done)]" />
+      <TrendingUp size={ICON.md} className="text-[var(--color-done)]" />
     ) : signal.kind === 'worsened' ? (
-      <TrendingDown size={13} className="text-[var(--color-blocked)]" />
+      <TrendingDown size={ICON.md} className="text-[var(--color-blocked)]" />
     ) : (
-      <Minus size={13} className="text-[var(--color-fg-dim)]" />
+      <Minus size={ICON.md} className="text-[var(--color-fg-dim)]" />
     );
   return (
     <div className="flex items-start gap-2 rounded-lg bg-[var(--color-accent)]/8 border border-[var(--color-accent)]/25 px-3 py-2 text-label leading-snug">
-      <Target size={13} className="text-[var(--color-accent)] shrink-0 mt-0.5" />
+      <Target size={ICON.md} className="text-[var(--color-accent)] shrink-0 mt-0.5" />
       <div className="flex-1">{text}</div>
       <div className="shrink-0 mt-0.5">{icon}</div>
     </div>

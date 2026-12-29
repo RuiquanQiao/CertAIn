@@ -13,6 +13,7 @@ import { TimerCell } from '../TimerCell';
 import { donePatch } from '@/lib/today';
 import { persistDisposable } from '@/lib/persistedPrefs';
 import { tip } from '@/components/ui/tip';
+import { ICON } from '@/lib/iconSize';
 
 /**
  * Checklist view — the simplest channel onto the task tree
@@ -212,7 +213,7 @@ export function TaskChecklistView({
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-3 border-b border-[var(--color-border)] px-4 py-2">
-        <ListChecks size={15} className="text-[var(--color-fg-dim)]" />
+        <ListChecks size={ICON.lg} className="text-[var(--color-fg-dim)]" />
         <span className="text-body font-medium">{t('view.checklist')}</span>
         <button
           onClick={() => {
@@ -231,7 +232,7 @@ export function TaskChecklistView({
               : 'border-[var(--color-border)] text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
           )}
         >
-          {hideDone && <Check size={11} />}
+          {hideDone && <Check size={ICON.sm} />}
           {t('checklist.hideDone')}
         </button>
       </div>
@@ -296,11 +297,11 @@ const Row = memo(function Row({
       <button
         onClick={() => hasKids && onToggleOpen(task.id)}
         className={clsx(
-          'flex h-5 w-5 shrink-0 items-center justify-center rounded text-[var(--color-fg-dim)]',
+          'flex h-6 w-6 shrink-0 items-center justify-center rounded text-[var(--color-fg-dim)]',
           hasKids ? 'hover:text-[var(--color-fg)]' : 'invisible',
         )}
       >
-        {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+        {isOpen ? <ChevronDown size={ICON.md} /> : <ChevronRight size={ICON.md} />}
       </button>
       <button
         onClick={() => onToggleDone(task, !done)}
@@ -311,7 +312,7 @@ const Row = memo(function Row({
             : 'border-[var(--color-fg-dim)]/60 hover:border-[var(--color-accent)]',
         )}
       >
-        {done && <Check size={12} strokeWidth={3} />}
+        {done && <Check size={ICON.sm} strokeWidth={3} />}
       </button>
       <button
         onClick={() => onSelect(task.id)}
@@ -328,10 +329,10 @@ const Row = memo(function Row({
       {deadline && <span className="shrink-0 text-caption tabular-nums text-[var(--color-fg-dim)]">{deadline}</span>}
       <button
         onClick={() => onAddChild(task.id)}
-        className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-[var(--color-fg-dim)] opacity-0 hover:text-[var(--color-fg)] group-hover:opacity-100"
+        className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-[var(--color-fg-dim)] opacity-0 hover:text-[var(--color-fg)] group-hover:opacity-100"
         {...tip(addChildTip)}
       >
-        <Plus size={13} />
+        <Plus size={ICON.md} />
       </button>
       {!done && !dropped && (
         <div className="shrink-0">
@@ -358,7 +359,7 @@ function AddRow({
   const [value, setValue] = useState('');
   return (
     <div className="flex min-h-[32px] items-center gap-1.5" style={{ paddingLeft: 4 + depth * 22 + 20 }}>
-      <Plus size={14} className="shrink-0 text-[var(--color-fg-dim)]" />
+      <Plus size={ICON.md} className="shrink-0 text-[var(--color-fg-dim)]" />
       <input
         autoFocus={autoFocus}
         value={value}

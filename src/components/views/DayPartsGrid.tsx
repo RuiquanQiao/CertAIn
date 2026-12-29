@@ -169,7 +169,7 @@ export function DayPartPanel({
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-1">
         <span
-          className="text-micro uppercase tracking-wide text-[var(--color-fg-dim)]"
+          className="text-micro text-[var(--color-fg-dim)]"
           style={frame ? { color: frame } : undefined}
         >
           {t(DAY_PART_LABEL_KEY[summary.key])}

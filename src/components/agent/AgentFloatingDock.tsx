@@ -3,6 +3,7 @@ import { GripHorizontal } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { tip } from '@/components/ui/tip';
 import { persistDisposable } from '@/lib/persistedPrefs';
+import { ICON } from '@/lib/iconSize';
 
 /**
  * Draggable floating frame the agent view rents while the user works in
@@ -144,7 +145,7 @@ export function AgentFloatingDock({ children }: { children: React.ReactNode }) {
         className="flex items-center justify-center h-5 cursor-grab active:cursor-grabbing bg-[var(--color-bg-elev)] border-b border-[var(--color-border)] text-[var(--color-fg-dim)] select-none"
         {...tip(t('agent.dragHandle'))}
       >
-        <GripHorizontal size={14} />
+        <GripHorizontal size={ICON.md} />
       </div>
       <div className="flex-1 min-h-0">{children}</div>
       {/* Bottom-right resize handle */}

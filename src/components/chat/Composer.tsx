@@ -14,6 +14,7 @@ import { useT } from '@/lib/i18n';
 import { CHAT_COMMANDS, type ChatCommand } from './commands';
 import { FileChips, Pictures } from './Attached';
 import { AiMenus } from './AiMenus';
+import { ICON } from '@/lib/iconSize';
 
 /** What is being typed at the caret that a menu can complete: `/…` as the
  *  whole message, or `@…` after a space. */
@@ -249,7 +250,7 @@ export function Composer({
                   focusEnd();
                 }}
               >
-                <Pencil size={13} />
+                <Pencil size={ICON.md} />
               </button>
               <button
                 type="button"
@@ -257,7 +258,7 @@ export function Composer({
                 {...tip(t('chat.queued.remove'))}
                 onClick={() => unqueue(chatId, i)}
               >
-                <X size={13} />
+                <X size={ICON.md} />
               </button>
             </div>
           ))}
@@ -282,11 +283,11 @@ export function Composer({
                 <span className="line-clamp-2 min-w-0 flex-1 whitespace-pre-wrap border-l-2 border-[var(--color-accent)]/50 pl-2.5 [overflow-wrap:anywhere]">{q}</span>
                 <button
                   type="button"
-                  className="shrink-0 rounded p-1 hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+                  className="shrink-0 rounded p-1.5 hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
                   {...tip(t('chat.quote.remove'))}
                   onClick={() => setDraft(chatId, { quotes: draft.quotes.filter((_, j) => j !== i) })}
                 >
-                  <X size={12} />
+                  <X size={ICON.sm} />
                 </button>
               </div>
             ))}
@@ -336,7 +337,7 @@ export function Composer({
             }}
           />
           <button type="button" className={btn} disabled={!available} onClick={() => file.current?.click()} {...tip(t('agent.attach'))}>
-            <Paperclip size={16} />
+            <Paperclip size={ICON.lg} />
           </button>
           <button
             type="button"
@@ -351,7 +352,7 @@ export function Composer({
               focusEnd();
             }}
           >
-            <SquareSlash size={16} />
+            <SquareSlash size={ICON.lg} />
           </button>
           {mic.supported && (
             <button
@@ -362,7 +363,7 @@ export function Composer({
               onClick={toggleMic}
               {...tip(t(mic.listening ? 'agent.voice.stop' : 'agent.voice.start'))}
             >
-              {mic.listening ? <MicOff size={16} /> : <Mic size={16} />}
+              {mic.listening ? <MicOff size={ICON.lg} /> : <Mic size={ICON.lg} />}
             </button>
           )}
           {draft.global && (
@@ -372,9 +373,9 @@ export function Composer({
               className="ml-1 flex h-7 min-w-0 items-center gap-1.5 rounded-full bg-[var(--color-accent)]/15 px-2.5 text-label text-[var(--color-accent)]"
               {...tip(t('chat.global.off'))}
             >
-              <Globe2 size={13} className="shrink-0" />
+              <Globe2 size={ICON.md} className="shrink-0" />
               <span className="truncate">{t('agent.reflect.globalChip')}</span>
-              <X size={12} className="shrink-0" />
+              <X size={ICON.sm} className="shrink-0" />
             </button>
           )}
           <span className="min-w-1 flex-1" />
@@ -386,7 +387,7 @@ export function Composer({
               className="ml-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--color-fg)] text-[var(--color-bg)] hover:opacity-85"
               {...tip(t('chat.stop.tip'))}
             >
-              <Square size={12} fill="currentColor" />
+              <Square size={ICON.sm} fill="currentColor" />
             </button>
           ) : (
             <button
@@ -396,7 +397,7 @@ export function Composer({
               className="ml-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--color-accent-fill)] text-[var(--color-on-accent)] transition-opacity hover:opacity-90 disabled:opacity-35"
               {...tip(t(run ? 'chat.queue.tip' : 'agent.send'))}
             >
-              <ArrowUp size={17} />
+              <ArrowUp size={ICON.xl} />
             </button>
           )}
         </div>

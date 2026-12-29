@@ -70,6 +70,7 @@ import { DateTimePicker } from './ui/DateTimePicker';
 import { tip } from '@/components/ui/tip';
 import { DropPanel } from '@/components/ui/DropPanel';
 import { NotesEditor } from './NotesEditor';
+import { ICON } from '@/lib/iconSize';
 
 /** The panel's width is a FRACTION of the main area, not pixels — so it
  *  grows when the window is maximised and shrinks when it's narrowed, keeping
@@ -508,7 +509,7 @@ export function TaskDetailPanel({
           className="flex h-7 w-7 items-center justify-center rounded text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
           {...tip(t('detail.collapse'))}
         >
-          <ChevronsRight size={18} />
+          <ChevronsRight size={ICON.xl} />
         </button>
         <div className="flex items-center gap-1">
           {/* Pick up / put down. Labelled rather than icon-only: this is the
@@ -530,7 +531,7 @@ export function TaskDetailPanel({
                     className="flex h-7 items-center gap-1.5 rounded px-2 text-label text-[var(--color-accent)]/70"
                     {...tip(t('stack.viaParentTip'))}
                   >
-                    <ArrowUpFromLine size={14} strokeWidth={3.2} />
+                    <ArrowUpFromLine size={ICON.md} strokeWidth={3.2} />
                     {t('stack.viaParent')}
                   </span>
                 );
@@ -547,9 +548,9 @@ export function TaskDetailPanel({
                   {...tip(t(isMember ? 'stack.dropTip' : 'stack.pushTip'))}
                 >
                   {isMember ? (
-                    <ArrowUpFromLine size={14} strokeWidth={3.2} />
+                    <ArrowUpFromLine size={ICON.md} strokeWidth={3.2} />
                   ) : (
-                    <ArrowDownToLine size={14} strokeWidth={3.2} />
+                    <ArrowDownToLine size={ICON.md} strokeWidth={3.2} />
                   )}
                   {t(isMember ? 'stack.drop' : 'stack.push')}
                 </button>
@@ -567,7 +568,7 @@ export function TaskDetailPanel({
               )}
               {...tip(t(today.ids.has(task.id) ? 'today.remove' : today.full ? 'today.full' : 'today.add'))}
             >
-              <CalendarCheck size={15} />
+              <CalendarCheck size={ICON.lg} />
             </button>
           )}
           <button
@@ -581,7 +582,7 @@ export function TaskDetailPanel({
             )}
             {...tip(task.archivedAt !== undefined ? t('archive.stateTip') : undefined)}
           >
-            <Archive size={14} />
+            <Archive size={ICON.md} />
             {t(task.archivedAt !== undefined ? 'archive.state' : 'archive.archive')}
           </button>
           {/* Start/stop timer — same icon-only control as the table rows,
@@ -603,7 +604,7 @@ export function TaskDetailPanel({
               )}
               {...tip(t('detail.menu'))}
             >
-              <MoreHorizontal size={18} />
+              <MoreHorizontal size={ICON.xl} />
             </button>
             {menuOpen && (
               <DropPanel align="end" className="w-[320px] rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 shadow-xl">
@@ -1074,7 +1075,7 @@ function Prop({
     <>
       <dt className="flex h-[1.875rem] min-w-0 items-center gap-1.5 text-[var(--color-fg-dim)]">
         <span className="shrink-0">
-          <Icon size={16} />
+          <Icon size={ICON.lg} />
         </span>
         <span className="truncate">{label}</span>
       </dt>
@@ -1256,14 +1257,14 @@ function AIEstimateButton({
         onClick={run}
         disabled={!available || busy}
         className={clsx(
-          'inline-flex h-[1.875rem] items-center gap-1 whitespace-nowrap rounded px-2 text-body transition-colors',
+          'inline-flex h-[1.875rem] items-center gap-1 whitespace-nowrap rounded px-1.5 text-label transition-colors',
           available
             ? 'text-[var(--color-accent)] hover:bg-[var(--color-bg-hover)] disabled:opacity-50'
             : 'cursor-not-allowed text-[var(--color-fg-dim)]/75',
         )}
         {...tip(available ? t('detail.ai.titleAvailable') : t('detail.ai.titleUnavailable'))}
       >
-        {busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+        {busy ? <Loader2 size={ICON.md} className="animate-spin" /> : <Sparkles size={ICON.md} />}
         {t('detail.ai.button')}
       </button>
       {(proposal || error) && (

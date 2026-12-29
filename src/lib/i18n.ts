@@ -313,7 +313,7 @@ export const DICT: Record<string, Entry> = {
   'chat.placeholder.first': { zh: '写下此刻想说的话', en: 'Write what is on your mind' },
   'chat.panel': { zh: '对话', en: 'Chat' },
   'chat.panel.show': { zh: '显示对话', en: 'Show the conversation' },
-  'chat.panel.hide': { zh: '隐藏对话', en: 'Hide the conversation' },
+  'chat.panel.hide': { zh: '收起对话', en: 'Collapse the conversation' },
   'chat.panel.resize': { zh: '调整对话栏宽度', en: 'Resize the conversation' },
   'chat.place.left': { zh: '停靠在左侧', en: 'Dock on the left' },
   'chat.place.right': { zh: '停靠在右侧', en: 'Dock on the right' },

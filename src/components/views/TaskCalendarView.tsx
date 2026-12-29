@@ -25,6 +25,7 @@ import { StatusBadge } from '../StatusBadge';
 import { ColorSchemePalette } from '../ui/ColorSchemePalette';
 import { tip } from '@/components/ui/tip';
 import { DropPanel } from '@/components/ui/DropPanel';
+import { ICON } from '@/lib/iconSize';
 
 /**
  * Planning calendar: 7 days × 3 five-hour blocks. The day is split into
@@ -162,7 +163,7 @@ export function TaskCalendarView({
             onClick={() => setAnchor(subWeeks(anchor, 1))}
             className="p-1 rounded hover:bg-[var(--color-bg-hover)] text-[var(--color-fg-dim)]"
           >
-            <ChevronLeft size={16} />
+            <ChevronLeft size={ICON.lg} />
           </button>
           <button
             onClick={() => setAnchor(new Date())}
@@ -174,7 +175,7 @@ export function TaskCalendarView({
             onClick={() => setAnchor(addWeeks(anchor, 1))}
             className="p-1 rounded hover:bg-[var(--color-bg-hover)] text-[var(--color-fg-dim)]"
           >
-            <ChevronRight size={16} />
+            <ChevronRight size={ICON.lg} />
           </button>
           <div className="ml-3 text-body">
             {fmt(weekStart, 'fullDate')} — {fmt(weekEnd, 'monthDay')}
@@ -193,7 +194,7 @@ export function TaskCalendarView({
               )}
               {...tip(t('graph.palette'))}
             >
-              <Palette size={15} />
+              <Palette size={ICON.lg} />
             </button>
             {paletteOpen && (
               <DropPanel align="end" className="w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-3 shadow-xl text-label">
@@ -525,13 +526,13 @@ function PlanningTray({
       <button
         onClick={() => setCollapsed((c) => !c)}
         className={clsx(
-          'flex w-full items-center gap-1 text-micro uppercase tracking-wide text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] transition-colors',
+          'flex w-full items-center gap-1 text-micro text-[var(--color-fg-dim)] hover:text-[var(--color-fg)] transition-colors',
           !collapsed && 'mb-1.5',
         )}
         {...tip(t(collapsed ? 'calendar.trayExpand' : 'calendar.trayCollapse'))}
       >
         <ChevronDown
-          size={12}
+          size={ICON.sm}
           className={clsx('transition-transform', collapsed && '-rotate-90')}
         />
         {t('calendar.toPlan', { n: tray.length })}

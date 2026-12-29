@@ -88,7 +88,7 @@ test('an old note opens as blocks, and opening it changes nothing stored', async
   // Neither does putting the caret in it and leaving.
   await p.locator('h1').click();
   await page.keyboard.press('Escape');
-  await page.locator('aside').getByRole('button', { name: '收起' }).click();
+  await page.locator('aside').getByRole('button', { name: '收起', exact: true }).click();
   await page.waitForTimeout(400);
   expect(await saved(page)).toBe(NOTE);
   expect(errors).toEqual([]);
@@ -130,7 +130,7 @@ test('write, shortcuts, slash menu, indent, reload', async ({ page }) => {
   await expect.poll(() => saved(page)).toBe('## 小标题\n\n- 一\n  - 二\n\n\u2003\u2003正文\n\n- [ ] 做完');
   // Leaving at once does not lose the last words.
   await page.keyboard.type('尾');
-  await page.locator('aside').getByRole('button', { name: '收起' }).click();
+  await page.locator('aside').getByRole('button', { name: '收起', exact: true }).click();
   await expect.poll(() => saved(page)).toMatch(/尾$/);
   expect(errors).toEqual([]);
 });

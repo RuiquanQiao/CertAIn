@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
 import clsx from 'clsx';
+import { ICON } from '@/lib/iconSize';
 
 /**
  * Drop-in replacement for a native `<select>`.
@@ -186,7 +187,7 @@ export function Select<T extends string | number>({
           {selected?.label ?? placeholder ?? ''}
         </span>
         <ChevronDown
-          size={compact ? 10 : 13}
+          size={compact ? ICON.xs : ICON.md}
           className={clsx(
             'shrink-0 text-[var(--color-fg-dim)] transition-transform',
             open && 'rotate-180',
@@ -230,7 +231,7 @@ export function Select<T extends string | number>({
                     )}
                   </span>
                   {isCurrent && (
-                    <Check size={13} className="shrink-0 text-[var(--color-accent)]" />
+                    <Check size={ICON.md} className="shrink-0 text-[var(--color-accent)]" />
                   )}
                 </button>
               );

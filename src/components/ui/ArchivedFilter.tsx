@@ -1,6 +1,7 @@
 import { Archive } from 'lucide-react';
 import clsx from 'clsx';
 import { useT } from '@/lib/i18n';
+import { ICON } from '@/lib/iconSize';
 
 /** The archive row of a filter panel. Like every other chip there: on = show
  *  only these. */
@@ -8,7 +9,7 @@ export function ArchivedFilter({ on, onToggle }: { on: boolean; onToggle: () => 
   const t = useT();
   return (
     <>
-      <div className="px-3 pb-1 pt-2 text-micro uppercase tracking-wide text-[var(--color-fg-dim)]">
+      <div className="px-3 pb-1 pt-2 text-micro text-[var(--color-fg-dim)]">
         {t('scope.filter')}
       </div>
       <div className="px-3 pb-1">
@@ -23,7 +24,7 @@ export function ArchivedFilter({ on, onToggle }: { on: boolean; onToggle: () => 
               : 'border-[var(--color-border)] text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)]',
           )}
         >
-          <Archive size={11} />
+          <Archive size={ICON.sm} />
           {t('archive.state')}
         </button>
       </div>

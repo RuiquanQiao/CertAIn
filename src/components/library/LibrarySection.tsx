@@ -13,6 +13,7 @@ import { exportTables } from '@/lib/library/tables';
 import { activeLibrary, readRegistry } from '@/lib/library/registry';
 import { setFolder, useSyncStatus } from '@/lib/library/sync';
 import { FolderPicker } from './FolderPicker';
+import { ICON } from '@/lib/iconSize';
 
 const button =
   'whitespace-nowrap rounded-md border border-[var(--color-border)] px-3 py-1.5 text-label text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-40';
@@ -73,7 +74,7 @@ export function LibrarySection() {
     <div data-library-section className="space-y-3">
       <div className="space-y-2 rounded-md border border-[var(--color-border)] p-3">
         <div className="flex items-center gap-2">
-          <BookOpen size={14} className="shrink-0 text-[var(--color-accent)]" />
+          <BookOpen size={ICON.md} className="shrink-0 text-[var(--color-accent)]" />
           <input
             defaultValue={nameOf(lib.name)}
             aria-label={t('library.name')}
@@ -167,7 +168,7 @@ export function LibrarySection() {
                 keepTypes ? 'border-[var(--color-accent-fill)] bg-[var(--color-accent-fill)] text-[var(--color-on-accent)]' : 'border-[var(--color-border)]',
               )}
             >
-              {keepTypes && <Check size={10} strokeWidth={3} />}
+              {keepTypes && <Check size={ICON.xs} strokeWidth={3} />}
             </span>
             {t('library.keepTypes')}
           </button>
@@ -189,7 +190,7 @@ export function LibrarySection() {
           <button className={button} disabled={busy} onClick={() => setCreating(true)}>{t('library.create')}</button>
           {folders && (
             <button className={button} disabled={busy} onClick={() => setPicking('open')}>
-              <FolderOpen size={12} className="mr-1 inline" />
+              <FolderOpen size={ICON.sm} className="mr-1 inline" />
               {t('library.openFolder')}
             </button>
           )}
