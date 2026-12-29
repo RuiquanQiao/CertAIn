@@ -53,7 +53,7 @@ export function StatusPicker({
           setOpen((o) => !o);
         }}
         className={clsx(
-          'inline-flex items-center gap-1.5 border transition-colors hover:bg-[var(--color-bg-hover)]',
+          'inline-flex items-center gap-1.5 whitespace-nowrap border transition-colors hover:bg-[var(--color-bg-hover)]',
           open && 'bg-[var(--color-bg-hover)]',
           size === 'sm'
             ? ['rounded-md px-1.5 py-0.5 text-label hover:border-[var(--color-border)]', open ? 'border-[var(--color-border)]' : 'border-transparent']

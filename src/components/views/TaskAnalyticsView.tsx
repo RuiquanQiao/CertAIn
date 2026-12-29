@@ -31,6 +31,7 @@ import type {
   TimeBlock,
   TokenUsageRecord,
 } from '@/types/domain';
+import { isTerminalStatus } from '@/types/domain';
 import { STATUS_DONE } from '@/types/domain';
 import type { AnalyticsPrefs, AppPrefs, RankPrefs } from '@/types/prefs';
 import { store } from '@/db';
@@ -2077,7 +2078,7 @@ function TypeLegend({ ctx }: { ctx: RenderCtx }) {
               {opt?.label ?? t('type.unset')}
             </span>
             <span className="text-[var(--color-fg-dim)] tabular-nums ml-auto shrink-0">
-              {formatDurationMs(b.durMs)} · {pct.toFixed(0)}%
+              {formatDurationMs(b.durMs)} · <Percent of={pct} />
             </span>
           </li>
         );
@@ -2180,7 +2181,7 @@ function GoalLegend({
               {g.task.title}
             </span>
             <span className="text-[var(--color-fg-dim)] tabular-nums ml-auto shrink-0">
-              {formatDurationMs(g.durMs)} · {pct.toFixed(0)}%
+              {formatDurationMs(g.durMs)} · <Percent of={pct} />
             </span>
           </li>
         );
@@ -2739,7 +2740,7 @@ function TimeHistoryBlock({
                       </span>
                     )}
                     <span className="text-[var(--color-fg-dim)] tabular-nums shrink-0">
-                      {formatDurationMs(s.total)} · {pct.toFixed(0)}%
+                      {formatDurationMs(s.total)} · <Percent of={pct} />
                     </span>
                   </li>
                 );
@@ -3118,7 +3119,7 @@ function CompletionHistoryBlock({
                         {r.label}
                       </span>
                       <span className="text-[var(--color-fg-dim)] tabular-nums ml-auto shrink-0">
-                        {r.count} · {pct.toFixed(0)}%
+                        {r.count} · <Percent of={pct} />
                       </span>
                     </li>
                   );
@@ -3131,6 +3132,10 @@ function CompletionHistoryBlock({
     </section>
   );
 }
+
+/** A share at the end of a row: as wide for 9% as for 99%, so the figures
+ *  before it end on one line down the list. */
+const Percent = ({ of }: { of: number }) => <span className="inline-block min-w-[3.5ch] text-right">{of.toFixed(0)}%</span>;
 
 function TodayTasksBlock({ ctx, variant }: { ctx: RenderCtx; variant: TasksVariant }) {
   const { t, byTask, totalDurMs } = ctx;
@@ -3155,7 +3160,7 @@ function TodayTasksBlock({ ctx, variant }: { ctx: RenderCtx; variant: TasksVaria
                   {task.title}
                 </span>
                 <span className="text-label text-[var(--color-fg-dim)] tabular-nums shrink-0">
-                  {formatDurationMs(durMs)} · {pct.toFixed(0)}%
+                  {formatDurationMs(durMs)} · <Percent of={pct} />
                 </span>
               </li>
             );
@@ -3188,7 +3193,7 @@ function TodayTasksBlock({ ctx, variant }: { ctx: RenderCtx; variant: TasksVaria
                     {task.title}
                   </span>
                   <span className="text-[var(--color-fg-dim)] tabular-nums ml-auto text-label">
-                    {formatDurationMs(durMs)} · {pct.toFixed(0)}%
+                    {formatDurationMs(durMs)} · <Percent of={pct} />
                   </span>
                 </li>
               );
@@ -5265,8 +5270,10 @@ function GoalsBlock({ ctx }: { ctx: RenderCtx }) {
           {goalTasks.map((g) => {
             const daysLeft =
               g.deadline !== undefined ? Math.ceil((g.deadline - now) / 86_400_000) : null;
-            const overdue = daysLeft !== null && daysLeft < 0;
-            const tight = daysLeft !== null && !overdue && daysLeft <= 3;
+            // Finished or given up: its deadline no longer says anything.
+            const closed = isTerminalStatus(g.status);
+            const overdue = !closed && daysLeft !== null && daysLeft < 0;
+            const tight = !closed && daysLeft !== null && !overdue && daysLeft <= 3;
             // The goal's scope IS its subtree (X1) — progress rolls up from
             // every descendant task.
             const subtreeTasks = [...descendantsOf(g.id, index)]
@@ -5311,7 +5318,7 @@ function GoalsBlock({ ctx }: { ctx: RenderCtx }) {
                        *  flagged it as overdue. The product's central
                        *  promise — "后挪比沉默更让用户感到确定" — gets a
                        *  one-click path here. */}
-                      {(overdue || feasibility?.verdict === 'overdue') && (
+                      {!closed && (overdue || feasibility?.verdict === 'overdue') && (
                         <button
                           onClick={() => void startGoalAction(g, 'shift')}
                           disabled={actionBusy}
@@ -5363,7 +5370,9 @@ function GoalsBlock({ ctx }: { ctx: RenderCtx }) {
                           : 'text-[var(--color-fg-dim)]',
                     )}
                   >
-                    {daysLeft === null
+                    {closed
+                      ? t(`status.${g.status}`)
+                      : daysLeft === null
                       ? t('analytics.goals.noDeadline')
                       : overdue
                         ? t('analytics.goals.overdue', { n: String(-daysLeft) })
@@ -5377,7 +5386,7 @@ function GoalsBlock({ ctx }: { ctx: RenderCtx }) {
                       })}
                     </span>
                   )}
-                  {feasibility && (
+                  {feasibility && !closed && (
                     <span
                       className={clsx(
                         'tabular-nums',

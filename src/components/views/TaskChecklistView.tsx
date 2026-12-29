@@ -236,7 +236,7 @@ export function TaskChecklistView({
           {t('checklist.hideDone')}
         </button>
       </div>
-      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-3">
+      <div ref={scrollRef} className="check-rows flex-1 overflow-y-auto px-4 py-3">
         <AddRow depth={0} placeholder={t('checklist.addRootPlaceholder')} onSubmit={(title) => void addTask(title, null)} />
         {rows}
         {roots.length === 0 && (
@@ -289,11 +289,11 @@ const Row = memo(function Row({
       data-lit={lit ? '1' : undefined}
       data-task-id={task.id}
       className={clsx(
-        'group flex min-h-[32px] items-center gap-1.5 rounded-md pr-2 transition-colors duration-700',
+        'data-line group min-h-[32px] rounded-md pr-2 transition-colors duration-700',
         lit ? 'bg-[var(--color-accent)]/15' : 'hover:bg-[var(--color-bg-hover)]',
       )}
-      style={{ paddingLeft: 4 + depth * 22 }}
     >
+      <div className="flex min-w-0 items-center gap-1.5" style={{ paddingLeft: 4 + depth * 22 }}>
       <button
         onClick={() => hasKids && onToggleOpen(task.id)}
         className={clsx(
@@ -324,9 +324,10 @@ const Row = memo(function Row({
       >
         {task.title}
       </button>
-      {kidsLabel && <span className="shrink-0 text-caption tabular-nums text-[var(--color-fg-dim)]">{kidsLabel}</span>}
-      {estimate && <span className="shrink-0 text-caption tabular-nums text-[var(--color-fg-dim)]">{estimate}</span>}
-      {deadline && <span className="shrink-0 text-caption tabular-nums text-[var(--color-fg-dim)]">{deadline}</span>}
+      </div>
+      <span className="text-right text-caption tabular-nums text-[var(--color-fg-dim)]">{kidsLabel}</span>
+      <span className="text-right text-caption tabular-nums text-[var(--color-fg-dim)]">{estimate}</span>
+      <span className="text-right text-caption tabular-nums text-[var(--color-fg-dim)]">{deadline}</span>
       <button
         onClick={() => onAddChild(task.id)}
         className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-[var(--color-fg-dim)] opacity-0 hover:text-[var(--color-fg)] group-hover:opacity-100"
@@ -334,11 +335,9 @@ const Row = memo(function Row({
       >
         <Plus size={ICON.md} />
       </button>
-      {!done && !dropped && (
-        <div className="shrink-0">
-          <TimerCell taskId={task.id} isActive={isActive} onStart={onStartTimer} onStop={onStopTimer} />
-        </div>
-      )}
+      <div>
+        {!done && !dropped && <TimerCell taskId={task.id} isActive={isActive} onStart={onStartTimer} onStop={onStopTimer} />}
+      </div>
     </div>
   );
 });

@@ -14,6 +14,8 @@ import { STATUS_DOING, STATUS_DONE, STATUS_ONHOLD, STATUS_TODO } from '@/types/d
 import { TYPE_COLOR_SWATCHES } from './useTaskTypes';
 
 import { loadPersisted, persistPersisted } from '@/lib/persistedPrefs';
+import { DICT, translate } from '@/lib/i18n';
+import { useAppPrefs } from './useAppPrefs';
 
 const STORAGE_KEY = 'certain.taskStatuses.v1';
 
@@ -64,18 +66,25 @@ function migrateOptions(stored: unknown): TaskStatusOption[] {
 }
 
 
+/** A status still called what it was shipped as is shown in the language of the
+ *  interface; one the user has renamed keeps their name. */
+export const statusInLanguage = (o: TaskStatusOption, t: (key: string) => string): TaskStatusOption =>
+  DICT[`status.${o.id}`]?.en === o.label ? { ...o, label: t(`status.${o.id}`) } : o;
+
 export function TaskStatusesProvider({ children }: { children: ReactNode }) {
   // `loadOk` is the interlock — a fallback from a FAILED read is never written
   // back over the stored bytes.
   const [{ value: initial, ok: initialOk }] = useState(() =>
     loadPersisted(STORAGE_KEY, DEFAULT_OPTIONS, migrateOptions),
   );
-  const [options, setOptions] = useState<TaskStatusOption[]>(initial);
+  const [stored, setOptions] = useState<TaskStatusOption[]>(initial);
+  const { language } = useAppPrefs().prefs;
+  const options = useMemo(() => stored.map((o) => statusInLanguage(o, (k) => translate(k, language))), [stored, language]);
   const loadOk = useRef(initialOk);
 
   useEffect(() => {
-    persistPersisted(STORAGE_KEY, options, loadOk.current);
-  }, [options]);
+    persistPersisted(STORAGE_KEY, stored, loadOk.current);
+  }, [stored]);
 
   const byId = useCallback(
     (id: string | undefined) => options.find((o) => o.id === id),

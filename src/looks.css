@@ -252,6 +252,9 @@
    pixels out of line. The container is the block (its @container). */
 .data-rows { display: grid; column-gap: 0.5rem; }
 .data-rows > li, .data-line { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
+/* title, done of its parts, estimate, deadline, add, timer; other lines run across */
+.check-rows { display: grid; grid-template-columns: minmax(0, 1fr) repeat(5, auto); column-gap: 0.375rem; align-content: start; }
+.check-rows > * { grid-column: 1 / -1; }
 /* time, mode, length, title | score, verdict, delete: on a second line if narrow */
 .game-rows { grid-template-columns: auto auto auto minmax(0, 1fr); }
 .game-score { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.25rem 0.5rem; }

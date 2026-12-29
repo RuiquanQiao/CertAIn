@@ -47,6 +47,7 @@ Tauri 2 + React + Vite + Dexie(IndexedDB)桌面应用。各视图 / Agent / UI �
 - 规则(`e2e/layout.e2e.ts` 头注释):短的时间/日期/时长/百分比标签不准被截断、不准折行、不准互相重叠,页面不准横向滚动。覆盖统计 / 课表 / 图谱(含缩到最小)× 中英文 × 窄宽两种窗口 × 等宽字体和大字号。
 - `e2e/fit.e2e.ts`(2026-12-29):**任何文字、按钮都不准超出所在的框、被裁、被盖住**,用 `e2e/fit.ts` 逐个量;覆盖每个视图 × 四种宽度 × 三种字体设置、工具栏打开的每个面板、设置各页、任务详情、计时器、五套风格下的对话。规则见 `docs/ui-chrome.md` U13。新增视图或面板要加进去。
 - `e2e/align.e2e.ts`(2026-12-29):列表里各行同一列必须对齐,差 0.6–12 像素就算错;覆盖每个视图和设置各页。规则见 `docs/ui-chrome.md` U17。
+- `e2e/people.e2e.ts`(2026-12-29):10 类虚构用户 × 不同阶段共 31 份数据(`e2e/people/stages.ts`),逐个打开已启用的视图,查文字、对齐和报错。`npm run people` 把它们写成可打开的资料库,放在 `E:\Forge\certain-data\虚构用户\`。设计依据见 `docs/users.md` 第 5、6 节。
 - 标题栏是自己画的(U12,`e2e/titlebar.e2e.ts`);真实窗口在测试副本上用 `.cache/bench-app/titlebar.ps1` 查(只发窗口消息)。
 - vitest 跑在 jsdom 里,所有宽度都是 0,这类问题单元测试看不见,只能靠这里拦。
 - **改了界面就跑一遍;每修一个"看得见"的界面 bug,就往里加一个场景,并且先确认它在修之前的代码上会失败**(用 `git worktree` 检出旧提交到 `.cache/` 下跑,`node_modules` 用 junction 链过去;删 worktree 前先 `rmdir` 掉 junction,否则会顺着链删掉真的 `node_modules`)。

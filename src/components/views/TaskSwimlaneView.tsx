@@ -1287,7 +1287,7 @@ export function TaskSwimlaneView({
                       </div>
                       <div className="flex min-w-0 items-center gap-2 truncate text-micro tabular-nums text-[var(--color-fg)]/80 leading-3">
                         {bar.progress !== null && <span>{Math.round(bar.progress * 100)}%</span>}
-                        {daysLeft !== null &&
+                        {terminal ? <span>{t(`status.${g.status}`)}</span> : daysLeft !== null &&
                           (daysLeft < 0 ? (
                             <span className="text-[var(--color-blocked)]">
                               {t('analytics.goals.overdue', { n: String(-daysLeft) })}
@@ -1416,7 +1416,9 @@ export function TaskSwimlaneView({
                   )}
                   <div className="mt-1 flex items-center gap-1.5 text-micro tabular-nums text-[var(--color-fg-dim)]">
                     <Dot color={dotColor} size="0.375rem" />
-                    {daysLeft === null ? (
+                    {isTerminalStatus(g.status) ? (
+                      <span>{t(`status.${g.status}`)}</span>
+                    ) : daysLeft === null ? (
                       <span>{t('swimlane.noDeadline')}</span>
                     ) : daysLeft < 0 ? (
                       <span className="text-[var(--color-blocked)]">

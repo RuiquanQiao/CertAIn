@@ -1,6 +1,7 @@
 import { store } from '@/db';
 import type { Task } from '@/types/domain';
 import { buildTaskTreeIndex } from '@/lib/taskTree';
+import { DICT } from '@/lib/i18n';
 
 /** RFC 4180, with a BOM so Excel reads it as UTF-8. A cell starting like a
  *  formula is prefixed with a quote so opening the file never runs anything. */
@@ -38,6 +39,7 @@ export async function exportTables(t: (k: string) => string): Promise<Array<{ na
   const byId = new Map(tasks.map((x) => [x.id, x] as const));
   const types = labels('certain.taskTypes.v1');
   const statuses = labels('certain.taskStatuses.v1');
+  for (const [id, label] of statuses) if (DICT[`status.${id}`]?.en === label) statuses.set(id, t(`status.${id}`));
   const path = (id: string) => {
     const names: string[] = [];
     for (let p = index.parentOf.get(id), n = 0; p !== undefined && n < 100; p = index.parentOf.get(p), n++)

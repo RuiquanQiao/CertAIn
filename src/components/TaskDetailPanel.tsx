@@ -904,7 +904,7 @@ export function TaskDetailPanel({
                 style={{ width: `${Math.round((goalProgress.done / goalProgress.est) * 100)}%` }}
               />
             </div>
-            {onAskAgent &&
+            {onAskAgent && !isOutOfPlay(task) &&
               (task.goalFeasibility?.verdict === 'tight' ||
                 task.goalFeasibility?.verdict === 'overdue' ||
                 (task.deadline !== undefined && task.deadline < Date.now())) && (
