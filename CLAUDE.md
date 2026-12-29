@@ -60,11 +60,16 @@ Tauri 2 + React + Vite + Dexie(IndexedDB)桌面应用。各视图 / Agent / UI �
 - 标题栏是自己画的(U12,`e2e/titlebar.e2e.ts`);真实窗口在测试副本上用 `.cache/bench-app/titlebar.ps1` 查(只发窗口消息)。
 - vitest 跑在 jsdom 里,所有宽度都是 0,这类问题单元测试看不见,只能靠这里拦。
 - **改了界面就跑一遍;每修一个"看得见"的界面 bug,就往里加一个场景,并且先确认它在修之前的代码上会失败**(用 `git worktree` 检出旧提交到 `.cache/` 下跑,`node_modules` 用 junction 链过去;删 worktree 前先 `rmdir` 掉 junction,否则会顺着链删掉真的 `node_modules`)。
+- `e2e/controls.e2e.ts`：开关、数字框、下拉框的大小与内容相称（U18）。`e2e/rules.e2e.ts`：设置里的 AI 规则。
 - 平移画布、有意裁切的容器加 `data-layout-viewport`,滚动容器自动视为视口。
 
 ## 字号(2026-12-28 用户定)
 
 - 所有字号只写在 `src/styles.css` 开头的 `@theme` 表里,按用途命名(`text-micro/caption/label/body/prose/heading/title/display`)。新界面按"这段字是干什么用的"选名字,**不准写死像素,也不准用 Tailwind 的 `text-xs/sm/…`**(已关闭);`src/lib/typeScale.test.ts` 会拦。细则 `docs/ui-chrome.md` U9。
+
+## AI 规则分两层(2026-12-30 用户定)
+
+- 自带的提示词是**默认做法**,用户自己的要求(`src/lib/agent/rules.ts`,随资料库保存)优先于它。改默认做法时同步设置页「AI 规则」里的说明;新增会提议或写入内容的提示词时带上 `rulesNote(getRules())`。细则 `docs/ai-agent.md` 2.11。
 
 ## 官网和在线演示(2026-12-02 建)
 

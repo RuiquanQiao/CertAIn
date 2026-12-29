@@ -220,7 +220,7 @@ export function ProposalBar({
       (o.kind === 'linkContains' && !newIds.has(o.childRef)),
   ).length;
   const elsewhere = ops.filter(
-    (o) => o.kind === 'addJournal' || o.kind === 'remember' || o.kind === 'updateProgress',
+    (o) => o.kind === 'addJournal' || o.kind === 'remember' || o.kind === 'setRule' || o.kind === 'updateProgress',
   ).length;
   // Same count as the review card: what a person sees as items.
   const chosen = shownOpIndices(ops).filter((i) => !off.has(i)).length;

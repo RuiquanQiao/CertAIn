@@ -11,6 +11,7 @@ import type { StackEvent, Task, TaskStatusOption, TaskTypeOption, TimeBlock } fr
 import { careNote, declineChange } from '@/lib/care';
 import { applyChangeSetWithUndo } from './changeset';
 import { featureNote, featuresOf } from '@/lib/modules';
+import { getRules } from './rules';
 import { buildOnboardingPrompt, buildSystemPrompt, runAgent, stampMessageTimes } from './loop';
 import { summarizeConversation } from './summarize';
 import { createToolContext } from './tools';
@@ -447,7 +448,9 @@ async function reply(id: string, global: boolean): Promise<void> {
   };
   let clean = false;
   try {
+    const rules = getRules();
     const ctx = createToolContext({
+      rules,
       tasks: e.tasks, index: e.index, typeOptions: e.typeOptions, statusOptions: e.statusOptions, blocks: e.blocks,
       modules: [...featuresOf(prefs)], moduleLabel: (k) => t(k), stackEvents: e.stackEvents,
       tuning: {
@@ -475,7 +478,7 @@ async function reply(id: string, global: boolean): Promise<void> {
     }
     const care = await careNote({ tasks: e.tasks, index: e.index, blocks: e.blocks, prefs, memory: e.memory, now: Date.now() }).catch(() => '');
     const system =
-      buildSystemPrompt(e.typeOptions, e.memory) +
+      buildSystemPrompt(e.typeOptions, e.memory, rules) +
       `\n\n${featureNote(featuresOf(prefs), (k) => t(k))}` +
       (prefs.onboarded ? '' : `\n\n${buildOnboardingPrompt()}`) +
       (care && `\n\n${care}`) +

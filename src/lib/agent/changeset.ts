@@ -8,6 +8,7 @@ import { MAX_PICKS, picksOf, withPick, withoutPick } from '@/lib/today';
 import { HABITS, endChange, startChange, type ChangeState, type HabitKey } from '@/lib/habits';
 import { careState, saveChange } from '@/lib/care';
 import { appendMemoryFact, getMemory, setMemory } from './memory';
+import { changeRule, getRules, setRules } from './rules';
 
 /** Deadline ms → review-card label; 0 / undefined reads as "cleared". */
 function fmtDeadline(ms: number | undefined): string {
@@ -106,6 +107,13 @@ export type ChangeOp = (
       text: string;
       /** Task refs this reflection touched (existing ids or in-batch tempIds). */
       taskRefs?: string[];
+    }
+  | {
+      kind: 'setRule';
+      /** What the user wants from now on; absent = take `old` away. */
+      text?: string;
+      /** The requirement it replaces or removes. */
+      old?: string;
     }
   | {
       kind: 'remember';
@@ -217,6 +225,7 @@ export function opRefs(op: ChangeOp): string[] {
     case 'stackDrop':
       return [op.taskId];
     case 'remember':
+    case 'setRule':
       return [];
     default:
       // A kind this build no longer has (e.g. `createGoal` from before the
@@ -250,6 +259,7 @@ export type UndoStep =
   | { kind: 'deleteDelay'; id: string }
   | { kind: 'deleteJournal'; id: string }
   | { kind: 'restoreMemory'; text: string }
+  | { kind: 'restoreRules'; rules: string[] }
   | { kind: 'restoreChange'; state: ChangeState }
   | ({ kind: 'restoreModules' } & Pick<SetupOp, 'add' | 'remove' | 'views' | 'gamification'>)
   | { kind: 'stack'; op: 'stackPush' | 'stackDrop'; taskId: string };
@@ -386,6 +396,9 @@ async function applyOps(ops: ChangeOp[]): Promise<{ idMap: Map<string, string>; 
     } else if (op.kind === 'remember') {
       undo.push({ kind: 'restoreMemory', text: getMemory() });
       appendMemoryFact(op.text, op.section);
+    } else if (op.kind === 'setRule') {
+      undo.push({ kind: 'restoreRules', rules: getRules() });
+      setRules(changeRule(getRules(), op));
     } else if (op.kind === 'startChange' || op.kind === 'endChange') {
       const before = careState().change;
       undo.push({ kind: 'restoreChange', state: before });
@@ -448,6 +461,9 @@ export async function undoChangeSet(steps: UndoStep[]): Promise<void> {
             break;
           case 'restoreMemory':
             setMemory(s.text);
+            break;
+          case 'restoreRules':
+            setRules(s.rules);
             break;
           case 'restoreChange':
             await saveChange(s.state);
@@ -592,6 +608,8 @@ export function describeOp(
       const preview = op.text.length > 48 ? `${op.text.slice(0, 48)}…` : op.text;
       return { verb: 'memory', text: `记住${op.section ? `（${op.section}）` : ''}：${preview}` };
     }
+    case 'setRule':
+      return { verb: 'memory', text: !op.text ? `删除要求：${op.old}` : op.old ? `更改要求：${op.old} → ${op.text}` : `今后的要求：${op.text}` };
     case 'setModules':
       return { verb: 'setup', text: `功能：${[...(op.add ?? op.views ?? []).map((k) => `+${k}`), ...(op.remove ?? []).map((k) => `−${k}`)].join('、')}` };
     default:
@@ -741,6 +759,7 @@ export function describeOpDetails(
     case 'linkPrecedes':
     case 'addJournal':
     case 'remember':
+    case 'setRule':
     case 'setModules':
     case 'stackPush':
     case 'stackDrop':

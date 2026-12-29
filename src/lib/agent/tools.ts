@@ -95,6 +95,8 @@ export interface ToolContext {
   tempCounter: { n: number };
   /** The features the user has on right now — `list_modules` marks them. */
   modules: FeatureKey[];
+  /** The user's own requirements, numbered as in this run's prompt. */
+  rules: string[];
   /** Sidebar label of a module, in the user's language. */
   moduleLabel: (labelKey: string) => string;
   /** The stack's event stream (征程, docs/ai-agent.md 2.8). */
@@ -124,6 +126,7 @@ export function createToolContext(init: {
   blocks?: TimeBlock[];
   modules?: FeatureKey[];
   moduleLabel?: (labelKey: string) => string;
+  rules?: string[];
   stackEvents?: StackEvent[];
   tuning?: Partial<ToolTuning>;
   scheduleSlots?: ScheduleSlot[];
@@ -147,6 +150,7 @@ export function createToolContext(init: {
     ops: [],
     tempCounter: { n: 0 },
     modules: init.modules ?? [],
+    rules: init.rules ?? [],
     moduleLabel: init.moduleLabel ?? ((k) => k),
     stackEvents: init.stackEvents ?? [],
     tuning: { ...DEFAULT_TOOL_TUNING, ...(init.tuning ?? {}) },
@@ -571,7 +575,7 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: 'remember',
     description:
-      '当用户透露**持久的**个人信息（长期目标、在学课程/项目、作息与工作习惯、偏好、重要约束）时，提议把它记进长期记忆——长期记忆每轮都会带给你。只记真正持久、跨任务长期有用的事实；一次性琐事不要记。',
+      '当用户透露**持久的**个人信息（长期目标、在学课程/项目、作息、重要约束）时，提议把它记进长期记忆——长期记忆每轮都会带给你。他对你做法的要求不记在这里，用 update_rule。只记真正持久、跨任务长期有用的事实；一次性琐事不要记。',
     parameters: {
       type: 'object',
       properties: {
@@ -583,6 +587,20 @@ export const TOOL_DEFS: ToolDef[] = [
         why: WHY,
       },
       required: ['text'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'update_rule',
+    description:
+      '提议增加、改写或删除一条「用户的要求」：用户希望你**以后一直**怎么做（怎么拆任务、怎么说话、怎么安排一天等）。它优先于你的默认做法，每轮都会带给你。只记他自己在对话里说的长期要求，一次一条；只针对眼前这件事的话不记。',
+    parameters: {
+      type: 'object',
+      properties: {
+        text: { type: 'string', description: '要求的内容，一句能照着做的话，写清适用范围，用用户的语言。删除时留空' },
+        replaces: { type: 'number', description: '改写或删除「用户的要求」一节里的第几条；新增时不填' },
+        why: WHY,
+      },
       additionalProperties: false,
     },
   },
@@ -1122,7 +1140,7 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
         '已收到草稿。落成 create_task 之前，对照下面逐条自检并修订：',
         '1. 有没有一个统领性的父任务（名字就是这个主题本身）？所有步骤都要用 parentRef 挂在它下面。',
         '2. 名字里有没有用前缀（如「【AI Agent】」）假装分组？有就删掉——分组只靠父子层级。',
-        '3. 粒度对吗？半小时内的小步骤（读一节、写一段）应进父/子任务的 Progress（update_progress），值得独立成行的才 create_task。每个子任务是「做完能检查的结果」吗？如果是章节或知识点，改写成结果，并给 doneWhen。',
+        '3. 粒度对吗？半小时内的小步骤（读一节、写一段）应进父/子任务的 Progress（update_progress），值得独立成行的才 create_task。每个子任务是「做完能检查的结果」吗？如果是章节或知识点，改写成结果，并给 doneWhen（用户要求按章节拆的除外：保留章节，给每章一个做完能检查的标准）。',
         '4. 子任务之间该有的先后，都用 link_precedes 串起来了吗？',
         '5. 每个**子任务**给了现实的估时吗？（参考系统提示里的估算校准，别盲目乐观）估时要落在最细的那一层——拆到位了，每个数才好估。',
         '6. 父任务的估时**只写它自己那部分活**了吗？纯统领的父任务（自己没活，全靠子任务完成）应当留空。**别把子任务的时间加进父任务**——合计由 app 自动累加，你不必也不该操这个心。',
@@ -1266,6 +1284,20 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
       const section = typeof a.section === 'string' && a.section.trim() ? a.section.trim() : undefined;
       ctx.ops.push({ kind: 'remember', text, section, ...why });
       return `已加入提议：记住「${text.slice(0, 30)}」`;
+    }
+    case 'update_rule': {
+      const text = String(a.text ?? '').replace(/\s+/g, ' ').trim();
+      const { rules } = ctx;
+      const n = a.replaces === undefined || a.replaces === null ? undefined : Number(a.replaces);
+      const old = n === undefined ? undefined : rules[n - 1];
+      if (n !== undefined && old === undefined) return `错误：没有第 ${n} 条要求。现有 ${rules.length} 条`;
+      if (!text && !old) return '错误：新增时 text 不能为空';
+      if (text && rules.includes(text)) return '这条要求已经记着，不必重复提议';
+      // The same one again this turn replaces the earlier proposal.
+      const at = ctx.ops.findIndex((o) => o.kind === 'setRule' && (old !== undefined ? o.old === old : o.text === text));
+      if (at >= 0) ctx.ops.splice(at, 1);
+      ctx.ops.push({ kind: 'setRule', ...(text ? { text } : {}), ...(old !== undefined ? { old } : {}), ...why });
+      return `已加入提议：${text ? `以后「${text}」` : `删除要求「${old}」`}。本轮就按它做`;
     }
     case 'propose_change': {
       const habit = String(a.habit ?? '') as HabitKey;

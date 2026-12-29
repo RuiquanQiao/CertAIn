@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
-import { Blocks, Clock, Coffee, Database, Leaf, Monitor, Moon, Palette, Search, Sparkles, Sun, type LucideIcon } from 'lucide-react';
+import { Blocks, Clock, Coffee, Database, Leaf, ListChecks, Monitor, Moon, Palette, Search, Sparkles, Sun, type LucideIcon } from 'lucide-react';
 import {
   FEATURE_GROUPS, featureInfo, featuresOf, modulePitch, switchFeatures, type FeatureKey,
 } from '@/lib/modules';
@@ -13,6 +13,7 @@ import { exportPrefs, importPrefs } from '@/lib/prefsVault';
 import { DEMO } from '@/demo/demo';
 import { CAN_DRAW } from '@/lib/cursors';
 import { AiSection } from './AiSection';
+import { RulesSection } from './RulesSection';
 import { FEATURE_ICONS } from './featureIcons';
 import { LibrarySection } from './library/LibrarySection';
 import { useConfirm } from './ui/ConfirmProvider';
@@ -25,6 +26,7 @@ import { ICON } from '@/lib/iconSize';
 const PAGES: { key: SettingsPage; icon: LucideIcon }[] = [
   { key: 'features', icon: Blocks },
   { key: 'looks', icon: Palette },
+  { key: 'rules', icon: ListChecks },
   { key: 'ai', icon: Sparkles },
   { key: 'time', icon: Clock },
   { key: 'data', icon: Database },
@@ -51,7 +53,7 @@ export function SettingsModal({ page, onPage, onClose, ...props }: SettingsProps
   onClose: () => void;
 }) {
   const t = useT();
-  const pages = PAGES.filter((p) => !DEMO || p.key !== 'ai');
+  const pages = PAGES.filter((p) => !DEMO || (p.key !== 'ai' && p.key !== 'rules'));
   const body = useRef<HTMLDivElement | null>(null);
   // Braces matter: scrollTo now returns a promise, which React would take for a
   // clean-up function.
@@ -88,6 +90,7 @@ export function SettingsModal({ page, onPage, onClose, ...props }: SettingsProps
           <div ref={body} className="min-h-0 min-w-0 flex-1 overflow-y-auto px-6 pb-8 pt-5">
             {page === 'features' && <Features {...props} />}
             {page === 'looks' && <Looks {...props} />}
+            {page === 'rules' && <RulesSection />}
             {page === 'ai' && <AiSection />}
             {page === 'time' && <Time {...props} />}
             {page === 'data' && <Data {...props} />}

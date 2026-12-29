@@ -5,6 +5,7 @@ import type { TaskTreeIndex } from '@/lib/taskTree';
 import { buildEstimationProfile, ratioQuantiles } from '@/lib/estimateStats';
 import { localDateString } from '@/lib/calendarDays';
 import { formatSpread } from './estimateText';
+import { rulesNote } from './rules';
 
 /**
  * Filling in what the user left out of a task (docs/ai-agent.md 2.9): how long
@@ -46,6 +47,8 @@ export async function fillTasks(o: {
   index: TaskTreeIndex;
   blocks: TimeBlock[];
   memory: string;
+  /** The user's own requirements, over the defaults below. */
+  rules?: string[];
   now: number;
   signal?: AbortSignal;
 }): Promise<Filled[]> {
@@ -84,6 +87,7 @@ export async function fillTasks(o: {
           formatSpread(spread),
           ...(o.memory.trim() ? ['', '=== 关于用户 ===', o.memory.trim()] : []),
           ...(finished.length ? ['', '=== 他做完的任务 ===', ...finished.map(line)] : []),
+          ...(o.rules?.length ? ['', rulesNote(o.rules), '（输出格式仍为上面规定的 JSON。）'] : []),
           ...(around.length ? ['', '=== 他的其他任务 ===', ...around.map(line)] : []),
         ].join('\n'),
       },

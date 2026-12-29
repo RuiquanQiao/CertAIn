@@ -7,6 +7,7 @@ import type { AIProvider } from '@/lib/ai/provider';
 import type { AppPrefs } from '@/types/prefs';
 import { featuresOf } from '@/lib/modules';
 import { fillPatch, fillTasks, toFill } from '@/lib/agent/autofill';
+import { getRules } from '@/lib/agent/rules';
 import { dayCapacity, planBroken, planDates, type PlanMove } from '@/lib/replan';
 import { NO_CHANGE, habitNote, type ChangeState, type HabitInput, type HabitKey } from '@/lib/habits';
 
@@ -88,7 +89,7 @@ const planFor = (o: CareInput, fresh?: ReadonlyMap<string, boolean>) =>
 export async function fillMissing(o: CareInput, provider: AIProvider, signal?: AbortSignal): Promise<number> {
   const fill = toFill(o.tasks, o.index);
   if (!fill.length) return 0;
-  const answers = new Map((await fillTasks({ ...o, provider, fill, signal })).map((f) => [f.id, f] as const));
+  const answers = new Map((await fillTasks({ ...o, rules: getRules(), provider, fill, signal })).map((f) => [f.id, f] as const));
   if (signal?.aborted) return 0;
   const fresh = new Map<string, boolean>();
   const now = new Map<string, Task>();

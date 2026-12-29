@@ -3,6 +3,7 @@ import type { Task, TaskTypeOption } from '@/types/domain';
 import { descendantsOf, type TaskTreeIndex } from '@/lib/taskTree';
 import { runAgent } from './loop';
 import { TOOL_DEFS, createToolContext } from './tools';
+import { getRules, rulesNote } from './rules';
 import type { ChangeOp } from './changeset';
 import { localDateString } from '@/lib/calendarDays';
 
@@ -64,6 +65,8 @@ export async function proposeGoalFeasibility(opts: {
       '5. 用一两句中文小结依据。不要输出 JSON。',
       '',
       '严禁：journals、长期记忆、改其他目标、改无关任务。',
+      '',
+      rulesNote(getRules()),
     ].join('\n'),
   };
 

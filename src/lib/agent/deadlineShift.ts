@@ -4,6 +4,7 @@ import { descendantsOf, type TaskTreeIndex } from '@/lib/taskTree';
 import { personalBuffer } from '@/lib/estimateStats';
 import { runAgent } from './loop';
 import { TOOL_DEFS, createToolContext, digestOf, quantilesOf } from './tools';
+import { getRules, rulesNote } from './rules';
 import type { ChangeOp } from './changeset';
 import { localDateString } from '@/lib/calendarDays';
 
@@ -71,6 +72,8 @@ export async function proposeDeadlineShift(opts: {
       '禁用：journals / 长期记忆 / 改其他目标 / 新建任务。',
       '6. 用一两句 markdown 小结你的算法（剩余总估时 → 天数 → 新日期）。',
       paceLine,
+      '',
+      rulesNote(getRules()),
     ].join('\n'),
   };
 

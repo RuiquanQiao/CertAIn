@@ -1,5 +1,6 @@
 import { store } from '@/db';
 import { MEMORY_KEY } from '@/lib/agent/memory';
+import { RULES_KEY } from '@/lib/agent/rules';
 import { PREF_KEYS } from '@/lib/prefsVault';
 import { DEFAULT_APP_PREFS, type AppPrefs } from '@/types/prefs';
 import { activeLibrary } from './registry';
@@ -19,6 +20,7 @@ const ABOUT_ITS_TASKS = ['certain.tableFilter.v1', 'certain.swimlaneFilter.v1', 
 export const LIBRARY_PREF_KEYS: readonly string[] = [
   ...PREF_KEYS,
   MEMORY_KEY,
+  RULES_KEY,
   'certain.checklistOpen.v1',
   'certain.checklistHideDone.v1',
   'certain.calendarTrayCollapsed.v1',

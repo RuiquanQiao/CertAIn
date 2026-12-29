@@ -3,6 +3,7 @@ import type { Task, TaskTypeOption } from '@/types/domain';
 import type { TaskTreeIndex } from '@/lib/taskTree';
 import { runAgent } from './loop';
 import { TOOL_DEFS, createToolContext } from './tools';
+import { getRules, rulesNote } from './rules';
 import { extractProgressBlock, type ChangeOp } from './changeset';
 
 /** Local estimation may inspect, set estimates, and propose new sub-tasks /
@@ -81,6 +82,8 @@ export async function proposeNeighborhoodEstimates(opts: {
       '',
       '=== 目标任务的现有 Progress(从 description 提取) ===',
       existingProgress,
+      '',
+      rulesNote(getRules()),
     ].join('\n'),
   };
   const user: ChatMessage = {
