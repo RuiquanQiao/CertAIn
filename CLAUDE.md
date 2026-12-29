@@ -6,7 +6,7 @@ Tauri 2 + React + Vite + Dexie(IndexedDB)桌面应用。各视图 / Agent / UI �
 
 用户日常用的是**安装版**(桌面图标 `CertAIn`,装在 `%LOCALAPPDATA%\CertAIn\app.exe`),不是 `npm run tauri:dev`,也不是浏览器预览。安装版是打包时的快照,不会自己更新。
 
-- **每次改完代码、测试/类型检查通过后,不用问,直接跑 `npm run app:update`**(`scripts/update-app.ps1`):打包 → 优雅关闭正在运行的 App → 把数据库备份到 `.backups/<时间戳>/` 并校验哈希 → 静默安装 → 原来开着就重新打开 → 只留最近 5 份数据备份(`scripts/prune-backups.ps1`,用户 2026-12-28 定;只认时间戳命名的文件夹)。任何一步失败都会中止,已安装的版本不受影响。
+- **每次改完代码、测试/类型检查通过后,不用问,直接跑 `npm run app:update`**(`scripts/update-app.ps1`):打包 → 优雅关闭正在运行的 App → 把数据库备份到 `.backups/<时间戳>/` 并校验哈希 → 静默安装 → 原来开着就重新打开 → 只留最近 5 份数据备份(`scripts/prune-backups.ps1`,用户 2026-12-28 定;只认时间戳命名的文件夹)。任何一步失败都会中止,已安装的版本不受影响。有游戏在运行时不更新;用户正在使用 CertAIn 窗口时先等待(最多 8 分钟)。
 - 这条授权覆盖脚本的写入位置:`%LOCALAPPDATA%\CertAIn\`(程序本体)和项目内的 `.backups/`(已 gitignore)。**其他工作目录外的写入仍然要先在对话里问。**
 - **例外,必须先停下来跟用户说清楚、等他说"好":**
   - 改了 `src/db/dexie-store.ts` 的 schema(新增 `this.version(n)` / upgrade 函数),因为装上去就会迁移他的真实数据;
@@ -33,6 +33,7 @@ Tauri 2 + React + Vite + Dexie(IndexedDB)桌面应用。各视图 / Agent / UI �
 
 - **绝不在装机版(用户真实数据)上跑任何自动化测试**,哪怕拦了写库也不行——app 自己的逻辑(如进 graph 时的结算)照样会写库。
 - 测试副本在 `.cache/bench-app/`:同一份前端用另一个 identifier `ai.certain.bench` 打包(`rebuild.sh`),WebView 数据目录在项目里(`webview-data/`),调试端口 9444;`launch.ps1 old|new` 切新旧包,`ab.sh` 交替对比。脚本拒绝连 9222(装机版)。
+- **测试副本只在独立的不可见桌面 `CertAInBench` 里运行**(2026-12-29 用户:「不跟我抢桌面」):启动、关闭、截图、反复开关一律用 `python .cache/bench-app/desk.py launch|close|shot|cycle`,其他脚本用 `desk.py on <命令>` 放进同一桌面;`launch.ps1` 已转到这里。不准在用户的桌面上弹测试窗口。
 - 数据来自用户同意的一次**只读导出**(`real-export.json`,一个 readonly 事务);每轮测前 `import.mjs` 重新导入到副本。要更新这份导出,先问用户。细节见 `docs/relation-graph.md` P4 第六轮。
 
 ## 布局测试(真浏览器,2026-11-13 建)

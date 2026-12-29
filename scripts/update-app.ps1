@@ -74,7 +74,20 @@ Step "installer: $($setup.Name)"
 # tauri:dev build in src-tauri\target.
 Assert-NoGame
 $running = @(Get-Process app -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\CertAIn\app.exe' })
-$wasRunning = $running.Count -gt 0
+$wasRunning = @($running | Where-Object { $_.MainWindowHandle -ne 0 }).Count -gt 0
+# Never in front of the user: while CertAIn is the window in use, wait.
+Add-Type -Namespace CertAIn -Name Front -MemberDefinition @'
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
+'@
+$until = (Get-Date).AddMinutes(8)
+while ($true) {
+  $front = [uint32]0
+  [void][CertAIn.Front]::GetWindowThreadProcessId([CertAIn.Front]::GetForegroundWindow(), [ref]$front)
+  if ($running.Id -notcontains $front) { break }
+  if ((Get-Date) -gt $until) { throw 'CertAIn is in use - nothing installed; run again later' }
+  Start-Sleep -Seconds 2
+}
 foreach ($p in $running) {
   Step "closing CertAIn (pid $($p.Id))..."
   [void]$p.CloseMainWindow()
@@ -82,7 +95,7 @@ foreach ($p in $running) {
     # Seen 2026-12-29: window and WebView2 gone, app.exe still there. The database is
     # held by WebView2 alone, so with that gone the shell can be ended. Otherwise: abort.
     $p.Refresh()
-    $web = @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -match 'ai\.certain\.app' })
+    $web = @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.ParentProcessId -eq $p.Id })
     if ($p.MainWindowHandle -ne 0 -or $web.Count) { throw 'CertAIn did not close within 15s - aborting, nothing installed' }
     Step 'window and database are closed; ending the leftover process'
     Stop-Process -Id $p.Id -Force
