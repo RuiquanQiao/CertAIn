@@ -107,22 +107,9 @@ export async function fillMissing(o: CareInput, provider: AIProvider, signal?: A
   if (fresh.size) {
     // Dates for the new ones. Work already planned keeps its place.
     const tasks = o.tasks.map((t) => now.get(t.id) ?? t);
-    await applyMoves(planFor({ ...o, tasks }, fresh).moves, tasks);
+    await store.movePlanned(planFor({ ...o, tasks }, fresh).moves);
   }
   return now.size;
-}
-
-async function applyMoves(moves: PlanMove[], tasks: Task[]): Promise<PlanMove[]> {
-  const byId = new Map(tasks.map((t) => [t.id, t] as const));
-  const done: PlanMove[] = [];
-  for (const m of moves) {
-    const t = await store.getTask(m.taskId);
-    // Given a date by hand in the meantime: that one stands.
-    if (!t || t.deadline !== byId.get(m.taskId)?.deadline || (t.deadline !== undefined && !t.auto?.deadline)) continue;
-    await store.updateTask(m.taskId, { deadline: m.to, auto: { ...t.auto, deadline: true } });
-    done.push(m);
-  }
-  return done;
 }
 
 /** A planned day has gone by: lay the planned dates out again. */
@@ -132,7 +119,8 @@ export async function replan(o: CareInput): Promise<number> {
   if (!planned.length) return 0;
   // Told first: closed halfway, no date has changed without a word.
   await savePlan({ at: o.now, moves: planned });
-  const moves = await applyMoves(planned, o.tasks);
+  const moved = await store.movePlanned(planned);
+  const moves = planned.filter((m) => moved.has(m.taskId));
   await savePlan(moves.length ? { at: o.now, moves } : undefined);
   return moves.length;
 }

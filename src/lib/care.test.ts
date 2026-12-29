@@ -12,6 +12,11 @@ vi.mock('@/db', () => ({
       db.tasks.set(i, t);
       return t;
     },
+    movePlanned: async (moves: Array<{ taskId: string; from?: number; to: number }>) => {
+      const moved = moves.filter((m) => { const t = db.tasks.get(m.taskId); return t && t.deadline === m.from && (t.deadline === undefined || t.auto?.deadline); });
+      for (const m of moved) { const t = db.tasks.get(m.taskId)!; db.tasks.set(m.taskId, { ...t, deadline: m.to, auto: { ...t.auto, deadline: true } }); }
+      return new Set(moved.map((m) => m.taskId));
+    },
     getKV: async (k: string) => db.kv.get(k),
     setKV: async (k: string, v: unknown) => void db.kv.set(k, v),
     recordEstimate: async (e: unknown) => void db.estimates.push(e),

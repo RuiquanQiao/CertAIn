@@ -105,6 +105,30 @@ for (const lang of ['zh', 'en']) test(`a missed day: the rest moves along, fixed
   await expect(change).toHaveCount(0);
 });
 
+test('closed in the middle of moving dates: all of them moved or none, never half', async ({ page }) => {
+  await page.route('https://api.deepseek.com/**', (r) => r.abort());
+  await open(page, [], 'zh', {}, false);
+  const cut = await page.evaluate(async () => {
+    const { store } = (await import(/* @vite-ignore */ '/src/db/index.ts' as string)) as { store: TaskStore };
+    const make = (title: string) => store.createTask({ title, status: 'todo', deadline: 1, auto: { deadline: true } });
+    const [a, b] = [await make('a'), await make('b')];
+    // The second write fails, as when the window goes away.
+    const put = IDBObjectStore.prototype.put;
+    let n = 0;
+    IDBObjectStore.prototype.put = function (...x: Parameters<typeof put>) {
+      if (this.name === 'tasks' && ++n === 2) throw new Error('gone');
+      return put.apply(this, x);
+    };
+    await store.movePlanned([a, b].map((t) => ({ taskId: t.id, from: 1, to: 2 }))).catch(() => undefined);
+    IDBObjectStore.prototype.put = put;
+    const left = (await store.listTasks()).map((t) => t.deadline);
+    await store.updateTask(b.id, { deadline: 5 }); // by hand: fixed from now on
+    const moved = await store.movePlanned([{ taskId: a.id, from: 1, to: 2 }, { taskId: b.id, from: 5, to: 9 }]);
+    return { n, left, moved: moved.size, end: (await store.listTasks()).map((t) => t.deadline).sort() };
+  });
+  expect(cut).toEqual({ n: 2, left: [1, 1], moved: 1, end: [2, 5] });
+});
+
 test('switched off in Settings, nothing is touched', async ({ page }) => {
   await page.route('https://api.deepseek.com/**', (r) => r.abort());
   await open(page, [{ title: 'a', planned: -1, est: 60 }], 'zh', {}, false);

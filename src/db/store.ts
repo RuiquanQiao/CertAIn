@@ -24,6 +24,10 @@ export interface TaskStore {
   /** Archive (`at` = when) or bring back (`undefined`) many tasks at once, in
    *  one transaction. Leaves `updatedAt` alone: nothing about them was edited. */
   setArchived(ids: string[], at: number | undefined): Promise<void>;
+  /** Write planned dates, all or none: closed halfway, a half-moved plan would
+   *  look finished. A task whose date is no longer `from` keeps it. Returns the
+   *  ids that moved. */
+  movePlanned(moves: Array<{ taskId: string; from?: number; to: number }>): Promise<Set<string>>;
 
   listRelations(): Promise<TaskRelation[]>;
   createRelation(input: Omit<TaskRelation, 'id' | 'createdAt'>): Promise<TaskRelation>;

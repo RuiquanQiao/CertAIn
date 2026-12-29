@@ -27,6 +27,15 @@ const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getIt
 /** Nothing sticks out of the window, no control's words are cut, and text can be
  *  read against what is behind it. */
 async function faults(page: Page, scope = 'body') {
+  // Colours still changing (a button that has just become usable) settle first.
+  let found = await look(page, scope);
+  for (let i = 0; i < 6 && found.length; i++) {
+    await page.waitForTimeout(250);
+    found = await look(page, scope);
+  }
+  return found;
+}
+async function look(page: Page, scope: string) {
   return page.evaluate((scope) => {
     const out: string[] = [];
     if (document.documentElement.scrollWidth > innerWidth) out.push('page scrolls sideways');
@@ -191,7 +200,7 @@ for (const look of LOOKS) {
       const errors = await open(page, setUp({ look, theme }), [1000, 700]);
       expect(await faults(page)).toEqual([]);
       await page.locator('[data-open-settings]').click();
-      for (const p of ['features', 'looks', 'ai', 'time', 'data']) {
+      for (const p of ['features', 'looks', 'rules', 'ai', 'time', 'data']) {
         await page.locator(`[data-settings-page=${p}]`).click();
         expect(await faults(page, '[data-settings]'), p).toEqual([]);
       }

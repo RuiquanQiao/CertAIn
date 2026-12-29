@@ -523,6 +523,19 @@ export const dexieStore: TaskStore = {
     await db.tasks.put(next);
     return next;
   },
+  async movePlanned(moves) {
+    return db.transaction('rw', db.tasks, async () => {
+      const moved = new Set<string>();
+      for (const m of moves) {
+        const t = await db.tasks.get(m.taskId);
+        // Given a date by hand in the meantime: that one stands.
+        if (!t || t.deadline !== m.from || (t.deadline !== undefined && !t.auto?.deadline)) continue;
+        await db.tasks.put({ ...t, deadline: m.to, auto: { ...t.auto, deadline: true }, updatedAt: now() });
+        moved.add(t.id);
+      }
+      return moved;
+    });
+  },
   async setArchived(ids, at) {
     await db.transaction('rw', db.tasks, async () => {
       const found = (await db.tasks.bulkGet(ids)).filter((t): t is Task => t !== undefined);
