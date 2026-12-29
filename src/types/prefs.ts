@@ -47,6 +47,7 @@ export type ThemeMode = 'dark' | 'light' | 'sepia' | 'mint' | 'system';
 /** `look`: the face of the chosen style. Choosing a style sets this again. */
 export type Typeface = 'look' | 'sans' | 'serif' | 'mono';
 export const TYPEFACES = ['look', 'sans', 'serif', 'mono'] as const satisfies readonly Typeface[];
+export type CursorSource = 'app' | 'system';
 export type FontSize = 'sm' | 'md' | 'lg';
 export type Language = 'zh' | 'en';
 
@@ -429,6 +430,8 @@ export interface AppPrefs {
   theme: ThemeMode;
   typeface: Typeface;
   fontSize: FontSize;
+  /** Pointers on Windows: the app's own pictures, or the system's (lib/cursors.ts). */
+  cursors: CursorSource;
   language: Language;
   /** Which weekday a week starts on. See `WeekStartDay`. */
   weekStartsOn: WeekStartDay;
@@ -540,6 +543,7 @@ export const DEFAULT_APP_PREFS: AppPrefs = {
   chat: DEFAULT_CHAT_PANEL,
   typeface: 'look',
   fontSize: 'md',
+  cursors: 'app',
   language: 'zh',
   // Monday by default — matches the existing Calendar / Timeline / Time
   // Blocks behaviour. Users on a Sunday-first locale (US) can flip in

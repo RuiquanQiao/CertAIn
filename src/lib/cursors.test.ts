@@ -14,14 +14,17 @@ const NAMES = Object.keys(CURSORS).join('|');
 describe('pointers', () => {
   it('are drawn by the app on Windows, and left to the system elsewhere', () => {
     const set = new Map<string, string>();
-    const el = { style: { setProperty: (k: string, v: string) => set.set(k, v) } } as unknown as HTMLElement;
-    installCursors(el, 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)');
+    const el = { style: { setProperty: (k: string, v: string) => set.set(k, v), removeProperty: (k: string) => set.delete(k) } } as unknown as HTMLElement;
+    installCursors(true, el, 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)');
     expect(set.size).toBe(0);
-    installCursors(el, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)');
+    const windows = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)';
+    installCursors(true, el, windows);
     for (const [name, value] of Object.entries(CURSORS)) {
       expect(set.get(`--cursor-${name}`)).toBe(value);
       expect(value).toMatch(new RegExp(`^url\\("data:image/svg\\+xml,[^"]+"\\) \\d+ \\d+, ${name}$`));
     }
+    installCursors(false, el, windows);
+    expect(set.size).toBe(0);
   });
 
   it('are asked for by name, never the system one directly', () => {

@@ -11,6 +11,7 @@ import { useT } from '@/lib/i18n';
 import { localDateString } from '@/lib/calendarDays';
 import { exportPrefs, importPrefs } from '@/lib/prefsVault';
 import { DEMO } from '@/demo/demo';
+import { CAN_DRAW } from '@/lib/cursors';
 import { AiSection } from './AiSection';
 import { FEATURE_ICONS } from './featureIcons';
 import { LibrarySection } from './library/LibrarySection';
@@ -233,6 +234,15 @@ function Looks({ prefs, onChange }: SettingsProps) {
           options={(['sm', 'md', 'lg'] as const).map((s) => ({ value: s, label: t(`settings.fontSize.${s}`) }))}
         />
       </Row>
+      {CAN_DRAW() && (
+        <Row label={t('settings.cursors')}>
+          <Segments<AppPrefs['cursors']>
+            value={prefs.cursors}
+            onChange={(v) => onChange({ cursors: v })}
+            options={(['app', 'system'] as const).map((c) => ({ value: c, label: t(`settings.cursors.${c}`) }))}
+          />
+        </Row>
+      )}
       <Row label={t('settings.chatPlace')}>
         <Segments<AppPrefs['chat']['place']>
           value={prefs.chat.place}

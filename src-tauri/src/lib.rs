@@ -1,5 +1,6 @@
 mod claude;
 mod library;
+mod pointers;
 mod secrets;
 mod titlebar;
 
@@ -29,7 +30,8 @@ pub fn run() {
       claude::claude_login,
       claude::claude_send,
       claude::claude_stop,
-      titlebar::titlebar_max_button
+      titlebar::titlebar_max_button,
+      pointers::window_pointers
     ])
     .manage(claude::Runs::default())
     .on_page_load(|webview, payload| {

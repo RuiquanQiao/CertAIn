@@ -4,9 +4,15 @@
  * no spacing). Imported once at the app entry; bundle cost ~25 KB CSS. */
 @import "katex/dist/katex.min.css";
 
-/* Pointers. Every hand, crosshair and resize arrow goes through these names;
- * on Windows src/lib/cursors.ts puts the app's own pictures behind them. */
+/* Pointers. Every one goes through these names; on Windows src/lib/cursors.ts
+ * puts the app's own pictures behind them. `base` is where nothing else is
+ * asked for: the system's own choice there, else the arrow. */
 :root {
+  --cursor-base: auto;
+  --cursor-default: default;
+  --cursor-text: text;
+  --cursor-not-allowed: not-allowed;
+  --cursor-help: help;
   --cursor-pointer: pointer;
   --cursor-grab: grab;
   --cursor-grabbing: grabbing;
@@ -16,6 +22,18 @@
   --cursor-ns-resize: ns-resize;
   --cursor-nwse-resize: nwse-resize;
   --cursor-nesw-resize: nesw-resize;
+}
+@utility cursor-default {
+  cursor: var(--cursor-default);
+}
+@utility cursor-text {
+  cursor: var(--cursor-text);
+}
+@utility cursor-not-allowed {
+  cursor: var(--cursor-not-allowed);
+}
+@utility cursor-help {
+  cursor: var(--cursor-help);
 }
 @utility cursor-pointer {
   cursor: var(--cursor-pointer);
@@ -45,6 +63,24 @@
   cursor: var(--cursor-nesw-resize);
 }
 @layer base {
+  html {
+    cursor: var(--cursor-base);
+  }
+  button,
+  select,
+  label,
+  summary,
+  input:is([type='checkbox'], [type='radio'], [type='file'], [type='color'], [type='button'], [type='submit']) {
+    cursor: var(--cursor-default);
+  }
+  /* Where text is typed, or read and copied. */
+  textarea,
+  input:not([type='checkbox'], [type='radio'], [type='file'], [type='color'], [type='button'], [type='submit'], [type='range']),
+  [contenteditable='true'],
+  .markdown-body,
+  [data-chat-text] {
+    cursor: var(--cursor-text);
+  }
   a[href] {
     cursor: var(--cursor-pointer);
   }

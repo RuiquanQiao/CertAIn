@@ -43,6 +43,7 @@ import {
 import { normalisePaceSegments } from '@/lib/dailySchedule';
 import { loadPersisted, persistPersisted } from '@/lib/persistedPrefs';
 import { ALL_EXTRAS, ALL_VIEWS, BASIC_VIEWS, normaliseExtras, normaliseOrder, normaliseViews } from '@/lib/modules';
+import { installCursors } from '@/lib/cursors';
 
 const STORAGE_KEY = 'certain.appPrefs.v1';
 
@@ -189,6 +190,7 @@ export function migrateAppPrefs(stored: unknown): AppPrefs {
     typeface: TYPEFACES.includes(parsed.typeface as Typeface)
       ? (parsed.typeface as Typeface)
       : (parsed.look ?? 'certain') === 'certain' && (oldFont === 'serif' || oldFont === 'mono') ? oldFont : 'look',
+    cursors: parsed.cursors === 'system' ? 'system' : 'app',
     chat: normaliseChatPanel(parsed.chat),
     sidebarOrder: normaliseOrder([...(beforeToday ? ['today'] : []), ...(Array.isArray(parsed.sidebarOrder) ? parsed.sidebarOrder : [])]),
     onboarded: replayed ? true : typeof parsed.onboarded === 'boolean' ? parsed.onboarded : true,
@@ -237,6 +239,8 @@ export function AppPrefsProvider({ children }: { children: ReactNode }) {
     root.setAttribute('data-typeface', prefs.typeface);
     root.setAttribute('data-font-size', prefs.fontSize);
   }, [prefs.typeface, prefs.fontSize]);
+
+  useEffect(() => installCursors(prefs.cursors === 'app'), [prefs.cursors]);
 
   // Apply language to <html lang=...>
   useEffect(() => {

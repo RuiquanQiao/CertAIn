@@ -220,7 +220,7 @@
   color: var(--bmd-accent-text);
   font-size: 0.7em;
   padding: 0 1px;
-  cursor: default;
+  cursor: var(--cursor-default, default);
 }
 
 /* Front matter: reads as metadata about the page, not as part of the prose. */
@@ -314,7 +314,7 @@
 }
 .bmd-menu-item.is-active,
 .bmd-menu-item.is-open { background: var(--bmd-hover); }
-.bmd-menu-item.is-disabled { color: var(--bmd-ink-3); cursor: default; }
+.bmd-menu-item.is-disabled { color: var(--bmd-ink-3); cursor: var(--cursor-default, default); }
 .bmd-menu-tail {
   margin-left: auto; display: inline-flex; align-items: center;
   font-size: var(--text-label); color: var(--bmd-ink-3);
