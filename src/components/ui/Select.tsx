@@ -37,6 +37,7 @@ export function Select<T extends string | number>({
   placeholder,
   disabled,
   compact = false,
+  fit = false,
 }: {
   value: T;
   options: SelectOption<T>[];
@@ -48,6 +49,9 @@ export function Select<T extends string | number>({
    *  editor). A prop rather than a className override because the two would
    *  otherwise be competing width/padding utilities of equal specificity. */
   compact?: boolean;
+  /** As wide as its longest option instead of filling the row: for a control
+   *  beside its label. The width stays put whichever option is chosen. */
+  fit?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(0);
@@ -170,7 +174,8 @@ export function Select<T extends string | number>({
         onClick={() => (open ? setOpen(false) : openList())}
         onKeyDown={onKeyDown}
         className={clsx(
-          'flex w-full items-center rounded-md border bg-[var(--color-bg)] text-left',
+          'flex items-center rounded-md border bg-[var(--color-bg)] text-left',
+          fit ? 'w-max min-w-24 max-w-full' : 'w-full',
           compact ? 'gap-1 px-1 py-0.5 text-micro' : 'gap-2 px-3 py-2 text-body',
           'outline-none transition-colors',
           disabled
@@ -181,10 +186,14 @@ export function Select<T extends string | number>({
           className,
         )}
       >
-        <span
-          className={clsx('flex-1 truncate', !selected && 'text-[var(--color-fg-dim)]')}
-        >
-          {selected?.label ?? placeholder ?? ''}
+        <span className="grid min-w-0 flex-1">
+          <span className={clsx('truncate', !selected && 'text-[var(--color-fg-dim)]')}>{selected?.label ?? placeholder ?? ''}</span>
+          {fit &&
+            options.map((o) => (
+              <span key={String(o.value)} aria-hidden data-layout-skip className="invisible h-0 overflow-hidden whitespace-nowrap">
+                {o.label}
+              </span>
+            ))}
         </span>
         <ChevronDown
           size={compact ? ICON.xs : ICON.md}

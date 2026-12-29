@@ -29,12 +29,22 @@ const shell = headlessShell();
  * - Output (traces, screenshots of failures) goes to .cache/playwright/
  *   (git-ignored), never the project root.
  */
+/** Tests put things "today" and look for them there; near midnight that is two
+ *  days. Then the whole run, browser included, is in a zone where it is 14:00. */
+const hour = new Date().getHours();
+if (!process.env.E2E_ZONE && (hour < 6 || hour >= 22)) {
+  const off = ((14 - new Date().getUTCHours() + 36) % 24) - 12;
+  process.env.E2E_ZONE = off ? `Etc/GMT${off > 0 ? '-' : '+'}${Math.abs(off)}` : 'Etc/GMT';
+}
+if (process.env.E2E_ZONE) process.env.TZ = process.env.E2E_ZONE;
 const PORT = Number(process.env.LAYOUT_PORT ?? 5197);
 
 export default defineConfig({
   testDir: './e2e',
   // `*.e2e.ts`, not `*.spec.ts`, so vitest's default glob never picks these up.
   testMatch: '**/*.e2e.ts',
+  // Speed is measured on its own (playwright.perf.config.ts).
+  testIgnore: 'perf/**',
   outputDir: '.cache/playwright/results',
   fullyParallel: true,
   forbidOnly: true,
@@ -52,6 +62,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     locale: 'zh-CN',
+    ...(process.env.E2E_ZONE ? { timezoneId: process.env.E2E_ZONE } : {}),
   },
   webServer: {
     command: `npx vite --port ${PORT} --strictPort`,

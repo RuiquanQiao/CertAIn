@@ -117,7 +117,7 @@ for (const type of TYPES) {
             await page.setViewportSize({ width: w, height: h });
             await page.waitForTimeout(60);
             // Still laying itself out on a busy machine: what is wrong stays wrong.
-            if ((await misfits(page)).length) await page.waitForTimeout(800);
+            for (let n = 0; n < 10 && (await misfits(page)).length; n++) await page.waitForTimeout(500);
             for (const f of await misfits(page)) found.add(`[after "${key.trim().slice(0, 24)}" ${w}] ${f}`);
           }
           await page.setViewportSize({ width: 960, height: 700 });

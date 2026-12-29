@@ -1289,7 +1289,7 @@ export function TaskSwimlaneView({
                         {bar.progress !== null && <span>{Math.round(bar.progress * 100)}%</span>}
                         {terminal ? <span>{t(`status.${g.status}`)}</span> : daysLeft !== null &&
                           (daysLeft < 0 ? (
-                            <span className="text-[var(--color-blocked)]">
+                            <span className="text-[var(--color-blocked-text)]">
                               {t('analytics.goals.overdue', { n: String(-daysLeft) })}
                             </span>
                           ) : (
@@ -1421,7 +1421,7 @@ export function TaskSwimlaneView({
                     ) : daysLeft === null ? (
                       <span>{t('swimlane.noDeadline')}</span>
                     ) : daysLeft < 0 ? (
-                      <span className="text-[var(--color-blocked)]">
+                      <span className="text-[var(--color-blocked-text)]">
                         {t('analytics.goals.overdue', { n: String(-daysLeft) })}
                       </span>
                     ) : (

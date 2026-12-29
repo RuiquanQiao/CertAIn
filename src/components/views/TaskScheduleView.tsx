@@ -1,3 +1,5 @@
+import { TimeField } from '../ui/TimeField';
+import { digits } from '../ui/digits';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -50,7 +52,6 @@ import {
   windowContainsDay,
   windowStartFor,
   orderKeyForInsert,
-  parseHHMM,
   rowAtMinute,
   rowWindowMs,
   scheduleRows,
@@ -1823,7 +1824,7 @@ function NoteEditor({
       <div className="flex items-center justify-between gap-1 px-1 pb-0.5">
         {/* 语音失败就把原因印在提示这一行（不弹窗）：不说，麦克风按钮只会闪一下、像坏了。 */}
         {micError ? (
-          <div className="min-w-0 text-micro leading-snug text-[var(--color-blocked)]">
+          <div className="min-w-0 text-micro leading-snug text-[var(--color-blocked-text)]">
             {speechErrorText(micError, t)}
           </div>
         ) : (
@@ -1982,26 +1983,16 @@ function ScheduleEditorModal({
               className="min-w-0 flex-1 rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-1 text-label text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]"
               placeholder={t('schedule.newSlot')}
             />
-            {/* 原生 time 输入框：外观在 styles.css 里改过，而且**能直接打字**——
-                换成自绘面板等于拿走一个现有的自由（U4）。 */}
-            <input
-              type="time"
-              value={minutesToHHMM(slot.startMin)}
-              onChange={(e) => {
-                const min = parseHHMM(e.target.value);
-                if (min !== null) patchSlot(slot.id, { startMin: min });
-              }}
-              className="rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1.5 py-1 text-label tabular-nums text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]"
+            <TimeField
+              value={slot.startMin}
+              onChange={(startMin) => patchSlot(slot.id, { startMin })}
+              className="rounded border border-[var(--color-border)] bg-[var(--color-bg)] py-1 text-label text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]"
             />
             <span className="text-[var(--color-fg-dim)]">–</span>
-            <input
-              type="time"
-              value={minutesToHHMM(slot.endMin)}
-              onChange={(e) => {
-                const min = parseHHMM(e.target.value);
-                if (min !== null) patchSlot(slot.id, { endMin: min });
-              }}
-              className="rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1.5 py-1 text-label tabular-nums text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]"
+            <TimeField
+              value={slot.endMin}
+              onChange={(endMin) => patchSlot(slot.id, { endMin })}
+              className="rounded border border-[var(--color-border)] bg-[var(--color-bg)] py-1 text-label text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]"
             />
             <div className="w-24 shrink-0">
               <Select
@@ -2062,29 +2053,13 @@ function HourlyRangeControls({
 }) {
   const t = useT();
   const timeCls =
-    'rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1 py-0.5 text-caption tabular-nums text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]';
+    'rounded border border-[var(--color-border)] bg-[var(--color-bg)] py-0.5 text-caption text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]';
   return (
     <div className="inline-flex items-center gap-1" {...tip(t('schedule.hourly.rangeTip'))}>
-      <input
-        type="time"
-        value={minutesToHHMM(range.startMin)}
-        onChange={(e) => {
-          const min = parseHHMM(e.target.value);
-          if (min !== null) onChange({ startMin: min });
-        }}
-        className={timeCls}
-      />
+      <TimeField value={range.startMin} onChange={(startMin) => onChange({ startMin })} className={timeCls} />
       <span className="text-[var(--color-fg-dim)]">–</span>
-      <input
-        type="time"
-        value={minutesToHHMM(range.endMin)}
-        onChange={(e) => {
-          const min = parseHHMM(e.target.value);
-          // 00:00 当 24:00：一天的终点。
-          if (min !== null) onChange({ endMin: min === 0 ? MINUTES_PER_DAY : min });
-        }}
-        className={timeCls}
-      />
+      {/* 00:00 当 24:00：一天的终点。 */}
+      <TimeField value={range.endMin} onChange={(min) => onChange({ endMin: min || MINUTES_PER_DAY })} className={timeCls} />
       <NumberInput
         value={range.stepMin}
         min={MIN_HOURLY_STEP}
@@ -2141,7 +2116,8 @@ function NumberInput({
           }
           if (e.key === 'Escape') setDraft(null);
         }}
-        className="w-11 rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1 py-0.5 text-center text-caption tabular-nums text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]"
+        style={digits(max)}
+        className="num-field rounded border border-[var(--color-border)] bg-[var(--color-bg)] py-0.5 text-caption text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]"
       />
       {suffix && <span className="text-micro text-[var(--color-fg-dim)]">{suffix}</span>}
     </span>

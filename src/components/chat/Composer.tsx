@@ -264,7 +264,7 @@ export function Composer({
           ))}
         </div>
       )}
-      {problem && <div role="alert" className="mb-2 px-1 text-label text-[var(--color-blocked)]">{problem}</div>}
+      {problem && <div role="alert" className="mb-2 px-1 text-label text-[var(--color-blocked-text)]">{problem}</div>}
 
       <div
         data-chat-composer

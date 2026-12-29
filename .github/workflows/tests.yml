@@ -1,0 +1,92 @@
+# The whole suite, on GitHub's Windows machines. Locally a change runs only the tests it touches.
+# Everything here uses made-up data; no key, no real library.
+name: Tests
+
+on:
+  push:
+    branches: [main, "ci/**"]
+    paths-ignore: ["website/**", "**/*.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CHROME: "158.0.8127.107"
+
+jobs:
+  unit:
+    name: Types and unit tests
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: Set-TimeZone -Id "AUS Eastern Standard Time"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  ui:
+    name: Interface ${{ matrix.part }}/8
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix: { part: [1, 2, 3, 4, 5, 6, 7, 8] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: Set-TimeZone -Id "AUS Eastern Standard Time"
+      - run: ./scripts/ci-font.ps1
+      - run: npm ci
+      - run: npx -y @puppeteer/browsers install chrome-headless-shell@$env:CHROME --path "$HOME/.cache/puppeteer"
+      - run: npx playwright test --shard=${{ matrix.part }}/8 --workers=2
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: "interface-${{ matrix.part }}", path: .cache/playwright/, include-hidden-files: true, retention-days: 7 }
+
+  speed:
+    name: Speed on a heavy library
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: ./scripts/ci-font.ps1
+      - run: npm ci
+      - run: npx -y @puppeteer/browsers install chrome-headless-shell@$env:CHROME --path "$HOME/.cache/puppeteer"
+      - run: npm run test:perf
+      - if: always()
+        run: if (Test-Path .cache/perf.txt) { '```', (Get-Content .cache/perf.txt), '```' | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY }
+
+  window:
+    name: The real window
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}\.cache\window\target
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            .cache/window/target
+          key: tauri-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}-${{ hashFiles('src-tauri/src/**') }}
+          restore-keys: tauri-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}-
+      - run: npm ci
+      - run: npx vite build
+      - run: npx tauri build --no-bundle --config e2e/window/tauri.json
+      - run: npm run test:window

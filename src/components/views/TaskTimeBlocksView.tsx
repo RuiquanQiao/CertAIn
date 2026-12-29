@@ -1,3 +1,4 @@
+import { digits } from '../ui/digits';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   addDays,
@@ -604,7 +605,8 @@ function BoundInput({
           }
           if (e.key === 'Escape') setDraft(null);
         }}
-        className="w-14 shrink-0 rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1 py-0.5 text-center tabular-nums text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]"
+        style={digits(24)}
+        className="num-field shrink-0 rounded border border-[var(--color-border)] bg-[var(--color-bg)] py-0.5 text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]"
       />
       <span>:00</span>
     </label>
@@ -1528,7 +1530,7 @@ function TimeBlockInspector({
                         ? formatDurationMs((draftEnd ?? Date.now()) - draftStart)
                         : '—'}
                     </td>
-                    <td colSpan={2} className="px-3 py-1.5 text-[var(--color-blocked)]">
+                    <td colSpan={2} className="px-3 py-1.5 text-[var(--color-blocked-text)]">
                       {draftError}
                     </td>
                     <td className="px-3 py-1.5 text-right whitespace-nowrap">

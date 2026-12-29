@@ -239,6 +239,8 @@ html, body, #root {
 /* Three font stacks defined once and named, so the Settings preview swatches
  *  can each force their own family independently of whichever mode is active. */
 :root {
+  /* The red for words: the plain one is for marks, too weak to read (4.5:1). */
+  --color-blocked-text: color-mix(in srgb, var(--color-blocked) 68%, var(--color-fg));
   /* Chinese is written here and nowhere else: every stack, in every look, takes
      it from these two, after its Latin face and before `system-ui`, which on a
      Chinese Windows IS Microsoft YaHei (e2e/zhfont.e2e.ts). */
@@ -306,6 +308,14 @@ input[type="number"] {
   -moz-appearance: textfield;
   appearance: textfield;
 }
+/* A field for a number is as wide as the longest number it takes (ui/digits.ts). */
+.num-field {
+  box-sizing: border-box;
+  width: calc(var(--digits, 3) * 1ch + 1.25rem);
+  padding-inline: 0.25rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
 
 /* ── Native form controls, repainted in the app's palette ──────────────────
  *
@@ -352,55 +362,6 @@ input[type="range"]:hover::-webkit-slider-thumb {
 input[type="range"]:focus-visible::-webkit-slider-thumb {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
-}
-
-/* Date / time fields: the sub-fields inherit the app's type, the OS picker
-   glyph is tinted to the app's dim foreground (it ships as a fixed dark icon),
-   and the selected sub-field uses the accent instead of the system highlight. */
-input[type="date"],
-input[type="time"],
-input[type="datetime-local"] {
-  font-family: inherit;
-  color-scheme: inherit;
-}
-input[type="date"]::-webkit-calendar-picker-indicator,
-input[type="time"]::-webkit-calendar-picker-indicator,
-input[type="datetime-local"]::-webkit-calendar-picker-indicator {
-  opacity: 0.45;
-  cursor: var(--cursor-pointer);
-  border-radius: 3px;
-  transition: opacity 120ms ease, background-color 120ms ease;
-}
-input[type="date"]::-webkit-calendar-picker-indicator:hover,
-input[type="time"]::-webkit-calendar-picker-indicator:hover,
-input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover {
-  opacity: 1;
-  background-color: var(--color-bg-hover);
-}
-input[type="date"]::-webkit-datetime-edit,
-input[type="time"]::-webkit-datetime-edit,
-input[type="datetime-local"]::-webkit-datetime-edit {
-  padding: 0;
-}
-input[type="date"]::-webkit-datetime-edit-fields-wrapper,
-input[type="time"]::-webkit-datetime-edit-fields-wrapper,
-input[type="datetime-local"]::-webkit-datetime-edit-fields-wrapper {
-  padding: 0;
-}
-input[type="date"]::-webkit-datetime-edit-text,
-input[type="time"]::-webkit-datetime-edit-text {
-  color: var(--color-fg-dim);
-  padding: 0 1px;
-}
-input::-webkit-datetime-edit-year-field:focus,
-input::-webkit-datetime-edit-month-field:focus,
-input::-webkit-datetime-edit-day-field:focus,
-input::-webkit-datetime-edit-hour-field:focus,
-input::-webkit-datetime-edit-minute-field:focus {
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  border-radius: 2px;
-  outline: none;
 }
 
 /* Text selection — the default is the OS highlight blue, which clashes in the
@@ -644,10 +605,6 @@ textarea.note-title-input::placeholder {
 .chat-table { overflow-x: auto; margin: 0.8em 0; }
 .markdown-body .chat-table table { margin: 0; font-size: 0.93em; }
 .chat-table th, .chat-table td { min-width: 5em; overflow-wrap: break-word; }
-
-/* Time fields are typed into; the clock button would open the system's own
-   panel, so it is not shown. */
-input[type="time"]::-webkit-calendar-picker-indicator { display: none; }
 
 /* Tick boxes, drawn by the app in every view. */
 input[type="checkbox"] {

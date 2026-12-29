@@ -367,6 +367,7 @@ export const DICT: Record<string, Entry> = {
   'settings.dayStart.hint': { zh: '此时间之前仍算作前一天，适用于「今天」。', en: 'Before this hour it still counts as the day before, in Today.' },
   'settings.daily.deviationDays.hint': { zh: '目标连续这些天进展不足时，AI 才会建议顺延截止日期。', en: 'The AI suggests moving a goal’s deadline only after this many days in a row fall short.' },
   'settings.daily.paceDays.hint': { zh: 'AI 按这些天的平均进展推算目标的完成日期。', en: 'The AI projects finish dates from the average over these days.' },
+  'settings.reset.do': { zh: '恢复', en: 'Reset' },
   'settings.reset.body': { zh: '外观、语言、日期与时间将恢复默认。任务、资料库、已开启的功能及其顺序均不受影响。', en: 'Appearance, language, date and time return to their defaults. Tasks, libraries, and which features are on and in what order are not affected.' },
   'view.checklist': { zh: '清单', en: 'Checklist' },
   'checklist.addRootPlaceholder': { zh: '添加任务，按 Enter 提交', en: 'Add something… (Enter)' },
@@ -1528,8 +1529,6 @@ export const DICT: Record<string, Entry> = {
   'deadline.fixed.tip': { zh: '不会自动调整。点击可改为计划日期', en: 'Never moved by itself. Click to make it a planned date' },
   'detail.filled': { zh: '由 AI 补全，可直接修改', en: 'Filled in by the AI. Edit it freely' },
   'settings.autoFill': { zh: '自动补全与排期', en: 'Fill in and schedule automatically' },
-  'settings.autoFill.on': { zh: '开启', en: 'On' },
-  'settings.autoFill.off': { zh: '关闭', en: 'Off' },
   'settings.autoFill.hint': { zh: 'AI 为新任务补全估时、完成标准和计划日期；计划日期已过仍未完成时自动顺延。已填写的内容和固定期限不会改动。', en: 'The AI adds an estimate, a done-when and a planned date to new tasks, and planned dates move on when missed. What you wrote and fixed dates are left alone.' },
 
   // Task status

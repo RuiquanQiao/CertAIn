@@ -54,6 +54,12 @@ describe('laying planned dates out again', () => {
     expect(p.to).toEqual({ p1: 0, p2: 1 });
     expect(p.late.map((l) => l.taskId)).toEqual(['p2']);
   });
+  it('new at one in the morning: dated ahead, and this evening stays as it was', () => {
+    const night = new Date(2026, 11, 30, 1).getTime(); // still the 29th until five
+    const tasks = [planned('tonight', 0), task('new')];
+    const p = planDates({ tasks, index: buildTaskTreeIndex(tasks, []), now: night, startHour: 5, perDayMin: 120, fresh: new Map([['new', true]]) });
+    expect(p.moves).toEqual([{ taskId: 'new', from: undefined, to: due(1) }]);
+  });
   it('finished, abandoned and paused tasks are left alone', () => {
     expect(run([planned('a', -1, { status: 'done' }), planned('b', -1, { status: 'dropped' }), planned('c', -1, { status: 'onhold' })]).moves).toEqual([]);
   });

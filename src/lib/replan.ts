@@ -92,6 +92,9 @@ export function planDates(o: {
   const room = (d: number) => left.get(d) ?? o.perDayMin;
   const use = (d: number, m: number) => left.set(d, room(d) - m);
 
+  /** Past midnight and still this evening: nothing new is dated to a time gone by. */
+  const first = dueAt(today) > now ? today : today + DAY_MS;
+
   const plan: Plan = { moves: [], late: [] };
   // ── Fixed work, from its date backwards. ──
   const fixed = o.tasks
@@ -127,7 +130,7 @@ export function planDates(o: {
     const at = Math.max(0, queue.findIndex((x) => !(index.predecessorsOf.get(x.t.id) ?? []).some((p) => waiting.has(p))));
     const { t, was, by } = queue.splice(at, 1)[0]!;
     waiting.delete(t.id);
-    let d = today;
+    let d = was === today ? today : first;
     for (const p of index.predecessorsOf.get(t.id) ?? []) {
       const before = byId.get(p);
       if (live(before)) d = Math.max(d, ends.get(p) ?? dayOf(before) ?? today);

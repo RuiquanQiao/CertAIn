@@ -18,6 +18,8 @@ import { LibrarySection } from './library/LibrarySection';
 import { useConfirm } from './ui/ConfirmProvider';
 import { Modal } from './ui/Modal';
 import { Select } from './ui/Select';
+import { Switch } from './ui/Switch';
+import { digits } from './ui/digits';
 import { ICON } from '@/lib/iconSize';
 
 const PAGES: { key: SettingsPage; icon: LucideIcon }[] = [
@@ -314,7 +316,7 @@ function Time({ prefs, onChange }: SettingsProps) {
     <div className="space-y-5">
       <Row label={t('settings.weekStart')}>
         <Select<WeekStartDay>
-          className="w-36"
+          fit
           value={prefs.weekStartsOn}
           onChange={(v) => onChange({ weekStartsOn: v })}
           // "一" alone reads as a dash; the option says 周一 / Mon.
@@ -324,18 +326,14 @@ function Time({ prefs, onChange }: SettingsProps) {
       {/* When Today turns over (lib/today.ts) */}
       <Row label={t('settings.dayStart')} hint={t('settings.dayStart.hint')}>
         <Select<number>
-          className="w-36"
+          fit
           value={prefs.dayStartHour}
           onChange={(v) => onChange({ dayStartHour: v })}
           options={Array.from({ length: 13 }, (_, h) => ({ value: h, label: `${String(h).padStart(2, '0')}:00` }))}
         />
       </Row>
       <Row label={t('settings.autoFill')} hint={t('settings.autoFill.hint')}>
-        <Segments<'on' | 'off'>
-          value={prefs.autoFill ? 'on' : 'off'}
-          onChange={(v) => onChange({ autoFill: v === 'on' })}
-          options={(['on', 'off'] as const).map((v) => ({ value: v, label: t(`settings.autoFill.${v}`) }))}
-        />
+        <Switch on={prefs.autoFill} onChange={(v) => onChange({ autoFill: v })} label={t('settings.autoFill')} />
       </Row>
       {/* When the assistant offers to move a goal's deadline (C4 / C5). */}
       {([['deviationDays', 60], ['paceDays', 90]] as const).map(([key, max]) => (
@@ -357,7 +355,8 @@ function Time({ prefs, onChange }: SettingsProps) {
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur();
             }}
-            className="w-16 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-1.5 text-right text-label tabular-nums outline-none focus:border-[var(--color-accent)]"
+            className="num-field rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] py-1.5 text-body outline-none focus:border-[var(--color-accent)]"
+            style={digits(max)}
           />
         </Row>
       ))}
@@ -420,7 +419,7 @@ function Data({ onReset }: SettingsProps) {
         </div>
       </Row>
       <Row label={t('settings.reset')} hint={t('settings.reset.body')}>
-        <button type="button" className={button} onClick={() => void doReset()}>{t('settings.reset')}</button>
+        <button type="button" className={button} aria-label={t('settings.reset')} onClick={() => void doReset()}>{t('settings.reset.do')}</button>
       </Row>
     </div>
   );
@@ -431,7 +430,7 @@ function Data({ onReset }: SettingsProps) {
 /** A setting: its name and what it means, and the control beside or below. */
 function Row({ label, hint, stacked, children }: { label: string; hint?: string; stacked?: boolean; children: React.ReactNode }) {
   return (
-    <div className={clsx(!stacked && 'flex flex-wrap items-center justify-between gap-x-6 gap-y-2')}>
+    <div data-setting={stacked ? 'below' : 'beside'} className={clsx(!stacked && 'flex flex-wrap items-center justify-between gap-x-6 gap-y-2')}>
       <div className={clsx('min-w-0', stacked ? 'mb-2.5' : 'flex-1 basis-48')}>
         <div className="text-body font-medium">{label}</div>
         {hint && <p className="mt-0.5 text-label text-[var(--color-fg-dim)]">{hint}</p>}
@@ -447,7 +446,7 @@ function Segments<T extends string>({ value, onChange, options }: {
   options: { value: T; label: string; icon?: React.ReactNode; font?: Exclude<Typeface, 'look'> }[];
 }) {
   return (
-    <div role="radiogroup" className="flex flex-wrap gap-1">
+    <div role="radiogroup" className="flex w-fit flex-wrap gap-0.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] p-0.5">
       {options.map((o) => (
         <button
           key={o.value}
@@ -457,10 +456,10 @@ function Segments<T extends string>({ value, onChange, options }: {
           onClick={() => onChange(o.value)}
           style={o.font ? { fontFamily: `var(--app-font-${o.font})` } : undefined}
           className={clsx(
-            'flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md border px-3 text-label transition-colors',
+            'flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md border px-3 text-label transition-colors',
             value === o.value
               ? 'border-[var(--color-accent)] bg-[var(--color-accent)]/10'
-              : 'border-[var(--color-border)] text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]',
+              : 'border-transparent text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]',
           )}
         >
           {o.icon}

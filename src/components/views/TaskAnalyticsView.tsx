@@ -1682,7 +1682,7 @@ function MenuOptions({
       )}
       <button
         onClick={onDelete}
-        className="w-full text-left px-2 py-1.5 rounded hover:bg-[var(--color-bg-hover)] text-[var(--color-blocked)] flex items-center gap-2"
+        className="w-full text-left px-2 py-1.5 rounded hover:bg-[var(--color-bg-hover)] text-[var(--color-blocked-text)] flex items-center gap-2"
       >
         <Trash2 size={ICON.md} />
         {t('analytics.block.delete')}
@@ -5364,7 +5364,7 @@ function GoalsBlock({ ctx }: { ctx: RenderCtx }) {
                     className={clsx(
                       'tabular-nums',
                       overdue
-                        ? 'text-[var(--color-blocked)] font-medium'
+                        ? 'text-[var(--color-blocked-text)] font-medium'
                         : tight
                           ? 'text-[var(--color-doing)] font-medium'
                           : 'text-[var(--color-fg-dim)]',
@@ -5392,7 +5392,7 @@ function GoalsBlock({ ctx }: { ctx: RenderCtx }) {
                         'tabular-nums',
                         feasibility.verdict === 'ok' && 'text-[var(--color-done)]',
                         feasibility.verdict === 'tight' && 'text-[var(--color-doing)]',
-                        feasibility.verdict === 'overdue' && 'text-[var(--color-blocked)]',
+                        feasibility.verdict === 'overdue' && 'text-[var(--color-blocked-text)]',
                         feasibility.verdict === 'unknown' && 'text-[var(--color-fg-dim)]',
                       )}
                       {...tip(feasibility.note)}
@@ -5459,7 +5459,7 @@ function GoalsBlock({ ctx }: { ctx: RenderCtx }) {
             />
           )}
           {actionError && (
-            <div className="text-label text-[var(--color-blocked)]">{actionError}</div>
+            <div className="text-label text-[var(--color-blocked-text)]">{actionError}</div>
           )}
         </div>
       </Modal>
@@ -5497,7 +5497,7 @@ function PaceTrendBlock({ ctx }: { ctx: RenderCtx }) {
   };
   const trendColour: Record<'improved' | 'worsened' | 'steady', string> = {
     improved: 'text-[var(--color-done)]',
-    worsened: 'text-[var(--color-blocked)]',
+    worsened: 'text-[var(--color-blocked-text)]',
     steady: 'text-[var(--color-fg-dim)]',
   };
   return (

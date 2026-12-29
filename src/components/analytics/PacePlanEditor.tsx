@@ -1,3 +1,5 @@
+import { TimeField } from '../ui/TimeField';
+import { digits } from '../ui/digits';
 import { useRef, useState } from 'react';
 import clsx from 'clsx';
 import { Plus, RotateCcw, Trash2 } from 'lucide-react';
@@ -14,7 +16,7 @@ import {
   type PaceSegment,
   type PaceSegmentKind,
 } from '@/lib/dailySchedule';
-import { minutesToHHMM, parseHHMM } from '@/lib/schedule';
+import { minutesToHHMM } from '@/lib/schedule';
 import { ICON } from '@/lib/iconSize';
 
 /**
@@ -117,26 +119,10 @@ export function PacePlanEditorModal({
                 placeholder={t('analytics.plan.newRange')}
                 className={clsx(fieldCls, 'min-w-0 flex-1 px-2')}
               />
-              <input
-                type="time"
-                value={minutesToHHMM(s.startMin)}
-                onChange={(e) => {
-                  const min = parseHHMM(e.target.value);
-                  if (min !== null) patch(s.id, { startMin: min });
-                }}
-                className={clsx(fieldCls, 'tabular-nums')}
-              />
+              <TimeField value={s.startMin} onChange={(startMin) => patch(s.id, { startMin })} className={fieldCls} />
               <span className="text-[var(--color-fg-dim)]">–</span>
-              <input
-                type="time"
-                value={minutesToHHMM(s.endMin)}
-                onChange={(e) => {
-                  const min = parseHHMM(e.target.value);
-                  // 00:00 as an END means midnight at the end of the day.
-                  if (min !== null) patch(s.id, { endMin: min === 0 ? 24 * 60 : min });
-                }}
-                className={clsx(fieldCls, 'tabular-nums')}
-              />
+              {/* 00:00 as an END means midnight at the end of the day. */}
+              <TimeField value={s.endMin} onChange={(min) => patch(s.id, { endMin: min || 24 * 60 })} className={fieldCls} />
               <div className="flex shrink-0 overflow-hidden rounded border border-[var(--color-border)]">
                 {(['away', 'desk'] as PaceSegmentKind[]).map((k) => (
                   <button
@@ -255,7 +241,8 @@ function PctInput({
           e.currentTarget.blur();
         }
       }}
-      className={clsx(className, 'w-14 tabular-nums')}
+      style={digits(99, 1)}
+      className={clsx(className, 'num-field')}
     />
   );
 }

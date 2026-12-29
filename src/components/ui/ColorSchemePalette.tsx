@@ -106,7 +106,7 @@ function DepthBounds({
           max={100}
           value={pctMin}
           onChange={(e) => onChange(Math.min(Number(e.target.value) / 100, max - 0.02), max)}
-          className="flex-1 accent-[var(--color-accent)]"
+          className="min-w-0 flex-1 accent-[var(--color-accent)]"
         />
         <span className="w-8 shrink-0 text-right tabular-nums">{pctMin}%</span>
       </label>
@@ -118,7 +118,7 @@ function DepthBounds({
           max={100}
           value={pctMax}
           onChange={(e) => onChange(min, Math.max(Number(e.target.value) / 100, min + 0.02))}
-          className="flex-1 accent-[var(--color-accent)]"
+          className="min-w-0 flex-1 accent-[var(--color-accent)]"
         />
         <span className="w-8 shrink-0 text-right tabular-nums">{pctMax}%</span>
       </label>

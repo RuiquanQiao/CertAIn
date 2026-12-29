@@ -56,7 +56,7 @@ export function ApiProviders() {
                   <span className="min-w-0 truncate text-body font-medium">{p.name}</span>
                   <span className={`min-w-0 flex-1 truncate text-caption ${dim}`}>{new URL(p.url).host}</span>
                 </div>
-                <p role="status" className={clsx('text-label [overflow-wrap:anywhere]', error && !busy ? 'text-[var(--color-blocked)]' : dim)}>
+                <p role="status" className={clsx('text-label [overflow-wrap:anywhere]', error && !busy ? 'text-[var(--color-blocked-text)]' : dim)}>
                   {busy ? t('ai.provider.testing') : error ? aiErrorText(t, error) : t('ai.provider.models', { n: modelsOf(p).length })}
                 </p>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -75,7 +75,7 @@ export function ApiProviders() {
           })}
         </ul>
       )}
-      {failed && <p role="alert" className="text-label text-[var(--color-blocked)] [overflow-wrap:anywhere]">{failed}</p>}
+      {failed && <p role="alert" className="text-label text-[var(--color-blocked-text)] [overflow-wrap:anywhere]">{failed}</p>}
       {editing === 'new' ? (
         <div className="rounded-md border border-[var(--color-border)] p-3"><Form onDone={() => setEditing(null)} /></div>
       ) : (
@@ -201,7 +201,7 @@ function Form({ provider, onDone }: { provider?: Provider; onDone: () => void })
           <button type="button" className="ml-1 text-[var(--color-accent)] outline-none hover:underline focus-visible:underline" onClick={() => void openExternal(from.keys!)}>{t('ai.provider.getKey')}</button>
         )}
       </p>
-      {problem && <p role="alert" className="text-label text-[var(--color-blocked)] [overflow-wrap:anywhere]">{problem.text}</p>}
+      {problem && <p role="alert" className="text-label text-[var(--color-blocked-text)] [overflow-wrap:anywhere]">{problem.text}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <button type="submit" className={primary} disabled={busy}>{t(busy ? 'ai.provider.testing' : 'ai.provider.save')}</button>
         <button type="button" className={smallButton} onClick={onDone}>{t('common.cancel')}</button>

@@ -31,6 +31,8 @@ import {
   type PreGamePhase,
 } from '@/lib/matchTimeline';
 import { Select } from '@/components/ui/Select';
+import { Switch } from './ui/Switch';
+import { digits } from './ui/digits';
 import { MatchClockStrip, matchIcon, matchTone } from './MatchTimeline';
 import { ICON } from '@/lib/iconSize';
 
@@ -824,7 +826,8 @@ function SettingsPanel({
                   const n = Math.max(1, Math.min(240, parseInt(e.target.value, 10) || 1));
                   onChangePomodoroMinutes(n);
                 }}
-                className="w-16 bg-[var(--color-bg)] border border-[var(--color-border)] rounded-md px-2 py-1 text-body outline-none focus:border-[var(--color-accent)]"
+                style={digits(240)}
+                className="num-field bg-[var(--color-bg)] border border-[var(--color-border)] rounded-md py-1 text-body outline-none focus:border-[var(--color-accent)]"
               />
               <span className="text-label text-[var(--color-fg-dim)]">{t('common.minutes')}</span>
             </div>
@@ -888,14 +891,7 @@ function MatchTimelineSettings({
           />
           {t('match.settings.title')}
         </button>
-        <Segmented<'on' | 'off'>
-          options={[
-            { value: 'on', label: t('common.on') },
-            { value: 'off', label: t('common.off') },
-          ]}
-          value={match.enabled ? 'on' : 'off'}
-          onChange={(v) => onChange({ enabled: v === 'on' })}
-        />
+        <Switch on={match.enabled} onChange={(enabled) => onChange({ enabled })} label={t('match.settings.title')} />
       </div>
       <div className="text-micro leading-snug text-[var(--color-fg-dim)]/80">
         {t('match.settings.hint')}

@@ -119,7 +119,7 @@ export function UserProfileModal({
           />
           <div className="mt-1 text-micro text-[var(--color-fg-dim)]">{t('profile.memoryHint')}</div>
           {consolidateError && (
-            <div className="mt-1 text-micro text-[var(--color-blocked)]">{consolidateError}</div>
+            <div className="mt-1 text-micro text-[var(--color-blocked-text)]">{consolidateError}</div>
           )}
           {cleaned !== null && (
             <div className="mt-2 rounded-lg border border-[var(--color-accent)]/40 bg-[var(--color-accent)]/5 p-2.5">
@@ -228,7 +228,7 @@ function BiasRow({ label, stats }: { label: string; stats: BiasStats }) {
       ? 'text-[var(--color-done)]'
       : dev < 0.3
         ? 'text-[var(--color-doing)]'
-        : 'text-[var(--color-blocked)]';
+        : 'text-[var(--color-blocked-text)]';
 
   return (
     <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2.5">

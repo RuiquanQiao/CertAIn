@@ -178,7 +178,7 @@ export function ContextMenu({
               entry.disabled
                 ? 'cursor-not-allowed text-[var(--color-fg-dim)] opacity-50'
                 : entry.danger
-                  ? 'text-[var(--color-blocked)] hover:bg-[var(--color-bg-hover)]'
+                  ? 'text-[var(--color-blocked-text)] hover:bg-[var(--color-bg-hover)]'
                   : 'text-[var(--color-fg)] hover:bg-[var(--color-bg-hover)]',
               !entry.disabled && activeKey === entry.key && 'bg-[var(--color-bg-hover)]',
             )}

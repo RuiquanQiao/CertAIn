@@ -1,4 +1,5 @@
-﻿import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+﻿import { digits } from '../ui/digits';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFontTick } from '@/hooks/useFontTick';
 import { textPx } from '@/lib/typeScale';
 import {
@@ -2250,7 +2251,8 @@ function NumberKnob({
             const v = Number(e.target.value);
             if (Number.isFinite(v)) onChange(Math.min(max, Math.max(min, v)));
           }}
-          className="w-16 rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-1.5 py-0.5 text-right"
+          style={digits(max, step < 1 ? 1 : 0)}
+          className="num-field rounded border border-[var(--color-border)] bg-[var(--color-bg)] py-0.5"
         />
       </div>
       <div className="mt-0.5 text-micro leading-snug text-[var(--color-fg-dim)]">{hint}</div>

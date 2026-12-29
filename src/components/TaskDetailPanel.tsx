@@ -1337,7 +1337,7 @@ function AIEstimateButton({
             />
           )}
           {error && (
-            <div className="text-label text-[var(--color-blocked)]">
+            <div className="text-label text-[var(--color-blocked-text)]">
               {error}
             </div>
           )}
