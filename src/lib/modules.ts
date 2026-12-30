@@ -136,7 +136,7 @@ export const MODULES: ModuleInfo[] = [
       zh: '随时写下所想，可用密码加密；AI 从中整理人生编年史，并对照任务记录指出反复出现的问题。',
       en: 'Write down whatever comes to mind, under a password if you like; the AI makes a chronicle of it and, checked against your tasks, names the problems that keep coming back.',
     },
-    forWhom: '想写日记、回顾经历的人。助手读不到其中的内容，整理由此功能自己进行。',
+    forWhom: '想写日记、回顾经历的人。助手读不到也写不进日记，只能由用户自己写；整理由此功能自己进行。',
   },
   {
     key: 'analytics',
