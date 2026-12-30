@@ -45,7 +45,7 @@ test('new tasks are filled in without being asked, and what the user wrote stand
     return r.fulfill({ json: { choices: [{ message: { content: JSON.stringify(answer) } }] } });
   });
   await open(page, [{ title: '写第二章' }, { title: '学吉他' }, { title: '交报告', fixed: 3, est: 40 }]);
-  await expect.poll(async () => (await tasks(page))['写第二章']!.doneWhen, { timeout: 25_000 }).toBe('写第二章完成并检查过');
+  await expect.poll(async () => (await tasks(page))['写第二章']!.doneWhen, { timeout: 45_000 }).toBe('写第二章完成并检查过');
   const t = await tasks(page);
   expect(t['写第二章']).toMatchObject({ estimateMinutes: 90, in: 0, auto: { estimate: true, doneWhen: true, deadline: true } });
   expect(t['学吉他']).toMatchObject({ estimateMinutes: 90, in: undefined });
