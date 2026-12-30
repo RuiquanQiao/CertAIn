@@ -97,7 +97,7 @@ describe('conversations', () => {
     send(id, text('一'));
     await idle();
     await deleteChat(id);
-    expect(chatList()).toHaveLength(1);
+    expect(chatList()).toHaveLength(2);
     expect(said()).toEqual([]);
     expect(kv.has('certain.agentChat.v1')).toBe(false);
   });
@@ -111,7 +111,7 @@ describe('conversations', () => {
     await vi.waitFor(() => expect(kv.get('certain.agentDrafts.v1')).toEqual({ [b]: '写了一半' }));
     resetChatsForTest();
     await loadChats();
-    expect(chatList()).toHaveLength(2);
+    expect(chatList()).toHaveLength(3);
     expect(activeChat().id).toBe(b);
     expect(draftOf(b).text).toBe('写了一半');
   });

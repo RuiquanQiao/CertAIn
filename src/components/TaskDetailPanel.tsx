@@ -1,6 +1,9 @@
+import { GoalFolder } from './GoalFolder';
+import { canLinkFolders } from '@/lib/goalFolders';
+import { dateLocked } from '@/lib/lockedDates';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { format, formatDistanceToNow } from 'date-fns';
-import {
+import { FolderOpen,
   CalendarSync,
   Lock,
   WandSparkles,
@@ -747,6 +750,11 @@ export function TaskDetailPanel({
                 )}
               </button>
             )}
+            {task.estimateWas !== undefined && task.estimateWas !== task.estimateMinutes && !editingEstimate && (
+              <span data-estimate-was className="whitespace-nowrap text-body tabular-nums text-[var(--color-fg-dim)]" {...tip(t('detail.estimateWas.tip'))}>
+                {t('detail.estimateWas', { d: formatDurationMin(task.estimateWas) })}
+              </span>
+            )}
             {/* The estimate as a range, from the user's own spread (2.2): what
              *  it usually takes, and what nine in ten finish within. */}
             {!editingEstimate && rolledUpEstimateMin > 0 && !isTerminalStatus(task.status) && (
@@ -804,7 +812,18 @@ export function TaskDetailPanel({
                 await reload();
               }}
             />
-            {task.deadline !== undefined && !isOutOfPlay(task) && (
+            {task.deadline !== undefined && !isOutOfPlay(task) && dateLocked(task) && (
+              <span
+                tabIndex={0}
+                data-deadline-kind="locked"
+                {...tip(t('deadline.locked.tip'))}
+                className="inline-flex h-[1.875rem] items-center gap-1 whitespace-nowrap rounded px-2 text-label text-[var(--color-fg-dim)]"
+              >
+                <Lock size={ICON.sm} />
+                {t('deadline.fixed')}
+              </span>
+            )}
+            {task.deadline !== undefined && !isOutOfPlay(task) && !dateLocked(task) && (
               <button
                 data-deadline-kind={task.auto?.deadline ? 'planned' : 'fixed'}
                 onClick={async () => {
@@ -840,6 +859,9 @@ export function TaskDetailPanel({
               {format(task.createdAt, 'yyyy-MM-dd HH:mm')}
             </span>
           </Prop>
+          {canLinkFolders() && !parent && (
+            <Prop icon={FolderOpen} label={t('folder.label')}><GoalFolder key={task.id} taskId={task.id} /></Prop>
+          )}
           <Prop icon={CornerLeftUp} label={t(F.parent.labelKey)}>
             <RelationCell
               linked={parent ? [parent] : []}

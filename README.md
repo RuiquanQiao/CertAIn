@@ -117,6 +117,15 @@ Every view looks at the same tasks from a different angle.
 | 📈 **Analytics** | Pace, time per goal and type, estimate accuracy, AI token usage, daily reviews |
 | 📓 **Diary** | Encrypt single entries or all of it, and unlock with Windows Hello; the AI makes a chronicle of it and names the problems that keep coming back |
 
+### An assistant that stands by
+
+While the app is open, the assistant keeps watch and writes what it finds in one place: a pinned conversation with a count of what is new. Nothing pops up.
+
+- **Work that runs over** gets a new estimate with its reason, or a question when the records do not tell. The first estimate stays visible.
+- **News that bears on your goals**, once a week: what changed, when, the link, and what it means for the plan. It looks for what speaks against a goal too, and says so when nothing needs changing.
+- **Mission deadlines are yours alone.** The AI cannot move them unless you say so.
+- **A goal can be linked to its folder**, so the assistant sees the real progress: the readme, commit titles and file names, nothing else.
+
 #### Table — estimates and actual time roll up the tree
 
 <img src=".github/assets/table.png" alt="Table view: each goal row sums its subtasks' estimated and actual time (marked with a sigma); subtasks show type, deadline and status" width="100%" />

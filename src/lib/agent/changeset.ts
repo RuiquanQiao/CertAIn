@@ -61,6 +61,9 @@ export type ChangeOp = (
       status?: TaskStatus;
       type?: string;
       estimateMinutes?: number;
+      /** The estimate is raised because the work ran over: the one before it is
+       *  kept as `Task.estimateWas`. */
+      overrun?: boolean;
       description?: string;
       /** New completion criterion; '' clears it. */
       doneWhen?: string;
@@ -343,6 +346,10 @@ async function applyOps(ops: ChangeOp[]): Promise<{ idMap: Map<string, string>; 
       }
       if (op.type !== undefined) patch.type = op.type;
       if (op.estimateMinutes !== undefined) patch.estimateMinutes = op.estimateMinutes;
+      if (op.overrun) {
+        const cur = await store.getTask(id);
+        patch.estimateWas = cur?.estimateWas ?? cur?.estimateMinutes;
+      }
       if (op.description !== undefined) patch.description = op.description;
       if (op.doneWhen !== undefined) patch.doneWhen = op.doneWhen || undefined;
       if (op.planStartAt !== undefined) patch.planStartAt = op.planStartAt;

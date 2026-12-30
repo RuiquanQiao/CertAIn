@@ -11,6 +11,8 @@ export interface LibraryEntry {
   savedHash?: string;
   /** Written to the database but not yet to the folder. */
   dirty?: boolean;
+  /** Commit it to git every day; absent: decided by the repository (git.ts). */
+  git?: boolean;
 }
 export interface LibraryRegistry {
   active: string;

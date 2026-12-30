@@ -3,15 +3,20 @@ import { openSettings } from '@/lib/openSettings';
 import { DEMO } from '@/demo/demo';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AppWindow, ArrowDown, Check, Copy, Maximize2, Minimize2, MoreHorizontal, PanelLeft, PanelRight, Quote, SquarePen, Trash2, Volume2, ChevronDown, PanelRightClose, PanelLeftClose } from 'lucide-react';
+import { AppWindow, ArrowDown, Check, Copy, Maximize2, Minimize2, MoreHorizontal, PanelLeft, PanelRight, Quote, SquarePen, Trash2, Volume2, ChevronDown, Inbox, PanelRightClose, PanelLeftClose } from 'lucide-react';
 import type { ChatPanelPrefs } from '@/types/prefs';
 import { isSameDay } from 'date-fns';
+import clsx from 'clsx';
+import type { NoteChoice } from '@/lib/ai/provider';
+import { linkFolder } from '@/lib/goalFolders';
+import { FolderPicker } from '../library/FolderPicker';
+import { NoteAnswers } from '../chat/NoteAnswers';
 import type { Task, TaskRelation, ViewKey } from '@/types/domain';
 import type { TaskTreeIndex } from '@/lib/taskTree';
 import { aiProvider } from '@/lib/ai';
 import { claudeSignIn, claudeState, useAiSource } from '@/lib/ai/source';
 import {
-  activeChat, chatsReady, deleteChat, draftOf, emptyDraft, forkChat, messagesOf, newChat, patchMessage, resend,
+  DESK, activeChat, chatsReady, choose, deleteChat, deskInfo, openChat, draftOf, emptyDraft, forkChat, messagesOf, newChat, patchMessage, resend,
   retry, runOf, send, setDraft, stopReply, useChats, watchChat, withReferences, type ChatInfo,
 } from '@/lib/agent/chats';
 import { prettyBytes, readPickedFile } from '@/lib/agent/attachments';
@@ -24,7 +29,7 @@ import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { useT } from '@/lib/i18n';
 import { ClaudeAccess } from '../ClaudeAccess';
 import { ChangeSetReview } from '../agent/ChangeSetReview';
-import { ChatHistory, useChatTitle } from '../chat/ChatHistory';
+import { ChatHistory, NewsCount, useChatTitle } from '../chat/ChatHistory';
 import { CHAT_COMMANDS } from '../chat/commands';
 import { Composer } from '../chat/Composer';
 import { DayLine, LiveReply, Message, type MessageActions } from '../chat/Message';
@@ -95,12 +100,14 @@ export function TaskAgentView({
 
   const chat = activeChat();
   const id = chat.id;
+  const desk = deskInfo();
   const messages = messagesOf(id);
   const run = runOf(id);
   const ready = chatsReady();
   const onboarding = !prefs.onboarded;
   const [notice, setNotice] = useState<string | null>(null);
   const [applying, setApplying] = useState(false);
+  const [folderFor, setFolderFor] = useState<{ at: number; choice: NoteChoice } | null>(null);
   const [image, setImage] = useState<string | null>(null);
   const [more, setMore] = useState<{ x: number; y: number } | null>(null);
   const [count, setCount] = useState(PAGE);
@@ -257,6 +264,10 @@ export function TaskAgentView({
       mark(at, { opsStatus: 'accepted', ...(createdIds.length ? { createdIds } : {}), ...(undo.length ? { undo } : {}) });
       await onChange();
     });
+  const answer = async (at: number, c: NoteChoice) => {
+    if (c.act === 'folder') return setFolderFor({ at, choice: c });
+    await guarded(() => choose(at, c));
+  };
   const takeBack = (at: number | undefined, undo: NonNullable<(typeof messages)[number]['undo']>) =>
     guarded(async () => {
       await undoChangeSet(undo);
@@ -303,7 +314,7 @@ export function TaskAgentView({
   }));
 
   const remove = async (c: ChatInfo) => {
-    if (messagesOf(c.id).length && !(await confirm({ title: t('chat.delete'), message: t('chat.delete.body', { t: titleOf(c) }), confirmLabel: t('chat.delete.ok'), danger: true }))) return;
+    if (messagesOf(c.id).length && !(await confirm({ title: t(c.id === DESK ? 'chat.desk.clear' : 'chat.delete'), message: t('chat.delete.body', { t: titleOf(c) }), confirmLabel: t('chat.delete.ok'), danger: true }))) return;
     await deleteChat(c.id);
   };
   const copyAll = () =>
@@ -359,6 +370,18 @@ export function TaskAgentView({
     >
       <header className="flex h-12 shrink-0 items-center gap-1 border-b border-[var(--color-border)] px-2.5">
         <div className="flex min-w-0 flex-1"><ChatHistory onDelete={(c) => void remove(c)} /></div>
+        {id !== DESK && (
+          <button
+            type="button"
+            data-chat-desk
+            className={clsx(bar, 'relative')}
+            {...tip(t(desk.news ? 'chat.desk.open.news' : 'chat.desk.open', { n: desk.news ?? 0 }))}
+            onClick={() => void openChat(DESK)}
+          >
+            <Inbox size={ICON.lg} />
+            {!!desk.news && <span className="absolute -right-0.5 -top-0.5 flex"><NewsCount n={desk.news} /></span>}
+          </button>
+        )}
         <button type="button" className={bar} {...tip(t('chat.new'))} onClick={() => { newChat(); focusInput(); }}>
           <SquarePen size={ICON.lg} />
         </button>
@@ -398,9 +421,9 @@ export function TaskAgentView({
             {empty && (
               // An invitation to talk, not a question to answer (docs/users.md §3).
               <div className="my-auto" data-chat-welcome>
-                <h1 className="look-title text-title">{t('agent.welcome.title')}</h1>
-                <p className="mt-2 text-body leading-relaxed text-[var(--color-fg-dim)]">{t('agent.welcome.body')}</p>
-                {(available || !DEMO) && (
+                <h1 className="look-title text-title">{t(id === DESK ? 'chat.desk' : 'agent.welcome.title')}</h1>
+                <p className="mt-2 text-body leading-relaxed text-[var(--color-fg-dim)]">{t(id === DESK ? 'chat.desk.empty' : 'agent.welcome.body')}</p>
+                {id !== DESK && (available || !DEMO) && (
                   <>
                     <div className="mt-6 text-label text-[var(--color-fg-dim)]">{t(onboarding ? 'agent.welcome.starters' : 'agent.welcome.commands')}</div>
                     <div className="-mx-2.5 mt-1 grid grid-cols-1 gap-x-3 @lg:grid-cols-2">
@@ -459,6 +482,7 @@ export function TaskAgentView({
                         onShowTasks={onShowTasks}
                       />
                     )}
+                    {m.key && <NoteAnswers m={m} busy={applying} onPick={(c) => void answer(m.at!, c)} />}
                     {idx === lastIdx && replies.length > 0 && (
                       <div className="flex flex-wrap gap-2">
                         {replies.map((r) => (
@@ -560,8 +584,20 @@ export function TaskAgentView({
               })),
             ]),
             { key: 's', separator: true as const },
-            { key: 'delete', label: t('chat.delete'), icon: Trash2, danger: true, disabled: !messages.length, onSelect: () => void remove(chat) },
+            { key: 'delete', label: t(id === DESK ? 'chat.desk.clear' : 'chat.delete'), icon: Trash2, danger: true, disabled: !messages.length, onSelect: () => void remove(chat) },
           ]}
+        />
+      )}
+      {folderFor && (
+        <FolderPicker
+          mode="work"
+          start=""
+          onClose={() => setFolderFor(null)}
+          onPick={(dir) => {
+            linkFolder(folderFor.choice.taskId!, dir);
+            void choose(folderFor.at, { ...folderFor.choice, label: dir });
+            setFolderFor(null);
+          }}
         />
       )}
       {image && <Lightbox src={image} onClose={closeImage} />}

@@ -62,7 +62,14 @@ export async function open(page: Page, status: Status, lang: 'zh' | 'en' = 'zh')
         }
         if (cmd === 'library_home') return 'D:\\Docs';
         if (cmd === 'library_read') return null;
+        if (cmd === 'library_repo') return JSON.parse(localStorage.getItem('test.repo') ?? 'null');
+        if (cmd === 'library_browse') return { path: a.path || 'D:\\', parent: a.path ? '' : null, library: false, empty: false, folders: a.path ? [] : [{ name: 'my-project', path: 'D:\\my-project', library: false }] };
         if (cmd.startsWith('library_')) return null;
+        // A page asked for by the desktop's own http: `gone` is not there.
+        if (cmd === 'plugin:http|fetch') return ((w.fetched ??= []).push(a.clientConfig.url), w.fetched.length - 1);
+        if (cmd === 'plugin:http|fetch_send') return { status: w.fetched[a.rid].includes('gone') ? 404 : 200, statusText: '', url: w.fetched[a.rid], headers: [], rid: 1000 + a.rid };
+        if (cmd === 'plugin:http|fetch_read_body') return void (a.streamChannel && cbs[a.streamChannel.id]?.({ index: 0, message: new Uint8Array([1]).buffer }));
+        if (cmd.startsWith('plugin:http|')) return null;
         if (cmd.startsWith('secret_')) {
           const kept = JSON.parse(localStorage.getItem('test.secrets') ?? '{}');
           if (cmd === 'secret_get') return kept[a.id] ?? null;

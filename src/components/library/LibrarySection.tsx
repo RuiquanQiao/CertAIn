@@ -15,6 +15,8 @@ import { setFolder, useSyncStatus } from '@/lib/library/sync';
 import { ContextMenu, type ContextMenuEntry } from '@/components/ui/ContextMenu';
 import { tip } from '@/components/ui/tip';
 import { FolderPicker } from './FolderPicker';
+import { commitsDaily, libraryRepo, setCommitsDaily, type LibraryRepo } from '@/lib/library/git';
+import { Switch } from '../ui/Switch';
 import { ICON } from '@/lib/iconSize';
 
 const button =
@@ -36,6 +38,41 @@ const below = (e: React.MouseEvent<HTMLElement>) => {
   const r = e.currentTarget.getBoundingClientRect();
   return { x: r.left, y: r.bottom + 4 };
 };
+
+/** The open library's history in git, when its folder lies in a repository. */
+function GitRow() {
+  const t = useT();
+  const status = useSyncStatus();
+  const [repo, setRepo] = useState<LibraryRepo | null>(null);
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    void libraryRepo().then((r) => {
+      setRepo(r);
+      setOn(!!r && commitsDaily(r));
+    });
+  }, [status.state]);
+  if (!repo) return null;
+  return (
+    <div data-library-git className="flex pt-2 items-center justify-between gap-6">
+      <div className="min-w-0">
+        <div className="text-body font-medium">{t('library.git')}</div>
+        <p className="mt-0.5 text-label text-[var(--color-fg-dim)]">{t('library.git.hint')}</p>
+        <p className="mt-0.5 text-caption text-[var(--color-fg-dim)]">
+          {repo.last ? t('library.git.last', { d: localDateString(repo.last * 1000) }) : t('library.git.never')}
+          {repo.ahead && ` · ${t('library.git.owed')}`}
+        </p>
+      </div>
+      <Switch
+        on={on}
+        label={t('library.git')}
+        onChange={(v) => {
+          setCommitsDaily(v);
+          setOn(v);
+        }}
+      />
+    </div>
+  );
+}
 
 type Picking = 'open' | 'move' | 'createIn' | null;
 
@@ -260,6 +297,8 @@ export function LibrarySection() {
         }}
       />
       {note && <p role="alert" className="break-words text-label text-[var(--color-fg)]" data-library-note>{note}</p>}
+
+      <GitRow />
 
       {menu && (
         <ContextMenu

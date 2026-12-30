@@ -162,6 +162,15 @@ export interface ChatMessage {
   /** One-tap answers the assistant offered at the end of this turn
    *  (`suggest_replies`) — e.g. the three ways out of an infeasible goal. */
   replies?: string[];
+  /** Written by the app itself in the assistant's own conversation, and what it
+   *  is about: a later note on the same matter takes its place. */
+  key?: string;
+  /** Answers to such a note; each note keeps its own. */
+  choices?: NoteChoice[];
+  /** The answer picked. */
+  chosen?: string;
+  /** The matter resolved itself before the user answered. */
+  settled?: boolean;
   /** Passages the user quoted (user messages only). */
   quotes?: string[];
   mentions?: ChatMention[];
@@ -174,6 +183,16 @@ export interface ChatMessage {
   error?: string;
   /** The user stopped it; `content` is what had been written. */
   stopped?: boolean;
+}
+
+/** One answer to a note: a change to make, words to send, or something the
+ *  page does (`folder`: pick a folder for `taskId`; `no`: nothing). */
+export interface NoteChoice {
+  label: string;
+  ops?: import('@/lib/agent/changeset').ChangeOp[];
+  say?: string;
+  act?: 'folder' | 'no';
+  taskId?: string;
 }
 
 /** A function the model may call. `parameters` is a JSON Schema object. */

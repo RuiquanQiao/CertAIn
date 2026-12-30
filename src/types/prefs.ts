@@ -426,10 +426,15 @@ export const DEFAULT_DAILY_PREFS: DailyPrefs = {
   paceDays: 7,
 };
 
+export const WORLD_WATCH_DAYS = [7, 14, 30, 0];
+
 export interface AppPrefs {
   /** Fill in missing estimates, criteria and dates, and lay planned dates out
    *  again when a day goes differently (lib/care.ts). */
   autoFill: boolean;
+  /** Days between looks at what has changed in the world for the goals under
+   *  way (lib/standing.ts); 0 = never. */
+  worldWatch: number;
   theme: ThemeMode;
   typeface: Typeface;
   fontSize: FontSize;
@@ -542,6 +547,7 @@ export function normaliseChatPanel(p: Partial<ChatPanelPrefs> | undefined): Chat
 
 export const DEFAULT_APP_PREFS: AppPrefs = {
   autoFill: true,
+  worldWatch: 7,
   theme: 'system',
   look: 'pi',
   chat: DEFAULT_CHAT_PANEL,

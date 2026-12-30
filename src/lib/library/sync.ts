@@ -32,6 +32,7 @@ const setStatus = (s: SyncStatus) => {
   status = s;
   for (const l of listeners) l();
 };
+export const syncStatus = (): SyncStatus => status;
 export const useSyncStatus = (): SyncStatus =>
   useSyncExternalStore(
     (cb) => {

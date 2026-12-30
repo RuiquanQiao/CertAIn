@@ -1,3 +1,4 @@
+import { firstEstimate } from '@/lib/overrun';
 import type { Task } from '@/types/domain';
 import { rollupSum, type TaskTreeIndex } from '@/lib/taskTree';
 
@@ -77,13 +78,14 @@ export function buildEstimationProfile({
     const ms = ownElapsedByTaskId.get(t.id) ?? 0;
     totalElapsedMs += ms;
     if (t.status !== 'done' || !t.completedAt) continue;
-    if (t.estimateMinutes === undefined || t.estimateMinutes <= 0) continue;
+    const estimateMin = firstEstimate(t);
+    if (estimateMin === undefined || estimateMin <= 0) continue;
     const actualMs = rollupSum(t.id, ownElapsedByTaskId, index);
     if (actualMs <= 0) continue;
     samples.push({
       taskId: t.id,
       title: t.title,
-      estimateMin: t.estimateMinutes,
+      estimateMin,
       actualMin: Math.max(1, Math.round(actualMs / 60_000)),
       completedAt: t.completedAt,
     });
@@ -210,13 +212,14 @@ export function computeAccelerationByType({
   const groups = new Map<string | undefined, CompletedSample[]>();
   for (const t of allTasks) {
     if (t.status !== 'done' || !t.completedAt) continue;
-    if (t.estimateMinutes === undefined || t.estimateMinutes <= 0) continue;
+    const estimateMin = firstEstimate(t);
+    if (estimateMin === undefined || estimateMin <= 0) continue;
     const actualMs = rollupSum(t.id, ownElapsedByTaskId, index);
     if (actualMs <= 0) continue;
     const sample: CompletedSample = {
       taskId: t.id,
       title: t.title,
-      estimateMin: t.estimateMinutes,
+      estimateMin,
       actualMin: Math.max(1, Math.round(actualMs / 60_000)),
       completedAt: t.completedAt,
     };

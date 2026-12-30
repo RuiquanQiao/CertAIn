@@ -67,6 +67,19 @@ function truncate(text: string, cap: number): string {
   return text.slice(0, cap) + `\n\n[... truncated at ${cap.toLocaleString()} chars]`;
 }
 
+/** A page that is certainly not there. One that turns programs away, or cannot
+ *  be asked about from a browser, is given the benefit of the doubt. */
+export async function linkIsDead(url: string): Promise<boolean> {
+  if (!isTauri()) return false;
+  try {
+    const res = await httpFetch(url, { headers: { 'User-Agent': 'CertAIn-Agent/1.0' }, signal: AbortSignal.timeout(15_000) });
+    void res.body?.cancel().catch(() => {});
+    return res.status === 404 || res.status === 410;
+  } catch (e) {
+    return !(e instanceof DOMException && e.name === 'TimeoutError');
+  }
+}
+
 /** Fetch a URL and return its readable text (or raw body for non-HTML). The
  *  Markdown header announces the source so the model can cite it. */
 export async function fetchUrl(url: string, maxChars: number = FETCH_CHAR_CAP): Promise<string> {

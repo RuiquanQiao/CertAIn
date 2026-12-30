@@ -11,6 +11,7 @@ import {
 import { nanoid } from 'nanoid';
 import type { TaskTypeOption } from '@/types/domain';
 
+import { setLockingTypes } from '@/lib/lockedDates';
 import { loadPersisted, persistPersisted } from '@/lib/persistedPrefs';
 
 const STORAGE_KEY = 'certain.taskTypes.v1';
@@ -85,6 +86,8 @@ export function TaskTypesProvider({ children }: { children: ReactNode }) {
   );
   const [options, setOptions] = useState<TaskTypeOption[]>(initial);
   const loadOk = useRef(initialOk);
+  // Before anything below plans a date.
+  setLockingTypes(options);
 
   useEffect(() => {
     persistPersisted(STORAGE_KEY, options, loadOk.current);

@@ -56,6 +56,9 @@ export interface TaskTypeOption {
    *  rather than through a CSS variable so the user can pick any colour, not
    *  just preset slots. */
   color: string;
+  /** Deadlines of this type come from outside and are never moved by the app
+   *  (lib/lockedDates.ts). Absent: only for Mission. */
+  fixedDeadline?: boolean;
 }
 
 /** Agent's cached verdict on whether a goal can land by its deadline.
@@ -137,6 +140,10 @@ export interface Task {
   /** @deprecated kept for one-shot migration to `deadline`; not written. */
   scheduledEnd?: number;
   estimateMinutes?: number;
+  /** What it was given beforehand, once the work ran over and the estimate was
+   *  raised (lib/overrun.ts): the measure of how well the user estimates.
+   *  Non-indexed — no Dexie migration. */
+  estimateWas?: number;
   createdAt: number;
   updatedAt: number;
   completedAt?: number;

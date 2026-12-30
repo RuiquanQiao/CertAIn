@@ -40,6 +40,8 @@ export async function proposeDeadlineShift(opts: {
     index,
     typeOptions,
     blocks: opts.blocks,
+    // The user pressed the button for exactly this.
+    dateAsked: goal.id,
     tuning: opts.dailyHours ? { dailyHours: opts.dailyHours } : undefined,
   });
   // The pad is the user's own median over-run, not a fixed × 1.2 (2.2).

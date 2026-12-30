@@ -141,7 +141,7 @@ test('several conversations: new, search, rename, delete, all kept after a resta
   await toAgent(page, /AI/);
   await expect(page.locator('[data-chat-title]')).toHaveText('整理房间');
   await page.locator('[data-chat-title]').click();
-  await expect(page.locator('[data-chat-row]')).toHaveCount(2);
+  await expect(page.locator('[data-chat-row]')).toHaveCount(3); // with the assistant's own, always on top
   await page.getByPlaceholder('搜索对话').fill('统计学');
   await expect(page.locator('[data-chat-row]')).toHaveCount(1);
   await page.screenshot({ path: '.cache/playwright/chat-history.png' });

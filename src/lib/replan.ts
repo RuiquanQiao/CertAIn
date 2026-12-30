@@ -2,6 +2,7 @@ import type { Task, TimeBlock } from '@/types/domain';
 import { STATUS_ONHOLD, isOutOfPlay } from '@/types/domain';
 import { daySlices, fromDayKey } from '@/lib/calendarDays';
 import { planDayOf } from '@/lib/today';
+import { dateLocked } from '@/lib/lockedDates';
 import type { TaskTreeIndex } from '@/lib/taskTree';
 
 /**
@@ -72,7 +73,7 @@ export function planDates(o: {
   const byId = new Map(o.tasks.map((t) => [t.id, t] as const));
   const live = (t: Task | undefined): t is Task => !!t && !isOutOfPlay(t) && t.status !== STATUS_ONHOLD;
   const dayOf = (t: Task) => (t.deadline === undefined ? undefined : planDayOf(t.deadline, 0));
-  const isPlanned = (t: Task) => !!t.auto?.deadline;
+  const isPlanned = (t: Task) => !!t.auto?.deadline && !dateLocked(t);
   const need = (t: Task): number => {
     const open = (index.childrenOf.get(t.id) ?? []).some((c) => live(byId.get(c)));
     if (t.estimateMinutes === undefined && open) return 0; // the work is in its parts
@@ -156,5 +157,5 @@ export function planDates(o: {
 /** A planned date has gone by with the task still open. */
 export const planBroken = (tasks: Task[], now: number, startHour: number): boolean => {
   const today = planDayOf(now, startHour);
-  return tasks.some((t) => t.auto?.deadline && t.deadline !== undefined && !isOutOfPlay(t) && t.status !== STATUS_ONHOLD && planDayOf(t.deadline, 0) < today);
+  return tasks.some((t) => t.auto?.deadline && !dateLocked(t) && t.deadline !== undefined && !isOutOfPlay(t) && t.status !== STATUS_ONHOLD && planDayOf(t.deadline, 0) < today);
 };

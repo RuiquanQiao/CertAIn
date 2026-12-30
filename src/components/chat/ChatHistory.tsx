@@ -1,9 +1,9 @@
 import { Dot } from '@/components/ui/Dot';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Pencil, Search, SquarePen, Trash2 } from 'lucide-react';
+import { ChevronDown, Inbox, Pencil, Search, SquarePen, Trash2 } from 'lucide-react';
 import { format, isSameDay, isSameYear } from 'date-fns';
 import clsx from 'clsx';
-import { activeChat, chatList, loadAllChats, messagesOf, newChat, openChat, renameChat, runOf, type ChatInfo } from '@/lib/agent/chats';
+import { DESK, activeChat, chatList, loadAllChats, messagesOf, newChat, openChat, renameChat, runOf, type ChatInfo } from '@/lib/agent/chats';
 import { Popover } from '@/components/ui/Popover';
 import { tip } from '@/components/ui/tip';
 import { useDateFmt, useT } from '@/lib/i18n';
@@ -11,8 +11,22 @@ import { ICON } from '@/lib/iconSize';
 
 export const useChatTitle = () => {
   const t = useT();
-  return (c: ChatInfo) => c.title || c.lead || t('chat.untitled');
+  return (c: ChatInfo) => (c.id === DESK ? t('chat.desk') : c.title || c.lead || t('chat.untitled'));
 };
+
+/** How many notes are waiting to be read. */
+export function NewsCount({ n }: { n: number }) {
+  const t = useT();
+  return (
+    <span
+      data-chat-news={n}
+      aria-label={t('chat.desk.news', { n })}
+      className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent-fill)] px-1 text-micro font-medium leading-none tabular-nums text-[var(--color-on-accent)]"
+    >
+      {n > 99 ? '99+' : n}
+    </span>
+  );
+}
 
 /** The words around the first place `q` occurs in a conversation. */
 export function findIn(texts: string[], q: string): string | null {
@@ -37,7 +51,7 @@ export function ChatHistory({ onDelete }: { onDelete: (c: ChatInfo) => void }) {
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const rows = useRef<HTMLDivElement | null>(null);
   const active = activeChat();
-  const others = chatList().some((c) => c.id !== active.id && c.unread);
+  const others = chatList().some((c) => c.id !== active.id && c.id !== DESK && c.unread);
 
   const show = () => {
     setQuery('');
@@ -51,7 +65,8 @@ export function ChatHistory({ onDelete }: { onDelete: (c: ChatInfo) => void }) {
   const found = useMemo(
     () =>
       [...chats]
-        .sort((a, b) => b.updatedAt - a.updatedAt)
+        // The assistant's own conversation stays on top.
+        .sort((a, b) => Number(b.id === DESK) - Number(a.id === DESK) || b.updatedAt - a.updatedAt)
         .flatMap((c) => {
           if (!q) return [{ c, hit: null as string | null }];
           const hit = findIn(messagesOf(c.id).map((m) => m.content), q);
@@ -160,7 +175,8 @@ export function ChatHistory({ onDelete }: { onDelete: (c: ChatInfo) => void }) {
                   <>
                     <button type="button" onClick={() => pick(c)} className="min-w-0 flex-1 px-2.5 py-2 text-left">
                       <span className="flex items-center gap-2">
-                        {(c.unread || runOf(c.id)) && (
+                        {c.id === DESK && <Inbox size={ICON.md} className="shrink-0 text-[var(--color-fg-dim)]" />}
+                        {((c.unread && !c.news) || runOf(c.id)) && (
                           <span className="flex shrink-0 text-body" {...tip(t(runOf(c.id) ? 'chat.running' : 'chat.unread'))}>
                             <Dot color={runOf(c.id) ? 'transparent' : 'var(--color-accent)'} ring="var(--color-accent)" size="0.375rem" />
                           </span>
@@ -168,11 +184,12 @@ export function ChatHistory({ onDelete }: { onDelete: (c: ChatInfo) => void }) {
                         <span className={clsx('min-w-0 flex-1 truncate text-body', c.id === active.id && 'font-medium text-[var(--color-accent)]')}>
                           {titleOf(c)}
                         </span>
-                        <span className={clsx('shrink-0 text-caption tabular-nums text-[var(--color-fg-dim)]', i === at && 'hidden')}>{when(c.updatedAt)}</span>
+                        {!!c.news && <NewsCount n={c.news} />}
+                        <span className={clsx('shrink-0 text-caption tabular-nums text-[var(--color-fg-dim)]', i === at && c.id !== DESK && 'hidden')}>{when(c.updatedAt)}</span>
                       </span>
                       {hit && <span className="mt-0.5 block truncate text-label text-[var(--color-fg-dim)]">{hit}</span>}
                     </button>
-                    {i === at && (
+                    {i === at && c.id !== DESK && (
                       <>
                         <button type="button" className={icon} {...tip(t('chat.rename'))} onClick={() => setEditing({ id: c.id, text: titleOf(c) })}>
                           <Pencil size={ICON.md} />

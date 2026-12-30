@@ -4,7 +4,10 @@ import { Blocks, Clock, Coffee, Database, Leaf, ListChecks, Monitor, Moon, Palet
 import {
   FEATURE_GROUPS, featureInfo, featuresOf, modulePitch, switchFeatures, type FeatureKey,
 } from '@/lib/modules';
-import { LOOKS, TYPEFACES, type AppPrefs, type Typeface, type FontSize, type Language, type Look, type ThemeMode, type WeekStartDay } from '@/types/prefs';
+import { searchNow } from '@/hooks/useStandingBy';
+import { useWorldState } from '@/lib/standing';
+import { aiProvider } from '@/lib/ai';
+import { LOOKS, TYPEFACES, WORLD_WATCH_DAYS, type AppPrefs, type Typeface, type FontSize, type Language, type Look, type ThemeMode, type WeekStartDay } from '@/types/prefs';
 import { resolveTheme, type AppPrefsPatch } from '@/hooks/useAppPrefs';
 import type { SettingsPage } from '@/lib/openSettings';
 import { useT } from '@/lib/i18n';
@@ -338,6 +341,7 @@ function Time({ prefs, onChange }: SettingsProps) {
       <Row label={t('settings.autoFill')} hint={t('settings.autoFill.hint')}>
         <Switch on={prefs.autoFill} onChange={(v) => onChange({ autoFill: v })} label={t('settings.autoFill')} />
       </Row>
+      {!DEMO && <WorldWatch days={prefs.worldWatch} onChange={(worldWatch) => onChange({ worldWatch })} />}
       {/* When the assistant offers to move a goal's deadline (C4 / C5). */}
       {([['deviationDays', 60], ['paceDays', 90]] as const).map(([key, max]) => (
         <Row key={key} label={t(`settings.daily.${key}`)} hint={t(`settings.daily.${key}.hint`)}>
@@ -431,6 +435,40 @@ function Data({ onReset }: SettingsProps) {
 // ── Parts ──────────────────────────────────────────────────────────────────
 
 /** A setting: its name and what it means, and the control beside or below. */
+/** How often the assistant looks at the world outside, and doing it now. */
+function WorldWatch({ days, onChange }: { days: number; onChange: (days: number) => void }) {
+  const t = useT();
+  const { lastAt, failedAt, searching } = useWorldState();
+  const [note, setNote] = useState<string | null>(null);
+  const state = searching
+    ? t('settings.world.running')
+    : note ?? (failedAt ? t('settings.world.failed') : lastAt ? t('settings.world.last', { d: localDateString(lastAt) }) : null);
+  return (
+    <Row label={t('settings.world')} hint={t('settings.world.hint')}>
+      <div className="flex flex-col items-end gap-1.5">
+        <div className="flex items-stretch gap-2">
+          {aiProvider.isAvailable() && (
+            <button
+              type="button"
+              data-world-now
+              disabled={searching}
+              className={clsx(button, 'disabled:cursor-not-allowed disabled:opacity-40')}
+              onClick={() => {
+                setNote(null);
+                searchNow().then((any) => !any && setNote(t('settings.world.noGoal')), () => {});
+              }}
+            >
+              {t('settings.world.now')}
+            </button>
+          )}
+          <Select<number> fit value={days} onChange={onChange} options={WORLD_WATCH_DAYS.map((d) => ({ value: d, label: t(`settings.world.${d}`) }))} />
+        </div>
+        {state && <span role="status" className="text-caption text-[var(--color-fg-dim)]">{state}</span>}
+      </div>
+    </Row>
+  );
+}
+
 function Row({ label, hint, stacked, children }: { label: string; hint?: string; stacked?: boolean; children: React.ReactNode }) {
   return (
     <div data-setting={stacked ? 'below' : 'beside'} className={clsx(!stacked && 'flex flex-wrap items-center justify-between gap-x-6 gap-y-2')}>

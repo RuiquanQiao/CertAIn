@@ -28,6 +28,7 @@ import { ArchiveNotice, type ArchiveAction } from '@/components/ArchiveNotice';
 import { archiveTargets, inScope, scopeTasks, type TaskScope } from '@/lib/taskScope';
 import { useStack } from '@/hooks/useStack';
 import { useTaskCare } from '@/hooks/useTaskCare';
+import { useStandingBy } from '@/hooks/useStandingBy';
 import { useGraphAutoSettle } from '@/hooks/useGraphAutoSettle';
 import { useTimerPrefs } from '@/hooks/useTimerPrefs';
 import { useActiveTimer } from '@/hooks/useActiveTimer';
@@ -317,6 +318,7 @@ export function App() {
   const { memory } = useAgentMemory();
   useTaskCare({ tasks, index, prefs: appPrefs, memory, loading, day: today.day, onChange: refresh });
   const { options: chatTypes } = useTaskTypes();
+  useStandingBy({ prefs: appPrefs, memory, loading, typeOptions: chatTypes, t, onChange: refresh });
   const { options: chatStatuses } = useTaskStatuses();
   useLayoutEffect(() => {
     setChatEnvironment({

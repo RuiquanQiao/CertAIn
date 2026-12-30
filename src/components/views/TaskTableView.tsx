@@ -1,22 +1,8 @@
 import { Dot } from '@/components/ui/Dot';
 import { ArchivedFilter } from '@/components/ui/ArchivedFilter';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Activity,
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
-  Check,
-  ChevronDown,
-  ChevronRight,
-  GripVertical,
-  ListFilter,
-  Palette,
-  Plus,
-  Search,
-  Trash2,
-  X,
-} from 'lucide-react';
+import { Activity, ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronRight, GripVertical, ListFilter, Palette, Plus, Search, Trash2, X, Lock, LockOpen } from 'lucide-react';
+import { locksDate } from '@/lib/lockedDates';
 import clsx from 'clsx';
 import {
   DndContext,
@@ -1433,6 +1419,8 @@ function TypeOptionsEditor() {
             onLabel={(label) => updateOption(o.id, { label })}
             onColor={(color) => updateOption(o.id, { color })}
             onRemove={() => removeOption(o.id)}
+            locked={locksDate(o)}
+            onLock={(fixedDeadline) => updateOption(o.id, { fixedDeadline })}
           />
         ))}
       </div>
@@ -1486,11 +1474,16 @@ function TypeOptionRow({
   onLabel,
   onColor,
   onRemove,
+  locked,
+  onLock,
 }: {
   option: TaskTypeOption;
   onLabel: (label: string) => void;
   onColor: (color: string) => void;
   onRemove: () => void;
+  /** Types only: whether the assistant must leave their deadlines alone. */
+  locked?: boolean;
+  onLock?: (on: boolean) => void;
 }) {
   const t = useT();
   const [pickingColor, setPickingColor] = useState(false);
@@ -1529,6 +1522,17 @@ function TypeOptionRow({
           className="flex-1 min-w-0 bg-transparent outline-none text-label placeholder:text-[var(--color-fg-dim)]"
           style={{ color: option.color }}
         />
+        {onLock && (
+          <button
+            data-table-headermenu
+            aria-pressed={!!locked}
+            onClick={() => onLock(!locked)}
+            className={clsx('hit shrink-0 transition-opacity', locked ? 'text-[var(--color-fg)]' : 'text-[var(--color-fg-dim)] opacity-0 focus-visible:opacity-100 group-hover/opt:opacity-100')}
+            {...tip(t(locked ? 'table.type.locked' : 'table.type.unlocked'))}
+          >
+            {locked ? <Lock size={ICON.sm} /> : <LockOpen size={ICON.sm} />}
+          </button>
+        )}
         <button
           data-table-headermenu
           onClick={onRemove}

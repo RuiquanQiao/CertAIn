@@ -1,5 +1,6 @@
 import type { Task } from '@/types/domain';
 import { isOutOfPlay, isTerminalStatus } from '@/types/domain';
+import { dateLocked } from '@/lib/lockedDates';
 import { rollupSum, type TaskTreeIndex } from '@/lib/taskTree';
 
 const DAY_MS = 86_400_000;
@@ -32,6 +33,9 @@ const DAY_MS = 86_400_000;
  *  5. A task with no deadline gets no new deadline — but the push still passes
  *     through it to whatever comes after it, as if it ended once its own work
  *     was done.
+ *  6. **A locked date stays** (lib/lockedDates.ts). It is reported through
+ *     `onLocked` when the push would have moved it, and what comes after it
+ *     keeps its place.
  */
 
 export interface CascadeShift {
@@ -64,6 +68,8 @@ export function planCascade(opts: {
   dailyHours: number;
   /** Own minutes already spent per task (time blocks). Optional. */
   spentMin?: (taskId: string) => number;
+  /** A task whose date is locked no longer has the room it needs. */
+  onLocked?: (taskId: string) => void;
 }): CascadeShift[] {
   const { tasks, index, changes } = opts;
   const byId = new Map(tasks.map((t) => [t.id, t] as const));
@@ -131,6 +137,10 @@ export function planCascade(opts: {
         continue;
       }
       if (cur !== undefined && required <= cur) continue; // rule 3
+      if (dateLocked(st)) {
+        opts.onLocked?.(s);
+        continue;
+      }
       newEnd.set(s, required);
       shifts.set(s, {
         taskId: s,
@@ -149,7 +159,8 @@ export function planCascade(opts: {
       const pt = byId.get(p);
       if (pt && !isOutOfPlay(pt) && pt.deadline !== undefined) {
         const cur = currentEnd(p)!;
-        if (end > cur) {
+        if (end > cur && dateLocked(pt)) opts.onLocked?.(p);
+        else if (end > cur) {
           newEnd.set(p, end);
           shifts.set(p, { taskId: p, from: pt.deadline, to: end, reason: 'parent', causeId: id });
           queue.push(p);

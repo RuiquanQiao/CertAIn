@@ -1,0 +1,85 @@
+import { useEffect, useRef } from 'react';
+import type { AppPrefs } from '@/types/prefs';
+import type { TaskTypeOption } from '@/types/domain';
+import { store } from '@/db';
+import { DEMO } from '@/demo/demo';
+import { buildTaskTreeIndex } from '@/lib/taskTree';
+import { aiProvider, currentAi } from '@/lib/ai';
+import { loadStanding, watchLate, watchOverruns, watchWorld, worldDue, type StandingInput } from '@/lib/standing';
+import { commitDaily } from '@/lib/library/git';
+
+const TICK_MS = 60_000;
+/** Searching waits until the app has settled after its start. */
+const WORLD_AFTER_MS = 3 * 60_000;
+/** After a failure: doubled each time, up to a day. */
+const RETRY_MS = 60 * 60_000;
+const COMMIT_MS = 30 * 60_000;
+
+interface Input {
+  prefs: AppPrefs;
+  memory: string;
+  loading: boolean;
+  typeOptions: TaskTypeOption[];
+  t: StandingInput['t'];
+  onChange: () => Promise<void>;
+}
+let latest: Input | null = null;
+const read = async (): Promise<StandingInput> => {
+  const [tasks, relations, blocks] = await Promise.all([store.listTasks(), store.listRelations(), store.listTimeBlocks()]);
+  const { prefs, memory, typeOptions, t } = latest!;
+  return { tasks, index: buildTaskTreeIndex(tasks, relations), blocks, prefs, memory, typeOptions, t, now: Date.now() };
+};
+/** From the settings page: look now. Returns false when there is no goal. */
+export async function searchNow(): Promise<boolean> {
+  const o = await read();
+  if (!worldDue(o, true).length) return false;
+  await watchWorld(o, currentAi(), true);
+  return true;
+}
+
+/** Runs lib/standing.ts while the app is open. */
+export function useStandingBy(o: Input): void {
+  latest = o;
+  const { loading } = o;
+  const on = o.prefs.autoFill;
+  const busy = useRef(false);
+  useEffect(() => {
+    if (loading || DEMO) return;
+    let stop = false;
+    let notBefore = Date.now() + WORLD_AFTER_MS;
+    let wait = RETRY_MS;
+    let commitAt = Date.now() + TICK_MS;
+    const tick = async () => {
+      if (busy.current || stop) return;
+      busy.current = true;
+      try {
+        const ai = aiProvider.isAvailable() ? currentAi() : null;
+        if (on) {
+          if (await watchOverruns(await read(), ai)) await latest!.onChange();
+          await watchLate(await read());
+        }
+        if (Date.now() >= commitAt) {
+          commitAt = Date.now() + COMMIT_MS;
+          await commitDaily();
+        }
+        if (ai && Date.now() >= notBefore && worldDue(await read()).length) {
+          // Not again at once if it fails: offline, no key, over quota.
+          notBefore = Date.now() + wait;
+          wait = Math.min(wait * 2, 24 * RETRY_MS);
+          // Not waited for: a search takes minutes, and a task may run over meanwhile.
+          void read().then((i) => watchWorld(i, ai)).then(() => (wait = RETRY_MS)).catch((e: unknown) => console.warn('[world]', e));
+        }
+      } catch (e) {
+        console.warn('[standing by]', e);
+      } finally {
+        busy.current = false;
+      }
+    };
+    void loadStanding().then(tick);
+    const id = window.setInterval(() => void tick(), TICK_MS);
+    return () => {
+      stop = true;
+      window.clearInterval(id);
+    };
+  }, [loading, on]);
+}

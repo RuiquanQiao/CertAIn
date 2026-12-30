@@ -11,6 +11,7 @@ import {
 import {
   DEFAULT_ANALYTICS_PREFS,
   DEFAULT_APP_PREFS,
+  WORLD_WATCH_DAYS,
   DEFAULT_BOARD_PREFS,
   DEFAULT_CALENDAR_PREFS,
   DEFAULT_GRAPH_PREFS,
@@ -191,6 +192,7 @@ export function migrateAppPrefs(stored: unknown): AppPrefs {
       ? (parsed.typeface as Typeface)
       : (parsed.look ?? 'certain') === 'certain' && (oldFont === 'serif' || oldFont === 'mono') ? oldFont : 'look',
     cursors: parsed.cursors === 'system' ? 'system' : 'app',
+    worldWatch: WORLD_WATCH_DAYS.includes(parsed.worldWatch as number) ? (parsed.worldWatch as number) : DEFAULT_APP_PREFS.worldWatch,
     chat: normaliseChatPanel(parsed.chat),
     sidebarOrder: normaliseOrder([...(beforeToday ? ['today'] : []), ...(Array.isArray(parsed.sidebarOrder) ? parsed.sidebarOrder : [])]),
     onboarded: replayed ? true : typeof parsed.onboarded === 'boolean' ? parsed.onboarded : true,

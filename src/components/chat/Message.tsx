@@ -232,7 +232,7 @@ export const Message = memo(function Message({
             <Volume2 size={ICON.md} />
           </button>
         )}
-        {last && !running && !m.error && (
+        {last && !running && !m.error && !m.key && (
           <button type="button" className={tool} {...tip(t('chat.regenerate'))} onClick={act.retry}>
             <RotateCcw size={ICON.md} />
           </button>

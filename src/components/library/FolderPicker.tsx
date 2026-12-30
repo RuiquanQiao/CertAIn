@@ -10,14 +10,15 @@ const btn =
   'whitespace-nowrap rounded-md px-3 py-1.5 text-label font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40';
 
 /** The app's own folder chooser. `library` picks a folder that holds a library;
- *  `place` picks where one should be put. */
+ *  `place` picks where one should be put; `work` picks the folder a goal's work
+ *  is in. */
 export function FolderPicker({
   mode,
   start,
   onPick,
   onClose,
 }: {
-  mode: 'library' | 'place';
+  mode: 'library' | 'place' | 'work';
   start: string;
   onPick: (dir: string) => void;
   onClose: () => void;
@@ -55,9 +56,9 @@ export function FolderPicker({
     })();
   }, [start]);
 
-  const ok = !!list?.path && (mode === 'place' || list.library);
+  const ok = !!list?.path && (mode !== 'library' || list.library);
   return (
-    <Modal open title={t(mode === 'library' ? 'library.pick.open' : 'library.pick.place')} onClose={onClose} widthClass="w-[520px]">
+    <Modal open title={t(mode === 'library' ? 'library.pick.open' : mode === 'work' ? 'folder.pick' : 'library.pick.place')} onClose={onClose} widthClass="w-[520px]">
       <div className="flex flex-col gap-2 p-4" data-folder-picker>
         <div className="flex gap-1.5">
           <button

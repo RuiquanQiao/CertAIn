@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { store } from '@/db';
 import { currentAi } from '@/lib/ai';
 import { aiErrorText } from '@/lib/ai/errors';
-import type { ChatAttachment, ChatMessage, ChatMention, ChatStep, TokenUsage } from '@/lib/ai/provider';
+import type { ChatAttachment, ChatMessage, ChatMention, ChatStep, NoteChoice, TokenUsage } from '@/lib/ai/provider';
 import { slotLabelOf } from '@/lib/schedule';
 import { speak, speaksReplies } from '@/lib/speech';
 import type { TaskTreeIndex } from '@/lib/taskTree';
@@ -34,6 +34,9 @@ export const SUMMARY_KEY = 'certain.agentSummary.v1';
 const LIST_KEY = 'certain.agentChats.v1';
 const DRAFTS_KEY = 'certain.agentDrafts.v1';
 const FIRST = 'main';
+/** The assistant's own conversation: always there, on top of the list. What the
+ *  app has to say by itself is written here (docs/ai-agent.md 2.14). */
+export const DESK = 'assistant';
 const keyOf = (base: string, id: string) => (id === FIRST ? base : `${base}:${id}`);
 
 /** Messages sent word for word at most, on top of the summary. */
@@ -54,6 +57,8 @@ export interface ChatInfo {
   updatedAt: number;
   /** A reply arrived while the user was elsewhere. */
   unread?: boolean;
+  /** How many, in the assistant's own conversation. */
+  news?: number;
 }
 export interface Draft {
   text: string;
@@ -99,7 +104,8 @@ export const setChatEnvironment = (e: ChatEnvironment): void => {
   env = e;
 };
 
-let list: ChatInfo[] = [{ id: FIRST, updatedAt: 0 }];
+const startList = (): ChatInfo[] => [{ id: FIRST, updatedAt: 0 }, { id: DESK, updatedAt: 0 }];
+let list: ChatInfo[] = startList();
 let activeId = FIRST;
 let ready = false;
 const bodies = new Map<string, Body>();
@@ -134,6 +140,7 @@ const NO_BODY: Body = { messages: [], summary: '', summarized: 0 };
 const NO_QUEUE: Draft[] = [];
 export const chatList = () => list;
 export const activeChat = (): ChatInfo => list.find((c) => c.id === activeId) ?? list[0]!;
+export const deskInfo = (): ChatInfo => list.find((c) => c.id === DESK)!;
 export const messagesOf = (id: string): ChatMessage[] => (bodies.get(id) ?? NO_BODY).messages;
 export const runOf = (id: string) => runs.get(id);
 export const queueOf = (id: string) => queues.get(id) ?? NO_QUEUE;
@@ -194,6 +201,7 @@ export function readTranscript(raw: unknown): ChatMessage[] {
       role: 'assistant' as const, ...base, tokens: readTokens(m.tokens), ops,
       opsStatus: ops ? (decided ? m.opsStatus : null) : undefined,
       createdIds: some(m.createdIds), undo: some(m.undo), autoApplied: m.autoApplied || undefined,
+      key: m.key, choices: some(m.choices), chosen: m.chosen, settled: m.settled,
       replies: some(m.replies), steps: some(m.steps), error: m.error, stopped: m.stopped, ms: m.ms, model: m.model,
     });
     return out.content || ops || out.error || out.stopped || out.steps ? [out] : [];
@@ -235,6 +243,7 @@ export function loadChats(): Promise<void> {
     const saved = await store.getKV<{ active?: string; list?: ChatInfo[] }>(LIST_KEY);
     if (Array.isArray(saved?.list) && saved.list.length) {
       list = saved.list;
+      if (!list.some((c) => c.id === DESK)) list = [...list, { id: DESK, updatedAt: 0 }];
       activeId = list.some((c) => c.id === saved.active) ? saved.active! : list[0]!.id;
     }
     const texts = (await store.getKV<Record<string, string>>(DRAFTS_KEY)) ?? {};
@@ -264,14 +273,15 @@ const leadOf = (messages: ChatMessage[]) => {
   return m ? (m.content || m.quotes?.[0] || m.attachments?.[0]?.name || '').trim().split('\n')[0]!.slice(0, 80) : undefined;
 };
 
+const READ = { unread: undefined, news: undefined };
 export async function openChat(id: string): Promise<void> {
   await loadBody(id);
   activeId = id;
-  setInfo(id, { unread: undefined });
+  setInfo(id, READ);
 }
 export function newChat(): string {
   // One empty conversation is enough.
-  const blank = list.find((c) => bodies.has(c.id) && !messagesOf(c.id).length && !runs.has(c.id) && !c.title);
+  const blank = list.find((c) => c.id !== DESK && bodies.has(c.id) && !messagesOf(c.id).length && !runs.has(c.id) && !c.title);
   const id = blank?.id ?? crypto.randomUUID().slice(0, 8);
   if (!blank) {
     bodies.set(id, NO_BODY);
@@ -283,15 +293,16 @@ export function newChat(): string {
   return id;
 }
 export const renameChat = (id: string, title: string) => setInfo(id, { title: title.trim() || undefined });
+/** The assistant's own conversation is emptied, never removed. */
 export async function deleteChat(id: string): Promise<void> {
   stopReply(id);
   queues.delete(id);
   drafts.delete(id);
   saveDrafts();
   bodies.delete(id);
-  list = list.filter((c) => c.id !== id);
-  if (!list.length) list = [{ id: crypto.randomUUID().slice(0, 8), updatedAt: Date.now() }];
-  if (activeId === id) activeId = [...list].sort((a, b) => b.updatedAt - a.updatedAt)[0]!.id;
+  list = id === DESK ? list.map((c) => (c.id === DESK ? { id: DESK, updatedAt: 0 } : c)) : list.filter((c) => c.id !== id);
+  if (list.every((c) => c.id === DESK)) list = [{ id: crypto.randomUUID().slice(0, 8), updatedAt: Date.now() }, ...list];
+  if (activeId === id && id !== DESK) activeId = list.filter((c) => c.id !== DESK).sort((a, b) => b.updatedAt - a.updatedAt)[0]!.id;
   await loadBody(activeId);
   saveList();
   await store.setKV(keyOf(CHAT_KEY, id), undefined);
@@ -303,7 +314,7 @@ export function forkChat(id: string, idx: number): void {
   // Proposals stay with the original: accepted twice, they would do it twice.
   const messages = messagesOf(id)
     .slice(0, idx + 1)
-    .map(({ undo: _undo, replies: _replies, ...m }) => (m.ops && !m.opsStatus ? { ...m, opsStatus: 'rejected' as const } : m));
+    .map(({ undo: _undo, replies: _replies, choices: _choices, key: _key, ...m }) => (m.ops && !m.opsStatus ? { ...m, opsStatus: 'rejected' as const } : m));
   const from = list.find((c) => c.id === id);
   const next = crypto.randomUUID().slice(0, 8);
   list = [{ id: next, title: from?.title, lead: leadOf(messages), updatedAt: Date.now() }, ...list];
@@ -344,8 +355,88 @@ export function patchMessage(id: string, idx: number, patch: Partial<ChatMessage
 /** The page is on screen: replies to the open conversation count as read. */
 export function watchChat(): () => void {
   watching++;
-  if (activeChat().unread) setInfo(activeId, { unread: undefined });
+  if (activeChat().unread) setInfo(activeId, READ);
   return () => void watching--;
+}
+
+// ── Notes the app writes by itself ────────────────────────────────────────
+export interface Note {
+  /** What it is about; a later note on the same matter replaces this one. */
+  key: string;
+  content: string;
+  choices?: NoteChoice[];
+  /** Changes already made, and how to take them back. */
+  ops?: ChatMessage['ops'];
+  undo?: ChatMessage['undo'];
+}
+const open = (m: ChatMessage) => !!m.key && !m.chosen && !m.settled;
+/** Take the unanswered notes on `keys` back: gone if the user has not seen
+ *  them, otherwise marked as settled. Notes that report a change stay. */
+function retract(keys: (key: string) => boolean): void {
+  const messages = messagesOf(DESK);
+  const covered = bodies.get(DESK)?.summarized ?? 0;
+  const unseen = messages.length - (deskInfo().news ?? 0);
+  let gone = 0;
+  const next = messages.flatMap((m, i) => {
+    if (!open(m) || m.undo || !keys(m.key!)) return [m];
+    if (i >= unseen && i >= covered) return gone++, [];
+    return [{ ...m, settled: true, choices: undefined }];
+  });
+  if (next.every((m, i) => m === messages[i]) && !gone) return;
+  setBody(DESK, { messages: next });
+  const news = (deskInfo().news ?? 0) - gone;
+  if (gone) setInfo(DESK, news > 0 ? { news } : READ);
+}
+const deskFree = () =>
+  new Promise<void>((done) => {
+    if (!runs.has(DESK)) return done();
+    const off = subscribe(() => !runs.has(DESK) && (off(), done()));
+  });
+let notes: Promise<void> = Promise.resolve();
+const inTurn = (work: () => void): Promise<void> =>
+  (notes = notes.catch(() => {}).then(async () => {
+    await loadChats();
+    await loadBody(DESK);
+    await deskFree(); // not into the middle of a reply
+    work();
+  }));
+
+/** Say something in the assistant's own conversation. Opens nothing. */
+export const post = (note: Note): Promise<void> =>
+  inTurn(() => {
+    if (messagesOf(DESK).some((m) => open(m) && m.key === note.key && m.content === note.content)) return;
+    retract((k) => k === note.key);
+    const at = nextAt();
+    setBody(DESK, {
+      messages: [
+        ...messagesOf(DESK),
+        {
+          role: 'assistant', content: note.content, at, key: note.key,
+          ...(note.choices?.length ? { choices: note.choices } : {}),
+          ...(note.ops?.length ? { ops: note.ops, opsStatus: 'accepted' as const, autoApplied: true } : {}),
+          ...(note.undo?.length ? { undo: note.undo } : {}),
+        },
+      ],
+    });
+    const seen = watching && activeId === DESK;
+    setInfo(DESK, { updatedAt: at, ...(seen ? {} : { unread: true, news: (deskInfo().news ?? 0) + 1 }) });
+  });
+/** The matter is no longer open: its unanswered note goes. */
+export const withdraw = (keys: (key: string) => boolean): Promise<void> => inTurn(() => retract(keys));
+
+/** The user picked an answer to the note written at `at`. */
+export async function choose(at: number, c: NoteChoice): Promise<void> {
+  const idx = messagesOf(DESK).findIndex((m) => m.at === at && open(m));
+  const m = messagesOf(DESK)[idx];
+  if (!m) return;
+  if (c.ops) {
+    const { undo } = await applyChangeSetWithUndo(c.ops);
+    patchMessage(DESK, idx, { choices: undefined, chosen: c.label, ops: c.ops, opsStatus: 'accepted', undo });
+    await env!.onChange();
+    return;
+  }
+  patchMessage(DESK, idx, { choices: undefined, chosen: c.label });
+  if (c.say) send(DESK, { ...emptyDraft(), text: c.say, quotes: [m.content.split('\n').find((l) => l.trim())!.replace(/^#+\s*/, '').slice(0, 200)] });
 }
 
 // ── Replies ───────────────────────────────────────────────────────────────
@@ -421,6 +512,9 @@ export function withReferences(m: ChatMessage): ChatMessage {
   return { ...m, content: parts.join('\n\n') };
 }
 
+const DESK_NOTE =
+  '\n\n=== 当前对话 ===\n这是「助手」对话。其中不对应用户提问的消息，是 app 根据任务变化或定期查找的外界动态主动写下的；用户引用某条时，针对那一条处理。';
+
 async function reply(id: string, global: boolean): Promise<void> {
   const e = env!;
   const { t, prefs } = e;
@@ -451,6 +545,7 @@ async function reply(id: string, global: boolean): Promise<void> {
     const rules = getRules();
     const ctx = createToolContext({
       rules,
+      said: messagesOf(id).flatMap((m) => (m.role === 'user' ? [m.content] : [])),
       tasks: e.tasks, index: e.index, typeOptions: e.typeOptions, statusOptions: e.statusOptions, blocks: e.blocks,
       modules: [...featuresOf(prefs)], moduleLabel: (k) => t(k), stackEvents: e.stackEvents,
       tuning: {
@@ -482,6 +577,7 @@ async function reply(id: string, global: boolean): Promise<void> {
       `\n\n${featureNote(featuresOf(prefs), (k) => t(k))}` +
       (prefs.onboarded ? '' : `\n\n${buildOnboardingPrompt()}`) +
       (care && `\n\n${care}`) +
+      (id === DESK ? DESK_NOTE : '') +
       (summary.trim() ? `\n\n=== 这段对话更早部分的摘要 ===\n${summary.trim()}` : '');
     const result = await runAgent({
       provider: ai,
@@ -559,7 +655,7 @@ function stepDetail(args: Record<string, unknown>, tasks: Task[]): { about?: str
 
 /** Only for tests: start from nothing. */
 export function resetChatsForTest(): void {
-  list = [{ id: FIRST, updatedAt: 0 }];
+  list = startList();
   activeId = FIRST;
   ready = false;
   loading = null;
