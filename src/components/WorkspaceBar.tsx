@@ -7,6 +7,7 @@ import { SortableContext, horizontalListSortingStrategy, useSortable } from '@dn
 import type { ViewKey } from '@/types/domain';
 import { featureInfo, orderViews } from '@/lib/modules';
 import { useChatActivity } from '@/lib/agent/chats';
+import { useUnlooked } from '@/lib/agent/sources';
 import { useT } from '@/lib/i18n';
 import { tip } from '@/components/ui/tip';
 import { OWN_TITLE_BAR } from '@/lib/titleBar';
@@ -179,8 +180,17 @@ function Tab({ id, on, density, onSelect }: { id: ViewKey; on: boolean; density:
       className={clsx('ws-tab relative shrink-0 touch-none', isDragging && 'cursor-grabbing shadow-md')}
     >
       <TabFace id={id} density={density} on={on} />
+      {id === 'desk' && !on && <DeskCount />}
     </button>
   );
+}
+
+/** News on the assistant's page that has not been looked at: a dot, not a
+ *  number to be worked off. */
+function DeskCount() {
+  const t = useT();
+  const n = useUnlooked();
+  return n ? <span data-desk-news={n} role="img" aria-label={t('assistant.news.unlooked', { n })} className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-accent-fill)]" /> : null;
 }
 
 /** How many messages are waiting to be read. */

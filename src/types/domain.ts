@@ -560,4 +560,5 @@ export type ViewKey =
   | 'schedule'
   | 'diary'
   | 'analytics'
+  | 'desk'
   | 'agent';

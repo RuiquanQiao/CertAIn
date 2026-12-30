@@ -104,6 +104,7 @@ export function migrateAppPrefs(stored: unknown): AppPrefs {
     scheme: (parsed as { timetable?: AppPrefs['schedule'] }).timetable,
     view: (parsed as { timetableView?: AppPrefs['scheduleView'] }).timetableView,
   };
+  const beforeDesk = Array.isArray(parsed.sidebarOrder) && !parsed.sidebarOrder.includes('desk');
   const beforeToday = Array.isArray(parsed.sidebarOrder) && !parsed.sidebarOrder.includes('today');
   // The old "go through setup again" put the sidebar aside under `replay`.
   const { replay, font: oldFont, ...current } = parsed as Partial<AppPrefs> & { replay?: { views?: unknown }; font?: string };
@@ -169,7 +170,8 @@ export function migrateAppPrefs(stored: unknown): AppPrefs {
     // Same rule for modules: stored prefs without them belong to someone who
     // already had every view, so they keep every view and skip the setup chat.
     // A stored order without `today` was written before that view existed: it is
-    // switched on once, at the top, for whoever has already set the app up. The
+    // switched on once, at the top, for whoever has already set the app up (and
+    // `desk`, the assistant's page, likewise, as the last tab). The
     // order written next names it, so switching it off again sticks.
     // Whoever had stopped at the old first screen (the assistant alone, or a
     // replay of it) gets the basics, or what they had before the replay.
@@ -179,6 +181,7 @@ export function migrateAppPrefs(stored: unknown): AppPrefs {
           ? replayed ?? BASIC_VIEWS
           : [
               ...(beforeToday && parsed.onboarded !== false ? ['today'] : []),
+              ...(beforeDesk && parsed.onboarded !== false ? ['desk'] : []),
               ...(Array.isArray(parsed.modules?.views) ? parsed.modules.views : ALL_VIEWS),
             ],
       ),

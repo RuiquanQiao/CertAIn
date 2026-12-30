@@ -13,7 +13,7 @@ import {
  */
 describe('modules', () => {
   it('a fresh install has the basics, nothing extra, and has not been set up', () => {
-    expect(DEFAULT_APP_PREFS.modules.views).toEqual(['today', 'table', 'graph', 'agent']);
+    expect(DEFAULT_APP_PREFS.modules.views).toEqual(['today', 'table', 'graph', 'desk', 'agent']);
     expect(DEFAULT_APP_PREFS.extras).toEqual([]);
     expect(DEFAULT_APP_PREFS.gamification).toBe(false);
     expect(DEFAULT_APP_PREFS.onboarded).toBe(false);
@@ -26,6 +26,10 @@ describe('modules', () => {
   });
 
   it('keeps what the user chose, in sidebar order, assistant always included', () => {
+    // The assistant's page comes once to whoever set the app up before it existed.
+    const before = { modules: { views: ['graph', 'agent'] as never }, onboarded: true, sidebarOrder: ['today', 'graph', 'agent'] as never };
+    expect(migrateAppPrefs(before).modules.views).toEqual(['graph', 'desk', 'agent']);
+    expect(migrateAppPrefs({ ...before, sidebarOrder: migrateAppPrefs(before).sidebarOrder }).modules.views).toEqual(['graph', 'agent']);
     const migrated = migrateAppPrefs({ modules: { views: ['graph', 'checklist', 'nope'] }, onboarded: true });
     expect(migrated.modules.views).toEqual(['checklist', 'graph', 'agent']);
   });

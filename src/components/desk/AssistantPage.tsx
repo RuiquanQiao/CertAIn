@@ -1,19 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Check, Circle, CircleCheck, ExternalLink, FileUp, ImageUp, ListPlus, Loader2, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, Check, Circle, CircleCheck, ExternalLink, FileUp, ImageUp, ListPlus, Loader2, MessageSquareText, Plus, Trash2, X } from 'lucide-react';
 import { format, isSameYear } from 'date-fns';
 import clsx from 'clsx';
 import { store } from '@/db';
-import type { Task } from '@/types/domain';
+import { isTerminalStatus, type Task, type TimeBlock } from '@/types/domain';
 import { FACES, NAME_MAX, type AssistantLook } from '@/types/prefs';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { addNote, closeNote, dropNote, editNote, loadNotebook, reopenNote, useNotebook, type NotebookEntry } from '@/lib/agent/notebook';
-import { follow, followAll, loadSources, unfollow, useSources, type Source } from '@/lib/agent/sources';
+import { follow, followAll, loadSources, lookedAtNews, putAway, unfollow, useReceived, useSources, type Source } from '@/lib/agent/sources';
+import { FIELDS, SHELF, type Shelved } from '@/lib/agent/shelf';
+import { answerOverrun, forgetCorrected, leaveOverrun, spoken, undoCorrected, useStanding } from '@/lib/standing';
+import { moreChoices, overruns } from '@/lib/overrun';
+import { localDateString } from '@/lib/calendarDays';
 import { DateTimePicker } from '@/components/ui/DateTimePicker';
 import { openExternal } from '@/lib/openExternal';
 import { tip } from '@/components/ui/tip';
 import { translate, useDateFmt, useT } from '@/lib/i18n';
 import { ICON } from '@/lib/iconSize';
-import { FaceOf, useAssistantName } from './Avatar';
+import { FaceOf, useAssistantName } from '../chat/Avatar';
 
 const TABS = ['notes', 'sources', 'look'] as const;
 type Tab = (typeof TABS)[number];
@@ -24,17 +28,24 @@ const field =
 const button =
   'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--color-border)] px-3 text-label transition-colors hover:bg-[var(--color-bg-hover)] disabled:opacity-40';
 const dim = 'text-label text-[var(--color-fg-dim)]';
+const head = 'look-title text-heading';
 
 /**
- * Who the user is talking to: what it has written down, what it keeps an eye
- * on, how it looks. In place of the conversation, as a contact's page is in a
- * messenger.
+ * The assistant's page (docs/ai-agent.md 2.15): what it thinks deserves the
+ * user's attention, news from outside, its own notebook, its sources and its
+ * looks. It is a page to look at, not a second list of things to do: nothing
+ * here can be ticked off except the assistant's own notes. A tab of the
+ * workspace; `onBack` = shown in place of the conversation, for whoever has
+ * that tab switched off.
  */
-export function AssistantPage({ tasks, onBack, onSelectTask, onChange }: {
+export function AssistantPage({ tasks, blocks, onBack, onSelectTask, onChange, onDiscuss }: {
   tasks: Task[];
-  onBack: () => void;
+  blocks: TimeBlock[];
+  onBack?: () => void;
   onSelectTask?: (id: string) => void;
   onChange: () => Promise<void> | void;
+  /** Hand a piece of news to the conversation, as a quotation. */
+  onDiscuss: (quote: string) => void;
 }) {
   const t = useT();
   const { prefs } = useAppPrefs();
@@ -47,19 +58,21 @@ export function AssistantPage({ tasks, onBack, onSelectTask, onChange }: {
   return (
     <div
       data-assistant-page
-      className="flex min-h-0 flex-1 flex-col"
+      className="@container flex h-full min-h-0 flex-1 flex-col"
       onKeyDown={(e) => {
-        if (e.key !== 'Escape' || e.defaultPrevented) return;
+        if (!onBack || e.key !== 'Escape' || e.defaultPrevented) return;
         e.preventDefault();
         onBack();
       }}
     >
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-[46rem] px-4 pb-10 pt-3 @2xl:px-6">
-          <button type="button" autoFocus data-assistant-back className={clsx(act, '-ml-1.5')} onClick={onBack} {...tip(t('assistant.back'))}>
-            <ArrowLeft size={ICON.lg} />
-          </button>
-          <div className="mt-1 flex items-center gap-4">
+        <div className="mx-auto w-full max-w-[68rem] px-4 pb-10 pt-3 @2xl:px-6">
+          {onBack && (
+            <button type="button" autoFocus data-assistant-back className={clsx(act, '-ml-1.5')} onClick={onBack} {...tip(t('assistant.back'))}>
+              <ArrowLeft size={ICON.lg} />
+            </button>
+          )}
+          <div className={clsx('flex items-center gap-4', onBack ? 'mt-1' : 'mt-3')}>
             <FaceOf look={prefs.assistant} size="4rem" />
             <div className="min-w-0">
               <h2 className="look-title truncate text-title">{name}</h2>
@@ -73,8 +86,19 @@ export function AssistantPage({ tasks, onBack, onSelectTask, onChange }: {
               </button>
             ))}
           </div>
-          <div role="tabpanel" className="mt-4">
-            {tab === 'notes' ? <Notes tasks={tasks} onSelectTask={onSelectTask} onChange={onChange} /> : tab === 'sources' ? <Sources tasks={tasks} onSelectTask={onSelectTask} /> : <Looks />}
+          <div role="tabpanel" className="mt-5">
+            {tab === 'notes' ? (
+              <div className="grid grid-cols-1 gap-x-10 gap-y-8 @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                <div className="min-w-0 space-y-8">
+                  <Attention tasks={tasks} blocks={blocks} onSelectTask={onSelectTask} onChange={onChange} />
+                  <News tasks={tasks} onSelectTask={onSelectTask} onDiscuss={onDiscuss} onSources={() => setTab('sources')} />
+                </div>
+                <section className="min-w-0">
+                  <h3 className={head}>{t('assistant.notes.title')}</h3>
+                  <Notes tasks={tasks} onSelectTask={onSelectTask} onChange={onChange} />
+                </section>
+              </div>
+            ) : <div className="max-w-[46rem]">{tab === 'sources' ? <Sources tasks={tasks} onSelectTask={onSelectTask} /> : <Looks />}</div>}
           </div>
         </div>
       </div>
@@ -82,11 +106,138 @@ export function AssistantPage({ tasks, onBack, onSelectTask, onChange }: {
   );
 }
 
-function TaskLink({ id, tasks, onSelectTask }: { id: string; tasks: Task[]; onSelectTask?: (id: string) => void }) {
+// ── What deserves attention ───────────────────────────────────────────────
+/** Read off the tasks: settled there, or here through the same tasks. */
+function Attention({ tasks, blocks, onSelectTask, onChange }: { tasks: Task[]; blocks: TimeBlock[]; onSelectTask?: (id: string) => void; onChange: () => Promise<void> | void }) {
+  const t = useT();
+  const s = useStanding();
+  const byId = new Map(tasks.map((x) => [x.id, x] as const));
+  const over = !s ? [] : overruns(tasks, blocks, Date.now()).filter(({ task: x }) => s.asked[x.id] === x.estimateMinutes && s.quiet[x.id] !== x.estimateMinutes);
+  const late = !s ? [] : Object.entries(s.short).flatMap(([id, min]) => {
+    const task = byId.get(id);
+    return task?.deadline && task.deadline === s.late[id] && !isTerminalStatus(task.status) ? [{ task, min }] : [];
+  });
+  const corrected = !s ? [] : s.corrected.filter((c) => byId.get(c.taskId)?.estimateMinutes === c.to && !isTerminalStatus(byId.get(c.taskId)!.status));
+  const row = 'py-3 [overflow-wrap:anywhere]';
+  const then = (work: Promise<unknown>) => void work.then(() => onChange());
+  return (
+    <section data-attention>
+      <h3 className={head}>{t('assistant.attention.title')}</h3>
+      <p className={dim}>{t(over.length + late.length + corrected.length ? 'assistant.attention.hint' : 'assistant.attention.none')}</p>
+      {over.length + late.length + corrected.length > 0 && (
+        <ul className="mt-3 divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
+          {late.map(({ task, min }) => (
+            <li key={task.id} data-matter="late" className={row}>
+              <TaskLink big id={task.id} tasks={tasks} onSelectTask={onSelectTask} />
+              <p className="text-label">{t('assistant.attention.late', { date: localDateString(task.deadline!), short: spoken(t, min) })}</p>
+            </li>
+          ))}
+          {over.map(({ task, spentMin }) => (
+            <li key={task.id} data-matter="over" className={row}>
+              <TaskLink big id={task.id} tasks={tasks} onSelectTask={onSelectTask} />
+              <p className="text-label">{t('assistant.attention.over', { spent: spoken(t, spentMin), est: spoken(t, task.estimateMinutes!) })}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {moreChoices(task.estimateMinutes!).map((m) => (
+                  <button key={m} type="button" className={button} onClick={() => then(answerOverrun(task, spentMin, m))}>{t('desk.over.more', { d: spoken(t, m) })}</button>
+                ))}
+                <button type="button" className={button} onClick={() => then(answerOverrun(task, spentMin, null))}>{t('desk.over.done')}</button>
+                <button type="button" className={button} onClick={() => void leaveOverrun(task)}>{t('assistant.attention.leave')}</button>
+              </div>
+            </li>
+          ))}
+          {corrected.map((c) => (
+            <li key={c.at + c.taskId} data-matter="corrected" className={row}>
+              <TaskLink big id={c.taskId} tasks={tasks} onSelectTask={onSelectTask} />
+              <p className="text-label">
+                {t('assistant.attention.corrected', { from: spoken(t, c.from), to: spoken(t, c.to), why: c.why.replace(/[。.]+$/, '') })}
+                {c.moved > 0 && t('assistant.attention.moved', { n: c.moved })}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" className={button} onClick={() => then(undoCorrected(c))}>{t('assistant.attention.undo')}</button>
+                <button type="button" className={button} onClick={() => void forgetCorrected(c)}>{t('assistant.attention.fine')}</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+// ── News from outside ─────────────────────────────────────────────────────
+const PAGE = 30;
+function News({ tasks, onSelectTask, onDiscuss, onSources }: { tasks: Task[]; onSelectTask?: (id: string) => void; onDiscuss: (quote: string) => void; onSources: () => void }) {
+  const t = useT();
+  const { prefs } = useAppPrefs();
+  const all = useReceived();
+  const sources = useSources();
+  const [shown, setShown] = useState(0);
+  // Seen by being on the screen: this only runs while the page is.
+  useEffect(() => void lookedAtNews(), [all]);
+  const newest = [...all].sort((a, b) => b.foundAt - a.foundAt || (b.at ?? 0) - (a.at ?? 0));
+  const told = newest.filter((r) => r.verdict && !r.away);
+  const asked = Math.max(0, ...sources.map((s) => s.okAt ?? 0));
+  return (
+    <section data-news>
+      <h3 className={head}>{t('assistant.news.title')}</h3>
+      <p className={dim}>
+        {!prefs.worldWatch ? t('assistant.sources.off') : !sources.length ? t('assistant.news.choosing') : (
+          <>
+            {t(told.length ? 'assistant.news.some' : 'assistant.news.none')}{' '}
+            <button type="button" className="text-[var(--color-accent)] hover:underline" onClick={onSources}>{t('assistant.news.sources', { n: sources.length })}</button>
+            {asked > 0 && <>{t('assistant.news.asked')}<Day at={asked} time /></>}
+          </>
+        )}
+      </p>
+      {told.length > 0 && (
+        <ul className="mt-3 divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
+          {told.map((r) => (
+            <li key={r.id} data-told className="flex items-start gap-1 py-3">
+              <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                <button type="button" onClick={() => void openExternal(r.url)} className="text-left text-body font-medium hover:underline">{r.verdict!.what}</button>
+                <p className="mt-0.5 text-label">{r.verdict!.effect}</p>
+                <div className={clsx(dim, 'mt-1 flex min-w-0 flex-wrap gap-x-3')}>
+                  <span>{r.from}</span><Day at={r.at ?? r.foundAt} />
+                  {r.verdict!.goal && <TaskLink id={r.verdict!.goal} tasks={tasks} onSelectTask={onSelectTask} />}
+                </div>
+              </div>
+              <button type="button" className={act} onClick={() => onDiscuss(`${r.verdict!.what}（${r.from}，${localDateString(r.at ?? r.foundAt)}，${r.url}）`)} {...tip(t('assistant.news.discuss'))}>
+                <MessageSquareText size={ICON.md} />
+              </button>
+              <button type="button" className={act} onClick={() => void putAway(r.id)} {...tip(t('assistant.news.away'))}>
+                <X size={ICON.md} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {all.length > 0 && (
+        <button type="button" data-all-news aria-expanded={shown > 0} className={clsx(button, 'mt-4')} onClick={() => setShown((n) => (n ? 0 : PAGE))}>
+          {t(shown ? 'assistant.news.hideAll' : 'assistant.news.showAll', { n: all.length })}
+        </button>
+      )}
+      {shown > 0 && (
+        <>
+          <ul className="mt-3 divide-y divide-[var(--color-border)]">
+            {newest.slice(0, shown).map((r) => (
+              <li key={r.id} data-received className="py-2 [overflow-wrap:anywhere]">
+                <button type="button" onClick={() => void openExternal(r.url)} className="text-left text-body hover:underline">{r.title}</button>
+                <div className={clsx(dim, 'flex flex-wrap gap-x-3')}><span>{r.from}</span><Day at={r.at ?? r.foundAt} /></div>
+              </li>
+            ))}
+          </ul>
+          {newest.length > shown && <button type="button" className={clsx(button, 'mt-2')} onClick={() => setShown((n) => n + PAGE)}>{t('assistant.news.more')}</button>}
+        </>
+      )}
+    </section>
+  );
+}
+
+function TaskLink({ id, tasks, onSelectTask, big }: { big?: true; id: string; tasks: Task[]; onSelectTask?: (id: string) => void }) {
   const task = tasks.find((x) => x.id === id);
   if (!task) return null;
   return (
-    <button type="button" onClick={() => onSelectTask?.(id)} className="min-w-0 max-w-full truncate text-label text-[var(--color-accent)] hover:underline">
+    <button type="button" onClick={() => onSelectTask?.(id)} className={clsx('min-w-0 max-w-full truncate text-left hover:underline', big ? 'block text-body font-medium' : 'text-label text-[var(--color-accent)]')}>
       {task.title}
     </button>
   );
@@ -194,10 +345,10 @@ function Notes({ tasks, onSelectTask, onChange }: { tasks: Task[]; onSelectTask?
   );
 }
 
-function Day({ at }: { at: number }) {
+function Day({ at, time }: { at: number; time?: true }) {
   const t = useT();
   const { locale } = useDateFmt();
-  return <span className="tabular-nums">{format(at, t(isSameYear(at, Date.now()) ? 'chat.fmt.day' : 'chat.fmt.year'), { locale })}</span>;
+  return <span className="tabular-nums">{format(at, t(isSameYear(at, Date.now()) ? 'chat.fmt.day' : 'chat.fmt.year'), { locale })}{time && ` ${format(at, 'HH:mm')}`}</span>;
 }
 
 // ── What it keeps an eye on ───────────────────────────────────────────────
@@ -217,7 +368,7 @@ function Sources({ tasks, onSelectTask }: { tasks: Task[]; onSelectTask?: (id: s
     setBusy(null);
     if ('failed' in r) return setNote(t(`assistant.sources.${r.failed === 'address' ? 'badAddress' : r.failed}`));
     setUrl('');
-    setNote(t(r.already ? 'assistant.sources.already' : r.source.feed ? 'assistant.sources.byFeed' : 'assistant.sources.byPage', { x: r.source.name }));
+    setNote(t(r.already ? 'assistant.sources.already' : r.source.feed ? 'assistant.sources.byFeed' : r.source.log ? 'assistant.sources.byLog' : 'assistant.sources.byPage', { x: r.source.name }));
   };
   const load = async (f: File | undefined) => {
     if (!f) return;
@@ -231,6 +382,16 @@ function Sources({ tasks, onSelectTask }: { tasks: Task[]; onSelectTask?: (id: s
       r.already ? t('assistant.sources.importedAlready', { n: r.already }) : '',
       r.failed.length ? t('assistant.sources.importedFailed', { x: r.failed.join(t('desk.comma')) }) : '',
     ].filter(Boolean).join(' '));
+  };
+  // Switched on from the shelf; off again with the bin of its row above.
+  const [taking, setTaking] = useState<string[]>([]);
+  const shelf = SHELF.filter((x) => !all.some((s) => s.feed === x.url || s.url === x.url || s.url === x.home));
+  const take = async (x: Shelved) => {
+    setTaking((l) => [...l, x.url]);
+    setNote(null);
+    const r = await follow({ url: x.url, home: x.home, name: x.name, why: x.why[prefs.language === 'en' ? 'en' : 'zh'], by: 'user' }).catch(() => ({ failed: 'unreadable' as const }));
+    setTaking((l) => l.filter((u) => u !== x.url));
+    if ('failed' in r) setNote(t('assistant.sources.importedFailed', { x: x.name }));
   };
   return (
     <>
@@ -268,6 +429,30 @@ function Sources({ tasks, onSelectTask }: { tasks: Task[]; onSelectTask?: (id: s
             {[...all].sort((a, b) => b.told - a.told || (b.newestAt ?? b.addedAt) - (a.newestAt ?? a.addedAt)).map((s) => <SourceRow key={s.id} s={s} tasks={tasks} onSelectTask={onSelectTask} />)}
           </ul>
         )}
+      {shelf.length > 0 && (
+        <section data-shelf className="mt-8">
+          <h3 className={head}>{t('assistant.shelf.title')}</h3>
+          <p className={dim}>{t('assistant.shelf.hint')}</p>
+          {FIELDS.filter((f) => shelf.some((x) => x.field === f)).map((f) => (
+            <div key={f} className="mt-5">
+              <h4 className="text-label font-medium">{t(`assistant.shelf.${f}`)}</h4>
+              <ul className="mt-1 divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
+                {shelf.filter((x) => x.field === f).map((x) => (
+                  <li key={x.url} data-shelved className="flex items-center gap-2 py-2">
+                    <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                      <button type="button" onClick={() => void openExternal(x.home ?? x.url)} className="text-left text-body hover:underline">{x.name}</button>
+                      <p className={dim}>{x.why[prefs.language === 'en' ? 'en' : 'zh']}</p>
+                    </div>
+                    <button type="button" className={act} disabled={taking.includes(x.url)} onClick={() => void take(x)} {...tip(t('assistant.shelf.add'))}>
+                      {taking.includes(x.url) ? <Loader2 size={ICON.md} className="animate-spin" /> : <Plus size={ICON.lg} />}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </section>
+      )}
     </>
   );
 }
@@ -284,7 +469,7 @@ function SourceRow({ s, tasks, onSelectTask }: { s: Source; tasks: Task[]; onSel
         <p className={dim}>
           {(s.failed ?? 0) >= 4
             ? <span className="text-[var(--color-blocked-text)]">{t('assistant.sources.broken')}</span>
-            : <>{s.came ? t('assistant.sources.count', { came: s.came, told: s.told }) : t('assistant.sources.quiet')}{s.newestAt && <>{t('assistant.sources.newest')}<Day at={s.newestAt} /></>}</>}
+            : <>{t(s.feed ? 'assistant.sources.way.feed' : s.log ? 'assistant.sources.way.log' : 'assistant.sources.way.page')}{s.came ? t('assistant.sources.count', { came: s.came, told: s.told }) : t('assistant.sources.quiet')}{s.newestAt && <>{t('assistant.sources.newest')}<Day at={s.newestAt} /></>}</>}
         </p>
         {s.goals.length > 0 && <div className="flex min-w-0 flex-wrap gap-x-3">{s.goals.map((id) => <TaskLink key={id} id={id} tasks={tasks} onSelectTask={onSelectTask} />)}</div>}
       </div>

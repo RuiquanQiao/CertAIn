@@ -4,6 +4,17 @@ import { buildTaskTreeIndex } from '@/lib/taskTree';
 import { liveProvider } from './liveProvider.testdata';
 import { askRemaining } from './reestimate';
 import { searchWorld } from './world';
+import { chooseSources } from './chooseSources';
+import { SHELF } from './shelf';
+
+// What would be followed, without going there.
+const { followed } = vi.hoisted(() => ({ followed: [] as { url: string; name?: string }[] }));
+vi.mock('./sources', () => ({
+  loadSources: async () => {},
+  theSources: () => followed,
+  choseSources: async () => {},
+  follow: async (x: { url: string; name?: string }) => (followed.push(x), { source: x }),
+}));
 
 /** The two prompts behind what the assistant says by itself, with a made-up
  *  user. Real model: skipped unless `LIVE_AI=1`. The search results are given,
@@ -40,8 +51,31 @@ describe.runIf(LIVE)('standing by, live', () => {
     const tasks = [task('g', '用 Create React App 开发并发布一个记账网站', { deadline: now + 40 * 86_400_000 }), task('g1', '搭建项目')];
     const r = await searchWorld({ provider: liveProvider(), goals: [tasks[0]!], tasks, index: buildTaskTreeIndex(tasks, [rel('g', 'g1')]), typeOptions: [], told: [], now });
     console.log(JSON.stringify(r, null, 1));
-    expect(r[0]).toMatchObject({ id: 'g', forOthers: true });
+    expect(r[0]).toMatchObject({ id: 'g' });
     expect(r[0]!.sources.length).toBeGreaterThan(0);
     expect(r[0]!.items.map((i) => i.url)).toEqual(['https://react.dev/blog/2025/02/14/sunsetting-create-react-app']);
   }, 170_000);
+
+  const choose = async (tasks: Task[], goals: number, memory = '') => {
+    followed.length = 0;
+    await chooseSources({ provider: liveProvider(), goals: tasks.slice(0, goals), tasks, index: buildTaskTreeIndex(tasks, []), memory, language: 'zh', now });
+    console.log(followed.map((x) => x.name).join(' | '));
+    const shelf = followed.flatMap((x) => SHELF.find((s) => s.url === x.url) ?? []);
+    return { all: [...followed], fields: new Set(shelf.map((s) => s.field)), shelf: shelf.length };
+  };
+  it('sources: one task tells the trade', async () => {
+    const r = await choose([task('g', '新年前调整好状态'), task('a', '重构自己开发的 AI 桌面应用'), task('b', '每天读一篇英语文章')], 1);
+    expect(r.shelf).toBeGreaterThanOrEqual(5);
+    expect(r.fields).toContain('tools');
+    // A bare name of a project, explained only by one line of the memory.
+    const bare = await choose([task('g', '新年前调整好状态'), task('a', 'reform Notely'), task('b', '每天读一篇英语文章')], 1, '计算机专业在读，方向是 AI Agent，个人项目为桌面应用。');
+    expect(bare.shelf).toBeGreaterThanOrEqual(5);
+  }, 110_000);
+  it('sources: a trade the shelf does not have, and nothing to go by', async () => {
+    const law = await choose([task('g', '通过国家统一法律职业资格考试'), task('a', '复习民法')], 1);
+    expect(law.shelf).toBe(0);
+    expect(law.all.length).toBeGreaterThan(0);
+    const none = await choose([task('g', '早睡早起'), task('a', '打一局游戏')], 1);
+    expect(none.all).toEqual([]);
+  }, 110_000);
 });

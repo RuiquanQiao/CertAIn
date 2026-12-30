@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { store } from '@/db';
-import { feedLinks, likelyFeeds, looksLikeFeed, pageItems, pageTitle, parseFeed, readOpml, type FeedItem } from '@/lib/feeds';
+import { feedLinks, likelyFeeds, logItems, looksLikeFeed, pageItems, pageTitle, parseFeed, publishedAt, readOpml, type FeedItem } from '@/lib/feeds';
+import { SHELF } from './shelf';
 import { getPage, publicAddress } from './webTools';
 
 /**
@@ -14,8 +15,10 @@ export interface Source {
   name: string;
   /** The page a person would open. */
   url: string;
-  /** Its feed; without one the page's own links are compared. */
+  /** Its feed; without one the page itself is compared. */
   feed?: string;
+  /** Without a feed: the page is a list of changes, by day or version. */
+  log?: true;
   why?: string;
   goals: string[];
   by: 'assistant' | 'user';
@@ -28,8 +31,11 @@ export interface Source {
   /** What the server said to hand back, so that it can answer "nothing new". */
   etag?: string;
   modified?: string;
-  /** Items known already. */
+  /** Items known already: their ids, and for a page without a feed their
+   *  headlines too, so that new addresses alone are not taken for news. */
   known: string[];
+  /** The site was rebuilt then, and compared afresh from there. */
+  rebuiltAt?: number;
   /** The newest item's day. */
   newestAt?: number;
   /** How many have come in, and how many of those were worth telling. */
@@ -41,9 +47,33 @@ export interface NewItem extends FeedItem {
   source: string;
   foundAt: number;
 }
+/** Why an item was worth telling. */
+export interface Verdict {
+  what: string;
+  effect: string;
+  goal?: string;
+}
+/** What came in, kept for the user to look through. */
+export interface Received {
+  id: string;
+  title: string;
+  url: string;
+  /** Where from, as it was called then. */
+  from: string;
+  at?: number;
+  foundAt: number;
+  verdict?: Verdict;
+  /** Looked at and put away. */
+  away?: true;
+}
 interface Saved {
   sources: Source[];
   inbox: NewItem[];
+  received: Received[];
+  /** When the assistant last chose sources by itself, and whether it found any. */
+  chosen?: { at: number; n: number };
+  /** The page was last looked at. */
+  lookedAt?: number;
 }
 
 const KEY = 'certain.sources.v1';
@@ -56,15 +86,26 @@ const TIRED = 4;
 const MOST_BY_ASSISTANT = 40;
 const KNOWN = 400;
 const INBOX = 200;
+const RECEIVED = 300;
+/** So many new items at once on a page without a feed look like a new design. */
+const SUSPECT = 6;
 /** An item can wait this long to be judged; then it is no longer news. */
 const STALE = 14 * DAY;
 
-let data: Saved = { sources: [], inbox: [] };
+const EMPTY: Saved = { sources: [], inbox: [], received: [] };
+let data = EMPTY;
 let ready = false;
 const listeners = new Set<() => void>();
 export const theSources = () => data.sources;
 export const inbox = () => data.inbox;
-export const useSources = () => useSyncExternalStore((l) => (listeners.add(l), () => void listeners.delete(l)), theSources);
+const subscribe = (l: () => void) => (listeners.add(l), () => void listeners.delete(l));
+export const useSources = () => useSyncExternalStore(subscribe, theSources);
+export const theReceived = () => data.received;
+export const useReceived = () => useSyncExternalStore(subscribe, theReceived);
+export const chosenLast = () => data.chosen;
+export const useChosenLast = () => useSyncExternalStore(subscribe, chosenLast);
+/** Worth telling, and not looked at since. */
+export const useUnlooked = () => useSyncExternalStore(subscribe, () => data.received.filter((r) => r.verdict && !r.away && r.foundAt > (data.lookedAt ?? 0)).length);
 
 let loading: Promise<void> | null = null;
 export function loadSources(): Promise<void> {
@@ -73,6 +114,9 @@ export function loadSources(): Promise<void> {
       sources: (Array.isArray(raw?.sources) ? raw.sources : []).filter((s) => s && typeof s.id === 'string' && !!publicAddress(s.url))
         .map((s) => ({ ...s, goals: s.goals ?? [], known: s.known ?? [], came: s.came ?? 0, told: s.told ?? 0 })),
       inbox: Array.isArray(raw?.inbox) ? raw.inbox : [],
+      received: Array.isArray(raw?.received) ? raw.received : [],
+      ...(raw?.chosen ? { chosen: raw.chosen } : {}),
+      ...(raw?.lookedAt ? { lookedAt: raw.lookedAt } : {}),
     };
     ready = true;
     for (const l of listeners) l();
@@ -86,12 +130,24 @@ async function save(next: Partial<Saved>): Promise<void> {
   for (const l of listeners) l();
   await store.setKV(KEY, data);
 }
+export const choseSources = (at: number, n: number) => save({ chosen: { at, n } });
+export const lookedAtNews = async (now = Date.now()): Promise<void> => {
+  await loadSources();
+  if (data.received.some((r) => r.foundAt > (data.lookedAt ?? 0))) await save({ lookedAt: now });
+};
+export const putAway = (id: string) => save({ received: data.received.map((r) => (r.id === id ? { ...r, away: true } : r)) });
+/** Found by looking for it rather than on a source: goes with the rest. */
+export const receive = (list: Received[]): Promise<void> => {
+  const had = new Set(data.received.map((r) => r.id));
+  return save({ received: [...data.received, ...list.filter((r) => !had.has(r.id))].slice(-RECEIVED) });
+};
 const patch = (id: string, p: Partial<Source>) => save({ sources: data.sources.map((s) => (s.id === id ? { ...s, ...p } : s)) });
 
 // ── Finding out how to follow a page ──────────────────────────────────────
 interface Way {
   url: string;
   feed?: string;
+  log?: true;
   title: string;
   items: FeedItem[];
 }
@@ -113,9 +169,14 @@ export async function findWay(address: string): Promise<Way | null> {
     const way = await tryFeed(url);
     if (way) return way;
   }
-  const items = page ? pageItems(page.text, at) : [];
-  return items.length >= 3 ? { url: address, title: pageTitle(page!.text), items } : null;
+  if (!page) return null;
+  const log = logItems(page.text, at);
+  if (log.length) return { url: address, log: true, title: pageTitle(page.text), items: log };
+  const items = pageItems(page.text, at);
+  return items.length >= 3 ? { url: address, title: pageTitle(page.text), items } : null;
 }
+const headline = (i: FeedItem) => `t:${i.title.toLowerCase()}`;
+const marks = (items: FeedItem[], feed: boolean) => items.flatMap((i) => (feed ? [i.id] : [i.id, headline(i)]));
 
 const same = (a: string, b: string) => {
   const key = (x: string) => x.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '').toLowerCase();
@@ -126,6 +187,8 @@ export interface Wanted {
   name?: string;
   why?: string;
   goal?: string;
+  /** The page to open, where `url` is a feed. */
+  home?: string;
   by: Source['by'];
 }
 export type Followed = { source: Source; already?: true } | { failed: 'address' | 'unreadable' | 'full' };
@@ -141,14 +204,17 @@ export async function follow(w: Wanted, now = Date.now()): Promise<Followed> {
   const had = data.sources.find((s) => same(s.url, address) || (s.feed && same(s.feed, address)));
   if (had) return known(had);
   if (w.by === 'assistant' && data.sources.filter((s) => s.by === 'assistant').length >= MOST_BY_ASSISTANT) return { failed: 'full' };
-  const way = await findWay(address);
+  // The front page of a site that is on the shelf: what is there is known to work.
+  const host = (u: string) => new URL(u).hostname.replace(/^www\./, '');
+  const shelved = new URL(address).pathname === '/' && SHELF.find((x) => host(x.home ?? x.url) === host(address) || host(x.url) === host(address));
+  const way = (shelved && (await findWay(shelved.url))) || (await findWay(address));
   if (!way) return { failed: 'unreadable' };
   const twin = way.feed && data.sources.find((s) => s.feed && same(s.feed, way.feed!));
   if (twin) return known(twin);
   const source: Source = {
-    id: crypto.randomUUID().slice(0, 8), name: (w.name || way.title || new URL(address).hostname).slice(0, 60), url: way.url,
-    ...(way.feed ? { feed: way.feed } : {}), ...(w.why ? { why: w.why.slice(0, 160) } : {}), goals: w.goal ? [w.goal] : [], by: w.by, addedAt: now,
-    okAt: now, askedAt: now, known: way.items.map((i) => i.id), came: 0, told: 0, ...newest(way.items, undefined),
+    id: crypto.randomUUID().slice(0, 8), name: (w.name || way.title || new URL(address).hostname).slice(0, 60), url: w.home ?? way.url,
+    ...(way.feed ? { feed: way.feed } : {}), ...(way.log ? { log: true as const } : {}), ...(w.why ? { why: w.why.slice(0, 160) } : {}), goals: w.goal ? [w.goal] : [], by: w.by, addedAt: now,
+    okAt: now, askedAt: now, known: marks(way.items, !!way.feed), came: 0, told: 0, ...newest(way.items, undefined),
   };
   await save({ sources: [...data.sources, source] });
   return { source };
@@ -194,33 +260,54 @@ export async function askSources(now: number, list = sourcesDue(now)): Promise<n
     const page = await getPage(s.feed ?? s.url, { etag: s.etag, modified: s.modified });
     if (!data.sources.some((x) => x.id === s.id)) return; // taken off meanwhile
     if (page?.status === 304) return patch(s.id, { askedAt: now, okAt: now, failed: undefined });
-    const items = page && (s.feed ? parseFeed(page.text, page.url)?.items : pageItems(page.text, page.url));
+    const items = page && (s.feed ? parseFeed(page.text, page.url)?.items : s.log ? logItems(page.text, page.url) : pageItems(page.text, page.url));
     // A page that has turned into something else is as good as gone.
     if (!items || (!items.length && s.known.length)) return patch(s.id, { askedAt: now, failed: (s.failed ?? 0) + 1 });
     const known = new Set(s.known);
     // An old item can turn up again under another address: a date settles it.
-    const fresh = items.filter((i) => !known.has(i.id) && !(i.at && i.at < Math.max(s.addedAt - DAY, now - STALE)));
+    const old = (at: number | undefined) => !!at && at < Math.max(s.addedAt - DAY, now - STALE);
+    let fresh = items.filter((i) => !known.has(i.id) && !(!s.feed && known.has(headline(i))) && !old(i.at));
+    const rebuilt = !s.feed && fresh.length >= SUSPECT && fresh.length > items.length / 2;
+    if (!s.feed && !s.log && fresh.length) {
+      // Links carry no day. The article does; after a new design only those
+      // that say they are recent count.
+      const dated = new Map<string, number | undefined>();
+      await some(fresh.slice(0, 12), async (i) => {
+        const article = await getPage(i.url);
+        dated.set(i.id, article ? publishedAt(article.text) : undefined);
+      });
+      fresh = fresh.flatMap((i) => {
+        const at = dated.get(i.id);
+        return (rebuilt ? !at || old(at) : old(at)) ? [] : [{ ...i, ...(at ? { at } : {}) }];
+      });
+    } else if (rebuilt) fresh = fresh.filter((i) => i.at);
+    if (!data.sources.some((x) => x.id === s.id)) return;
     came += fresh.length;
-    const waiting = new Set(data.inbox.map((i) => i.url));
+    const waiting = new Set(data.inbox.map((i) => i.id));
+    const had = new Set(data.received.map((r) => r.id));
     await save({
       sources: data.sources.map((x) =>
         x.id !== s.id ? x : {
           ...x, askedAt: now, okAt: now, failed: undefined, etag: page.etag, modified: page.modified, came: x.came + fresh.length,
-          known: [...new Set([...items.map((i) => i.id), ...x.known])].slice(0, Math.max(KNOWN, items.length)), ...newest(items, x.newestAt),
+          known: [...new Set([...marks(items, !!s.feed), ...x.known])].slice(0, Math.max(KNOWN, items.length * 2)), ...newest(s.feed || s.log ? items : fresh, x.newestAt),
+          ...(rebuilt ? { rebuiltAt: now } : {}),
         }),
-      inbox: [...data.inbox, ...fresh.filter((i) => !waiting.has(i.url)).map((i) => ({ ...i, source: s.id, foundAt: now }))]
+      inbox: [...data.inbox, ...fresh.filter((i) => !waiting.has(i.id)).map((i) => ({ ...i, source: s.id, foundAt: now }))]
         .filter((i) => now - i.foundAt < STALE).slice(-INBOX),
+      received: [...data.received, ...fresh.filter((i) => !had.has(i.id)).map((i): Received => ({ id: i.id, title: i.title, url: i.url, from: s.name, foundAt: now, ...(i.at ? { at: i.at } : {}) }))].slice(-RECEIVED),
     });
   });
   return came;
 }
 /** Judged: out of the inbox, and counted for the sources that were right. */
-export const judged = (items: NewItem[], told: NewItem[]): Promise<void> => {
-  const gone = new Set(items.map((i) => i.url));
+export const judged = (items: NewItem[], told: { item: NewItem; verdict: Verdict }[]): Promise<void> => {
+  const gone = new Set(items.map((i) => i.id));
+  const why = new Map(told.map((x) => [x.item.id, x.verdict]));
   return save({
-    inbox: data.inbox.filter((i) => !gone.has(i.url)),
+    inbox: data.inbox.filter((i) => !gone.has(i.id)),
+    received: data.received.map((r) => (why.has(r.id) ? { ...r, verdict: why.get(r.id)! } : r)),
     sources: data.sources.map((s) => {
-      const n = told.filter((i) => i.source === s.id).length;
+      const n = told.filter((x) => x.item.source === s.id).length;
       return n ? { ...s, told: s.told + n } : s;
     }),
   });
@@ -232,7 +319,7 @@ export const sourcesNote = (all: Source[]): string =>
 
 /** Only for tests. */
 export const resetSourcesForTest = () => {
-  data = { sources: [], inbox: [] };
+  data = EMPTY;
   ready = false;
   loading = null;
 };

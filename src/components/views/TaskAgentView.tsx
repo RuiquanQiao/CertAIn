@@ -9,7 +9,7 @@ import { isSameDay } from 'date-fns';
 import clsx from 'clsx';
 import type { NoteChoice } from '@/lib/ai/provider';
 import { NoteAnswers } from '../chat/NoteAnswers';
-import type { Task, TaskRelation, ViewKey } from '@/types/domain';
+import type { Task, TaskRelation, ViewKey, TimeBlock } from '@/types/domain';
 import type { TaskTreeIndex } from '@/lib/taskTree';
 import { aiProvider } from '@/lib/ai';
 import { claudeSignIn, claudeState, useAiSource } from '@/lib/ai/source';
@@ -28,7 +28,7 @@ import { useT } from '@/lib/i18n';
 import { ClaudeAccess } from '../ClaudeAccess';
 import { ChangeSetReview } from '../agent/ChangeSetReview';
 import { ChatSearch } from '../chat/ChatSearch';
-import { AssistantPage } from '../chat/AssistantPage';
+import { AssistantPage } from '../desk/AssistantPage';
 import { Avatar, useAssistantName } from '../chat/Avatar';
 import { CHAT_COMMANDS } from '../chat/commands';
 import { Composer } from '../chat/Composer';
@@ -65,6 +65,8 @@ export function TaskAgentView({
   onHide,
   onShowInGraph,
   onShowTasks,
+  onOpenDesk,
+  blocks,
   views,
   reservedRight = 0,
 }: {
@@ -83,6 +85,9 @@ export function TaskAgentView({
   onShowInGraph?: () => void;
   /** Open one of the user's views on the given tasks (docs/ai-agent.md X5). */
   onShowTasks?: (view: ViewKey, ids: string[]) => void;
+  /** Open the assistant's page beside the conversation; without it, it opens here. */
+  onOpenDesk?: () => void;
+  blocks: TimeBlock[];
   /** The user's modules — which views the hand-over can offer. */
   views?: readonly ViewKey[];
   /** Width of the task panel lying over the right side; the chat moves over
@@ -380,7 +385,7 @@ export function TaskAgentView({
             type="button"
             data-assistant-open
             aria-expanded={about}
-            onClick={() => setAbout((v) => !v)}
+            onClick={() => (onOpenDesk ? onOpenDesk() : setAbout((v) => !v))}
             {...tip(t('assistant.open'))}
             className={clsx('flex h-9 min-w-0 items-center gap-2 rounded-lg pl-1 pr-2 transition-colors hover:bg-[var(--color-bg-hover)]', about && 'bg-[var(--color-bg-hover)]')}
           >
@@ -420,7 +425,10 @@ export function TaskAgentView({
       </header>
 
       {about ? (
-        <AssistantPage tasks={tasks} onBack={() => setAbout(false)} onSelectTask={onSelectTask} onChange={onChange} />
+        <AssistantPage tasks={tasks} blocks={blocks} onDiscuss={(q) => {
+          setDraft({ quotes: [...theDraft().quotes, q] });
+          setAbout(false);
+        }} onBack={() => setAbout(false)} onSelectTask={onSelectTask} onChange={onChange} />
       ) : (<>
       <div className="relative min-h-0 flex-1">
         <div ref={scroller} onScroll={onScroll} className="h-full overflow-y-auto [overflow-anchor:none]">

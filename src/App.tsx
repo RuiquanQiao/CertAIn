@@ -20,6 +20,7 @@ import { TaskTodayView } from './components/views/TaskTodayView';
 import { TaskChecklistView } from '@/components/views/TaskChecklistView';
 import { AgentFloatingDock } from '@/components/agent/AgentFloatingDock';
 import { TaskAgentView } from '@/components/views/TaskAgentView';
+import { AssistantPage } from '@/components/desk/AssistantPage';
 import { TimerWidget, playCompletionBell } from '@/components/TimerWidget';
 import { useTasks } from '@/hooks/useTasks';
 import { ScopeBar } from '@/components/ScopeBar';
@@ -40,7 +41,7 @@ import { UserProfileModal } from '@/components/UserProfileModal';
 import { useT } from '@/lib/i18n';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import type { ViewKey } from '@/types/domain';
-import { ask, loadChats, post, setChatEnvironment, suggestDraft } from '@/lib/agent/chats';
+import { ask, loadChats, post, setChatEnvironment, setDraft, suggestDraft, theDraft } from '@/lib/agent/chats';
 import { loadNotebook } from '@/lib/agent/notebook';
 import { PROPOSAL_FOCUS_ID } from '@/lib/agent/pendingProposal';
 import { useAgentMemory } from '@/hooks/useAgentMemory';
@@ -455,6 +456,11 @@ export function App() {
         }}
         onShowInGraph={showProposalInGraph}
         onShowTasks={showTasksIn}
+        onOpenDesk={enabledViews.includes('desk') ? () => {
+          setCoverOpen(false);
+          openView('desk');
+        } : undefined}
+        blocks={allTimeBlocks}
         views={enabledViews}
       />
     </ErrorBoundary>
@@ -543,6 +549,16 @@ export function App() {
                       onStartTimer={startTimer}
                       onStopTimer={stopTimer}
                     />
+                  </ErrorBoundary>
+                </Activity>
+              )}
+              {visitedViews.has('desk') && (
+                <Activity mode={view === 'desk' ? 'visible' : 'hidden'}>
+                  <ErrorBoundary name={t('view.desk')}>
+                    <AssistantPage tasks={tasks} blocks={allTimeBlocks} onChange={refresh} onSelectTask={setSelectedId} onDiscuss={(q) => {
+                      showChat(true);
+                      setDraft({ quotes: [...theDraft().quotes, q] });
+                    }} />
                   </ErrorBoundary>
                 </Activity>
               )}

@@ -28,6 +28,17 @@ async function start(page: Page, lang: 'zh' | 'en' = 'zh') {
   await expect(about(page)).toBeVisible();
 }
 
+test('a tab of its own: the picture opens it beside the conversation', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.addInitScript(() => localStorage.getItem('certain.appPrefs.v1') || localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded: true, language: 'zh', theme: 'dark', modules: { views: ['table', 'desk', 'agent'] } })));
+  await open(page, READY);
+  await page.locator('[data-assistant-open]').click();
+  await expect(page.locator('main [data-assistant-page]')).toBeVisible();
+  await expect(page.locator('[data-chat-composer]')).toBeVisible();
+  await shot(page, 'tab-dark');
+  expect(await misfits(page)).toEqual([]);
+});
+
 test('its notebook: read, add, settle, edit, turn into a task; shown with the task', async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await start(page);
@@ -73,6 +84,14 @@ test('sources: added by address, refused with a reason, imported, removed', asyn
   await expect(says).toContainText('无法关注此地址');
   await expect(about(page).locator('[data-source]')).toHaveCount(1);
   await shot(page, 'sources');
+  // One from the shelf, which then leaves the shelf.
+  const shelf = about(page).locator('[data-shelved]');
+  const n = await shelf.count();
+  await page.evaluate((feed) => void ((window as any).pages['https://openai.com/news/rss.xml'] = feed), FEED);
+  await shelf.filter({ hasText: 'OpenAI News' }).getByRole('button', { name: '关注此来源' }).click();
+  await expect(shelf).toHaveCount(n - 1);
+  await expect(about(page).locator('[data-source]')).toHaveCount(2);
+  await about(page).locator('[data-source]').filter({ hasText: 'OpenAI News' }).getByRole('button', { name: '停止关注' }).click();
   await about(page).locator('input[type=file]').setInputFiles({ name: 'a.opml', mimeType: 'text/xml', buffer: Buffer.from('<opml><body><outline text="另一个" xmlUrl="https://gone.example.org/feed"/><outline text="示例" xmlUrl="https://blog.example.org/feed"/></body></opml>') });
   await expect(says).toContainText('无法读取：另一个');
   await about(page).getByRole('button', { name: '停止关注' }).click();

@@ -24,13 +24,12 @@ export interface WorldItem {
   url: string;
   source: string;
   effect: string;
-  suggest?: string;
+  /** Cannot wait until the user looks by himself. */
+  now?: true;
 }
 export interface GoalNews {
   id: string;
   items: WorldItem[];
-  /** The goal makes something for other people to use. */
-  forOthers: boolean;
   /** Places to keep an eye on for it from now on. */
   sources: { name: string; url: string; why: string }[];
 }
@@ -90,11 +89,12 @@ export async function searchWorld(o: {
           '- 准确而不求全。每个目标最多 3 条，只收会让人改变做法的；行业新闻、泛泛的趋势、励志内容一律不收。没有就给空列表，这是合格的结果。',
           '- 每条必须来自你实际打开或检索到的网页：url 是该网页的真实地址，date 是该消息或该网页的日期。查不到日期就不收。优先官方与一手来源。',
           '- 检索词只写目标的主题，不得包含任何人名、联系方式或个人处境。',
-          '- effect 写明影响目标的哪一部分、为什么；suggest 写一项具体的调整，不需要调整时为 null。',
-          '- forOthers：该目标是否在制作供他人使用的东西（软件、网站、内容、服务）。',
+          '- 只关乎个人状态、习惯、情绪、娱乐的目标，外界没有什么会改变它：不查找，给空列表。',
+          '- effect 只陈述它影响目标的哪一部分、为什么。**不提建议，不布置事情，不叫他去学什么、试什么、改什么**：要不要动，由他自己判断。',
+          '- now：只有不及时知道就会错过期限、或正在做的事会白做时为 true，其余为 false。绝大多数为 false。',
           '- sources：值得今后持续关注的网页，每个目标最多 3 个，app 会定期检查其更新。只收你实际打开过、会持续更新的一手来源：主办方或官方的公告页与更新日志、代码仓库的发布页、亲自做这件事的人的个人网站或播客、独立评测与研究机构；至少考虑一个会提出不同意见的来源。不收转述他人消息的媒体、营销账号、需要登录才能查看的页面和一次性的文章。没有合适的就给空列表。',
           '所有文字用目标标题的语言，正式、简洁，每个字段不超过 80 字。',
-          '查完后只输出 JSON，不要解释：{"goals":[{"id":"…","forOthers":false,"sources":[{"name":"…","url":"https://…","why":"能从中获知什么"}],"items":[{"what":"…","date":"YYYY-MM-DD","url":"https://…","source":"网站或机构名","effect":"…","suggest":"…"}]}]}',
+          '查完后只输出 JSON，不要解释：{"goals":[{"id":"…","sources":[{"name":"…","url":"https://…","why":"能从中获知什么"}],"items":[{"what":"…","date":"YYYY-MM-DD","url":"https://…","source":"网站或机构名","effect":"…","now":false}]}]}',
           `今天是 ${localDateString(o.now)}。`,
           ...(o.told.length ? ['', '=== 已经告知过，不要重复 ===', ...o.told.map((x) => `- ${x}`)] : []),
           ...(o.sources?.length ? ['', '=== 已在关注的来源，不要重复 ===', sourcesNote(o.sources)] : []),
@@ -111,11 +111,11 @@ export async function searchWorld(o: {
 const str = (v: unknown, n = 160) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
 /** One piece of news, or null without a page and a day to it. */
 export function readItem(x: Record<string, unknown>, now: number): WorldItem | null {
-  const [what, effect, date, suggest] = [str(x?.what), str(x?.effect), str(x?.date, 10), str(x?.suggest)];
+  const [what, effect, date] = [str(x?.what), str(x?.effect), str(x?.date, 10)];
   const url = publicAddress(x?.url);
   const at = /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(date) : NaN;
   if (!what || !effect || !url || !(at <= now + 86_400_000)) return null;
-  return { what, date, url, source: str(x?.source, 40) || new URL(url).hostname, effect, ...(suggest ? { suggest } : {}) };
+  return { what, date, url, source: str(x?.source, 40) || new URL(url).hostname, effect, ...(x.now === true ? { now: true as const } : {}) };
 }
 /** Kept: only what has a page and a day to it. */
 export function readWorld(text: string, ids: string[], now: number): GoalNews[] {
@@ -134,6 +134,6 @@ export function readWorld(text: string, ids: string[], now: number): GoalNews[] 
       const url = publicAddress(x?.url);
       return url ? [{ url, name: str(x?.name, 60) || new URL(url).hostname, why: str(x?.why) }] : [];
     }).slice(0, 3);
-    return { id, items: items.slice(0, 3), forOthers: g.forOthers === true, sources };
+    return { id, items: items.slice(0, 3), sources };
   });
 }

@@ -148,6 +148,15 @@ export const MODULES: ModuleInfo[] = [
     forWhom: '喜欢看数据复盘、想知道自己是不是在进步的人。',
   },
   {
+    key: 'desk',
+    labelKey: 'view.desk',
+    pitch: {
+      zh: '助手负责留意的事项：期限冲突、与目标有关的外界动态、助手自己的记事，以及所关注的消息源。',
+      en: 'What the assistant keeps an eye on: dates that do not fit, news that bears on the goals, its own notes, and the sources it watches.',
+    },
+    forWhom: '没有时间关注外界、怕漏掉要紧变化、又不想被消息打扰的人。',
+  },
+  {
     key: 'agent',
     labelKey: 'view.agent',
     pitch: {
@@ -236,7 +245,7 @@ export const ALL_EXTRAS: ExtraKey[] = EXTRAS.map((x) => x.key);
 export const FEATURE_GROUPS: { labelKey: string; keys: FeatureKey[] }[] = [
   { labelKey: 'features.group.plan', keys: ['today', 'checklist', 'table', 'calendar', 'kanban', 'graph', 'swimlane', 'stack'] },
   { labelKey: 'features.group.time', keys: ['timer', 'estimate', 'timeline', 'timeBlocks', 'schedule', 'pace'] },
-  { labelKey: 'features.group.review', keys: ['diary', 'analytics', 'journal'] },
+  { labelKey: 'features.group.review', keys: ['desk', 'diary', 'analytics', 'journal'] },
   { labelKey: 'features.group.personal', keys: ['game', 'usage'] },
 ];
 
@@ -287,7 +296,7 @@ export const ALWAYS_ON: ReadonlySet<ViewKey> = new Set<ViewKey>(['agent']);
 
 /** What is there the first time the app opens (docs/users.md §3): enough to
  *  start working at once, few enough to take in at a glance. */
-export const BASIC_VIEWS: ViewKey[] = ['today', 'table', 'graph', 'agent'];
+export const BASIC_VIEWS: ViewKey[] = ['today', 'table', 'graph', 'desk', 'agent'];
 
 export function isViewKey(v: unknown): v is ViewKey {
   return typeof v === 'string' && (ALL_VIEWS as string[]).includes(v);

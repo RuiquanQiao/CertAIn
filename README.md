@@ -119,12 +119,12 @@ Every view looks at the same tasks from a different angle.
 
 ### An assistant that stands by
 
-While the app is open, the assistant keeps watch and tells you in the conversation, with a count of what is new. Nothing pops up. There is one conversation, not a list of chats: it is one assistant, with a name and a face, that goes on where you left off.
+While the app is open, the assistant keeps watch. What it finds waits on its own page until you look; only what cannot wait goes into the conversation. Nothing pops up, nothing nags, and no tasks are added behind your back. There is one conversation, not a list of chats: it is one assistant, with a name and a face, that goes on where you left off.
 
 - **It keeps its own notebook**: what it promised to ask about later, it does ask. Notes about a task show with that task, and any note can become one.
 
-- **Work that runs over** gets a new estimate with its reason, or a question when the records do not tell. The first estimate stays visible.
-- **News that bears on your goals**, in two layers. Once a week it searches, for what speaks against a goal too, and picks sources worth watching: sites, blogs, podcasts, releases. Those are checked every three hours without any AI; only what is new is judged, and only what matters is passed on. Add sources yourself, or import an OPML list.
+- **Work that runs over** gets a new estimate with its reason, or a question on that page when the records do not tell. The first estimate stays visible.
+- **News that bears on your goals**, from sources the assistant sets up by itself from your goals and tasks: official announcements, change logs, blogs, releases. They are checked every three hours without any AI, and only what is new is judged. Once a week it also searches, for what speaks against a goal too. Add sources yourself, or import an OPML list.
 - **Mission deadlines are yours alone.** The AI cannot move them unless you say so.
 
 #### Table — estimates and actual time roll up the tree

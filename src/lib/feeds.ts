@@ -85,7 +85,51 @@ export function likelyFeeds(url: string): string[] {
   const parts = u.pathname.split('/').filter(Boolean);
   if (u.hostname === 'github.com') return parts.length >= 2 ? [`${u.origin}/${parts[0]}/${parts[1]}/releases.atom`] : parts.length ? [`${u.origin}/${parts[0]}.atom`] : [];
   const here = u.origin + u.pathname.replace(/\/$/, '');
-  return [...new Set([`${here}/feed`, `${here}/rss.xml`, `${u.origin}/feed`, `${u.origin}/rss.xml`, `${u.origin}/feed.xml`, `${u.origin}/atom.xml`, `${u.origin}/index.xml`])];
+  return [...new Set([`${here}/feed`, `${here}/rss.xml`, `${u.origin}/feed`, `${u.origin}/rss.xml`, `${u.origin}/feed.xml`, `${u.origin}/atom.xml`, `${u.origin}/index.xml`, `${u.origin}/news/rss.xml`, `${u.origin}/blog/rss.xml`])];
+}
+
+const MONTH = '(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?';
+const DATED = new RegExp(`\\b20\\d\\d\\s?[-/.年]\\s?\\d{1,2}(?:\\s?[-/.月]\\s?\\d{1,2})?|\\b${MONTH}\\s+\\d{1,2}(?:st|nd|rd|th)?,?\\s+20\\d\\d|\\b\\d{1,2}\\s+${MONTH}\\s+20\\d\\d|\\b${MONTH}\\s+20\\d\\d`, 'i');
+const VERSION = /^(?:version\s+|release\s+)?v?\d+\.\d+(?:\.\d+)*\b/i;
+const dayOf = (s: string): number | undefined => {
+  const at = Date.parse(s.replace(/[年月/.]/g, (c) => (c === '.' ? ' ' : '-')).replace(/(\d)(?:st|nd|rd|th)\b/, '$1').replace(/-\s*$/, ''));
+  return Number.isFinite(at) ? at : undefined;
+};
+/** A page that is itself a list of changes: its headings are days or versions,
+ *  and new ones appear on the same address, so links would never tell. */
+export function logItems(html: string, base: string): FeedItem[] {
+  const body = html.replace(/<(script|style|nav|footer)\b[\s\S]*?<\/\1>/gi, ' ');
+  const heads = [...body.matchAll(/<h([1-4])\b([^>]*)>([\s\S]*?)<\/h\1>/gi)].flatMap((m) => {
+    const text = words(m[3]!, 160).replace(/[#¶\u200b]/g, '').trim();
+    const day = DATED.exec(text)?.[0];
+    return day || VERSION.test(text) ? [{ text, day, id: attr(m[2]!, 'id'), from: m.index, to: m.index + m[0].length }] : [];
+  });
+  if (heads.length < 3) return [];
+  const page = base.replace(/#.*$/, '');
+  const seen = new Map<string, number>();
+  return heads.map((h, i) => {
+    const n = (seen.get(h.text) ?? 0) + 1;
+    seen.set(h.text, n);
+    const said = words(body.slice(h.to, heads[i + 1]?.from ?? h.to + 4000), 300);
+    const at = h.day ? dayOf(h.day) : undefined;
+    // The address repeats for headings without an id: the words tell them apart.
+    return { id: `${page}#${h.text.toLowerCase()}${n > 1 ? `~${n}` : ''}`, url: h.id ? `${page}#${h.id}` : page, title: said && h.text.replace(h.day ?? VERSION, '').replace(/^\W*date\W*|\W/gi, '').length < 4 ? `${h.day ?? h.text}: ${said.slice(0, 90)}` : h.text, ...(said ? { summary: said } : {}), ...(at ? { at } : {}) };
+  }).slice(0, 80);
+}
+
+/** The day an article says it was published. */
+export function publishedAt(html: string): number | undefined {
+  for (const re of [
+    /<meta\b[^>]*(?:article:published_time|datePublished|publish[-_]?date|["']date["'])[^>]*>/i,
+    /"datePublished"\s*:\s*"([^"]+)"/i,
+    /<time\b[^>]*\bdatetime\s*=\s*["']([^"']+)["']/i,
+  ]) {
+    const m = re.exec(html);
+    const at = m && Date.parse(m[1] ?? attr(m[0], 'content') ?? '');
+    if (at && Number.isFinite(at)) return at;
+  }
+  const day = DATED.exec(words(html.replace(/^[\s\S]*?<h1\b/i, '<h1').replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, ' '), 600))?.[0];
+  return day ? dayOf(day) : undefined;
 }
 
 /** For a page without a feed: its links that read like headlines, below the
