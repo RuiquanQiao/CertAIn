@@ -124,7 +124,7 @@ export function WorkspaceBar({
         data-layout-viewport
         data-tauri-drag-region
         data-cut={[cut.left && 'left', cut.right && 'right'].filter(Boolean).join(' ') || undefined}
-        className="ws-tabs flex h-full min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]"
+        className="ws-tabs flex h-full min-w-0 items-center gap-1 overflow-x-auto px-px [scrollbar-width:none]"
       >
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
           <SortableContext items={listed} strategy={horizontalListSortingStrategy}>

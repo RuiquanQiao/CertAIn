@@ -224,7 +224,8 @@ test('library · an exported file imports as a new library with identical conten
       const url = '/src/db/dexie-store.ts';
       const m = (await import(/* @vite-ignore */ url)) as { dumpLibrary: () => Promise<Record<string, Array<Record<string, unknown>>>> };
       const d = await m.dumpLibrary();
-      d.kv = d.kv!.filter((r) => !String(r.key).startsWith('prefs:'));
+      // The blueprint's record is brought up to date in the background too.
+      d.kv = d.kv!.filter((r) => !String(r.key).startsWith('prefs:') && r.key !== 'certain.blueprint.v1');
       // The graph lays out new tasks in the background; `loadLibrary` itself
       // compares every field, and format.test.ts covers these.
       for (const t of d.tasks!) for (const k of ['graphX', 'graphY', 'updatedAt']) delete t[k];

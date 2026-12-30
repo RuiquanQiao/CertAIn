@@ -3,7 +3,7 @@ import type { Task } from '@/types/domain';
 import { liveProvider } from './agent/liveProvider.testdata';
 
 /** The whole way with a made-up user, a real model and the real network: from
- *  nothing to chosen sources to news on the page.
+ *  nothing to chosen sources to the first brief.
  *  LIVE_AI=1 LIVE_WEB=1 npx vitest run whole.live */
 const kv = new Map<string, unknown>();
 const tasks = new Map<string, Task>();
@@ -16,9 +16,9 @@ vi.mock('@/db', () => ({
 }));
 beforeAll(() => void vi.stubGlobal('window', { fetch }));
 
-it.runIf(process.env.LIVE_AI === '1' && !!process.env.LIVE_WEB)('from nothing to news', async () => {
+it.runIf(process.env.LIVE_AI === '1' && !!process.env.LIVE_WEB)('from nothing to the first brief', async () => {
   const { loadStanding, watchSources } = await import('./standing');
-  const { theReceived, theSources } = await import('./agent/sources');
+  const { theEditions, theReceived, theSources } = await import('./agent/sources');
   const { theMessages } = await import('./agent/chats');
   const { buildTaskTreeIndex } = await import('./taskTree');
   const { DEFAULT_APP_PREFS } = await import('@/types/prefs');
@@ -39,7 +39,12 @@ it.runIf(process.env.LIVE_AI === '1' && !!process.env.LIVE_WEB)('from nothing to
   // The last seven days are taken in and judged at once; nothing older.
   expect(theReceived().every((r) => r.at && r.at > now - 7 * 86_400_000)).toBe(true);
   const got = theReceived();
-  console.log(`${got.length} new; told: ${JSON.stringify(got.filter((r) => r.verdict).map((r) => [r.from, r.at && new Date(r.at).toISOString().slice(0, 10), r.verdict]), null, 1)}`);
+  const kept = got.filter((r) => r.tier !== 'skip');
+  console.log(`${got.length} new; ${JSON.stringify(got.map((r) => [r.tier, r.from, r.title]), null, 0)}`);
+  console.log(`${Math.round((Date.now() - at) / 1000)} s; ${JSON.stringify(theEditions()[0], null, 1)}`);
   console.log('said:', theMessages().map((m) => m.content).join('\n---\n') || 'nothing');
   expect(got.length).toBeGreaterThan(0);
+  expect(kept.length).toBeLessThan(got.length);
+  expect(theEditions()).toHaveLength(1);
+  expect(theEditions()[0]!.read.length).toBeLessThanOrEqual(3);
 }, 110_000);

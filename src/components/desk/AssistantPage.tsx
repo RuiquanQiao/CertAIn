@@ -77,19 +77,22 @@ export function AssistantPage({ tasks, index, blocks, onBack, onSelectTask, onCh
     >
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-[68rem] px-4 pb-10 pt-3 @2xl:px-6">
+          {/* Beside the conversation the assistant is there already. */}
           {onBack && (
-            <button type="button" autoFocus data-assistant-back className={clsx(act, '-ml-1.5')} onClick={onBack} {...tip(t('assistant.back'))}>
-              <ArrowLeft size={ICON.lg} />
-            </button>
+            <>
+              <button type="button" autoFocus data-assistant-back className={clsx(act, '-ml-1.5')} onClick={onBack} {...tip(t('assistant.back'))}>
+                <ArrowLeft size={ICON.lg} />
+              </button>
+              <div className="mb-3 mt-1 flex items-center gap-3">
+                <FaceOf look={prefs.assistant} size="2.5rem" />
+                <div className="min-w-0">
+                  <h2 className="truncate text-heading font-medium">{name}</h2>
+                  <p className={dim}>{t('assistant.about')}</p>
+                </div>
+              </div>
+            </>
           )}
-          <div className={clsx('flex items-center gap-3', onBack ? 'mt-1' : 'mt-2')}>
-            <FaceOf look={prefs.assistant} size="2.5rem" />
-            <div className="min-w-0">
-              <h2 className="truncate text-heading font-medium">{name}</h2>
-              <p className={dim}>{t('assistant.about')}</p>
-            </div>
-          </div>
-          <div role="tablist" className="mt-3 flex flex-wrap gap-1 border-b border-[var(--color-border)] pb-2">
+          <div role="tablist" className="flex flex-wrap gap-1 border-b border-[var(--color-border)] pb-2">
             {TABS.map((k) => (
               <button key={k} type="button" role="tab" data-assistant-tab={k} aria-selected={tab === k} data-on={tab === k || undefined} className="ws-tab" onClick={() => setTab(k)}>
                 {t(`assistant.tab.${k}`)}

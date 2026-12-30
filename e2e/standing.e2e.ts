@@ -107,7 +107,7 @@ test('news from outside: on the page, only what cannot wait in the conversation,
     (window as any).pages = { 'https://example.org/1': '好', 'https://example.org/2': '好', 'https://example.org/blog': `<rss><channel><title>博客</title>${entry(1)}${entry(2)}</channel></rss>` };
     (window as any).script = (asked: string) => {
       const id = (t: string) => new RegExp(`id=(\\S+) 「${t}」`).exec(asked)?.[1];
-      if (/整理成一份今日简报/.test(asked)) return { text: JSON.stringify({ overview: '同类应用开始免费提供自动记账。', read: [1, 2].map((n) => ({ n, headline: `同类应用已免费提供自动记账（${n}）`, points: ['三家应用同日开放', '均不限次数'], why: '与「开发记账应用」首个版本的卖点相同', id: id('开发记账应用') })), know: [] }) };
+      if (/此前查到：/.test(asked)) return { text: JSON.stringify({ overview: '同类应用开始免费提供自动记账。', read: [1, 2].map((n) => ({ n, headline: `同类应用已免费提供自动记账（${n}）`, points: ['三家应用同日开放', '均不限次数'], why: '与「开发记账应用」首个版本的卖点相同', id: id('开发记账应用') })), know: [] }) };
       return id('开发记账应用')
         ? { search: ['记账 应用 自动记账'], text: JSON.stringify({ goals: [{ id: id('开发记账应用'), items: [item('1'), item('gone'), item('2', { now: true })], sources: [{ url: 'https://example.org/blog', name: '示例博客' }] }, { id: id('通过语言考试'), items: [] }] }) }
         : { text: '好的' };

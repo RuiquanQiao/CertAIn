@@ -53,6 +53,16 @@ describe.runIf(LIVE)('the brief of the day, live', () => {
     expect(got[1]!.overview).not.toMatch(/\p{Script=Han}/u);
   }, 110_000);
 
+  it('the mood of the trade is good to know at most, and never an effect', async () => {
+    const mine = [task('a', '发布自己开发的 AI 桌面应用', { deadline: now + 40 * DAY }), task('b', '接入各家模型接口')];
+    const one = { ...item(10, 'Developer sentiment toward a model vendor hits a new low as it passes $2 trillion', 'Three of the top four posts on Hacker News are about the vendor. A well-known developer uninstalled its desktop app.'), tier: 'read' as const };
+    const o = { ...base, goals: mine, tasks: mine, index: buildTaskTreeIndex(mine, []), items: [one], total: 1, read: async () => `${one.title}. ${one.summary}` };
+    const got = await Promise.all([1, 2, 3].map(() => compose({ ...o, provider: liveProvider() })));
+    console.log(JSON.stringify(got.map((e) => [e.overview, e.read, e.know])));
+    expect(got.flatMap((e) => e.read)).toEqual([]);
+    expect(got.map((e) => e.overview).join()).not.toMatch(/选型|风险/);
+  }, 110_000);
+
   it('what looked urgent and is not is not passed on', async () => {
     expect(await urgent({ ...base, provider: liveProvider(), items: [items[6]!] })).toEqual([]);
   }, 110_000);

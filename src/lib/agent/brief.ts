@@ -137,8 +137,9 @@ export async function compose(o: BriefInput & { total: number }): Promise<Omit<E
         content: [
           role,
           '把下列已筛过的消息整理成一份今日简报。目标：他看完这一份就够了，不必打开任何一篇；真想细读时，知道先读哪一篇。',
-          '- overview：一至两句，先给结论：这几天外界发生的事里，有没有影响他正在做的事的；有就直接说是什么。没有就直说没有，不找话说。',
-          '- read：最值得他细读的，按先后排列，**最多 3 条，可以一条也没有**。排序只看对他正在做的事有多大用处。',
+          '- overview：一至两句，先给结论：这几天外界发生的事里，有没有影响他正在做的事的；有就直接说是什么。没有就用一句话直说没有，不解释为什么没有，不找话说。文字是给他本人看的，称「你」或省去主语，不写「他」「用户」。',
+          '  「影响」指他要做的事、做法、期限或工具会因此具体不同。舆论、情绪、融资、市值、排名、行业趋势都不算影响，不得写成「关系到选型」「影响风险评估」一类的话。',
+          '- read：最值得他细读的，按先后排列，**最多 3 条，可以一条也没有**，只能从附有原文的消息中选。排序只看对他正在做的事有多大用处。',
           '  headline：用自己的话写出这篇说了什么结论，不照抄标题，不超过 40 字。',
           '  points：2 至 4 条要点，写出具体的结论、数字、做法，看完等于读过；不写「文章讨论了……」这类话。原文没有提供的不写。',
           '  why：为什么排在这个位置，与他正在做的哪件事有关，一句话。只能写「了解趋势、积累参考」的，不该放进 read。',
@@ -172,7 +173,8 @@ export async function compose(o: BriefInput & { total: number }): Promise<Omit<E
   const first = listOf(raw.read).slice(0, 3).flatMap((x): Edition['read'] => {
     const [headline, why] = [str(x.headline, 160), str(x.why, 240)];
     const points = (Array.isArray(x.points) ? x.points : []).map((p) => str(p, 300)).filter(Boolean).slice(0, 5);
-    const got = headline && points.length ? take(x.n) : null;
+    // Not on the strength of a headline: what it says has to have been read.
+    const got = headline && points.length && pages[Number(x.n) - 1] ? take(x.n) : null;
     if (!got) return [];
     const { i, at } = got;
     return [{

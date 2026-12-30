@@ -333,6 +333,7 @@ describe('sources', () => {
 
     pages.set(FEED, feed(['旧文章', NOW - DAY], ['发布自动记账', NOW + 5 * 3_600_000], ['团队合影', NOW + 5 * 3_600_000]));
     const n = notes().length;
+    pages.set(`https://blog.example.org/${encodeURIComponent('发布自动记账')}`, '<p>三家应用同日开放自动记账。</p>');
     const brief = (why: string) => JSON.stringify({
       overview: '同类应用开始免费提供自动记账。',
       read: [{ n: 1, headline: '自动记账已成为免费功能', points: ['三家应用同日开放'], why, id: '开发记账应用', url: 'https://evil.example/' }, { n: 1, headline: '重复', points: ['重复'] }, { n: 9, headline: '不存在', points: ['x'] }],
