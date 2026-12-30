@@ -86,7 +86,7 @@ Notion and its peers are brilliant blank canvases — for people who enjoy build
     <td width="40%"><img src=".github/assets/settings.png" alt="Settings: a searchable list of features, each with a one-line description and a switch" /></td>
     <td width="60%" valign="middle">
       <h3>Yours to reshape — without building anything</h3>
-      <p>Every feature can be switched on or off, and one that is off appears in no menu; its data is kept. The conversation docks left or right, floats, or fills the window. Columns, colour rules and tab order are all adjustable.</p>
+      <p>Every feature can be switched on or off, and one that is off appears in no menu; its data is kept. The conversation has a page of its own, docks left or right, or floats. Columns, colour rules and tab order are all adjustable.</p>
       <p>Changed your mind about what you need? <b>Ask the assistant for a suggestion.</b> It changes nothing until you agree.</p>
     </td>
   </tr>

@@ -1,5 +1,6 @@
 /** The assistant's page as a user meets it: writing, reading, going back,
  *  finding what was said, and nothing cut off at any width. */
+import { misfits } from './fit';
 import { expect, test, type Page } from '@playwright/test';
 import { FIRST_REPLY, open, READY, toAgent, toFloat } from './fakeClaude';
 
@@ -106,7 +107,7 @@ test('a reply goes on while the conversation is hidden; its button says so', asy
   await start(page, { text: '写完了', wait: true });
   await say(page, '开始');
   await expect(page.locator('[data-message=live]')).toBeVisible(FIRST_REPLY);
-  await page.locator('[data-chat-toggle]').click();
+  await page.locator('[data-view=table]').click();
   await expect(page.locator('[data-chat-column]')).toHaveCount(0);
   await expect(page.locator('[data-chat-mark=running]')).toBeVisible();
   await finish(page);
@@ -211,7 +212,7 @@ test('"/" lists the commands, "@" the tasks', async ({ page }) => {
   const composer = (await page.locator('[data-chat-composer]').boundingBox())!;
   expect(composer.x + composer.width).toBeLessThan(panel.x);
   await page.getByRole('button', { name: '快捷指令（/）' }).click();
-  await expect(page.getByRole('option')).toHaveCount(8);
+  await expect(page.getByRole('option')).toHaveCount(14);
   await page.screenshot({ path: '.cache/playwright/chat-commands.png' });
 });
 
@@ -260,7 +261,7 @@ for (const lang of ['zh', 'en'] as const)
   test(`the model button and its menu read whole in a wide font and a narrow column · ${lang}`, async ({ page }) => {
     await page.addInitScript((language) => {
       if (!localStorage.getItem('certain.appPrefs.v1'))
-        localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded: true, language, typeface: 'mono', fontSize: 'lg', modules: { views: ['table', 'agent'] } }));
+        localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded: true, language, typeface: 'mono', fontSize: 'lg', chat: { open: true, place: 'left', paged: true }, modules: { views: ['table', 'agent'] } }));
     }, lang);
     await open(page, READY, lang);
     const button = page.locator('[data-ai-menu=model]');
@@ -277,7 +278,7 @@ for (const [typeface, fontSize] of [['look', 'md'], ['mono', 'lg']] as const)
   test(`the composer's bar is one line at every width · ${typeface} ${fontSize}`, async ({ page }) => {
     await page.addInitScript((p) => {
       if (!localStorage.getItem('certain.appPrefs.v1'))
-        localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded: true, language: 'en', look: 'notion', ...p, modules: { views: ['table', 'agent'] } }));
+        localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded: true, language: 'en', look: 'notion', chat: { open: true, place: 'left', paged: true }, ...p, modules: { views: ['table', 'agent'] } }));
       if (p.typeface === 'mono') localStorage.setItem('certain.ai.claudeModel', 'sonnet'); // a longer name
     }, { typeface, fontSize });
     await open(page, READY, 'en');
@@ -302,4 +303,41 @@ for (const [typeface, fontSize] of [['look', 'md'], ['mono', 'lg']] as const)
     if (process.env.LAYOUT_DEBUG) console.log(seen.join('\n'));
     // Nothing is held back once there is room.
     expect(seen.at(-1)).toContain(`${model} Medium`);
+  });
+
+for (const lang of ['zh', 'en'] as const)
+  test(`what can be asked stays in sight after the first message (${lang})`, async ({ page }) => {
+    await open(page, READY, lang);
+    await page.evaluate(async () => {
+      const { store } = await import(/* @vite-ignore */ '/src/db/index.ts' as string);
+      const at = Date.now() - 3 * 3_600_000;
+      const d = new Date(at);
+      await store.setKV('certain.talkState.v1', { summary: '', summarized: 0, seenAt: at + 1 });
+      await store.setKV(`certain.talk.v1:${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, [
+        { role: 'user', content: '你好', at }, { role: 'assistant', content: '在。', at: at + 1 },
+      ]);
+    });
+    await page.reload();
+    await toAgent(page);
+    const offers = page.locator('[data-chat-offers]');
+    await expect(offers.locator('[data-offer]')).toHaveCount(3);
+    for (const width of [1280, 420]) {
+      await page.setViewportSize({ width, height: 860 });
+      await page.waitForTimeout(300);
+      expect(await misfits(page)).toEqual([]);
+      await page.screenshot({ path: `.cache/playwright/offers-${lang}-${width}.png` });
+    }
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await offers.locator('[data-offers-all]').click();
+    const list = page.getByRole('listbox');
+    await expect(list.getByRole('option')).toHaveCount(14);
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: `.cache/playwright/offers-${lang}-all.png` });
+    await list.getByRole('option').nth(1).click();
+    await expect(page.locator('[data-chat-input]')).toHaveValue(lang === 'zh' ? '有件事我拿不定主意：' : 'I cannot decide on this: ');
+    await expect(offers).toHaveCount(0);
+    // Said just now: the exchange is going on, nothing else is offered.
+    await page.locator('[data-chat-input]').press('Enter');
+    await expect(page.locator('[data-message=user]')).toHaveCount(2);
+    await expect(offers).toHaveCount(0);
   });

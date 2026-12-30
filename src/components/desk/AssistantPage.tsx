@@ -23,7 +23,7 @@ import { Brief } from './Brief';
 import { Sources } from './Sources';
 import { Day, TaskLink, act, button, dim, head } from './parts';
 
-const TABS = ['overview', 'notes', 'sources', 'look'] as const;
+const TABS = ['overview', 'notes', 'you', 'sources', 'look'] as const;
 type Tab = (typeof TABS)[number];
 const field =
   'field-sizing-content block w-full min-w-0 resize-none bg-transparent text-body outline-none placeholder:text-[var(--color-fg-dim)]';
@@ -35,7 +35,7 @@ const field =
  * second list of things to do. A tab of the workspace; `onBack` = shown in
  * place of the conversation, for whoever has that tab switched off.
  */
-export function AssistantPage({ tasks, index, blocks, onBack, onSelectTask, onChange, onDiscuss, onAsk }: {
+export function AssistantPage({ tasks, index, blocks, onBack, onSelectTask, onChange, onDiscuss, onAsk, go, profile }: {
   tasks: Task[];
   index: TaskTreeIndex;
   blocks: TimeBlock[];
@@ -46,11 +46,20 @@ export function AssistantPage({ tasks, index, blocks, onBack, onSelectTask, onCh
   onDiscuss: (quote: string) => void;
   /** Put words into the conversation's box, for the user to send. */
   onAsk: (text: string) => void;
+  /** Open this tab now; asked for again, another `nonce`. */
+  go?: { tab: Tab; nonce: number };
+  /** What it knows of the user. Without it there is no such tab. */
+  profile?: React.ReactNode;
 }) {
   const t = useT();
   const { prefs } = useAppPrefs();
   const name = useAssistantName();
-  const [tab, setTab] = useState<Tab>('overview');
+  const [tab, setTab] = useState<Tab>(go?.tab ?? 'overview');
+  const [gone, setGone] = useState(go);
+  if (go !== gone) {
+    setGone(go);
+    if (go) setTab(go.tab);
+  }
   const [today, setToday] = useState(() => planDayOf(Date.now(), prefs.dayStartHour));
   useEffect(() => {
     const id = setInterval(() => setToday(planDayOf(Date.now(), prefs.dayStartHour)), 60_000);
@@ -94,7 +103,7 @@ export function AssistantPage({ tasks, index, blocks, onBack, onSelectTask, onCh
             </>
           )}
           <div role="tablist" className="flex flex-wrap gap-1 border-b border-[var(--color-border)] pb-2">
-            {TABS.map((k) => (
+            {TABS.filter((k) => k !== 'you' || profile).map((k) => (
               <button key={k} type="button" role="tab" data-assistant-tab={k} aria-selected={tab === k} data-on={tab === k || undefined} className="ws-tab" onClick={() => setTab(k)}>
                 {t(`assistant.tab.${k}`)}
               </button>
@@ -110,7 +119,7 @@ export function AssistantPage({ tasks, index, blocks, onBack, onSelectTask, onCh
                   <div className="min-w-0"><Changes tasks={tasks} onSelectTask={onSelectTask} onChange={onChange} /></div>
                 </div>
               </div>
-            ) : <div className="max-w-[46rem]">{tab === 'notes' ? <div className="space-y-9"><Self /><Notes tasks={tasks} onSelectTask={onSelectTask} onChange={onChange} /></div> : tab === 'sources' ? <Sources tasks={tasks} onSelectTask={onSelectTask} /> : <Looks />}</div>}
+            ) : <div className="max-w-[46rem]">{tab === 'notes' ? <div className="space-y-9"><Self /><Notes tasks={tasks} onSelectTask={onSelectTask} onChange={onChange} /></div> : tab === 'you' ? profile : tab === 'sources' ? <Sources tasks={tasks} onSelectTask={onSelectTask} /> : <Looks />}</div>}
           </div>
         </div>
       </div>

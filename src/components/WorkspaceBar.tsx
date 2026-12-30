@@ -24,7 +24,7 @@ import { ICON } from '@/lib/iconSize';
  * WindowControls.
  */
 export function WorkspaceBar({
-  active, views, order, onReorder, onSelect, chatShown, chatSide, onToggleChat, onOpenProfile, onOpenSettings, onAddFeature,
+  active, views, order, onReorder, onSelect, chatShown, chatSide, chatPage, onToggleChat, onOpenProfile, onOpenSettings, onAddFeature,
 }: {
   active: ViewKey;
   /** The views that are on (AppPrefs.modules.views). */
@@ -35,6 +35,8 @@ export function WorkspaceBar({
   onSelect: (v: ViewKey) => void;
   chatShown: boolean;
   chatSide: 'left' | 'right';
+  /** The conversation is a page like the views, not a panel to show and hide. */
+  chatPage: boolean;
   onToggleChat: () => void;
   onOpenProfile: () => void;
   onOpenSettings: () => void;
@@ -92,11 +94,10 @@ export function WorkspaceBar({
     <button
       type="button"
       data-chat-toggle
-      aria-pressed={chatShown}
+      {...(chatPage ? { 'aria-current': active === 'agent' ? ('page' as const) : undefined } : { 'aria-pressed': chatShown, ...tip(t(chatShown ? 'chat.panel.hide' : 'chat.panel.show')) })}
       onClick={onToggleChat}
-      {...tip(t(chatShown ? 'chat.panel.hide' : 'chat.panel.show'))}
       className="ws-tab relative shrink-0"
-      data-on={chatShown || undefined}
+      data-on={(chatPage ? active === 'agent' : chatShown) || undefined}
     >
       <MessageSquareText size={ICON.lg} />
       <span>{t('chat.panel')}</span>

@@ -107,8 +107,34 @@ test('words written before a service is chosen are kept, and sending leads to ch
   await expect(box).toHaveValue('论文拖了三周，不敢打开');
 });
 
+test('the conversation is a page of its own; called to the side it stays until it is closed', async ({ page }) => {
+  // Kept from before there was such a page: the side it came with, not one chosen.
+  await open(page, setUp({ chat: { open: true, place: 'left', width: 420 } }));
+  await expect(column(page)).toHaveCount(0);
+  const tab = page.locator('[data-chat-toggle]');
+  await tab.click();
+  await expect(column(page)).toHaveAttribute('data-chat-column', 'full');
+  await expect(tab).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('nav[data-views] [aria-current]')).toHaveCount(0);
+  await tab.click();
+  await expect(column(page)).toBeVisible();
+  await page.getByRole('button', { name: '在其他视图旁显示' }).click();
+  await expect(column(page)).toHaveAttribute('data-chat-column', 'left');
+  await expect(page.locator('[data-view=today]')).toHaveAttribute('aria-current', 'page');
+  await page.locator('[data-view=table]').click();
+  await expect(column(page)).toBeVisible();
+  await page.locator('[data-chat-hide]').click();
+  await expect(column(page)).toHaveCount(0);
+  // Kept beside the views for good, by choice, and after a restart too.
+  await page.locator('[data-open-settings]').click();
+  await page.locator('[data-settings-page=looks]').click();
+  await page.getByRole('radio', { name: '停靠在左侧' }).click();
+  await page.reload();
+  await expect(column(page)).toHaveAttribute('data-chat-column', 'left');
+});
+
 test('the conversation: hide, show, right, float, full window, resize', async ({ page }) => {
-  await open(page, setUp());
+  await open(page, setUp({ chat: { open: true, place: 'left', paged: true } }));
   await page.locator('[data-chat-hide]').click();
   await expect(column(page)).toHaveCount(0);
   await page.locator('[data-chat-toggle]').click();

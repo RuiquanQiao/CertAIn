@@ -22,7 +22,7 @@ async function start(page: Page, prefs: object, more: Record<string, unknown> = 
     if (localStorage.getItem('certain.appPrefs.v1')) return;
     localStorage.setItem('certain.appPrefs.v1', JSON.stringify(p));
     for (const [k, v] of Object.entries(more as object)) localStorage.setItem(k, JSON.stringify(v));
-  }, [{ onboarded: true, theme: 'light', gamification: true, extras: EXTRAS, ...prefs }, more] as const);
+  }, [{ onboarded: true, theme: 'light', gamification: true, extras: EXTRAS, chat: { open: true, place: 'left', paged: true }, ...prefs }, more] as const);
   await page.goto('/');
   await seed(page);
   await page.reload();
@@ -243,7 +243,7 @@ test('an empty table says so where it can be read', async ({ page }) => {
 test('ranked climb in a half-width column: a game is one line, activity and types share a row', async ({ page }) => {
   // The user's own window: maximised, conversation open, two columns.
   await page.setViewportSize({ width: 1707, height: 900 });
-  await start(page, { language: 'en', typeface: 'mono', fontSize: 'md', look: 'notion', chat: { open: true }, modules: { views: ['analytics', 'agent'], extras: ['game'] } }, {
+  await start(page, { language: 'en', typeface: 'mono', fontSize: 'md', look: 'notion', chat: { open: true, place: 'left', paged: true }, modules: { views: ['analytics', 'agent'], extras: ['game'] } }, {
     'certain.analyticsBlocks.v3': [['rankClimb', 'typeBreakdown'].map((kind) => ({ id: `c-${kind}`, weight: 1, blocks: [{ id: kind, kind }] }))],
   });
   await page.evaluate(async () => {

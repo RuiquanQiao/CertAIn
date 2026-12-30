@@ -8,7 +8,7 @@ test.use({ trace: 'off', screenshot: 'off' });
 
 async function start(page: Page, view: string, more: Record<string, unknown> = {}) {
   await page.addInitScript(([view, more]) => {
-    localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded: true, language: 'en', theme: 'light', look: 'notion', gamification: true, extras: ['timer', 'estimate', 'pace', 'journal', 'usage', 'game'], chat: { open: true }, modules: { views: [view, 'agent'], extras: ['game'] } }));
+    localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded: true, language: 'en', theme: 'light', look: 'notion', gamification: true, extras: ['timer', 'estimate', 'pace', 'journal', 'usage', 'game'], chat: { open: true, place: 'left', paged: true }, modules: { views: [view, 'agent'], extras: ['game'] } }));
     for (const [k, v] of Object.entries(more as object)) localStorage.setItem(k, JSON.stringify(v));
   }, [view, more] as const);
   await page.goto('/');

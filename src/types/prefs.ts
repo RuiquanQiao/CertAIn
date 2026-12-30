@@ -552,18 +552,23 @@ export type Look = (typeof LOOKS)[number];
 
 export interface ChatPanelPrefs {
   open: boolean;
-  /** Beside the workspace on this side, or in a window over it. */
-  place: 'left' | 'right' | 'float';
+  /** A page of its own, called to the side of another view only when needed;
+   *  always beside the workspace, on this side; or in a window over it. */
+  place: 'page' | 'left' | 'right' | 'float';
   /** Pixels, for the two sides. */
   width: number;
+  /** Chosen since there has been a page of its own. */
+  paged: true;
 }
-export const DEFAULT_CHAT_PANEL: ChatPanelPrefs = { open: true, place: 'left', width: 380 };
+export const DEFAULT_CHAT_PANEL: ChatPanelPrefs = { open: true, place: 'page', width: 380, paged: true };
 export const CHAT_WIDTH_MIN = 300;
 export function normaliseChatPanel(p: Partial<ChatPanelPrefs> | undefined): ChatPanelPrefs {
   const width = Number(p?.width);
   return {
     open: typeof p?.open === 'boolean' ? p.open : DEFAULT_CHAT_PANEL.open,
-    place: p?.place === 'right' || p?.place === 'float' ? p.place : 'left',
+    // `left` was where it came; only a choice made since then stands.
+    place: p?.place === 'right' || p?.place === 'float' || (p?.place === 'left' && p.paged) ? p.place : 'page',
+    paged: true,
     width: Number.isFinite(width) && width >= CHAT_WIDTH_MIN ? Math.round(width) : DEFAULT_CHAT_PANEL.width,
   };
 }

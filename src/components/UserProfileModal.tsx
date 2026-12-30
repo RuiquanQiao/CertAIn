@@ -23,20 +23,27 @@ import { Modal } from './ui/Modal';
 import { tip } from '@/components/ui/tip';
 import { ICON } from '@/lib/iconSize';
 
-export function UserProfileModal({
-  open,
+export function UserProfileModal({ open, onClose, children }: { open: boolean; onClose: () => void; children: React.ReactNode }) {
+  const t = useT();
+  return (
+    <Modal open={open} title={t('profile.title')} onClose={onClose} widthClass="w-[560px]">
+      <div className="px-5 py-4">{children}</div>
+    </Modal>
+  );
+}
+
+/** What the assistant knows of the user, and what their records show: a tab of
+ *  its page, or the dialog above. */
+export function UserProfile({
   tasks,
   blocks,
   index,
   ownElapsedByTaskId,
-  onClose,
 }: {
-  open: boolean;
   tasks: Task[];
   blocks: TimeBlock[];
   index: TaskTreeIndex;
   ownElapsedByTaskId: Map<string, number>;
-  onClose: () => void;
 }) {
   const t = useT();
   const { memory, setMemory } = useAgentMemory();
@@ -74,27 +81,7 @@ export function UserProfileModal({
   const peakHourList = useMemo(() => describePeakHours(blocks), [blocks]);
 
   return (
-    <Modal open={open} title={t('profile.title')} onClose={onClose} widthClass="w-[560px]">
-      <div className="px-5 py-4 space-y-5">
-        {/* Headline counts */}
-        <div className="grid grid-cols-3 gap-3">
-          <Stat
-            label={t('profile.totalFocus')}
-            value={formatDurationMs(profile.totalElapsedMs)}
-            sub={t('profile.totalFocusSub', { n: totalSessionCount })}
-          />
-          <Stat
-            label={t('profile.totalTasks')}
-            value={String(tasks.length)}
-            sub={t('profile.totalTasksSub', { done: completedCount, doing: doingCount })}
-          />
-          <Stat
-            label={t('profile.todoBlocked')}
-            value={`${todoCount} / ${onholdCount}`}
-            sub={t('profile.todoBlockedSub')}
-          />
-        </div>
-
+      <div data-user-profile className="space-y-5">
         {/* Long-term memory — editable; the AI agent appends durable facts
             here and reads it every turn; its changes are listed below. */}
         <div>
@@ -117,7 +104,7 @@ export function UserProfileModal({
             onChange={(e) => setMemory(e.target.value)}
             placeholder={t('profile.memoryPlaceholder')}
             rows={6}
-            className="w-full resize-y rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-body leading-relaxed outline-none focus:border-[var(--color-accent)] placeholder:text-[var(--color-fg-dim)]"
+            className="block w-full resize-none rounded-lg [field-sizing:content] min-h-36 border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-body leading-relaxed outline-none focus:border-[var(--color-accent)] placeholder:text-[var(--color-fg-dim)]"
           />
           <div className="mt-1 text-micro text-[var(--color-fg-dim)]">{t('profile.memoryHint')}</div>
           {consolidateError && (
@@ -154,6 +141,25 @@ export function UserProfileModal({
 
         <LearnedList memory={memory} />
 
+        {/* Headline counts */}
+        <div className="grid grid-cols-3 gap-3">
+          <Stat
+            label={t('profile.totalFocus')}
+            value={formatDurationMs(profile.totalElapsedMs)}
+            sub={t('profile.totalFocusSub', { n: totalSessionCount })}
+          />
+          <Stat
+            label={t('profile.totalTasks')}
+            value={String(tasks.length)}
+            sub={t('profile.totalTasksSub', { done: completedCount, doing: doingCount })}
+          />
+          <Stat
+            label={t('profile.todoBlocked')}
+            value={`${todoCount} / ${onholdCount}`}
+            sub={t('profile.todoBlockedSub')}
+          />
+        </div>
+
         {/* Estimation profile */}
         <div>
           <Heading>{t('profile.skill')}</Heading>
@@ -186,7 +192,6 @@ export function UserProfileModal({
           )}
         </div>
       </div>
-    </Modal>
   );
 }
 
@@ -194,9 +199,9 @@ export function UserProfileModal({
 
 function Heading({ children }: { children: React.ReactNode }) {
   return (
-    <div className="text-micro text-[var(--color-fg-dim)] mb-2">
+    <h2 className="mb-2 text-heading font-medium">
       {children}
-    </div>
+    </h2>
   );
 }
 

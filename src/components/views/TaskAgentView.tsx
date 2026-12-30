@@ -30,7 +30,7 @@ import { ChangeSetReview } from '../agent/ChangeSetReview';
 import { ChatSearch } from '../chat/ChatSearch';
 import { AssistantPage } from '../desk/AssistantPage';
 import { Avatar, useAssistantName } from '../chat/Avatar';
-import { CHAT_COMMANDS } from '../chat/commands';
+import { INVITED } from '../chat/commands';
 import { Composer } from '../chat/Composer';
 import { LiveReply, Message, NewLine, When, type MessageActions } from '../chat/Message';
 import { Lightbox } from '../chat/Attached';
@@ -78,8 +78,9 @@ export function TaskAgentView({
   onSelectTask?: (taskId: string) => void;
   /** Where it is now; `cover` = over the workspace of a narrow window, which
    *  leaves no choice of place. */
-  place: ChatPanelPrefs['place'] | 'full' | 'cover';
-  onPlace: (p: ChatPanelPrefs['place'] | 'full') => void;
+  place: Exclude<ChatPanelPrefs['place'], 'page'> | 'full' | 'cover';
+  /** `page`: from now on; `full` and `beside`: for this time. */
+  onPlace: (p: ChatPanelPrefs['place'] | 'full' | 'beside') => void;
   onHide: () => void;
   /** Review the pending proposal on the relation graph (ghost nodes). */
   onShowInGraph?: () => void;
@@ -412,10 +413,10 @@ export function TaskAgentView({
           <button
             type="button"
             className={bar}
-            {...tip(t(place === 'full' ? 'chat.place.restore' : 'chat.place.full'))}
-            onClick={() => onPlace(place === 'full' ? prefs.chat.place : 'full')}
+            {...tip(t(place !== 'full' ? 'chat.place.full' : prefs.chat.place === 'page' ? 'chat.place.beside' : 'chat.place.restore'))}
+            onClick={() => onPlace(place !== 'full' ? 'full' : prefs.chat.place === 'page' ? 'beside' : prefs.chat.place)}
           >
-            {place === 'full' ? <Minimize2 size={ICON.lg} /> : <Maximize2 size={ICON.lg} />}
+            {place === 'full' ? prefs.chat.place === 'page' ? <PanelLeft size={ICON.lg} /> : <Minimize2 size={ICON.lg} /> : <Maximize2 size={ICON.lg} />}
           </button>
         )}
         {place !== 'full' && (
@@ -445,7 +446,7 @@ export function TaskAgentView({
                 <p className="mt-2 text-body leading-relaxed text-[var(--color-fg-dim)]">{t('agent.welcome.body')}</p>
                 {(available || !DEMO) && (
                   <>
-                    <div className="mt-6 text-label text-[var(--color-fg-dim)]">{t(onboarding ? 'agent.welcome.starters' : 'agent.welcome.commands')}</div>
+                    <div className="mt-6 text-label text-[var(--color-fg-dim)]">{t(onboarding ? 'agent.welcome.starters' : 'chat.offers')}</div>
                     <div className="-mx-2.5 mt-1 grid grid-cols-1 gap-x-3 @lg:grid-cols-2">
                       {onboarding
                         ? STARTERS.map((k) => (
@@ -453,7 +454,7 @@ export function TaskAgentView({
                               <span className="text-body">{t(`agent.welcome.starter.${k}`)}</span>
                             </button>
                           ))
-                        : CHAT_COMMANDS.map((c) => (
+                        : INVITED.map((c) => (
                             <button
                               key={c.id}
                               type="button"
@@ -605,8 +606,8 @@ export function TaskAgentView({
             { key: 'copy', label: t('chat.copyAll'), icon: Copy, disabled: !messages.length, onSelect: () => void copyAll() },
             ...(place === 'cover' ? [] : [
               { key: 'p', separator: true as const },
-              ...([['left', PanelLeft], ['right', PanelRight], ['float', AppWindow]] as const).map(([at, icon]) => ({
-                key: at, label: t(`chat.place.${at}`), icon: place === at ? Check : icon, onSelect: () => onPlace(at),
+              ...([['page', Maximize2], ['left', PanelLeft], ['right', PanelRight], ['float', AppWindow]] as const).map(([at, icon]) => ({
+                key: at, label: t(`chat.place.${at}`), icon: prefs.chat.place === at ? Check : icon, onSelect: () => onPlace(at),
               })),
             ]),
             { key: 's', separator: true as const },

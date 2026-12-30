@@ -18,6 +18,9 @@ async function start(page: Page, lang: 'zh' | 'en') {
       return { text: mine ? JSON.stringify({ changes: [{ n: 2, text: long, section: '目标', said: '合同我不签了' }, { text: '讨厌客套', section: '脾性与相处方式', said: '说话别客气' }, { text: '他很焦虑', said: '我很焦虑' }] }) : '{"tasks":[]}' };
     };
   }, { mem: MEM, long: LONG });
+  await page.addInitScript((language) => {
+    localStorage.getItem('certain.appPrefs.v1') ?? localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded: true, language, modules: { views: ['table', 'desk', 'agent'] } }));
+  }, lang);
   await open(page, READY, lang);
   await page.evaluate(async () => {
     const { store } = await import(/* @vite-ignore */ '/src/db/index.ts' as string);
@@ -40,6 +43,9 @@ for (const lang of ['zh', 'en'] as const)
     await expect.poll(() => memory(page), { timeout: 60_000 }).toContain('讨厌客套');
     expect(await memory(page)).toBe(`## 志向\n- 让自己的陶器有人记住\n\n## 目标\n- ${LONG}\n\n## 脾性与相处方式\n- 讨厌客套`);
     await page.getByRole('button', { name: lang === 'zh' ? '用户画像' : 'Profile' }).first().click();
+    // On the assistant's own page, with its notes and its sources.
+    await expect(page.locator('[data-view=desk]')).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('main [data-user-profile]')).toBeVisible();
     const list = page.locator('[data-learned]');
     await expect(list.locator('li')).toHaveCount(2);
     await expect(list).toContainText('合同我不签了');

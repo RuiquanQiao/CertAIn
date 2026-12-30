@@ -12,7 +12,7 @@ async function chat(page: Page, lang: 'zh' | 'en', status = OUT, more: Record<st
   await open(page, { ...status }, lang);
   await page.evaluate((more) => {
     const p = JSON.parse(localStorage.getItem('certain.appPrefs.v1')!);
-    localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ ...p, ...more, chat: { ...p.chat, open: true } }));
+    localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ ...p, ...more, chat: { ...p.chat, open: true, place: 'left', paged: true } }));
   }, more);
   await page.reload();
   const notice = page.locator('[data-chat-unavailable]');

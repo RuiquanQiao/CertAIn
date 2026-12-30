@@ -256,7 +256,7 @@ function Looks({ prefs, onChange }: SettingsProps) {
         <Segments<AppPrefs['chat']['place']>
           value={prefs.chat.place}
           onChange={(v) => onChange({ chat: { place: v, open: true } })}
-          options={(['left', 'right', 'float'] as const).map((p) => ({ value: p, label: t(`chat.place.${p}`) }))}
+          options={(['page', 'left', 'right', 'float'] as const).map((p) => ({ value: p, label: t(`chat.place.${p}`) }))}
         />
       </Row>
       <Row label={t('settings.language')}>

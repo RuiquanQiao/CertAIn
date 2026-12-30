@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUp, Globe2, Mic, MicOff, Paperclip, Pencil, Square, SquareSlash, X } from 'lucide-react';
 import clsx from 'clsx';
 import {
@@ -11,7 +11,7 @@ import type { Task } from '@/types/domain';
 import { speechErrorText, useSpeechRecognition } from '@/hooks/useSpeechRecognition';
 import { tip } from '@/components/ui/tip';
 import { useT } from '@/lib/i18n';
-import { CHAT_COMMANDS, type ChatCommand } from './commands';
+import { CHAT_COMMANDS, offered, type ChatCommand } from './commands';
 import { FileChips, Pictures } from './Attached';
 import { AiMenus } from './AiMenus';
 import { ICON } from '@/lib/iconSize';
@@ -24,6 +24,16 @@ export function completing(text: string, caret: number): { kind: '/' | '@'; from
   return m ? { kind: '@', from: caret - m[1]!.length - 1, q: m[1]!.toLowerCase() } : null;
 }
 const MAX_TASKS = 8;
+/** Quiet for this long, the last subject is over and another may begin. */
+const REST_MS = 10 * 60_000;
+function useMinute(): number {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  return now;
+}
 
 export function Composer({
   available,
@@ -62,6 +72,12 @@ export function Composer({
   const [dismissed, setDismissed] = useState<string | null>(null);
   /** The commands opened with the button, over whatever is typed already. */
   const [showAll, setShowAll] = useState(false);
+
+  // What the assistant can be asked stays in sight after the first message too:
+  // whenever nothing is going on, not in the middle of an exchange.
+  const minute = useMinute();
+  const last = theMessages().at(-1);
+  const resting = available && !run && draftIsEmpty(draft) && !queue.length && !showAll && !!last && minute - (last.at ?? 0) > REST_MS;
 
   const writable = available || !!onUnavailable;
   const setText = (text: string) => setDraft({ text });
@@ -125,7 +141,7 @@ export function Composer({
     if (!now || (!showAll && dismissed === draft.text)) return [];
     if (now.kind === '/')
       return CHAT_COMMANDS.filter((c) => `${t(c.label)} ${c.id} ${t(c.hint)}`.toLowerCase().includes(now.q)).map((c) => ({
-        key: c.id, icon: c.icon, title: t(c.label), note: t(c.hint), pick: () => runCommand(c),
+        key: c.id, group: c.talk ? 'talk' : 'routine', icon: c.icon, title: t(c.label), note: t(c.hint), pick: () => runCommand(c),
       }));
     const hits: Task[] = [];
     // Tasks still being worked on first, titles that start with it before the rest.
@@ -135,6 +151,7 @@ export function Composer({
     hits.sort((a, b) => score(a) - score(b) || b.updatedAt - a.updatedAt);
     return hits.slice(0, MAX_TASKS).map((x) => ({
       key: x.id,
+      group: '',
       icon: null,
       title: x.title,
       note: tasks.find((p) => p.id === index.parentOf.get(x.id))?.title ?? '',
@@ -154,7 +171,7 @@ export function Composer({
   const picked = Math.min(at, menu.length - 1);
   const menuBox = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    menuBox.current?.children[picked]?.scrollIntoView({ block: 'nearest' });
+    menuBox.current?.querySelectorAll('[role=option]')[picked]?.scrollIntoView({ block: 'nearest' });
   }, [picked]);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -188,6 +205,13 @@ export function Composer({
     }
   };
 
+  const openAll = () => {
+    setShowAll((v) => !v);
+    setAt(0);
+    focusEnd();
+  };
+  const offer =
+    'flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--color-border)] px-3 text-label transition-colors hover:bg-[var(--color-bg-hover)]';
   const btn =
     'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:pointer-events-none disabled:opacity-40';
   const extras = draft.quotes.length + draft.images.length + draft.attachments.length > 0;
@@ -202,11 +226,11 @@ export function Composer({
           ref={menuBox}
           role="listbox"
           aria-label={t(now!.kind === '/' ? 'chat.commands' : 'chat.mention')}
-          className="absolute inset-x-0 bottom-full z-20 mb-2 max-h-72 overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-1.5 shadow-xl"
+          className="absolute inset-x-0 bottom-full z-20 mb-2 max-h-[min(31rem,60vh)] overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-1.5 shadow-xl"
         >
-          {menu.map((x, i) => (
+          {menu.map((x, i) => (<Fragment key={x.key}>
+            {x.group && x.group !== menu[i - 1]?.group && <div className="px-2.5 pb-1 pt-2 text-caption text-[var(--color-fg-dim)]">{t(`chat.group.${x.group}`)}</div>}
             <button
-              key={x.key}
               type="button"
               role="option"
               aria-selected={i === picked}
@@ -219,10 +243,23 @@ export function Composer({
               <span className={clsx('truncate text-body', x.icon ? 'shrink-0' : 'min-w-0')}>{x.title}</span>
               <span className="min-w-0 flex-1 truncate text-label text-[var(--color-fg-dim)]">{x.note}</span>
             </button>
-          ))}
+          </Fragment>))}
         </div>
       )}
 
+      {resting && (
+        <div data-chat-offers role="group" aria-label={t('chat.offers')} className="mb-2 flex items-center gap-1.5">
+          {offered(minute).map((c, i) => (
+            <button key={c.id} type="button" data-offer={c.id} onClick={() => runCommand(c)} className={clsx(offer, i === 2 && 'hidden @lg:flex')} {...tip(t(c.hint))} aria-label={t(c.label)}>
+              <c.icon size={ICON.md} className="shrink-0 text-[var(--color-accent)]" />
+              {t(c.label)}
+            </button>
+          ))}
+          <button type="button" data-offers-all onPointerDown={(e) => e.preventDefault()} onClick={openAll} className={clsx(offer, 'border-transparent text-[var(--color-fg-dim)]')} {...tip(t('chat.offers.all.tip'))} aria-label={t('chat.offers.all')}>
+            {t('chat.offers.all')}
+          </button>
+        </div>
+      )}
       {queue.length > 0 && (
         <div data-chat-queue className="mb-2 space-y-1">
           {queue.map((q, i) => (
@@ -343,11 +380,7 @@ export function Composer({
             {...tip(t('chat.commands.tip'))}
             onPointerDown={(e) => e.preventDefault()}
             aria-expanded={showAll}
-            onClick={() => {
-              setShowAll((v) => !v);
-              setAt(0);
-              focusEnd();
-            }}
+            onClick={openAll}
           >
             <SquareSlash size={ICON.lg} />
           </button>
