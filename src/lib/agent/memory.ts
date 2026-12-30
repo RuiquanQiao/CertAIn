@@ -1,9 +1,9 @@
 /**
  * Long-term memory — a single human-readable markdown document about the user
  * (goals, courses/projects, rhythm, preferences). Modelled on the CLAUDE.md /
- * MEMORY.md pattern: injected into the agent's system prompt every turn, the
- * agent appends durable facts to it (as a reviewable change), and the user can
- * edit it freely in the profile modal.
+ * MEMORY.md pattern: injected into the agent's system prompt every turn, kept up
+ * to date by the agent itself (`learn.ts`, each change on record), and the user
+ * can edit it freely in the profile modal.
  *
  * Belongs to the open library: localStorage is the fast copy, the library's
  * key-value table the lasting one (lib/library/prefs.ts). Writes fire
@@ -40,33 +40,78 @@ export function setMemory(text: string): void {
   window.dispatchEvent(new Event(MEMORY_EVENT));
 }
 
-/**
- * Append a single fact as a bullet, under `## section` when given (creating the
- * heading if absent) — append-only so the agent never clobbers existing memory.
- * Wholesale edits / consolidation are the user's job (or a future cleanup pass).
- */
-export function appendMemoryFact(text: string, section?: string): void {
-  const fact = text.trim();
-  if (!fact) return;
-  const bullet = `- ${fact}`;
-  let mem = getMemory();
-  const heading = section?.trim() ? `## ${section.trim()}` : null;
+export interface Fact {
+  text: string;
+  section?: string;
+}
+const BULLET = /^\s*[-*•]\s+/;
+const HEADING = /^#{1,6}\s+/;
+const same = (a: string, b: string) => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim();
+/** The lines that say something, each with the heading it stands under. The
+ *  user may write as they like: a line without a bullet counts too. */
+export function factsOf(memory: string): Fact[] {
+  let section: string | undefined;
+  return memory.split('\n').flatMap((l): Fact[] => {
+    if (HEADING.test(l)) return (section = l.replace(HEADING, '').trim()), [];
+    const text = l.replace(BULLET, '').trim();
+    return text ? [{ text, ...(section ? { section } : {}) }] : [];
+  });
+}
 
-  if (heading) {
-    const idx = mem.indexOf(heading);
-    if (idx >= 0) {
-      // Insert at the end of that section (before the next `## ` or EOF).
-      const after = idx + heading.length;
-      const next = mem.indexOf('\n## ', after);
-      const insertAt = next === -1 ? mem.length : next;
-      mem = `${mem.slice(0, insertAt).replace(/\s+$/, '')}\n${bullet}\n${mem.slice(insertAt)}`;
-    } else {
-      mem = `${mem.replace(/\s+$/, '')}\n\n${heading}\n${bullet}`;
+/** `memory` with one fact added (`now`), rewritten (`was` and `now`) or taken
+ *  away (`was`). Every other line stays as the user left it. Null when `was` is
+ *  no longer there. */
+export function withFact(memory: string, c: { was?: string; now?: string; section?: string }): string | null {
+  const now = c.now?.replace(/\s+/g, ' ').trim();
+  const lines = memory.split('\n');
+  if (c.was) {
+    let under: string | undefined;
+    const at = lines.findIndex((l) => {
+      if (HEADING.test(l)) return (under = l.replace(HEADING, '').trim()), false;
+      return same(l.replace(BULLET, ''), c.was!);
+    });
+    if (at < 0) return null;
+    if (now && (!c.section || c.section === under)) {
+      lines[at] = `${BULLET.exec(lines[at]!)?.[0] ?? ''}${now}`;
+      return lines.join('\n');
     }
-  } else {
-    mem = `${mem.replace(/\s+$/, '')}\n${bullet}`;
+    lines.splice(at, 1);
+    // A heading with nothing left under it goes too.
+    let h = at - 1;
+    while (h >= 0 && !lines[h]!.trim()) h--;
+    let n = at;
+    while (n < lines.length && !lines[n]!.trim()) n++;
+    if (h >= 0 && HEADING.test(lines[h]!) && (n >= lines.length || HEADING.test(lines[n]!))) lines.splice(h, n - h);
+    const rest = lines.join('\n').replace(/\s+$/, '');
+    return now ? withFact(rest, { now, section: c.section }) : rest;
   }
-  setMemory(mem.replace(/^\n+/, ''));
+  if (!now || factsOf(memory).some((f) => same(f.text, now))) return memory;
+  const bullet = `- ${now}`;
+  const section = c.section?.trim();
+  if (!section) {
+    // Above the first heading: below it, it would belong to that section.
+    const h = lines.findIndex((l) => HEADING.test(l));
+    if (h < 0) return `${memory.replace(/\s+$/, '')}\n${bullet}`.replace(/^\n+/, '');
+    const top = lines.slice(0, h).join('\n').trim();
+    return `${top ? `${top}\n` : ''}${bullet}\n\n${lines.slice(h).join('\n')}`;
+  }
+  const h = lines.findIndex((l) => HEADING.test(l) && l.replace(HEADING, '').trim() === section);
+  if (h >= 0) {
+    let end = lines.findIndex((l, i) => i > h && HEADING.test(l));
+    if (end < 0) end = lines.length;
+    while (end > h + 1 && !lines[end - 1]!.trim()) end--;
+    lines.splice(end, 0, bullet);
+    return lines.join('\n');
+  }
+  // What all of it is for comes first.
+  if (section === MEMORY_SECTIONS[0]) return `## ${section}\n${bullet}${memory.trim() ? `\n\n${memory.replace(/^\s+/, '')}` : ''}`;
+  return `${memory.replace(/\s+$/, '')}\n\n## ${section}\n${bullet}`.replace(/^\n+/, '');
+}
+
+/** For proposals of earlier versions, still waiting for an answer. */
+export function appendMemoryFact(text: string, section?: string): void {
+  const next = withFact(getMemory(), { now: text, section });
+  if (next !== null) setMemory(next);
 }
 
 /**

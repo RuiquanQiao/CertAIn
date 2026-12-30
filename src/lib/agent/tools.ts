@@ -1,5 +1,6 @@
 import { dateLocked, saidByUser, typeLocks } from '@/lib/lockedDates';
-import { MEMORY_SECTIONS } from './memory';
+import { learn } from './learn';
+import { MEMORY_SECTIONS, factsOf, getMemory } from './memory';
 import { PRINCIPLES, type Principle, type Rule } from './rules';
 import { addDays, startOfDay } from 'date-fns';
 import { fromDayKey, localDateString, toDayKey } from '@/lib/calendarDays';
@@ -117,6 +118,9 @@ export interface ToolContext {
   now: () => number;
   /** One-tap answers offered at the end of this turn (`suggest_replies`). */
   replies: string[];
+  /** How often it has written to its own notebook or memory this turn: done at
+   *  once, so there is no proposal to show for it. */
+  wrote: number;
   /** What the user wrote in this conversation: a locked date may be changed
    *  only on words found here (lib/lockedDates.ts). */
   said: readonly string[];
@@ -188,6 +192,7 @@ export function createToolContext(init: {
     loadJournals: init.loadJournals ?? (async () => (await import('@/db')).store.listJournals()),
     now: init.now ?? (() => Date.now()),
     replies: [],
+    wrote: 0,
     said: init.said ?? [],
     dateAsked: init.dateAsked,
     memo: {},
@@ -615,18 +620,18 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: 'remember',
     description:
-      '当用户透露**持久的**个人信息（长期目标、在学课程/项目、作息、重要约束）时，提议把它记进长期记忆——长期记忆每轮都会带给你。他的脾性、怎样相处他才舒服，也记在这里。他对你做法的要求不记在这里，用 update_rule。只记真正持久、跨任务长期有用的事实；一次性琐事不要记。',
+      '更新你对用户的认识（长期记忆，每轮都会带给你），立即生效，无需批准，他可以在「用户画像」里查看和撤销。他透露了**持久的**信息就记：最终想要什么、处境、目标、作息、约束、脾性、怎样相处他才舒服。现有某条变了、说得不准或已办妥时，用 replaces 改写那一条，不要另加一条互相矛盾的。他对你做法的要求用 update_rule。一次性琐事不记。',
     parameters: {
       type: 'object',
       properties: {
-        text: { type: 'string', description: '要记住的事实，凝练成一句中文' },
+        text: { type: 'string', description: '要记住的事实，凝练成一句，省略主语，提到你自己时写「助手」，不用「我」「你」；会过去的事写明绝对日期。删除时留空' },
+        replaces: { type: 'string', description: '改写或删除现有的哪一条：逐字抄下长期记忆里那一条的全文；新增时不填' },
         section: {
           type: 'string',
           description: `归类小标题，从这几节里选：${MEMORY_SECTIONS.join('、')}`,
         },
-        why: WHY,
+        said: { type: 'string', description: '依据：他的原话，摘一小段' },
       },
-      required: ['text'],
       additionalProperties: false,
     },
   },
@@ -1374,11 +1379,15 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
       return `已加入提议：记入每日回顾（${text.slice(0, 30)}…）`;
     }
     case 'remember': {
-      const text = String(a.text ?? '').trim();
-      if (!text) return '错误：text 不能为空';
+      const now = String(a.text ?? '').trim() || undefined;
+      const was = typeof a.replaces === 'string' ? a.replaces.replace(/^\s*(?:[-*•]|\d+\.)\s+/, '').trim() || undefined : undefined;
+      if (!now && !was) return '错误：text 不能为空';
+      if (was && !factsOf(getMemory()).some((f) => f.text === was)) return '错误：长期记忆里没有这一条，replaces 须逐字抄写现有条目的全文';
       const section = typeof a.section === 'string' && a.section.trim() ? a.section.trim() : undefined;
-      ctx.ops.push({ kind: 'remember', text, section, ...why });
-      return `已加入提议：记住「${text.slice(0, 30)}」`;
+      const said = typeof a.said === 'string' ? a.said.trim().slice(0, 200) || undefined : undefined;
+      const done = await learn([{ was, now, section, said }], ctx.now());
+      ctx.wrote++;
+      return done.length ? `已${was ? (now ? '改写' : '删除') : '记住'}：「${(now ?? was)!.slice(0, 60)}」` : '这一条已经记着，无需再记';
     }
     case 'update_rule': {
       const text = String(a.text ?? '').replace(/\s+/g, ' ').trim();
@@ -1787,6 +1796,7 @@ underwayWithoutDoneWhen: { hint: '进行中或今天要做、但没写完成标�
       const patch: NotePatch = { due, everyDays: every && every > 0 ? Math.min(366, every) : every === undefined ? undefined : null, taskId: a.taskId ? String(a.taskId) : undefined };
       const e = a.action === 'add' ? await addNote({ ...patch, text: String(a.text ?? '') }, ctx.now()) : await editNote(id, { ...patch, ...(a.text ? { text: String(a.text) } : {}) });
       if (!e) return '错误：text 不能为空';
+      ctx.wrote++;
       return `已记下：${noteLine(e, titleOf)}${e.everyDays && !e.due ? '。未写 dueIso，不会重复提醒' : ''}`;
     }
     case 'watch_source': {

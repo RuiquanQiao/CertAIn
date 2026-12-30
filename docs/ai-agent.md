@@ -214,7 +214,7 @@ C1 定任务 → C2 估时 → C3 安置 → （用户行动）→ C4 结算 ─
 
 ### 2.7 X2 / X3 → 细则
 
-- [x] **长期记忆**（X2）：MEMORY.md 模式单份 markdown，`remember` 工具追加（走审批卡）、用户画像模态直接编辑、AI consolidate 整理（详见 §4.6）
+- [x] **长期记忆**（X2）：MEMORY.md 模式单份 markdown，`remember` 工具与对话后的核对自动更新（2.21）、用户画像模态直接编辑、AI consolidate 整理（详见 §4.6）
 - [x] **ChangeSet 审批卡**（X3）：agent 吐结构化 ops → git-diff 式卡片 → 逐条勾选后才经 `store` 落库（详见 §4.3）
 - [x] **auto-apply 唯一例外**：「全局重估」toggle，显式开启才跳审批；send 后自动重置防误触
 - [x] **提议持久化**：早已做到（提议存在聊天记录的消息上 `ChatMessage.ops`，关视图、重启都在；关系图启动时也从存储读出未决提议 `loadPendingFromStore`）。这里原来的「未做」是文档没同步，2026-10-25 改正。
@@ -454,6 +454,19 @@ C1 定任务 → C2 估时 → C3 安置 → （用户行动）→ C4 结算 ─
 - 实现：`self.ts` 的 `SELF`（对话、定目标、写简报共用）、`brief.ts` 的 `say`、`memory.ts` 的「志向」。
 - 验证：真实模型 `LIVE_AI=1 npx vitest run voice.live`（随口一句话回得短；绕远路时按志向指出；计划推迟不发消息，报名明天截止则发）。
 
+### 2.21 对用户的认识随对话更新（2026-12-31）
+
+依据：人的目标、处境和想法会变，对助手的了解也是一句一句说出来的。只会追加的记忆会留下互相矛盾的旧说法；每条都要点「同意」的记忆，卡片没有理会就等于没有记住；只靠回答时顺便留意，又难免遗漏。结果都是用户不得不把同一件事说第二遍。面向所有与助手长期对话的用户。
+
+- [x] **当场更新**：`remember` 可新增、改写（`replaces` 逐字抄写原条目）、删除，立即生效，不出审批卡，也不在回答里特意报告。
+- [x] **事后核对，保证不遗漏**（`learn.ts` 的 `review`）：对话停下 3 分钟，或积累了 12 条用户消息，就把上次核对之后的内容与现有认识逐条对照，列出需要增改删的条目。核对到哪一条有记录：应用中途关闭、断网或额度用尽时，下次从原处继续；失败后一小时再试。没有新消息时不调用模型。
+- [x] **以最新的说法为准**：情况变了就改写原条目，不并存两种说法；用户没有提到的条目一律保留。
+- [x] **必须有依据，由代码核对**：每项改动都要引用用户的原话，原话在对话中找不到的一律不采用；只有删除重复条目不需要引用。不记一时的情绪、琐事、猜测、评语、密码证件和他人的隐私；日记不在读取范围内。
+- [x] **看得见，可撤销**：「用户画像」中「长期记忆」下方的「近期更新」列出每项改动的前后内容、日期和依据，逐项撤销。撤销只还原那一条，不影响其他改动；该条后来又被改写时不提供撤销。用户自己写的内容随时可直接编辑，核对期间用户改过的条目以用户的为准。
+- 与 AI 规则（2.11）的分工不变：用户要求助手今后怎么做，仍经审批卡写入规则。
+- 存放：`certain.learned.v1`（kv，随资料库保存，保留最近 200 项）。
+- 验证：`learn.test.ts`、`e2e/learn.e2e.ts`；真实模型 `LIVE_AI=1 npx vitest run learn.live`（改变主意、顺带一提、只是情绪和琐事、对话中当场更新）。
+
 ---
 
 ## 3. 主线用例（映射到环链）
@@ -524,7 +537,7 @@ C1 定任务 → C2 估时 → C3 安置 → （用户行动）→ C4 结算 ─
 - [x] **2026-10-22 起由 LangGraph.js 执行**（`src/lib/agent/graph.ts`，`@langchain/langgraph/web`）：`StateGraph` 两个节点 `model` / `tools`，`model` 之后「有工具调用 → tools，否则 END」，`tools` 之后「还有步数 → model，否则 END」；`messages` / `usage` 用 reducer 合并；provider、工具上下文、流式回调走 `config.configurable`；`recursionLimit = maxSteps×2+2` 只做保险。图内部用 LangChain 标准组件：消息是 `HumanMessage` / `AIMessage`（`tool_calls`、`usage_metadata`）/ `ToolMessage`，由 `messagesStateReducer` 合并，进出图时和存储用的 `ChatMessage` 互转（`lcMessages.ts`，原消息放在 `additional_kwargs.chat` 里，转回来一字不差）；模型是 `ProviderChatModel extends BaseChatModel`（`chatModel.ts`），包着我们自己的 `AIProvider`（OpenAI 兼容、流式、读 DeepSeek 的缓存命中字段），`bindTools` 把工具转成 provider 的工具列表；工具是 `tool()`（`lcTools.ts`），schema 直接用 `TOOL_DEFS` 的 JSON Schema，所以发给模型的工具列表一字不变（有测试）。LangChain 会先按 schema 校验参数，不合格的调用回一条错误 `ToolMessage` 让模型改正重发。`tools` 节点**按顺序**逐个 `tool.invoke(toolCall)`，不用预置的 `ToolNode`——它并发执行，而同一步里后面的调用会引用前面 `create_task` 的 `ref`、`tmp_N` 按调用顺序编号、审批卡按调用顺序列出。流式文字走 `handleLLMNewToken` → 聊天界面的 `BaseCallbackHandler`（`awaitHandlers = true`）。这些只在 agent 的按需加载包里，主包大小不变。人工审批仍在图外（跑完 → 审批卡 → `applyChangeSet`），行为不变。原来的手写循环保留为 `runAgentLoop`（loop.ts），作为可读的参照和测试基准：`graph.test.ts` 用同一个脚本化假模型驱动两者，要求 transcript、ops、正文、token 合计、发给模型的每次请求、流式回调完全一致。`graph.ts` 用动态 import 按需加载（约 930 KB），主包不变大。
 - [x] 系统提示：提议契约 + 可用任务类型 + 拆解纪律
 - [x] 读工具：`list_tasks`（父子层级树渲染——平铺 dump 正是诱导平铺任务的根源）/ `search_tasks` / `get_task`（含邻域）/ `get_today_blocks`
-- [x] 写工具只入队提议：`create_task`（返回 `tempId` 供后续引用，一次搭整棵树；支持 `isGoal`）/ `link_subtask` / `link_precedes` / `update_task`（支持 `isGoal` + `feasibilityVerdict/Note`，可引用同批次 tempId）/ `update_progress` / `add_journal` / `remember`
+- [x] 写工具只入队提议：`create_task`（返回 `tempId` 供后续引用，一次搭整棵树；支持 `isGoal`）/ `link_subtask` / `link_precedes` / `update_task`（支持 `isGoal` + `feasibilityVerdict/Note`，可引用同批次 tempId）/ `update_progress` / `add_journal`（`remember` 自 2026-12-31 起立即生效，见 2.21）
 - [x] 拆解纪律：统领父任务 + 有序子任务（loop.ts 规则 #4 + 工具描述写死）；`outline_plan` 强制 draft→self-critique→revise；few-shot 正反例；严禁名字前缀分组
 - [x] `update_progress`：只动 `# Progress` 段，apply 时 `mergeProgressIntoNotes` 合并（保留用户已勾 `[x]`、跳过重复）
 - [x] 取消进行中的请求（2026-10-25）：AI 在想的时候，发送键变成「停止」方块；停下后保留已经流出来的文字，后面加「（已停止）」。
@@ -600,7 +613,7 @@ C1 定任务 → C2 估时 → C3 安置 → （用户行动）→ C4 结算 ─
 ### 4.6 记忆 / 上下文管理
 
 - [x] per-task 邻域装配、估时校准上下文、当天时间块上下文
-- [x] 长期记忆文档（单份 markdown，每轮注入）：`remember` 追加（走审批卡）、「用户画像」模态直接编辑、AI consolidate 整理去重
+- [x] 长期记忆文档（单份 markdown，每轮注入）：`remember` 即时增改删、对话告一段落后再核对一遍（2.21）、「用户画像」模态直接编辑、AI consolidate 整理去重
 - [x] 上下文裁剪：transcript 只存/发用户+助手正文（剥离 tool 往返）；发送只带未摘要尾部（`SEND_WINDOW`=24）
 - [x] 滚动摘要：尾部超 `SUMMARY_TRIGGER`(28) 折叠最旧段进摘要，保留 `SUMMARY_KEEP`(16) 条原文（存于 `certain.talkState.v1`）
 - [ ] 摘要是折叠时同步 LLM 调用（那轮略慢），可改后台异步预摘要

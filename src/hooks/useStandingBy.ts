@@ -6,6 +6,8 @@ import { DEMO } from '@/demo/demo';
 import { buildTaskTreeIndex } from '@/lib/taskTree';
 import { aiProvider, currentAi, lightAi } from '@/lib/ai';
 import { sortSources } from '@/lib/agent/sources';
+import { chatsReady, theMessages, theRun } from '@/lib/agent/chats';
+import { loadLearned, review, toReview } from '@/lib/agent/learn';
 import { loadStanding, watchBlueprint, watchDates, watchLate, watchNotebook, watchOverruns, watchSources, watchWorld, worldDue, type StandingInput } from '@/lib/standing';
 import { hereToday, watchPresence } from '@/lib/presence';
 import { commitDaily } from '@/lib/library/git';
@@ -59,6 +61,7 @@ export function useStandingBy(o: Input): void {
     let wait = RETRY_MS;
     let sourcesFrom = Date.now() + SOURCES_AFTER_MS;
     let datesFrom = 0;
+    let learnFrom = 0;
     let commitAt = Date.now() + TICK_MS;
     const tick = async () => {
       if (busy.current || stop) return;
@@ -79,6 +82,15 @@ export function useStandingBy(o: Input): void {
         if (here) {
           await watchBlueprint(await read());
           await watchNotebook(await read(), ai);
+        }
+        // What the user has said about themselves since the last look (2.21).
+        if (ai && Date.now() >= learnFrom && chatsReady() && !theRun()) {
+          await loadLearned();
+          const said = toReview(theMessages(), Date.now());
+          if (said.length) await review(ai, said).catch((e: unknown) => {
+            learnFrom = Date.now() + RETRY_MS;
+            console.warn('[learn]', e);
+          });
         }
         // Reading the sources takes a while when many are due: not waited for.
         if (Date.now() >= sourcesFrom) void read().then((i) => watchSources(i, ai && lightAi(), ai)).then(() => (ai ? sortSources(lightAi()) : undefined)).catch((e: unknown) => {

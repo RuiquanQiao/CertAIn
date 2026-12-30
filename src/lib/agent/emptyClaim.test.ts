@@ -1,10 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { AIProvider } from '@/lib/ai/provider';
 import type { ChangeOp } from './changeset';
 import { claimsNothing, saysOn } from './emptyClaim';
 import { runAgent } from './loop';
+import { getMemory } from './memory';
 import { createToolContext } from './tools';
 import { buildTaskTreeIndex } from '@/lib/taskTree';
+
+vi.mock('@/db', () => import('./memory.testdata'));
 
 const op = { kind: 'remember', text: 'x' } as ChangeOp;
 
@@ -35,7 +38,8 @@ describe('saying it was done without doing it', () => {
     const provider = { isAvailable: () => true, describe: () => 'fake', chat: async (o: { messages: { content: string }[] }) => (seen.push(o.messages.at(-1)!.content), replies.shift()!) } as unknown as AIProvider;
     const ctx = createToolContext({ tasks: [], index: buildTaskTreeIndex([], []), blocks: [], typeOptions: [], loadJournals: async () => [], loadScheduleLogs: async () => [] });
     const r = await runAgent({ provider, ctx, messages: [{ role: 'user', content: '别老问细节' }] });
-    expect(r.ops).toMatchObject([{ kind: 'remember', text: '不喜欢被追问细节' }]);
+    expect(r.ops).toEqual([]);
+    expect(getMemory()).toBe('## 脾性与相处方式\n- 不喜欢被追问细节');
     expect(r.text).toBe('记下了，以后只说大方向。');
     expect(seen[1]).toMatch(/没有调用任何写工具/);
   });

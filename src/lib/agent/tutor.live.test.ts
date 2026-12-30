@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Task } from '@/types/domain';
 import { buildTaskTreeIndex } from '@/lib/taskTree';
 import { liveProvider } from './liveProvider.testdata';
+import { theLearned } from './learn';
 import { buildSystemPrompt, runAgent, stampMessageTimes } from './loop';
 import { createToolContext } from './tools';
+
+vi.mock('@/db', () => import('./memory.testdata'));
 
 /** Big plans in the user's own blocks with what is won and what is missed; no
  *  warnings about harmless failures; settled things stay settled; nothing kept
@@ -15,10 +18,11 @@ const MEMORY = [
 ].join('\n');
 
 async function ask(text: string, tasks: Task[] = []) {
+  const from = Date.now();
   const ctx = createToolContext({ tasks, index: buildTaskTreeIndex(tasks, []), blocks: [], typeOptions: [], loadJournals: async () => [], loadScheduleLogs: async () => [] });
   const r = await runAgent({ provider: liveProvider(), ctx, messages: stampMessageTimes([{ role: 'system', content: buildSystemPrompt([], MEMORY) }, { role: 'user', content: text, at: now }]) });
   const created = r.ops.flatMap((o) => (o.kind === 'createTask' ? [o] : []));
-  const noted = r.ops.flatMap((o) => (o.kind === 'remember' ? [o] : []));
+  const noted = theLearned().filter((x) => x.at >= from);
   console.log(`■ ${text}\n→ ${created.map((o) => `${o.title}〔${o.estimateMinutes ?? '—'}分；${o.doneWhen ?? '—'}〕`).join('\n  ')}\nnoted ${JSON.stringify(noted)}\n${r.text}\n`);
   const ruled = r.ops.filter((o) => o.kind === 'setRule');
   return { created, noted, ruled, text: r.text };
