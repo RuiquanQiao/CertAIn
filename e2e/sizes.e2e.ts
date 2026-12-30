@@ -3,7 +3,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { seed } from './seed';
 
-const VIEWS = ['today', 'checklist', 'table', 'calendar', 'kanban', 'graph', 'swimlane', 'stack', 'timeline', 'timeBlocks', 'schedule', 'analytics'];
+const VIEWS = ['today', 'checklist', 'table', 'calendar', 'kanban', 'graph', 'swimlane', 'stack', 'timeline', 'timeBlocks', 'schedule', 'diary', 'analytics'];
 test.use({ trace: 'off', screenshot: 'off' });
 
 async function start(page: Page, view: string, more: Record<string, unknown> = {}) {

@@ -1,7 +1,7 @@
 /** On Windows the pointer is the app's own everywhere, unless Settings says otherwise (docs/ui-chrome.md U15). */
 import { expect, test, type Page } from '@playwright/test';
 
-const VIEWS = ['today', 'table', 'graph', 'kanban', 'calendar', 'schedule', 'swimlane', 'analytics', 'stack', 'agent'];
+const VIEWS = ['today', 'table', 'graph', 'kanban', 'calendar', 'schedule', 'diary', 'swimlane', 'analytics', 'stack', 'agent'];
 test.use({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36' });
 
 

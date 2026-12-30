@@ -564,11 +564,11 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: 'add_journal',
     description:
-      '提议把用户的回顾记录为一条日记（显示在 Analytics 的日记 block 里）。用户采纳后写入。回顾时除了记日记，也应结合 get_today_blocks 与任务进度，必要时用 update_task 提议调整估时。',
+      '提议把用户的回顾记为一条每日回顾（显示在统计的「每日回顾」中，不是用户自己写的「日记」）。用户采纳后写入。除此之外，也应结合 get_today_blocks 与任务进度，必要时用 update_task 提议调整估时。',
     parameters: {
       type: 'object',
       properties: {
-        text: { type: 'string', description: '日记正文（中文，凝练用户今天/这段时间做了什么、进展如何）' },
+        text: { type: 'string', description: '回顾正文（中文，凝练用户今天/这段时间做了什么、进展如何）' },
         period: { type: 'string', enum: PERIODS, description: '时段：morning/afternoon/evening，可空' },
         relatedTaskIds: {
           type: 'array',
@@ -754,7 +754,7 @@ export const TOOL_DEFS: ToolDef[] = [
   },
   {
     name: 'get_journals',
-    description: '最近的日记（结算、三省吾身记下的），默认最近 7 天。写新的结算前看一眼，免得重复。',
+    description: '最近的每日回顾（结算、三省吾身记下的；用户自己的「日记」读不到），默认最近 7 天。写新的结算前看一眼，免得重复。',
     parameters: {
       type: 'object',
       properties: { days: { type: 'number', description: '往回看几天，默认 7' } },
@@ -1295,7 +1295,7 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
         taskRefs,
         ...why,
       });
-      return `已加入提议：记录日记（${text.slice(0, 30)}…）`;
+      return `已加入提议：记入每日回顾（${text.slice(0, 30)}…）`;
     }
     case 'remember': {
       const text = String(a.text ?? '').trim();
@@ -1537,7 +1537,7 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
         .filter((j) => fromDayKey(j.day) >= since)
         .sort((x, y) => x.createdAt - y.createdAt)
         .map((j) => ({ date: localDateString(fromDayKey(j.day)), period: j.period ?? null, text: j.text }));
-      return JSON.stringify({ days, entries: rows, note: rows.length === 0 ? '这段时间没有日记。' : undefined });
+      return JSON.stringify({ days, entries: rows, note: rows.length === 0 ? '这段时间没有每日回顾。' : undefined });
     }
     case 'get_calibration': {
       const profile = profileOf(ctx);

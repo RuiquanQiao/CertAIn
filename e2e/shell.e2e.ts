@@ -167,7 +167,7 @@ test('a feature that is off is nowhere; switching it on puts it everywhere at on
 });
 
 test('every tab stays in reach at the smallest window, in both languages', async ({ page }) => {
-  const all = ['today', 'checklist', 'table', 'calendar', 'kanban', 'graph', 'stack', 'swimlane', 'timeline', 'timeBlocks', 'schedule', 'analytics', 'agent'];
+  const all = ['today', 'checklist', 'table', 'calendar', 'kanban', 'graph', 'stack', 'swimlane', 'timeline', 'timeBlocks', 'schedule', 'diary', 'analytics', 'agent'];
   await open(page, setUp({ language: 'en', modules: { views: all } }), [880, 560]);
   for (const key of all.filter((v) => v !== 'agent')) {
     const tab = page.locator(`[data-view=${key}]`);

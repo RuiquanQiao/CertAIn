@@ -27,6 +27,7 @@
     "@langchain/core": "^1.2.20",
     "@langchain/langgraph": "^1.5.2",
     "@milkdown/kit": "^7.28.1",
+    "@noble/hashes": "^2.5.1",
     "@tanstack/react-table": "^8.21.3",
     "@tanstack/react-virtual": "^3.14.5",
     "@tauri-apps/plugin-http": "^2.5.9",

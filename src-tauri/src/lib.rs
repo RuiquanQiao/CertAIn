@@ -22,6 +22,7 @@ pub fn run() {
       library::library_write,
       library::library_browse,
       library::library_home,
+      library::diary_inbox,
       secrets::secret_get,
       secrets::secret_set,
       secrets::secret_delete,

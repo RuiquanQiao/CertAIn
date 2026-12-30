@@ -604,7 +604,7 @@ export function describeOp(
       return { verb: 'link', text: `「${titleOf(op.fromRef)}」→ 前置于「${titleOf(op.toRef)}」` };
     case 'addJournal': {
       const preview = op.text.length > 48 ? `${op.text.slice(0, 48)}…` : op.text;
-      return { verb: 'journal', text: `记录日记：${preview}` };
+      return { verb: 'journal', text: `记入每日回顾：${preview}` };
     }
     case 'remember': {
       const preview = op.text.length > 48 ? `${op.text.slice(0, 48)}…` : op.text;

@@ -785,6 +785,9 @@ export const dexieStore: TaskStore = {
     const row = await db.kv.get(key);
     return row?.value as T | undefined;
   },
+  async listKV(prefix) {
+    return db.kv.where('key').startsWith(prefix).toArray();
+  },
   async setKV<T = unknown>(key: string, value: T | undefined): Promise<void> {
     if (value === undefined) {
       await db.kv.delete(key);

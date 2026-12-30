@@ -15,6 +15,7 @@ import { TaskGraphView } from '@/components/views/TaskGraphView';
 import { TaskStackView } from '@/components/views/TaskStackView';
 import { TaskSwimlaneView } from '@/components/views/TaskSwimlaneView';
 import { TaskAnalyticsView } from '@/components/views/TaskAnalyticsView';
+import { DiaryView as DiaryViewBase } from './components/diary/DiaryView';
 import { TaskTodayView } from './components/views/TaskTodayView';
 import { TaskChecklistView } from '@/components/views/TaskChecklistView';
 import { AgentFloatingDock } from '@/components/agent/AgentFloatingDock';
@@ -71,6 +72,7 @@ const TimeBlocksView = memo(TaskTimeBlocksView);
 const ScheduleView = memo(TaskScheduleView);
 const AnalyticsView = memo(TaskAnalyticsView);
 const TodayView = memo(TaskTodayView);
+const DiaryView = memo(DiaryViewBase);
 const ChecklistView = memo(TaskChecklistView);
 
 /** Views that show what is on the plate, and so follow the current / archive
@@ -706,6 +708,13 @@ export function App() {
                       blocks={allTimeBlocks}
                       onSelect={setSelectedId}
                     />
+                  </ErrorBoundary>
+                </Activity>
+              )}
+              {visitedViews.has('diary') && (
+                <Activity mode={view === 'diary' ? 'visible' : 'hidden'}>
+                  <ErrorBoundary name={t('view.diary')}>
+                    <DiaryView tasks={tasks} index={index} blocks={allTimeBlocks} onChange={refresh} />
                   </ErrorBoundary>
                 </Activity>
               )}

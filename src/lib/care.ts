@@ -10,7 +10,7 @@ import { fillPatch, fillTasks, toFill } from '@/lib/agent/autofill';
 import { getRules } from '@/lib/agent/rules';
 import { dayCapacity, planBroken, planDates, type PlanMove } from '@/lib/replan';
 import { NO_CHECK_IN, answered, shown, type CheckInState } from '@/lib/checkIn';
-import { NO_CHANGE, habitNote, type ChangeState, type HabitInput, type HabitKey } from '@/lib/habits';
+import { NO_CHANGE, findHabits, habitNote, type Habit, type ChangeState, type HabitInput, type HabitKey } from '@/lib/habits';
 
 /**
  * What the app looks after by itself: missing details of new tasks, planned
@@ -138,6 +138,12 @@ export async function replan(o: CareInput): Promise<number> {
 const habitInput = (o: CareInput): HabitInput => ({
   tasks: o.tasks, index: o.index, blocks: o.blocks, delays: state.delays, features: featuresOf(o.prefs).size, now: o.now, startHour: o.prefs.dayStartHour,
 });
+
+/** What the records say about how someone works, for the diary to be checked against. */
+export async function habitsNow(o: Omit<CareInput, 'memory'>): Promise<Habit[]> {
+  set({ delays: await store.listAllDelays() });
+  return findHabits(habitInput({ ...o, memory: '' }));
+}
 
 /** For the assistant, each turn: habits, the running change, dates that do not hold. */
 export async function careNote(o: CareInput): Promise<string> {

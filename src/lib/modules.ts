@@ -130,6 +130,15 @@ export const MODULES: ModuleInfo[] = [
     forWhom: '想给自己定作息、按"节"安排一天的学生。',
   },
   {
+    key: 'diary',
+    labelKey: 'view.diary',
+    pitch: {
+      zh: '随时写下所想，可用密码加密；AI 从中整理人生编年史，并对照任务记录指出反复出现的问题。',
+      en: 'Write down whatever comes to mind, under a password if you like; the AI makes a chronicle of it and, checked against your tasks, names the problems that keep coming back.',
+    },
+    forWhom: '想写日记、想找人倾诉、想弄清自己为什么总在同一个地方停下来的人。助手读不到其中的内容，整理由此功能自己进行。',
+  },
+  {
     key: 'analytics',
     labelKey: 'view.analytics',
     pitch: {
@@ -196,10 +205,10 @@ export const EXTRAS: (FeatureInfo & { key: ExtraKey })[] = [
     key: 'journal',
     labelKey: 'feature.journal',
     pitch: {
-      zh: '在统计中按日期查看日记，包括助手整理的每日回顾。',
-      en: 'Read the journal by date in Analytics, including the daily reviews the assistant drafts.',
+      zh: '在统计中按日期查看助手整理的每日回顾。',
+      en: 'Read the daily reviews the assistant drafts, by date, in Analytics.',
     },
-    forWhom: '习惯写日记、想留下每天做了什么的人。',
+    forWhom: '想让助手每天总结做了什么、日后能翻看的人。自己写日记用 diary。',
   },
   {
     key: 'game',
@@ -227,7 +236,7 @@ export const ALL_EXTRAS: ExtraKey[] = EXTRAS.map((x) => x.key);
 export const FEATURE_GROUPS: { labelKey: string; keys: FeatureKey[] }[] = [
   { labelKey: 'features.group.plan', keys: ['today', 'checklist', 'table', 'calendar', 'kanban', 'graph', 'swimlane', 'stack'] },
   { labelKey: 'features.group.time', keys: ['timer', 'estimate', 'timeline', 'timeBlocks', 'schedule', 'pace'] },
-  { labelKey: 'features.group.review', keys: ['analytics', 'journal'] },
+  { labelKey: 'features.group.review', keys: ['diary', 'analytics', 'journal'] },
   { labelKey: 'features.group.personal', keys: ['game', 'usage'] },
 ];
 

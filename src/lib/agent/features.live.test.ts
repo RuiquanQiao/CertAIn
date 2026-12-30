@@ -40,7 +40,7 @@ const PICKS: { say: string; want: FeatureKey[] }[] = [
   { say: '想按月历看看哪天截止的东西最多。', want: ['calendar'] },
   { say: '我想玩点有意思的，像打排位那样给自己的专注定胜负、上分。', want: ['game'] },
   { say: '我同时有五个长期目标，想看它们各自的起止时间排在一起。', want: ['swimlane', 'timeline'] },
-  { say: '我想每天晚上写几句日记，回头能翻。', want: ['journal'] },
+  { say: '我想每天晚上写几句日记，回头能翻。', want: ['diary'] },
   { say: '我习惯把事情分成待办、进行中、完成三列来拖。', want: ['kanban'] },
   { say: '我一坐就是四个小时不动，想知道自己是不是该休息了。', want: ['pace', 'timer'] },
   { say: '我想知道用 AI 花了多少 token。', want: ['usage'] },

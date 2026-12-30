@@ -4,7 +4,7 @@ import { misfits } from './fit';
 import { FIRST_REPLY, READY, open as openDesktop, toAgent, toFloat } from './fakeClaude';
 import { seed } from './seed';
 
-const VIEWS = ['today', 'checklist', 'table', 'calendar', 'kanban', 'graph', 'swimlane', 'stack', 'timeline', 'timeBlocks', 'schedule', 'analytics'];
+const VIEWS = ['today', 'checklist', 'table', 'calendar', 'kanban', 'graph', 'swimlane', 'stack', 'timeline', 'timeBlocks', 'schedule', 'diary', 'analytics'];
 const EXTRAS = ['timer', 'estimate', 'pace', 'journal', 'usage'];
 /** Window width, and whether the conversation takes its share of it. */
 const WIDTHS: [number, boolean][] = [[1600, true], [1280, true], [1100, false], [880, true]];

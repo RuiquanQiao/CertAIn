@@ -142,6 +142,34 @@ fn is_hidden(_: &fs::DirEntry) -> bool {
   false
 }
 
+#[derive(Serialize)]
+pub struct InboxFile {
+  name: String,
+  modified: u64,
+  text: String,
+}
+const INBOX_MAX_BYTES: u64 = 1 << 20;
+
+/// Text files lying directly in the folder the phone saves to, for the diary.
+/// Read only: nothing there is changed or removed. A file that cannot be read
+/// yet (still coming down from the cloud) is left for the next look.
+#[tauri::command(async)]
+pub fn diary_inbox(dir: String) -> Result<Vec<InboxFile>, String> {
+  let mut out = Vec::new();
+  for e in fs::read_dir(absolute(&dir)?).map_err(err)?.flatten() {
+    let p = e.path();
+    let text_file = p.extension().and_then(|x| x.to_str()).is_some_and(|x| x.eq_ignore_ascii_case("txt") || x.eq_ignore_ascii_case("md"));
+    let Ok(meta) = e.metadata() else { continue };
+    if !text_file || !meta.is_file() || meta.len() > INBOX_MAX_BYTES {
+      continue;
+    }
+    let Ok(text) = fs::read_to_string(&p) else { continue };
+    let modified = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as u64);
+    out.push(InboxFile { name: e.file_name().to_string_lossy().to_string(), modified, text: text.trim_start_matches('\u{feff}').to_string() });
+  }
+  Ok(out)
+}
+
 /// `<Documents>/CertAIn`, where a new library is suggested to live.
 #[tauri::command]
 pub fn library_home(app: tauri::AppHandle) -> Result<String, String> {
@@ -164,6 +192,23 @@ mod tests {
     for bad in ["", "x.exe", "../library.json", "data/../../x.jsonl", "/library.json", "C:/data/x.jsonl", "data\\..\\x.jsonl", "data/a/b.jsonl", "data/x.jsonl:ads", "data/x.txt"] {
       assert!(!allowed(bad), "{bad}");
     }
+  }
+
+  #[test]
+  fn the_inbox_reads_text_files_and_leaves_them() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("target").join("inbox-test");
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("sub.txt")).unwrap();
+    fs::write(dir.join("说的话.txt"), "\u{feff}今天").unwrap();
+    fs::write(dir.join("B.MD"), "b").unwrap();
+    fs::write(dir.join("photo.jpg"), "x").unwrap();
+    fs::write(dir.join("broken.txt"), [0xff, 0xfe, 0x00]).unwrap();
+    let mut got: Vec<_> = diary_inbox(dir.to_string_lossy().to_string()).unwrap().into_iter().map(|f| (f.name, f.text, f.modified > 0)).collect();
+    got.sort();
+    assert_eq!(got, vec![("B.MD".into(), "b".into(), true), ("说的话.txt".into(), "今天".into(), true)]);
+    assert!(dir.join("说的话.txt").is_file());
+    assert!(diary_inbox("relative".into()).is_err());
+    assert!(diary_inbox(dir.join("none").to_string_lossy().to_string()).is_err());
   }
 
   #[test]

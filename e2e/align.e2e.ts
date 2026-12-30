@@ -4,7 +4,7 @@ import { misaligned } from './align';
 import { seed } from './seed';
 
 test.use({ trace: 'off', screenshot: 'off' });
-const VIEWS = ['today', 'checklist', 'table', 'calendar', 'kanban', 'graph', 'swimlane', 'stack', 'timeline', 'timeBlocks', 'schedule', 'analytics'];
+const VIEWS = ['today', 'checklist', 'table', 'calendar', 'kanban', 'graph', 'swimlane', 'stack', 'timeline', 'timeBlocks', 'schedule', 'diary', 'analytics'];
 
 async function start(page: Page, view: string, prefs: object) {
   await page.addInitScript(([view, prefs]) => {

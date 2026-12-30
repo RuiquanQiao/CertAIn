@@ -551,5 +551,6 @@ export type ViewKey =
   | 'timeline'
   | 'timeBlocks'
   | 'schedule'
+  | 'diary'
   | 'analytics'
   | 'agent';

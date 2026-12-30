@@ -15,6 +15,14 @@ export interface FolderList {
 export const readFolder = (dir: string) => invoke<LibraryFiles | null>('library_read', { dir });
 export const writeFolder = (dir: string, files: LibraryFiles) => invoke<void>('library_write', { dir, files });
 export const browseFolder = (path: string) => invoke<FolderList>('library_browse', { path });
+/** A text file the phone put in the folder the user chose for the diary. */
+export interface InboxFile {
+  name: string;
+  /** ms since 1970 */
+  modified: number;
+  text: string;
+}
+export const readInbox = (dir: string) => invoke<InboxFile[]>('diary_inbox', { dir });
 export const libraryHome = () => invoke<string>('library_home');
 
 export const joinPath = (dir: string, name: string) => {

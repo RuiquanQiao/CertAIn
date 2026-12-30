@@ -160,4 +160,6 @@ export interface TaskStore {
   getKV<T = unknown>(key: string): Promise<T | undefined>;
   /** Upsert a raw value. Passing `undefined` deletes the row. */
   setKV<T = unknown>(key: string, value: T | undefined): Promise<void>;
+  /** Every raw value whose key starts with `prefix`. */
+  listKV(prefix: string): Promise<{ key: string; value: unknown }[]>;
 }
