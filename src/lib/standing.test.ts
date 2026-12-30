@@ -35,7 +35,7 @@ const provider = {
 vi.mock('@/lib/ai', () => ({ currentAi: () => provider, aiProvider: provider }));
 
 const { DESK, choose, deskInfo, messagesOf, openChat, post, resetChatsForTest, setChatEnvironment, withdraw, activeChat, deleteChat, chatList, newChat, readTranscript } = await import('@/lib/agent/chats');
-const { loadStanding, resetStandingForTest, watchLate, watchOverruns, watchWorld, worldDue } = await import('./standing');
+const { loadStanding, resetStandingForTest, watchLate, watchOverruns, watchWorld, worldDue, worldNote } = await import('./standing');
 const { buildTaskTreeIndex } = await import('@/lib/taskTree');
 const { DEFAULT_APP_PREFS } = await import('@/types/prefs');
 const { translate } = await import('@/lib/i18n');
@@ -186,6 +186,9 @@ describe('news from outside', () => {
     expect(asked).not.toContain('私人笔记');
     expect(notes()).toHaveLength(1);
     expect(notes()[0]!.content).toContain('[Example](https://example.org/a_%28b%29)');
+    expect(notes()[0]!.content).toContain('（2026-06-01，[');
+    const en = worldNote({ ...o, t: (k, v) => translate(k, 'en', v) }, [o.tasks[0]!], [{ id: o.tasks[0]!.id, items: [item], forOthers: false, onComputer: false }], []);
+    expect(en.content).toContain(' (2026-06-01, [Example]');
     expect(notes()[0]!.content.match(/https:/g)).toHaveLength(1);
     expect(notes()[0]!.choices!.map((c) => c.label)).toEqual(['按建议调整「办理签证」']);
     // Not due again until a week has gone by; then the same page is not told twice.

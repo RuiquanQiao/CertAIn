@@ -242,7 +242,7 @@ export function worldNote(o: StandingInput, goals: Task[], news: GoalNews[], use
         `### ${plain(title(g.id))}`,
         ...g.items.map((i) =>
           [
-            `- **${plain(i.what)}**（${i.date}，[${plain(i.source)}](${i.url.replace(/[()]/g, (c) => (c === '(' ? '%28' : '%29'))})）`,
+            `- **${plain(i.what)}**${t('desk.world.source', { date: i.date, link: `[${plain(i.source)}](${i.url.replace(/[()]/g, (c) => (c === '(' ? '%28' : '%29'))})` })}`,
             `  ${t('desk.world.effect')}${plain(i.effect)}`,
             ...(i.suggest ? [`  ${t('desk.world.suggest')}${plain(i.suggest)}`] : []),
           ].join('  \n'),
@@ -257,7 +257,7 @@ export function worldNote(o: StandingInput, goals: Task[], news: GoalNews[], use
     .slice(0, 3)
     .map((g): NoteChoice => ({
       label: t('desk.world.adopt', { goal: title(g.id) }),
-      say: t('desk.world.adopt.say', { goal: title(g.id), what: g.items.filter((i) => i.suggest).map((i) => i.suggest!).join('；') }),
+      say: t('desk.world.adopt.say', { goal: title(g.id), what: g.items.filter((i) => i.suggest).map((i) => i.suggest!).join('\n') }),
     }));
   return { content, choices };
 }

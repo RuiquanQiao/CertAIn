@@ -1658,6 +1658,7 @@ export const DICT: Record<string, Entry> = {
   'desk.late.less.say': { zh: '请提议减少哪些内容，使这些任务能在截止日期前完成。截止日期不变。', en: 'Suggest what to leave out so that these can be finished in time. Keep the dates.' },
   'desk.late.move': { zh: '推迟其他事项', en: 'Postpone other things' },
   'desk.late.move.say': { zh: '请提议推迟哪些其他任务，为这些任务腾出时间。它们的截止日期不变。', en: 'Suggest which other tasks to postpone to make room for these. Keep their dates.' },
+  'desk.world.source': { zh: '（{date}，{link}）', en: ' ({date}, {link})' },
   'desk.world.effect': { zh: '影响：', en: 'Effect: ' },
   'desk.world.suggest': { zh: '建议：', en: 'Suggestion: ' },
   'desk.world.none': { zh: '{goals}：已查找，未发现需要调整计划的变化。', en: '{goals}: searched; nothing found that calls for a change of plan.' },

@@ -47,6 +47,9 @@ test('work that ran over: a question waits with a count, and the answer changes 
   await expect(desk(page).locator('[data-chat-news]')).toHaveText('2', { timeout: 40_000 });
   await expect(page.locator('[data-chat-title]')).not.toHaveText('助手');
   await shot(page, 'count');
+  // Kept until it is read, also over a restart.
+  await page.reload();
+  await expect(desk(page).locator('[data-chat-news]')).toHaveText('2', { timeout: 20_000 });
   await desk(page).click();
   await expect(page.locator('[data-chat-title]')).toHaveText('助手');
   await expect(desk(page)).toHaveCount(0);
