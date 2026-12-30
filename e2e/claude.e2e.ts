@@ -187,7 +187,8 @@ test('stopping ends the process', async ({ page }) => {
   await toAgent(page, /AI/);
   await page.locator('textarea').last().fill('你好');
   await page.locator('textarea').last().press('Enter');
-  await expect(page.getByText('先看一看。')).toBeVisible(FIRST_REPLY);
+  await expect.poll(() => page.evaluate(() => (window as any).sent?.length ?? 0), FIRST_REPLY).toBeGreaterThan(0);
+  await expect(page.locator('[data-message=live] [data-typing]')).toBeVisible();
   await page.getByRole('button', { name: /停止生成/ }).first().click();
   await expect.poll(() => page.evaluate(() => (window as any).stopped)).toBe(1);
 });
