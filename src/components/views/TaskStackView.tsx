@@ -66,7 +66,7 @@ import { DropPanel } from '@/components/ui/DropPanel';
 import { ICON } from '@/lib/iconSize';
 
 /**
- * 征程 (the Stack view) — docs/ai-agent.md 2.8.
+ * 任务栈 (the Stack view) — docs/ai-agent.md 2.8.
  *
  * The app already had feedback at one session (~30 min, the ranked ladder) and
  * at one goal (~100 h, the swimlane). Neither is the size of an achievement you
@@ -80,7 +80,7 @@ import { ICON } from '@/lib/iconSize';
  *     picked up, and they move when you change what you're carrying. They are
  *     never a length agreed in advance — that would be a sentence, not a
  *     campaign.
- *  2. **Only 收兵 ends it.** An empty stack doesn't; the button just gets loud.
+ *  2. **Only closing ends it.** An empty stack doesn't; the button just gets loud.
  *  3. **Changing scope is a new version, not a sin.** `26.1` → `26.1.1` records
  *     that you took two more things on and that it cost you 1.7 days. C5's
  *     wording discipline applies: that is a prediction updated, never a failure.
@@ -89,7 +89,7 @@ import { ICON } from '@/lib/iconSize';
  * perform mid-flow. It's a thing you look at afterwards: encouragement that
  * interrupts the work it is meant to encourage defeats itself.
  *
- * The single dialog in the file doesn't break that rule — it opens on 收兵,
+ * The single dialog in the file doesn't break that rule — it opens on closing,
  * i.e. on a button you pressed to END something, at the one moment there is
  * nothing left to interrupt. It asks for a name, and takes "no name" for an
  * answer.
@@ -110,7 +110,7 @@ interface SubtreeRow {
   estimateMin: number | undefined;
   spentMs: number;
   /** Finished **as of the moment this campaign is being asked about** — now for
-   *  a running leg, 收兵 for a closed one. Not `isTerminalStatus(task.status)`:
+   *  a running leg, closing for a closed one. Not `isTerminalStatus(task.status)`:
    *  a leftover you finished last night must not make last week's campaign look
    *  like it finished it. */
   doneThen: boolean;
@@ -161,7 +161,7 @@ export function TaskStackView({
 
   const [showPalette, setShowPalette] = useState(false);
   const [showTuning, setShowTuning] = useState(false);
-  // 收兵 opens the naming dialog rather than ending the leg on the spot: the one
+  // closing opens the naming dialog rather than ending the leg on the spot: the one
   // moment a campaign is over is the only moment its name can be honest, and
   // the dialog is also the confirmation step that ending it deserves. `mode`
   // says which of the two ways in we came through — closing, or renaming a leg
@@ -186,7 +186,7 @@ export function TaskStackView({
 
   // ── 盖棺定论 also means the numbers stop moving ───────────────────────────
   //
-  // A campaign that has been 收兵'd is a RECORD, and a record that reads
+  // A campaign that has been closed is a RECORD, and a record that reads
   // differently every time you open it is not one (2026-09-01): whenever it is
   // opened, it shows how far things stood when it was called. So every
   // number on this screen is asked about ONE moment: now while the leg runs, and `closedAt` forever
@@ -194,11 +194,11 @@ export function TaskStackView({
   //
   // **Nothing is snapshotted to achieve that.** Hours already carry their own
   // timestamps (`TimeBlock`), "was it finished by then" is the leg's own
-  // `clearedIds` (sliced at 收兵 by construction), and the estimate has a
+  // `clearedIds` (sliced at closing by construction), and the estimate has a
   // timestamped log of its own (`EstimateRecord` → `lib/estimateHistory`). All
   // three are replays, exactly like the legs themselves (S4) — a stored per-leg
   // snapshot would be the one number in here that could go stale.
-  /** True once this leg is 收兵'd: what's on screen is history, not state. */
+  /** True once this leg is closed: what's on screen is history, not state. */
   const frozen = shown?.closedAt !== undefined;
 
   const [estimateRecords, setEstimateRecords] = useState<EstimateRecord[]>([]);
@@ -235,7 +235,7 @@ export function TaskStackView({
         : ownEstimatesAsOf(estimateHistory, tasks, shown.closedAt),
     [ownEstimateLive, estimateHistory, tasks, shown?.closedAt],
   );
-  /** Own minutes spent per task, capped at 收兵 on a closed leg. Undefined
+  /** Own minutes spent per task, capped at closing on a closed leg. Undefined
    *  while the leg runs, where the app-wide live totals are already right. */
   const ownSpentMinFrozen = useMemo(
     () => (shown?.closedAt === undefined ? undefined : spentUpTo(blocks, shown.closedAt, now)),
@@ -259,7 +259,7 @@ export function TaskStackView({
   /**
    * The status colour a row should wear, given what we can actually know about
    * the past. Status has no history table — only `completedAt` — so the one
-   * thing recoverable is whether a task was finished by 收兵, and that is
+   * thing recoverable is whether a task was finished by closing, and that is
    * exactly the claim a terminal colour makes. When it wasn't finished then, the
    * current terminal hue would be a lie, so the row falls back to the default
    * foreground rather than inventing whichever live status it actually held.
@@ -395,7 +395,7 @@ export function TaskStackView({
             now,
             tuning.fallbackEstimateMin,
             index,
-            // A closed leg draws itself in the estimates it had at 收兵, so the
+            // A closed leg draws itself in the estimates it had at closing, so the
             // curve's HEIGHT stops moving the way its dates already did.
             frozen ? ownEstimateByTask : undefined,
           )
@@ -507,7 +507,7 @@ export function TaskStackView({
 
   // Per-version weight + projection, for the history strip. Each version is
   // priced with the estimates this campaign is being asked about — today's while
-  // it runs, 收兵's once it's closed — so a finished campaign's strip stops
+  // it runs, closing's once it's closed — so a finished campaign's strip stops
   // rewriting itself every time you re-estimate something it contained.
   //
   // TWO numbers per version, and they answer different questions:
@@ -560,7 +560,7 @@ export function TaskStackView({
   // plus the furthest any of them ever reached.
   const legTides = useMemo(() => {
     // Every leg on the band is priced in ITS OWN estimates — the ones it had at
-    // 收兵, or today's for the one still running. `estimateOf` up top only knows
+    // closing, or today's for the one still running. `estimateOf` up top only knows
     // about the leg on screen, and pricing five closed campaigns with the sixth
     // one's numbers is exactly the drift this whole pass removes. Built once per
     // leg and reused across that leg's versions.
@@ -644,7 +644,7 @@ export function TaskStackView({
                 leg.memberIds.filter((id) => tasksById.has(id)),
                 estimateOfLeg(leg),
                 // The live totals, NOT the screen's `spentMinOf` — that one is
-                // capped at the shown leg's 收兵 while you browse history, and
+                // capped at the shown leg's closing while you browse history, and
                 // this branch only ever runs for the leg still going.
                 (id) => rollupSum(id, ownElapsedByTaskId, index) / 60_000,
                 tuning.fallbackEstimateMin,
@@ -680,7 +680,7 @@ export function TaskStackView({
   //
   // So: a day counts an hour as on-stack if the task — or an ancestor carrying
   // it (S6) — was on the stack when that day ended. Today is judged as of now.
-  // `close` doesn't end membership, because 收兵 carries whatever is left into
+  // `close` doesn't end membership, because closing carries whatever is left into
   // the next leg; only `drop` and `pop` do.
   const memberSpans = useMemo(() => {
     const spans = new Map<string, { from: number; to: number }[]>();
@@ -857,7 +857,7 @@ export function TaskStackView({
            *  click names it), on every leg — running or called. A campaign can be
            *  named the moment it starts, so you know what this stretch is FOR
            *  while you're in it; and it can be renamed any time after, since you
-           *  don't always know what a campaign was until a week later. 收兵 no
+           *  don't always know what a campaign was until a week later. closing no
            *  longer asks for a name: it only ends the leg. */}
           <button
             onClick={() => setNaming({ mode: 'rename', draft: shown.name ?? '' })}
@@ -1093,7 +1093,7 @@ export function TaskStackView({
               const task = tasksById.get(id)!;
               const typeColor = typeById(task.type)?.color;
               // A member's "was it done then" is the leg's own record, never the
-              // task's current status: `clearedIds` is sliced at 收兵, so a
+              // task's current status: `clearedIds` is sliced at closing, so a
               // leftover finished afterwards leaves this campaign untouched.
               const cleared = clearedSet.has(id);
               return (
@@ -1238,7 +1238,7 @@ export function TaskStackView({
 
           {/* A campaign that's been called: the assistant can write its
            *  debrief on request (2.8 程末结算). Asked for, never offered at the
-           *  moment of 收兵 — that moment stays the user's. */}
+           *  moment of closing — that moment stays the user's. */}
           {shown.closedAt !== undefined && onAskAgent && (
             <button
               onClick={() => onAskAgent(t('agent.ask.leg', { v: shown.version, name: shown.name ? `「${shown.name}」` : '' }))}
@@ -1251,7 +1251,7 @@ export function TaskStackView({
         </div>
       </div>
 
-      {/* Naming (any leg, any time) and 收兵's confirmation share one dialog. */}
+      {/* Naming (any leg, any time) and closing's confirmation share one dialog. */}
       <LegNameDialog
         open={naming !== null}
         mode={naming?.mode ?? 'close'}
@@ -1545,7 +1545,7 @@ export interface LegTide {
   /** Every finish date this campaign ever projected, oldest first, each with
    *  WHY it moved from the one before it. */
   marks: { at: number; version: string; reachAt: number; cause: TideCause }[];
-  /** End of the part that actually happened (收兵, or now for a running leg). */
+  /** End of the part that actually happened (closing, or now for a running leg). */
   livedEnd: number;
   /** Running legs only: where the projection stands right now. */
   projectedEnd: number | undefined;
@@ -2036,14 +2036,14 @@ function legLabel(leg: StackLeg): string {
 }
 
 /**
- * The naming dialog, which doubles as 收兵's confirmation.
+ * The naming dialog, which doubles as closing's confirmation.
  *
  * `rename` — opened by clicking the version number (or the name beside it), on
  * any leg, running or called. A campaign gets its name whenever the user wants
  * to give it one, from the very start (2026-10-01).
  *
- * `close` — 收兵 only ENDS the leg now; it asks for no name. The dialog stays
- * as a one-step confirmation because 收兵 empties the stack and has no undo,
+ * `close` — closing only ENDS the leg now; it asks for no name. The dialog stays
+ * as a one-step confirmation because closing empties the stack and has no undo,
  * and a stray click on the header must not end a campaign. Enter confirms. It
  * shows the leg's name so you can see which campaign you're calling.
  *
@@ -2146,7 +2146,7 @@ function LegNameDialog({
               onChange={(e) => onDraft(e.target.value)}
               onKeyDown={(e) => {
                 // Enter INSIDE an IME composition is "accept this candidate", not
-                // "I'm done" — 收兵 firing there would end the campaign on the
+                // "I'm done" — closing firing there would end the campaign on the
                 // keystroke that was only picking 「周」 out of a candidate list.
                 // Every Chinese name typed into this box passes through that state.
                 if (e.nativeEvent.isComposing) return;
@@ -2166,7 +2166,7 @@ function LegNameDialog({
               // grows to hold however much you wrote. See V2 (docs/relation-graph.md).
               // `resize-none`: the height is already the text's own, so the grip
               // would only fight the measurement on the next keystroke. `max-h`
-              // keeps an absurdly long name from pushing 收兵 and 取消 off the
+              // keeps an absurdly long name from pushing closing and 取消 off the
               // bottom of the dialog; the effect above turns scrolling back on at
               // exactly that point and not one pixel earlier.
               className="max-h-[40vh] w-full resize-none overflow-y-hidden rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-body leading-relaxed outline-none focus:border-[var(--color-accent)]"
@@ -2185,7 +2185,7 @@ function LegNameDialog({
           </button>
           <button
             onClick={onSubmit}
-            // No field to land in when confirming 收兵, so land here: Enter
+            // No field to land in when confirming closing, so land here: Enter
             // confirms, Esc (the Modal's) backs out.
             autoFocus={mode === 'close'}
             className="rounded-md border border-[var(--color-accent)] px-3 py-1 text-label text-[var(--color-accent)] transition-colors hover:bg-[var(--color-bg-hover)]"
@@ -2299,7 +2299,7 @@ const StackRow = memo(function StackRow({
   isActive: boolean;
   /** Finished during this campaign: still in the ranks, struck through, full. */
   isCleared: boolean;
-  /** This leg has been 收兵'd, so the row shows what was true THEN. */
+  /** This leg has been closed, so the row shows what was true THEN. */
   frozen: boolean;
   canDrop: boolean;
   /** The member's subtree, flattened and depth-tagged. Empty for a leaf. */

@@ -57,7 +57,7 @@ const DAY_MS = 86_400_000;
 
 /** Knobs the daily numbers use — all the user's, from Settings. */
 export interface ToolTuning {
-  /** Hours of real work a day (征程's figure, `AppPrefs.stackTuning`). */
+  /** Hours of real work a day (任务栈's figure, `AppPrefs.stackTuning`). */
   dailyHours: number;
   /** Stand-in estimate for a task with none. */
   fallbackEstimateMin: number;
@@ -104,7 +104,7 @@ export interface ToolContext {
   rules: Rule[];
   /** Sidebar label of a module, in the user's language. */
   moduleLabel: (labelKey: string) => string;
-  /** The stack's event stream (征程, docs/ai-agent.md 2.8). */
+  /** The stack's event stream (任务栈, docs/ai-agent.md 2.8). */
   stackEvents: StackEvent[];
   tuning: ToolTuning;
   /** The user's periods (课表视图) and how to name one. */
@@ -250,9 +250,9 @@ const r0 = (n: number) => Math.round(n);
 function describeStack(ctx: ToolContext, version?: string) {
   const legs = deriveLegs(ctx.stackEvents, ctx.tuning.versionGapMs);
   const wanted = version ? legs.find((l) => l.version === version || l.versions.some((v) => v.version === version)) : undefined;
-  if (version && !wanted) return { running: false, note: `没有版本号为 ${version} 的征程。有：${legs.map((l) => l.version).join('、') || '（无）'}` };
+  if (version && !wanted) return { running: false, note: `没有版本号为 ${version} 的阶段。有：${legs.map((l) => l.version).join('、') || '（无）'}` };
   const leg = wanted ?? currentLeg(legs) ?? legs[legs.length - 1];
-  if (!leg) return { running: false, note: '用户还没用过征程（stack）。' };
+  if (!leg) return { running: false, note: '用户还没用过任务栈（stack）。' };
   const running = leg.closedAt === undefined;
   const spent = ownSpentMin(ctx);
   const estimateOf = (id: string) => rollupSum(id, ctx.ownEstimate, ctx.index) || undefined;
@@ -299,8 +299,8 @@ function describeStack(ctx: ToolContext, version?: string) {
     todayMinOnStack: r0(todayMin),
     projectedDaysAtTodaysPace: todayMin > 0 ? Math.round((w.remainingMin / todayMin) * 10) / 10 : null,
     note: running
-      ? '征程规则：完成不出栈、天数是从重量算出来的预告、只有用户手动「收兵」才结束一程——绝不替用户结程或催他收兵。'
-      : '最近一程已收兵，眼下没有在跑的征程。',
+      ? '任务栈规则：完成不出栈、天数是从重量算出来的预告、只有用户手动「结束阶段」才结束一个阶段——绝不替用户结束阶段或催促。'
+      : '最近的阶段已结束，眼下没有进行中的阶段。',
   };
 }
 
@@ -741,7 +741,7 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: 'get_day_summary',
     description:
-      '某一天的结算数据（app 已经算好，直接用，不要自己重算）：当天总投入、按任务的时长、当天完成了哪些任务、「今天」选定的事各自是否完成（picks）、各目标的总进度/剩余/截止/每天需要多少/最近每天实际多少/连续几天不够（shortDaysInARow）/state（ahead 正常、behind 连续偏离且按最近节奏赶不上、late 已过截止、undated 没截止、unsized 没估时）/建议的新截止（suggestedDeadline），以及征程（stack）这一程的进度。晚间结算、复盘、判断要不要后挪都先调它。',
+      '某一天的结算数据（app 已经算好，直接用，不要自己重算）：当天总投入、按任务的时长、当天完成了哪些任务、「今天」选定的事各自是否完成（picks）、各目标的总进度/剩余/截止/每天需要多少/最近每天实际多少/连续几天不够（shortDaysInARow）/state（ahead 正常、behind 连续偏离且按最近节奏赶不上、late 已过截止、undated 没截止、unsized 没估时）/建议的新截止（suggestedDeadline），以及任务栈（stack）这一程的进度。晚间结算、复盘、判断要不要后挪都先调它。',
     parameters: {
       type: 'object',
       properties: {
@@ -787,17 +787,17 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: 'get_stack',
     description:
-      '征程（stack）现状：这一程的版本号与名字、栈里每件事（是否已完成、估时、已投入、属于哪个目标）、剩余重量、按每天投入时长预计还要几天、按今天的速度还要几天、哪几件没估时、各版本、中途放下的。传 version 看某一程（已收兵的也行，写程末结算用）。规则：完成不出栈、只有用户手动收兵才结束一程，绝不替用户结程、也别催他收兵。',
+      '任务栈（stack）现状：当前阶段的版本号与名字、栈里每件事（是否已完成、估时、已投入、属于哪个目标）、剩余重量、按每天投入时长预计还要几天、按今天的速度还要几天、哪几件没估时、各版本、中途放下的。传 version 看某个阶段（已结束的也行，写阶段总结用）。规则：完成不出栈、只有用户手动结束阶段才结束一个阶段，绝不替用户结束阶段、也不催促。',
     parameters: {
       type: 'object',
-      properties: { version: { type: 'string', description: '可选：哪一程，如 26.3；默认正在跑的（或最近一程）' } },
+      properties: { version: { type: 'string', description: '可选：哪个阶段，如 26.3；默认进行中的（或最近的阶段）' } },
       additionalProperties: false,
     },
   },
   {
     name: 'update_stack',
     description:
-      '提议把任务放进征程（进栈）或拿出来（出栈）。进栈父任务 = 带着整棵子树。只在用户想规划接下来几天背什么、或晨间简报里他同意时用。',
+      '提议把任务放进任务栈（进栈）或拿出来（出栈）。进栈父任务 = 带着整棵子树。只在用户想规划接下来几天做什么、或晨间简报里他同意时用。',
     parameters: {
       type: 'object',
       properties: {

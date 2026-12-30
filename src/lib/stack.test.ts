@@ -61,11 +61,11 @@ describe('deriveLegs — leg boundaries', () => {
     expect(legs[0]!.memberIds).toEqual(['a', 'b']);
   });
 
-  it('finishing everything does NOT close a leg — only 收兵 does', () => {
+  it('finishing everything does NOT close a leg — only closing does', () => {
     const legs = deriveLegs([ev('push', 0, 'a'), ev('pop', HOUR, 'a')]);
     expect(legs).toHaveLength(1);
     expect(legs[0]!.closedAt).toBeUndefined();
-    // Finishing keeps it ON the stack — that is the pile of results 收兵 is
+    // Finishing keeps it ON the stack — that is the pile of results closing is
     // pressed over. It is cleared, not gone.
     expect(legs[0]!.memberIds).toEqual(['a']);
     expect(legs[0]!.clearedIds).toEqual(['a']);
@@ -82,7 +82,7 @@ describe('deriveLegs — leg boundaries', () => {
     expect(legs[0]!.clearedIds).toEqual(['a']);
   });
 
-  it('收兵 ends the leg and the next push opens a new one', () => {
+  it('closing ends the leg and the next push opens a new one', () => {
     const legs = deriveLegs([
       ev('push', 0, 'a'),
       ev('pop', HOUR, 'a'),
@@ -94,9 +94,9 @@ describe('deriveLegs — leg boundaries', () => {
     expect(legs[1]!.memberIds).toEqual(['b']);
   });
 
-  it('收兵 empties the stack — nothing is carried, finished or not', () => {
+  it('closing empties the stack — nothing is carried, finished or not', () => {
     const legs = deriveLegs([ev('push', 0, 'a'), ev('push', MIN, 'b'), ev('close', 2 * HOUR)]);
-    // One leg, closed, and NO successor holding the leftovers: 收兵 puts
+    // One leg, closed, and NO successor holding the leftovers: closing puts
     // everything down whatever its status. The next campaign only exists once
     // the user picks something up again.
     expect(legs).toHaveLength(1);
@@ -105,7 +105,7 @@ describe('deriveLegs — leg boundaries', () => {
     expect(currentLeg(legs)).toBeUndefined();
   });
 
-  it('ignores a 收兵 with nothing to close', () => {
+  it('ignores a closing with nothing to close', () => {
     expect(deriveLegs([ev('close', 0)])).toEqual([]);
   });
 
@@ -135,7 +135,7 @@ describe('deriveLegs — leg boundaries', () => {
     expect(legs[0]!.droppedIds).toEqual(['a']);
   });
 
-  it('the leg after 收兵 holds only what was picked up AFTER it', () => {
+  it('the leg after closing holds only what was picked up AFTER it', () => {
     const legs = deriveLegs([
       ev('push', 0, 'a'),
       ev('push', MIN, 'b'),
@@ -152,20 +152,20 @@ describe('deriveLegs — leg boundaries', () => {
   });
 });
 
-describe('deriveLegs — the name given at 收兵', () => {
+describe('deriveLegs — the name given at closing', () => {
   /** `close` is the only event that carries a name, so it needs its own maker. */
   function closeNamed(offsetMs: number, name?: string): StackEvent {
     seq += 1;
     return { id: `c${seq}`, at: T0 + offsetMs, kind: 'close', ...(name ? { name } : {}) };
   }
 
-  it('a named 收兵 names the leg it ended', () => {
+  it('a named closing names the leg it ended', () => {
     const legs = deriveLegs([ev('push', 0, 'a'), closeNamed(DAY, '第四次忍界大战')]);
     expect(legs[0]!.name).toBe('第四次忍界大战');
     expect(legs[0]!.closedAt).toBe(T0 + DAY);
   });
 
-  it('leaves the leg unnamed when 收兵 carried no name — never blocks the close', () => {
+  it('leaves the leg unnamed when closing carried no name — never blocks the close', () => {
     const legs = deriveLegs([ev('push', 0, 'a'), closeNamed(DAY)]);
     expect(legs[0]!.name).toBeUndefined();
     expect(legs[0]!.closedAt).toBe(T0 + DAY);
@@ -303,14 +303,14 @@ describe('deriveLegs — version numbers', () => {
     expect(legs[0]!.version).toBe('26.1');
   });
 
-  it('the leg after a 收兵 opens at YY.n with only its own first pick-up', () => {
+  it('the leg after a closing opens at YY.n with only its own first pick-up', () => {
     const legs = deriveLegs([
       ev('push', 0, 'a'),
       ev('close', HOUR),
       ev('push', 2 * HOUR, 'b'),
     ]);
     // 'a' stayed with the campaign it belonged to; the new one opens holding
-    // just what was picked up in it (收兵 carries nothing forward).
+    // just what was picked up in it (closing carries nothing forward).
     expect(legs[1]!.versions.map((v) => v.version)).toEqual(['26.2']);
     expect(legs[1]!.versions[0]!.memberIds).toEqual(['b']);
     expect(legs[1]!.memberIds).toEqual(['b']);
@@ -524,7 +524,7 @@ describe('buildBurndown', () => {
     expect(pts[0]!.remainingMin).toBe(720);
   });
 
-  it('stops at 收兵 for a closed leg rather than running to now', () => {
+  it('stops at closing for a closed leg rather than running to now', () => {
     const legs = deriveLegs([ev('push', 0, 'a'), ev('close', 2 * HOUR)]);
     const pts = buildBurndown(legs[0]!, tasks, [], T0 + 10 * DAY, 60, flat);
     expect(pts[pts.length - 1]!.at).toBe(T0 + 2 * HOUR);
@@ -533,7 +533,7 @@ describe('buildBurndown', () => {
   it('draws a closed leg in the estimates it was handed, not today’s', () => {
     // The rule (2026-09-01): a campaign that has been called reads the
     // same forever. Re-estimating `a` from 120 to 600 afterwards must leave the
-    // curve where it was — the caller passes the estimates as of 收兵.
+    // curve where it was — the caller passes the estimates as of closing.
     const legs = deriveLegs([ev('push', 0, 'a'), ev('close', 2 * HOUR)]);
     const reEstimated = new Map([['a', task('a', 600)]]);
     const asAtClose = new Map([['a', 120]]);

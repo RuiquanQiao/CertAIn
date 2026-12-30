@@ -39,7 +39,7 @@ export interface TaskStore {
   /** Every estimate ever recorded, for every task, oldest-first.
    *
    *  This is the estimate's HISTORY, and it is what lets a closed campaign show
-   *  the numbers it had at 收兵 instead of the ones you believe today — "what
+   *  the numbers it had at closing instead of the ones you believe today — "what
    *  did I think this weighed back then?" is answered by replaying this list up
    *  to that moment, so nothing has to be snapshotted (`lib/estimateHistory`).
    *  One row per estimate change; a few thousand over years. */
@@ -108,12 +108,12 @@ export interface TaskStore {
   deleteManualGame(id: string): Promise<void>;
 
   /** Everything that ever happened to the stack, oldest-first — the only thing
-   *  persisted about legs (征程). `lib/stack.ts` replays it into legs, version
+   *  persisted about legs (任务栈). `lib/stack.ts` replays it into legs, version
    *  numbers and the burn-down every time, so nothing derived can go stale.
    *  Cheap: a handful of rows per leg. */
   listStackEvents(): Promise<StackEvent[]>;
   /** Append one event; `at` is stamped here unless the caller supplies it.
-   *  `name` is only meaningful on a `close` — the name given at 收兵. */
+   *  `name` is only meaningful on a `close` — the name given at closing. */
   appendStackEvent(
     kind: StackEventKind,
     taskId?: string,
@@ -121,7 +121,7 @@ export interface TaskStore {
     name?: string,
   ): Promise<StackEvent>;
   /** Patch one event in place. Today only the `close` event's name, so a leg
-   *  can be renamed after the fact — a name typed once at 收兵 must not be a
+   *  can be renamed after the fact — a name typed once at closing must not be a
    *  trap you can never correct. */
   updateStackEvent(id: string, patch: Partial<Pick<StackEvent, 'name'>>): Promise<void>;
   /** Erase one event. Only for repairing history (a mis-click), which is

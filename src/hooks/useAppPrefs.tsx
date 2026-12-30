@@ -44,7 +44,7 @@ import {
 } from '@/lib/schedule';
 import { normalisePaceSegments } from '@/lib/dailySchedule';
 import { loadPersisted, persistPersisted } from '@/lib/persistedPrefs';
-import { ALL_EXTRAS, ALL_VIEWS, BASIC_VIEWS, normaliseExtras, normaliseOrder, normaliseViews } from '@/lib/modules';
+import { ALL_EXTRAS, ALL_VIEWS, BASIC_VIEWS, EVERYDAY_VIEWS, normaliseExtras, normaliseOrder, normaliseViews } from '@/lib/modules';
 import { installCursors } from '@/lib/cursors';
 
 const STORAGE_KEY = 'certain.appPrefs.v1';
@@ -110,9 +110,13 @@ export function migrateAppPrefs(stored: unknown): AppPrefs {
   const { replay, font: oldFont, ...current } = parsed as Partial<AppPrefs> & { replay?: { views?: unknown }; font?: string };
   const replayed = Array.isArray(replay?.views) ? (replay.views as unknown[]) : undefined;
   const neverSetUp = parsed.onboarded === false && !(parsed.modules?.views ?? []).some((v) => v !== 'agent');
+  const had = new Set<unknown>(Array.isArray(parsed.modules?.views) ? parsed.modules.views : ALL_VIEWS);
+  // `today` and `desk` came later and are added below.
+  const neverChose = !Array.isArray(parsed.modules?.views) || (!parsed.viewsTrimmed && ALL_VIEWS.every((v) => had.has(v) || v === 'today' || v === 'desk' || v === 'diary'));
   return {
     ...DEFAULT_APP_PREFS,
     ...current,
+    viewsTrimmed: true,
     weekStartsOn,
     dayStartHour: Number.isInteger(parsed.dayStartHour) && parsed.dayStartHour! >= 0 && parsed.dayStartHour! <= 12 ? parsed.dayStartHour! : DEFAULT_APP_PREFS.dayStartHour,
     timeBlocksMode,
@@ -167,8 +171,9 @@ export function migrateAppPrefs(stored: unknown): AppPrefs {
     // using the game layer 鈥?keep it on for them. Only a fresh install (no
     // stored prefs at all 鈫?DEFAULT_APP_PREFS) starts with it off.
     gamification: typeof parsed.gamification === 'boolean' ? parsed.gamification : true,
-    // Same rule for modules: stored prefs without them belong to someone who
-    // already had every view, so they keep every view and skip the setup chat.
+    // Stored prefs without modules belong to someone who had every view and
+    // never chose among them: they get the everyday ones, once, as does whoever
+    // has kept every view since. They skip the setup chat.
     // A stored order without `today` was written before that view existed: it is
     // switched on once, at the top, for whoever has already set the app up (and
     // `desk`, the assistant's page, likewise, as the last tab). The
@@ -182,7 +187,7 @@ export function migrateAppPrefs(stored: unknown): AppPrefs {
           : [
               ...(beforeToday && parsed.onboarded !== false ? ['today'] : []),
               ...(beforeDesk && parsed.onboarded !== false ? ['desk'] : []),
-              ...(Array.isArray(parsed.modules?.views) ? parsed.modules.views : ALL_VIEWS),
+              ...(neverChose ? EVERYDAY_VIEWS : parsed.modules!.views),
             ],
       ),
     },

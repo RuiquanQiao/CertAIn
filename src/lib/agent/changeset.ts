@@ -140,7 +140,7 @@ export type ChangeOp = (
       reasons?: Array<{ key: FeatureKey; why: string }>;
     }
   | {
-      /** Put a task on the stack (征程, docs/ai-agent.md 2.8) — or take it off. */
+      /** Put a task on the stack (任务栈, docs/ai-agent.md 2.8) — or take it off. */
       kind: 'stackPush' | 'stackDrop';
       taskId: string;
     }

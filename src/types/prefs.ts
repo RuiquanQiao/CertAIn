@@ -497,10 +497,13 @@ export interface AppPrefs {
   /**
    * Which modules (views) this user has — the sidebar shows exactly these, in
    * `sidebarOrder` (lib/modules.ts; docs/ai-agent.md §1 C0). A fresh
-   * install starts with BASIC_VIEWS and the assistant proposes more; prefs stored before modules existed (2026-10-22) migrate
-   * to every view, so nobody's sidebar shrinks. Off = hidden, never deleted.
+   * install starts with BASIC_VIEWS and the assistant proposes more; prefs stored before modules existed get
+   * EVERYDAY_VIEWS. Off = hidden, never deleted.
    */
   modules: { views: ViewKey[] };
+  /** Every page on by default was too many: whoever had them all, having never
+   *  chosen, was brought down to EVERYDAY_VIEWS once. Theirs to change since. */
+  viewsTrimmed: boolean;
   /**
    * The sidebar's order, set by dragging a view up or down (2026-10-24). Lists
    * EVERY module, enabled or not, so switching one off and on keeps its slot;
@@ -600,6 +603,7 @@ export const DEFAULT_APP_PREFS: AppPrefs = {
   paceSegments: DEFAULT_PACE_SEGMENTS,
   gamification: false,
   modules: { views: BASIC_VIEWS },
+  viewsTrimmed: true,
   extras: [],
   sidebarOrder: ALL_VIEWS,
   onboarded: false,

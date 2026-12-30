@@ -17,7 +17,7 @@ import type { EstimateRecord, Task } from '@/types/domain';
  *
  * The two other ingredients need no help at all: hours come from `TimeBlock`s,
  * which carry their own start/end, and "was this finished by then?" is the
- * leg's own `clearedIds`, which is sliced at 收兵 by construction.
+ * leg's own `clearedIds`, which is sliced at closing by construction.
  */
 
 /** Every task's estimate records, oldest-first. Built once, asked many times. */

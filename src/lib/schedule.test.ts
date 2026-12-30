@@ -395,8 +395,8 @@ describe('the one-shot reseed of the old literal seed names', () => {
 });
 
 describe('the fill means "how much of this period I used" — and 0% is blank', () => {
-  // 课表里 0% 投入的一节就是空白，进度条右边的部分没有颜色；征程里 0% 的成员
-  // 仍须看得见（2026-09-19 定）。课表传 `rest: 'none'`，征程仍然用默认的地板色。
+  // 课表里 0% 投入的一节就是空白，进度条右边的部分没有颜色；任务栈里 0% 的成员
+  // 仍须看得见（2026-09-19 定）。课表传 `rest: 'none'`，任务栈仍然用默认的地板色。
   const scheme = { titleColor: 'type', blockColor: 'type', blockDepth: 'actual' } as const;
   const metric = { elapsedMs: 20 * 60_000, estimateMin: 30 };
   const args = [metric, '#ff8800', 0, scheme, undefined, undefined] as const;

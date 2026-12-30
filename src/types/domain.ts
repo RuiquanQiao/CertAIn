@@ -155,7 +155,7 @@ export interface Task {
   archivedAt?: number;
   /**
    * Stack membership: the moment the user picked this task UP for the current
-   * 征程 (`docs/ai-agent.md` 2.8). Set = the task is on the stack right now;
+   * 任务栈 (`docs/ai-agent.md` 2.8). Set = the task is on the stack right now;
    * undefined = it isn't. Deliberately NOT a deadline — a deadline is a promise
    * to the world (and every change of it writes a `DelayRecord` that feeds the
    * estimate calibration), whereas this is a promise to yourself about the next
@@ -357,21 +357,21 @@ export interface ManualGame {
 
 /**
  * One thing that happened to the stack. See `src/lib/stack.ts` for the engine
- * that replays these into legs (征程) and version numbers, and
+ * that replays these into legs (任务栈) and version numbers, and
  * `docs/ai-agent.md` 2.8 for why the stack exists at all.
  *
  *   - `push`  the user picked a task up
  *   - `pop`   a task left the stack because it was FINISHED (auto-recorded when
  *             a stacked task reaches a terminal status)
  *   - `drop`  the user put a task back down unfinished
- *   - `close` 收兵 — the user declared this leg over. The ONLY thing that ends a
+ *   - `close` closing — the user declared this leg over. The ONLY thing that ends a
  *             leg: an empty stack does not, because a leg's length must never be
  *             decided by anything but the user (a preset length would make it a
  *             sentence to serve, not a campaign). Members still on the stack are
  *             carried into the next leg.
  *   - `name`  the name the user gave a leg that is STILL RUNNING (clicking its
  *             version number). Carries no task and changes nothing about scope;
- *             there is at most one per leg — renaming patches it. At 收兵 the
+ *             there is at most one per leg — renaming patches it. At closing the
  *             leg's current name is copied onto the `close` event, which is where
  *             a closed leg's name lives from then on (2026-10-01: nameable from the
  *             start, so it is clear what this stack is for).
@@ -391,7 +391,7 @@ export interface StackEvent {
   taskId?: string;
   /**
    * The leg's name — set on a `name` event while the leg runs, and on the
-   * `close` event once it has been called (copied over at 收兵).
+   * `close` event once it has been called (copied over at closing).
    *
    * It lives on the event rather than on any derived record because a leg IS a
    * replay (S4): the stream is the only thing persisted, so the one piece of a

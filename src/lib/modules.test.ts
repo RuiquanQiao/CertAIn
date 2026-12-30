@@ -3,7 +3,7 @@ import { DEFAULT_APP_PREFS } from '@/types/prefs';
 import { migrateAppPrefs } from '@/hooks/useAppPrefs';
 import { setupFeatures } from './agent/changeset';
 import {
-  ALL_EXTRAS, ALL_VIEWS, FEATURE_GROUPS, FEATURE_KEYS, MODULES, describeModules, featureInfo, featuresOf, modulePitch, moveInOrder,
+  ALL_EXTRAS, ALL_VIEWS, EVERYDAY_VIEWS, FEATURE_GROUPS, FEATURE_KEYS, MODULES, describeModules, featureInfo, featuresOf, modulePitch, moveInOrder,
   normaliseOrder, normaliseViews, orderViews, switchFeatures,
 } from './modules';
 
@@ -19,9 +19,17 @@ describe('modules', () => {
     expect(DEFAULT_APP_PREFS.onboarded).toBe(false);
   });
 
-  it('prefs stored before modules existed keep every view and skip the setup chat', () => {
+  it('whoever never chose among the pages gets the everyday ones, once', () => {
     const migrated = migrateAppPrefs({ theme: 'dark', language: 'zh' });
-    expect(migrated.modules.views).toEqual(ALL_VIEWS);
+    expect([...migrated.modules.views].sort()).toEqual([...EVERYDAY_VIEWS].sort());
+    const all = { onboarded: true, modules: { views: ALL_VIEWS }, sidebarOrder: ALL_VIEWS };
+    const once = migrateAppPrefs(all);
+    expect([...once.modules.views].sort()).toEqual([...EVERYDAY_VIEWS].sort());
+    // Every page switched on again afterwards is a choice, and stays.
+    expect(migrateAppPrefs({ ...once, modules: { views: ALL_VIEWS } }).modules.views).toEqual(ALL_VIEWS);
+    // One page off already: a choice as well.
+    const some = ALL_VIEWS.filter((v) => v !== 'kanban');
+    expect(migrateAppPrefs({ ...all, modules: { views: some } }).modules.views).toEqual(some);
     expect(migrated.onboarded).toBe(true);
   });
 

@@ -158,7 +158,7 @@ export function TaskScheduleView({
   tasks: Task[];
   /** 任务树 —— 卡片里把投入上卷到目标（和 session 卡同一套 `windowGoalBreakdown`）。 */
   index: TaskTreeIndex;
-  /** 全部时间块，和表格/征程/统计共用的那一份。 */
+  /** 全部时间块，和表格/任务栈/统计共用的那一份。 */
   blocks: TimeBlock[];
   onSelect: (taskId: string) => void;
 }) {
@@ -1395,7 +1395,7 @@ const ScheduleCell = memo(function ScheduleCell({
   const util = slotUtilisation(trackedMs, durationMs);
   const utilLabel = t('schedule.util', { pct: String(Math.round(util * 100)) });
 
-  // **整块就是进度条**（2026-09-19 定：给整个块涂色来表示投入时间）。和征程
+  // **整块就是进度条**（2026-09-19 定：给整个块涂色来表示投入时间）。和任务栈
   // 视图 S7 共用 `blockProgressBackground`，但**剩下的那半必须是透明的**
   // （`rest: 'none'`）：
   //

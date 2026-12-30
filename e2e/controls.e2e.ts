@@ -96,7 +96,7 @@ test('number fields elsewhere are as wide as their numbers', async ({ page }) =>
   const found: string[] = [];
   let fields = 0;
   await page.locator('[data-view=stack]').first().click();
-  await page.getByRole('button', { name: '征程参数' }).click();
+  await page.getByRole('button', { name: '任务栈设置' }).click();
   await expect(page.locator('input[type=number]')).toHaveCount(3);
   for (const f of await wrong(page)) found.push(`[stack] ${f}`);
   await page.screenshot({ path: '.cache/people/num-stack.png' });

@@ -32,7 +32,7 @@ export interface UseStackResult {
   /** Put a MEMBER back down, and its subtree with it. A no-op on a task that is
    *  on the stack only because an ancestor is. */
   drop: (taskId: string) => Promise<void>;
-  /** 收兵 — declare this leg over and empty the stack. Asks for nothing: the
+  /** closing — declare this leg over and empty the stack. Asks for nothing: the
    *  name, if the leg has one, was given along the way and is carried onto the
    *  `close` event as-is. */
   close: () => Promise<void>;
@@ -136,7 +136,7 @@ export function useStack(
   );
 
   /**
-   * 收兵 — one press: this campaign ends and the stack is empty afterwards.
+   * closing — one press: this campaign ends and the stack is empty afterwards.
    *
    * **Everything comes off, whatever its status** (2026-08-24). Getting
    * six weeks of revision to 80% each is exactly the kind of stretch worth
@@ -145,7 +145,7 @@ export function useStack(
    * carried — the next campaign is one you pick up on purpose.
    *
    * **No status is written here.** A task at 80% leaves the stack exactly as
-   * unfinished as it was; 收兵 ends a campaign, it doesn't finish tasks.
+   * unfinished as it was; closing ends a campaign, it doesn't finish tasks.
    *
    * Never automatic: this only ever runs from the button the user pressed.
    *
@@ -178,7 +178,7 @@ export function useStack(
   //
   // **Finishing something never takes it off the stack.** It stays a member,
   // struck through, and the stack fills up with what this campaign got done —
-  // until nothing on it is unfinished, which is the moment 收兵 exists for.
+  // until nothing on it is unfinished, which is the moment closing exists for.
   // (2026-08-23: the old auto-pop meant the stack was never clear, one out today and
   // one in tomorrow, endless drudgery. It turned the stack
   // into a leaking to-do queue you could never stand back and look at.)
@@ -190,7 +190,7 @@ export function useStack(
   // It runs both ways: un-finishing a task (a mistake, or rework) **revokes**
   // the clear by deleting that event. The record follows the fact.
   //
-  // Nothing in here ever ends a leg. There is no automatic 收兵, at all.
+  // Nothing in here ever ends a leg. There is no automatic closing, at all.
   const busy = useRef(false);
   useEffect(() => {
     if (loading || busy.current) return;

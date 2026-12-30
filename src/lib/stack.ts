@@ -3,7 +3,7 @@ import type { StackEvent, Task, TimeBlock } from '@/types/domain';
 import { descendantsOf, rollupSum, type TaskTreeIndex } from './taskTree';
 
 /**
- * The stack engine — 一次征程 (a "leg") and everything derived from it.
+ * The stack engine — one stage (a "leg") and everything derived from it.
  *
  * Why this exists (docs/ai-agent.md 2.8): the app's feedback used to
  * come at two timescales only — one session (~30 min, the ranked ladder) and one
@@ -17,13 +17,13 @@ import { descendantsOf, rollupSum, type TaskTreeIndex } from './taskTree';
  *  1. **A leg has no preset length.** Its length is an OUTCOME, read off after
  *     it ends ("that one took six days"), never a duration agreed up front. A
  *     fixed window would turn a campaign into a sentence to serve.
- *  2. **Only 收兵 ends a leg, and it empties the stack outright.** An empty
+ *  2. **Only closing ends a leg, and it empties the stack outright.** An empty
  *     stack does not close a leg — the user says when it's over. And when they
  *     do, EVERYTHING comes off the stack regardless of status
  *     (2026-08-24): finishing things to 80% can be exactly the relief worth calling
  *     a campaign over, and a task at 80% is neither done nor a debt to drag
  *     into the next one. Nothing is carried; the next campaign is one you pick
- *     up deliberately. **No status is ever written by 收兵** — an unfinished
+ *     up deliberately. **No status is ever written by closing** — an unfinished
  *     task leaves the stack exactly as unfinished as it was.
  *
  * Everything below is a pure replay of the event stream. Nothing derived is
@@ -58,12 +58,12 @@ export interface StackLeg {
   /** n in `YY.n`. */
   ordinal: number;
   startedAt: number;
-  /** Set once 收兵 has happened; undefined while the leg is still running. */
+  /** Set once closing has happened; undefined while the leg is still running. */
   closedAt?: number;
   /** The leg's name. A RUNNING leg reads it off its `name` event — a campaign
    *  can be named from the start, so you know what this stretch is for while
-   *  you're in it (2026-10-01; the first cut only allowed naming at 收兵).
-   *  A CLOSED leg reads it off its `close` event alone, which 收兵 stamped with
+   *  you're in it (2026-10-01; the first cut only allowed naming at closing).
+   *  A CLOSED leg reads it off its `close` event alone, which closing stamped with
    *  the name the leg had then. Undefined when the user never gave one. */
   name?: string;
   /** Id of the `close` event, so a rename of a closed leg can patch the one
@@ -72,7 +72,7 @@ export interface StackLeg {
   /** Id of the running leg's `name` event, so renaming patches it instead of
    *  piling up a new event per edit. Undefined before the first naming. */
   nameEventId?: string;
-  /** Members right now (or at 收兵, for a closed leg). */
+  /** Members right now (or at closing, for a closed leg). */
   memberIds: string[];
   /** Finished during this leg, in the order they were finished. */
   clearedIds: string[];
@@ -119,7 +119,7 @@ export function deriveLegs(
     const legEvents = sorted.slice(cursor, end);
     cursor = end + 1;
 
-    // A leg starts at its first event. 收兵 hands nothing on, so a `close` with
+    // A leg starts at its first event. closing hands nothing on, so a `close` with
     // no events before it is a stray — skipped rather than emitted as a phantom
     // zero-length leg.
     const startedAt = legEvents[0]?.at;
@@ -191,7 +191,7 @@ export function deriveLegs(
         case 'pop':
           // Finishing something does NOT take it off the stack. It stays a
           // member, struck through, and the stack fills up with what you got
-          // done — until nothing on it is unfinished, which is the moment 收兵
+          // done — until nothing on it is unfinished, which is the moment closing
           // exists for. (2026-08-23: if finishing took it off, one out today and one in
           // tomorrow would mean a stack that is never clear: endless drudgery.)
           if (members.has(ev.taskId) && !cleared.includes(ev.taskId)) cleared.push(ev.taskId);
@@ -428,7 +428,7 @@ export function spentUpTo(blocks: TimeBlock[], until: number, nowMs: number): Ma
  * Estimates come from `ownEstimatesOverride` when the caller supplies one, and
  * from the tasks' current values otherwise. A leg still RUNNING wants the
  * current values — re-estimating something you're carrying should redraw the
- * curve with what you now believe. A leg that has been 收兵'd wants the values
+ * curve with what you now believe. A leg that has been closed wants the values
  * it had at `closedAt`, replayed out of the estimate log
  * (`lib/estimateHistory`), because a finished campaign is a record and a record
  * that moves overnight is not one (2026-09-01). The first cut read

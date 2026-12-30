@@ -88,8 +88,8 @@ export const MODULES: ModuleInfo[] = [
     key: 'stack',
     labelKey: 'view.stack',
     pitch: {
-      zh: '挑几件事"背上"作为接下来几天的一程，看着它们一件件被清掉。',
-      en: 'Pick a few tasks to carry as the next leg of a few days, and watch them cleared one by one.',
+      zh: '把近几天要完成的任务放入栈中，查看剩余工作量和预计天数。',
+      en: 'Put the tasks for the next few days on a stack, and see the work and the days left.',
     },
     forWhom: '总觉得每天做不成什么、需要几天一个小里程碑来获得成就感的人。',
   },
@@ -297,6 +297,10 @@ export const ALWAYS_ON: ReadonlySet<ViewKey> = new Set<ViewKey>(['agent']);
 /** What is there the first time the app opens (docs/users.md §3): enough to
  *  start working at once, few enough to take in at a glance. */
 export const BASIC_VIEWS: ViewKey[] = ['today', 'table', 'graph', 'desk', 'agent'];
+/** What stays in the bar for someone who has had every page since before pages
+ *  could be chosen, and so never chose. The other pages are for particular
+ *  needs: kept in the app, a click away, and out of sight until asked for. */
+export const EVERYDAY_VIEWS: ViewKey[] = ['today', 'table', 'graph', 'timeBlocks', 'diary', 'analytics', 'desk', 'agent'];
 
 export function isViewKey(v: unknown): v is ViewKey {
   return typeof v === 'string' && (ALL_VIEWS as string[]).includes(v);
