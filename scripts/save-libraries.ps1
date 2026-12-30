@@ -17,6 +17,10 @@ if ($LASTEXITCODE -ne 0) {
 }
 $url = Git-In remote get-url origin
 if (-not $url) { 'committed here; there is no remote'; return }
+# Users write keys into notes. What is pushed cannot be taken back, so nothing
+# goes out while any commit not yet on the remote holds something like a key.
+$new = Git-In log -p --no-color --no-textconv HEAD --not --remotes=origin
+if ($new -cmatch '^\+.*(sk-[A-Za-z0-9_-]{16}|\bre_[A-Za-z0-9]{16}|gh[pousr]_[A-Za-z0-9]{20}|github_pat_|AIza[A-Za-z0-9_-]{30}|AKIA[A-Z0-9]{16}|-----BEGIN [A-Z ]*PRIVATE KEY)') { 'committed here; not pushed: a note holds something like a key'; return }
 Git-In push -q origin HEAD | Out-Null
 if ($LASTEXITCODE -ne 0) { 'committed here; push failed'; return }
 $here = Git-In rev-parse HEAD
