@@ -1,6 +1,7 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { deleteSecret, getSecret, setSecret } from '@/lib/ai/secrets';
 import { activeLibrary } from '@/lib/library/registry';
+import { persistDisposable } from '@/lib/persistedPrefs';
 import { fromB64, keyFrom, openBytes, randomBytes, sealBytes, toB64, type Sealed } from './crypto';
 
 /**
@@ -49,7 +50,8 @@ export async function keepKey(method: Method, raw: Uint8Array<ArrayBuffer>, reas
   if (method === 'system') {
     const challenge = toB64(randomBytes(32));
     const key = await sealBytes(await secretFrom(challenge, reason, true), raw, 'presence');
-    window.localStorage.setItem(at(), JSON.stringify({ challenge, key } satisfies Kept));
+    // Lost, it only means typing the password and choosing this again.
+    persistDisposable(at(), { challenge, key } satisfies Kept);
   } else window.localStorage.removeItem(at());
   if (method === 'auto') await setSecret(id(), toB64(raw));
   else await deleteSecret(id());

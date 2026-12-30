@@ -36,6 +36,8 @@ vi.mock('@/lib/ai/secrets', () => ({
   setSecret: async (k: string, v: string) => void secrets.set(k, v),
   deleteSecret: async (k: string) => void secrets.delete(k),
 }));
+// Turning a password into a key is slow on purpose, and slower on a busy computer.
+vi.setConfig({ testTimeout: 30_000 });
 const onDisk = () => JSON.stringify([...rows]);
 /** The app started again: nothing in memory. */
 const start = async () => {
