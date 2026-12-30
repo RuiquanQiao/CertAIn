@@ -119,7 +119,7 @@ export function buildStage(s: Stage, now: number): LibraryDump {
   const kv = (key: string, value: unknown) => put('kv', { key, value });
   const pref = (key: string, value: unknown) => kv(`prefs:${key}`, { raw: typeof value === 'string' ? value : JSON.stringify(value), updatedAt: now });
   kv('prefs:complete', true);
-  pref('certain.appPrefs.v1', { language: 'zh', theme: 'light', look: 'pi', onboarded: !!s.chat?.length && s.days > 0, gamification: false, extras: s.extras ?? [], modules: { views: [...s.views, 'agent'] }, ...s.prefs });
+  pref('certain.appPrefs.v1', { language: 'zh', theme: 'light', look: 'pi', onboarded: !!s.chat?.length && s.days > 0, gamification: false, viewsTrimmed: true, extras: s.extras ?? [], modules: { views: [...s.views, 'agent'] }, ...s.prefs });
   pref('certain.taskTypes.v1', TYPES.map((t, i) => (en ? { ...t, label: TYPES_EN[i] } : t)));
   if (s.memory) pref('certain.agentMemory.v1', s.memory);
   if (s.chat?.length) {

@@ -14,6 +14,7 @@
  */
 import type { Language } from '@/types/prefs';
 import { store } from '@/db';
+import { EVERYDAY_VIEWS } from '@/lib/modules';
 import { chainLayout } from './layout';
 
 /** True only in the demo build (vite.config.ts defines it for `--mode demo`). */
@@ -25,11 +26,8 @@ const RESET_KEY = 'certain.demo.reset';
 const PREFS_KEY = 'certain.appPrefs.v1';
 const TYPES_KEY = 'certain.taskTypes.v1';
 
-/** Every view except the assistant, which needs an API key the demo doesn't have. */
-const DEMO_VIEWS = [
-  'agent', 'today', 'checklist', 'table', 'graph', 'swimlane', 'timeBlocks',
-  'analytics', 'stack', 'kanban', 'calendar', 'schedule',
-];
+/** What the app shows by itself, and the goals on a time axis. The rest is under +. */
+const DEMO_VIEWS = [...EVERYDAY_VIEWS, 'swimlane'];
 
 /** `?lang=zh|en` from the website wins; otherwise the browser's language. */
 export function demoLanguage(): Language {

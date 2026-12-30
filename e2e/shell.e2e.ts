@@ -20,7 +20,7 @@ async function open(page: Page, prefs: object | null, size: [number, number] = [
   await page.waitForLoadState('networkidle');
   return errors;
 }
-const setUp = (more: object = {}) => ({ onboarded: true, language: 'zh', theme: 'light', look: 'pi', modules: { views: ['today', 'table', 'graph', 'agent'] }, extras: [], gamification: false, ...more });
+const setUp = (more: object = {}) => ({ onboarded: true, language: 'zh', theme: 'light', look: 'pi', viewsTrimmed: true, modules: { views: ['today', 'table', 'graph', 'agent'] }, extras: [], gamification: false, ...more });
 const column = (page: Page) => page.locator('[data-chat-column]');
 const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('certain.appPrefs.v1')!));
 
