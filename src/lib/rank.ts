@@ -1,7 +1,7 @@
 /**
  * A League-of-Legends ranked ladder laid over work SESSIONS.
  *
- * WHY this exists (docs/CertAIn碎碎念.md 7.8 → docs/ai-agent.md C4 结算): the
+ * WHY this exists (docs/ai-agent.md C4 结算): the
  * user can sit through a 40-minute stretch and feel it produced nothing, but
  * will happily queue LoL game after LoL game. One of the reasons is that a
  * ranked ladder turns a pile of individual games into a single legible number

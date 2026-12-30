@@ -226,6 +226,8 @@ Have an idea? [Open an issue](https://github.com/RuiquanQiao/CertAIn/issues) —
 
 ## Contributing
 
+The design notes behind each view, the assistant and the interface are in [`docs/`](docs/) (in Chinese). Read the matching one before changing a part.
+
 Contributions are welcome — bug reports, ideas, views, translations and code.
 
 1. Fork the repo and create a branch: `git checkout -b feat/my-idea`
