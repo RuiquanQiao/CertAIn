@@ -79,7 +79,7 @@ pub fn library_repo(dir: String) -> Result<Option<LibraryRepo>, String> {
 /// Things people paste into notes that must not leave the computer. The same
 /// list as scripts/save-libraries.ps1.
 fn holds_key(diff: &str) -> bool {
-  let key = Regex::new(r"(?m)^\+.*(sk-[A-Za-z0-9_-]{16}|\bre_[A-Za-z0-9]{16}|gh[pousr]_[A-Za-z0-9]{20}|github_pat_|AIza[A-Za-z0-9_-]{30}|AKIA[A-Z0-9]{16}|-----BEGIN [A-Z ]*PRIVATE KEY)").unwrap();
+  let key = Regex::new(r"(?m)^\+.*(\bsk-[A-Za-z0-9_-]{16}|\bre_[A-Za-z0-9]{16}|gh[pousr]_[A-Za-z0-9]{20}|github_pat_|AIza[A-Za-z0-9_-]{30}|AKIA[A-Z0-9]{16}|-----BEGIN [A-Z ]*PRIVATE KEY)").unwrap();
   key.is_match(diff)
 }
 
@@ -153,6 +153,10 @@ mod tests {
     assert_eq!(library_commit(lib.clone(), "day 2".into()).unwrap(), "pushed");
     let r = library_repo(lib.clone()).unwrap().unwrap();
     assert!(r.only_libraries && !r.ahead && r.last.is_some());
+    // The address of an article is not a key ("…-risk-…", "…-task-…").
+    library(&home.join("我的 资料库"), "a\nhttps://example.org/elevated-risk-of-failures-in-orbit\n");
+    assert_eq!(library_commit(lib.clone(), "day 3".into()).unwrap(), "pushed");
+
     // Something like a key stays on this computer.
     library(&home.join("我的 资料库"), &format!("a\nsk-{}\n", "A1b2C3d4E5f6G7h8"));
     assert_eq!(library_commit(lib.clone(), "day 3".into()).unwrap(), "key");
