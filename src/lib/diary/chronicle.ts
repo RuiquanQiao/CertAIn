@@ -1,3 +1,4 @@
+import { readJson } from '@/lib/ai/json';
 import type { AIProvider } from '@/lib/ai/provider';
 import type { Habit } from '@/lib/habits';
 import type { Task } from '@/types/domain';
@@ -99,8 +100,7 @@ export function recordFacts(tasks: Task[], habits: Habit[], now: number): string
 
 const str = (v: unknown, max = 600) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 export function parseChronicle(text: string, sent: DiaryEntry[]): Pick<Chronicle, 'timeline' | 'insights'> {
-  const json = text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1);
-  const o = JSON.parse(json) as { timeline?: unknown; insights?: unknown };
+  const o = readJson(text) as { timeline?: unknown; insights?: unknown };
   if (!Array.isArray(o.timeline) || !Array.isArray(o.insights)) throw new Error('unexpected answer');
   const ids = (v: unknown) => [...new Set((Array.isArray(v) ? v : []).flatMap((n) => (sent[Number(n) - 1] ? [sent[Number(n) - 1]!.id] : [])))];
   const timeline = (o.timeline as Record<string, unknown>[]).flatMap((h): Happening[] => {

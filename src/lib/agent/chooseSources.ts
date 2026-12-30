@@ -1,3 +1,4 @@
+import { askJson } from '@/lib/ai/json';
 import type { AIProvider } from '@/lib/ai/provider';
 import type { Task } from '@/types/domain';
 import type { TaskTreeIndex } from '@/lib/taskTree';
@@ -33,9 +34,7 @@ export async function chooseSources(o: {
 }): Promise<Source[]> {
   await loadSources();
   const others = o.tasks.filter((t) => !o.goals.some((g) => g.id === t.id) && t.title.trim()).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 30);
-  const { content } = await o.provider.chat({
-    signal: o.signal,
-    messages: [
+  const raw = (await askJson(o.provider, [
       {
         role: 'system',
         content: [
@@ -59,9 +58,7 @@ export async function chooseSources(o: {
           o.memory.trim() ? `关于用户：\n${o.memory.trim().slice(0, 2000)}` : '',
         ].filter(Boolean).join('\n\n'),
       },
-    ],
-  });
-  const raw = JSON.parse(content.slice(content.indexOf('{'), content.lastIndexOf('}') + 1)) as { pick?: unknown; more?: unknown };
+  ], o.signal)) as { pick?: unknown; more?: unknown };
   const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
   const wanted = [
     ...[...new Set((Array.isArray(raw.pick) ? raw.pick : []).map(Number))].flatMap((n) => {

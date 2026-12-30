@@ -1,3 +1,4 @@
+import { readJson } from '@/lib/ai/json';
 import type { AIProvider } from '@/lib/ai/provider';
 import type { Task, TaskTypeOption } from '@/types/domain';
 import { STATUS_ONHOLD, isOutOfPlay } from '@/types/domain';
@@ -119,7 +120,7 @@ export function readItem(x: Record<string, unknown>, now: number): WorldItem | n
 }
 /** Kept: only what has a page and a day to it. */
 export function readWorld(text: string, ids: string[], now: number): GoalNews[] {
-  const raw = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)) as { goals?: unknown };
+  const raw = readJson(text) as { goals?: unknown };
   if (!Array.isArray(raw.goals)) throw new Error('no goals in the answer');
   return ids.map((id) => {
     const g = (raw.goals as Record<string, unknown>[]).find((x) => x?.id === id) ?? {};

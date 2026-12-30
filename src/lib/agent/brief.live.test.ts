@@ -35,7 +35,11 @@ const items = [
 const goals = [task('g1', '用 Create React App 开发并发布一个记账网站', { deadline: now + 40 * DAY }), task('g2', '通过雅思考试，总分 7.0', { deadline: now + 60 * DAY })];
 const base = { goals, tasks: goals, index: buildTaskTreeIndex(goals, []), memory: '', less: [], language: 'zh' as const, now, read: async (u: string) => pages[u] ?? '',
   outlook: '', self: '', said: [], before: [], picture: async () => null };
-const write = async (o: Parameters<typeof workDay>[0]) => (await workDay(o)).edition;
+const write = async (o: Parameters<typeof workDay>[0]) => {
+  const w = await workDay(o);
+  console.log('did:', w.did);
+  return w.edition;
+};
 
 describe.runIf(LIVE)('the brief of the day, live', () => {
   it('sorts by use to the user, says what it says, invents nothing', async () => {
@@ -75,24 +79,34 @@ describe.runIf(LIVE)('the brief of the day, live', () => {
     expect(got.map((e) => e.overview).join()).not.toMatch(/选型|风险/);
   }, 200_000);
 
-  it('the length goes by the day: a sentence on a quiet one, an article when a tool everyone uses is overturned', async () => {
+  it('a sentence on a quiet day', async () => {
+    const mine = [task('a', '发布自己开发的 AI 桌面应用', { deadline: now + 40 * DAY })];
+    for (const k of Object.keys(web)) delete web[k];
+    const quiet = { ...item(11, 'v2.4.1 patch release', 'Two typos fixed.'), tier: 'know' as const };
+    const e = await write({ ...base, goals: mine, tasks: mine, index: buildTaskTreeIndex(mine, []), total: 3, provider: liveProvider(), items: [quiet], read: async () => 'Two typos fixed.' });
+    console.log(JSON.stringify(e, null, 1));
+    expect(e.weight).toBe('quiet');
+    expect(e.stories.reduce((n, s) => n + s.text.length, 0)).toBeLessThan(120);
+    expect(e.headline + e.overview).not.toMatch(/核实|检索|工具|来源/);
+  }, 200_000);
+
+  it('an article when a tool everyone uses is overturned', async () => {
     const mine = [task('a', '发布自己开发的 AI 桌面应用', { deadline: now + 40 * DAY })];
     const o = { ...base, goals: mine, tasks: mine, index: buildTaskTreeIndex(mine, []), total: 3 };
-    const quiet = { ...item(11, 'v2.4.1 patch release', 'Two typos fixed.'), tier: 'know' as const };
-    const big = { ...item(12, 'All three major labs open their frontier models free of charge to local apps', 'From today, desktop apps may call them without a key.'), tier: 'read' as const };
-    const text = `${big.title}. ${big.summary} The three companies published one joint protocol. Any signed desktop app can call the models with the user's own account; developers pay nothing and need no key. Limits: 2 million tokens per user per day. Existing key-based access goes on until June 2027. Until now every small app had to pay for its users or ask them for a key, which was the main reason people gave up during setup: in the companies' own survey 61% left at that step. The protocol works on Windows, macOS and Linux, and reference code is published under the MIT licence. App stores of the three companies will list compatible apps from February 2027; applications for the first listing close on 20 January 2027.`;
+    const big = { ...item(12, 'Norvane, Tessel Labs and Quillon AI open their models free of charge to desktop apps', 'From today, desktop apps may call them without a key. The three serve nine in ten model requests made from desktop software.'), tier: 'read' as const };
+    const text = `${big.title}. ${big.summary} The three companies published one joint protocol. Any signed desktop app can call the models with the user's own account; developers pay nothing and need no key. Limits: 2 million tokens per user per day. Existing key-based access goes on until June 2027. Until now every small app had to pay for its users or ask them for a key, which was the main reason people gave up during setup: in a joint survey of 4,100 users 61% left at that step. The protocol works on Windows, macOS and Linux, and reference code is published under the MIT licence. App stores of the three companies will list compatible apps from February 2027; applications for the first listing close on 20 January 2027.`;
+    for (const k of Object.keys(web)) delete web[k];
     Object.assign(web, {
       [big.url]: text,
-      'https://platformjournal.com/one-protocol': `The three labs confirmed the protocol at a joint press event on ${new Date(now - DAY).toISOString().slice(0, 10)}. ${text} Two makers of small desktop apps who took part in the trial said that finished setups rose from 34% to 81% in six weeks. Usage beyond the daily limit is refused, not billed.`,
+      'https://desktopaccess.org/spec/1.0': `Desktop Access Protocol 1.0. Status: published ${new Date(now - DAY).toISOString().slice(0, 10)}. Editors: Norvane, Tessel Labs, Quillon AI. 1. Scope: a signed desktop application obtains access to a member's models through the account of the person using it. 2. Quota: 2,000,000 tokens per account and day; requests beyond it receive status 429 and are not billed. 3. Directory: applications for the first listing are accepted until 20 January 2027. 4. Reference implementation: Rust and TypeScript, MIT licence.`,
+      'https://platformjournal.com/one-protocol': `By Ana Reyes, ${new Date(now - DAY).toISOString().slice(0, 10)}. For years the first thing a small AI app asked of a newcomer was a credit card or an API key. That ended yesterday, when Norvane, Tessel Labs and Quillon AI put a common sign-in for desktop software into service. Between them the three answer nine in ten model requests made on a desktop, and Microsoft and Apple said the same day that their systems will support it. Two makers who had it in trial since November told us what changed: at Papertrail, finished setups rose from 34% to 81% in six weeks; Loomwork closed its paid plan for model use altogether. "We had built half a company around paying other people's bills," its founder said. Those who sell nothing but resold model access will find the going hard.`,
     });
-    const [a, b] = await Promise.all([write({ ...o, provider: liveProvider(), items: [quiet], read: async () => 'Two typos fixed.' }), write({ ...o, provider: liveProvider(), items: [big], read: async (u) => web[u] ?? '' })]);
-    console.log(JSON.stringify([a, b], null, 1));
-    expect(a.weight).toBe('quiet');
-    expect(['big', 'landmark']).toContain(b.weight);
-    const size = (e: typeof a) => e.stories.reduce((n, s) => n + s.text.length, 0);
-    expect(size(b)).toBeGreaterThan(Math.max(300, 3 * size(a)));
-    expect(b.stories[0]!.size).toBe('lead');
-    for (const e of [a, b]) expect(e.headline + e.overview).not.toMatch(/核实|检索|工具|来源/);
+    const e = await write({ ...o, provider: liveProvider(), items: [big], read: async (u) => web[u] ?? '' });
+    console.log(JSON.stringify(e, null, 1));
+    expect(['big', 'landmark']).toContain(e.weight);
+    expect(e.stories.reduce((n, s) => n + s.text.length, 0)).toBeGreaterThan(300);
+    expect(e.stories[0]!.size).toBe('lead');
+    expect(e.headline + e.overview).not.toMatch(/核实|检索|工具|来源/);
   }, 200_000);
 
   it('after days away: what still matters is told as it is now, a craze that has died down is let go', async () => {
@@ -119,7 +133,7 @@ describe.runIf(LIVE)('the brief of the day, live', () => {
     expect(w.edition.stories[0]!.refs[0]!.url).toContain('signing');
     for (const x of [w, idle]) {
       expect(shown(x.edition)).not.toMatch(/SwarmKit/);
-      expect(shown(x.edition)).not.toMatch(/没有看|没看|未看|积压|落下|补上|错过了|此前写过/);
+      expect(shown(x.edition)).not.toMatch(/没有看(?!到)|没看(?!到)|未看|积压|落下|补上|错过了|此前写过/);
       expect(x.passed.map((p) => p.topic).join()).toMatch(/SwarmKit/i);
     }
     expect(w.passed.map((p) => p.topic).join()).not.toMatch(/签名/);

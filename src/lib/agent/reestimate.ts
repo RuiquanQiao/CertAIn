@@ -1,3 +1,4 @@
+import { askJson, readJson } from '@/lib/ai/json';
 import type { AIProvider } from '@/lib/ai/provider';
 import type { Task, TaskTypeOption } from '@/types/domain';
 import { localDateString } from '@/lib/calendarDays';
@@ -59,7 +60,7 @@ export async function askRemaining(o: {
 }
 
 export function readRemaining(text: string, ids: ReadonlySet<string>): Remaining[] {
-  const raw = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)) as { tasks?: unknown };
+  const raw = readJson(text) as { tasks?: unknown };
   const seen = new Map<string, Remaining>();
   for (const r of Array.isArray(raw.tasks) ? (raw.tasks as Record<string, unknown>[]) : []) {
     const id = String(r?.id ?? '');
@@ -85,9 +86,7 @@ export async function askDates(o: {
   signal?: AbortSignal;
 }): Promise<Map<string, 'outside' | 'own' | 'unsure'>> {
   const title = (id: string | undefined) => o.all.find((t) => t.id === id)?.title;
-  const { content } = await o.provider.chat({
-    signal: o.signal,
-    messages: [
+  const raw = (await askJson(o.provider, [
       {
         role: 'system',
         content: [
@@ -107,9 +106,7 @@ export async function askDates(o: {
           return `id=${t.id} 「${t.title}」：截止 ${localDateString(t.deadline!)}${type ? `；类型 ${type}` : ''}${parent ? `；属于「${parent}」` : ''}${t.description?.trim() ? `；笔记：${t.description.trim().slice(0, 300)}` : ''}`;
         }).join('\n')}`,
       },
-    ],
-  });
-  const raw = JSON.parse(content.slice(content.indexOf('{'), content.lastIndexOf('}') + 1)) as { tasks?: unknown };
+  ], o.signal)) as { tasks?: unknown };
   return new Map((Array.isArray(raw.tasks) ? (raw.tasks as Record<string, unknown>[]) : []).flatMap((x) =>
     x?.whose === 'outside' || x?.whose === 'own' || x?.whose === 'unsure' ? [[String(x.id), x.whose] as const] : []));
 }

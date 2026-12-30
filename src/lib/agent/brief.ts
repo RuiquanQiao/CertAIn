@@ -1,3 +1,4 @@
+import { askJson } from '@/lib/ai/json';
 import type { AIProvider } from '@/lib/ai/provider';
 import type { Task } from '@/types/domain';
 import type { TaskTreeIndex } from '@/lib/taskTree';
@@ -61,7 +62,6 @@ const about = (o: BriefInput): string => {
     `今天是 ${localDateString(o.now)}。`,
   ].filter(Boolean).join('\n\n');
 };
-const json = (text: string): Record<string, unknown> => JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
 /** At most `n` characters, never broken off inside a sentence that can be left
  *  out whole, nor inside a word. */
 export function str(v: unknown, n: number): string {
@@ -78,9 +78,7 @@ const line = (i: Received, n: number) => `${n + 1}. [${i.from}] ${i.title}${i.at
 export type Tier = NonNullable<Received['tier']>;
 /** From the headlines: which are worth opening, which worth a line. */
 export async function triage(o: BriefInput): Promise<{ tiers: Map<string, Tier>; now: Received[] }> {
-  const { content } = await o.provider.chat({
-    signal: o.signal,
-    messages: [
+  const raw = await askJson(o.provider, [
       {
         role: 'system',
         content: [
@@ -95,9 +93,7 @@ export async function triage(o: BriefInput): Promise<{ tiers: Map<string, Tier>;
         ].join('\n'),
       },
       { role: 'user', content: `${about(o)}\n\n新消息：\n${o.items.map(line).join('\n')}` },
-    ],
-  });
-  const raw = json(content);
+  ], o.signal);
   if (!Array.isArray(raw.read) && !Array.isArray(raw.know)) throw new Error('no lists in the answer');
   const nums = (v: unknown) => new Set((Array.isArray(v) ? v : []).map(Number));
   const [read, know, now] = [nums(raw.read), nums(raw.know), nums(raw.now)];
@@ -110,9 +106,7 @@ export async function triage(o: BriefInput): Promise<{ tiers: Map<string, Tier>;
 /** The few that may not wait for the brief: read, and passed on only if that holds. */
 export async function urgent(o: BriefInput): Promise<WorldItem[]> {
   const pages = await Promise.all(o.items.map((i) => (o.read ?? ((u: string) => fetchUrl(u, PAGE_CHARS)))(i.url).catch(() => '')));
-  const { content } = await o.provider.chat({
-    signal: o.signal,
-    messages: [
+  const answer = await askJson(o.provider, [
       {
         role: 'system',
         content: [
@@ -124,9 +118,8 @@ export async function urgent(o: BriefInput): Promise<WorldItem[]> {
         ].join('\n'),
       },
       { role: 'user', content: `${about(o)}\n\n${o.items.map((i, n) => `=== ${line(i, n)} ===\n${pages[n] || '（无法读取原文）'}`).join('\n\n')}` },
-    ],
-  });
-  return listOf(json(content).tell).flatMap((x) => {
+  ], o.signal);
+  return listOf(answer.tell).flatMap((x) => {
     const i = o.items[Number(x.n) - 1];
     const item = i && readItem({ ...x, url: i.url, source: i.from, date: localDateString(i.at ?? i.foundAt), now: true }, o.now);
     return item ? [item] : [];
@@ -171,9 +164,7 @@ export interface Work {
 /** What it sets itself to do today. It knows the user here, so nothing written
  *  by strangers is shown to it: what comes out of this is searched for. */
 async function think(o: WorkInput): Promise<{ aims: string[]; look: string[] }> {
-  const { content } = await o.provider.chat({
-    signal: o.signal,
-    messages: [
+  const raw = await askJson(o.provider, [
       {
         role: 'system',
         content: [
@@ -194,9 +185,7 @@ async function think(o: WorkInput): Promise<{ aims: string[]; look: string[] }> 
           o.said.length ? `他最近说过的话：\n${o.said.map((x) => `- ${x}`).join('\n')}` : '',
         ].filter(Boolean).join('\n\n'),
       },
-    ],
-  });
-  const raw = json(content);
+  ], o.signal);
   const texts = (v: unknown) => (Array.isArray(v) ? v : []).map((x) => str(x, 200)).filter(Boolean).slice(0, 3);
   return { aims: texts(raw.aims), look: texts(raw.look) };
 }
@@ -245,6 +234,13 @@ async function explore(o: WorkInput, items: Received[], look: string[], pages: M
 
 const ITEMS = 40;
 const MOST_LINES = 12;
+/** What is let go today is not told today: a story about it, or a passing line that names it. */
+export const aboutPassed = (s: { size: string; title: string; text: string }, passed: Pick<Passed, 'topic'>[]): boolean =>
+  passed.some(({ topic }) => {
+    const first = topic.split(/\s+/)[0]!;
+    const name = (first.length >= 4 ? first : topic).toLowerCase();
+    return s.title.toLowerCase().includes(name) || (s.size === 'line' && s.text.toLowerCase().includes(name));
+  });
 const MOST_STORIES = 6;
 const WAITING = 12;
 /** A day's work of its own: decide what to look into, look into it, and write
@@ -277,9 +273,7 @@ export async function workDay(o: WorkInput): Promise<Work> {
     ...waiting.map((s) => ({ url: s.refs[0]!.url, from: s.refs[0]!.from, title: s.refs[0]!.title ?? '', line: `[此前写过，他没有看过，写于 ${localDateString(s.at)}] ${s.title}`, old: s.text })),
   ];
   const based = (n: number) => pages.has(stock[n]!.url) || !!stock[n]!.old;
-  const { content } = await o.provider.chat({
-    signal: o.signal,
-    messages: [
+  const raw = await askJson(o.provider, [
       {
         role: 'system',
         content: [
@@ -308,7 +302,7 @@ export async function workDay(o: WorkInput): Promise<Work> {
           '- 他看过的不重复，有新进展才写，并从新进展说起。',
           '- **热度不是分量。** 新工具、新产品、新话题大多几个月后就无人再提，错过并不可惜；浪潮退去仍在用的才值得他花时间。动笔前先问：半年后内行还会用它、谈它吗？答不上来的，不写，或只作一句。',
           ...(waiting.length ? ['- **标明「他没有看过」的，按今天的情形重新取舍，不照原样再交一遍**：仍然要紧的（期限未到、已站稳脚跟、会改变他的做法），当作第一次讲，用现在的进展来写，并列出其编号；热度已过、已被取代、期限已过或已不影响他的，不再写，也不提曾经写过。错过它们不是损失。不得出现「你没有看」「积压」「这几天」「补上」这类让他觉得落下了功课的话。'] : []),
-          '- passed：由此决定今后不再跟进的话题，没有则为空。topic 为话题名称；why 为一句话的理由，依据查到的事实；back 为出现什么情况才值得重新提起（例如「成为多数同类产品共用的基础设施」）。只因他没看，不足以放下；要紧的事他没看，仍然要讲。',
+          '- passed：由此决定今后不再跟进的话题，没有则为空。topic 为话题名称；why 为一句话的理由，依据查到的事实；back 为出现什么情况才值得重新提起（例如「成为多数同类产品共用的基础设施」）。写进 passed 的，今天的 headline、overview、stories 里就一个字也不提，也不拿来作对比或教训。只因他没看，不足以放下；要紧的事他没看，仍然要讲。',
           '- did：你今天做了什么、得出什么结论，记进自己的工作日志，两三句。next：打算接着查什么，没有则为空。',
           `所有文字用${o.language === 'zh' ? '中文' : '英文，句子要短，用词要简单'}，正式、书面，不夸张。`,
           '只输出 JSON：{"weight":"usual","headline":"…","overview":"…","stories":[{"size":"story","title":"…","text":"…","topic":"…","refs":[1],"id":null}],"did":"…","next":"…","passed":[{"topic":"…","why":"…","back":"…"}]}',
@@ -325,15 +319,15 @@ export async function workDay(o: WorkInput): Promise<Work> {
           stock.length ? `材料：\n\n${stock.map((x, n) => `${n + 1}. ${x.line}${pages.has(x.url) ? `\n原文：\n${pages.get(x.url)!.slice(0, PAGE_CHARS)}\n（原文完）` : ''}${x.old ? `\n当时的文稿：\n${x.old.slice(0, 2000)}` : ''}`).join('\n\n')}` : '今天没有材料。',
         ].filter(Boolean).join('\n\n'),
       },
-    ],
-  });
-  const raw = json(content);
+  ], o.signal);
+  const passed = listOf(raw.passed).slice(0, 5).map((x) => ({ topic: str(x.topic, 60), why: str(x.why, 300), back: str(x.back, 300), at: o.now })).filter((x) => x.topic);
   const overview = str(raw.overview, 600);
   if (!overview) throw new Error('no overview in the answer');
   let leads = 0;
   const seen = { story: 0, line: 0 };
   const stories: Story[] = [];
   for (const x of listOf(raw.stories)) {
+    if (aboutPassed({ size: str(x.size, 10), title: `${str(x.title, 160)} ${str(x.topic, 40)}`, text: str(x.text, 400) }, passed)) continue;
     const nums = [...new Set((Array.isArray(x.refs) ? x.refs : [x.refs]).map((n) => Number(n) - 1))].filter((n) => stock[n]);
     if (!nums.length) continue;
     const refs = nums.map((n) => ({ url: stock[n]!.url, from: stock[n]!.from, ...(stock[n]!.title ? { title: stock[n]!.title } : {}), ...(pages.has(stock[n]!.url) ? { minutes: minutesToRead(pages.get(stock[n]!.url)!) } : {}) }));
@@ -354,7 +348,7 @@ export async function workDay(o: WorkInput): Promise<Work> {
       at: o.now, weight: WEIGHTS.find((w) => w === raw.weight) ?? 'usual', headline: str(raw.headline, 200), overview, stories, total: o.total,
     },
     aims, looked: look, did: str(raw.did, 1000) || overview, next: str(raw.next, 400),
-    passed: listOf(raw.passed).slice(0, 5).map((x) => ({ topic: str(x.topic, 60), why: str(x.why, 300), back: str(x.back, 300), at: o.now })).filter((x) => x.topic),
+    passed,
   };
 }
 const PARAGRAPHS = 12;

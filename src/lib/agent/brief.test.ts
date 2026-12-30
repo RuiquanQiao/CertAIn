@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { paragraphs, str } from './brief';
+import { aboutPassed, paragraphs, str } from './brief';
 import { pictureIn, webSearch } from './webTools';
 
 it('a long point ends with a sentence, or at least with a word', () => {
@@ -40,4 +40,14 @@ it('when the general search turns programs away, the open ones are asked', async
   expect(text).toContain('the process');
   expect(text).not.toContain('Ask HN');
   vi.unstubAllGlobals();
+});
+
+it('what is let go today is not told today as well', () => {
+  const passed = [{ topic: 'SwarmKit 智能体框架' }, { topic: '蜂群玩具' }];
+  const line = (text: string) => aboutPassed({ size: 'line', title: '', text }, passed);
+  expect(line('一度走红的 swarmkit 下载量已跌去九成。')).toBe(true);
+  expect(line('签名新规不延期。')).toBe(false);
+  expect(aboutPassed({ size: 'story', title: '蜂群玩具停止更新', text: '' }, passed)).toBe(true);
+  // A story about something else may name it in passing.
+  expect(aboutPassed({ size: 'story', title: '厂商自带的工具成为主流', text: '取代了 SwarmKit。' }, passed)).toBe(false);
 });

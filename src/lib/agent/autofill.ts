@@ -1,3 +1,4 @@
+import { readJson } from '@/lib/ai/json';
 import type { AIProvider } from '@/lib/ai/provider';
 import type { Task, TimeBlock } from '@/types/domain';
 import { STATUS_DONE, isOutOfPlay } from '@/types/domain';
@@ -102,8 +103,7 @@ export async function fillTasks(o: {
 
 /** The model's answer, kept to what makes sense. */
 export function readFilled(text: string, ids: ReadonlySet<string>, now: number): Filled[] {
-  const from = text.indexOf('{');
-  const raw = JSON.parse(text.slice(from, text.lastIndexOf('}') + 1)) as { tasks?: unknown };
+  const raw = readJson(text) as { tasks?: unknown };
   if (!Array.isArray(raw.tasks)) throw new Error('no tasks in the answer');
   const seen = new Set<string>();
   return (raw.tasks as Record<string, unknown>[]).flatMap((r) => {
