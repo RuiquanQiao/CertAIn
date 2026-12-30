@@ -699,8 +699,8 @@ export const TOOL_DEFS: ToolDef[] = [
     parameters: {
       type: 'object',
       properties: {
-        add: { type: 'array', items: { type: 'string', enum: FEATURE_KEYS }, description: '要开启的功能 key（尚未开启的）' },
-        remove: { type: 'array', items: { type: 'string', enum: FEATURE_KEYS }, description: '要关闭的功能 key。只在用户明确说不需要、嫌多时才用' },
+        add: { type: 'array', items: { type: 'string', enum: FEATURE_KEYS }, description: '要开启的功能 key（尚未开启的）；没有则为空数组。只写进 reasons 不算开启' },
+        remove: { type: 'array', items: { type: 'string', enum: FEATURE_KEYS }, description: '要关闭的功能 key。只在用户明确说不需要、嫌多时才用；没有则为空数组' },
         reasons: {
           type: 'array',
           items: {
@@ -714,7 +714,7 @@ export const TOOL_DEFS: ToolDef[] = [
           },
         },
       },
-      required: ['reasons'],
+      required: ['add', 'remove', 'reasons'],
       additionalProperties: false,
     },
   },
@@ -1418,6 +1418,8 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
       const keys = (v: unknown) => (Array.isArray(v) ? v : []);
       const unknown = [...keys(a.add), ...keys(a.remove)].filter((k) => !isFeatureKey(k));
       if (unknown.length) return `错误：没有这些功能：${unknown.join('、')}。先用 list_modules 看目录`;
+      // Reasons alone say neither open nor close; "already so" would have the model tell the user it was done.
+      if (!keys(a.add).length && !keys(a.remove).length) return '错误：add 与 remove 都为空，**尚未提议任何功能，没有生成审批卡**。把要开启的写进 add、要关闭的写进 remove，重新调用一次';
       const on = new Set(ctx.modules);
       const add = [...new Set(keys(a.add) as FeatureKey[])].filter((k) => !on.has(k));
       const remove = [...new Set(keys(a.remove) as FeatureKey[])].filter((k) => on.has(k) && k !== 'agent');

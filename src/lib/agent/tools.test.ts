@@ -215,6 +215,13 @@ describe('module tools', () => {
     ]);
   });
 
+  it('propose_setup with reasons only says that nothing was proposed', async () => {
+    const ctx = ctxWith();
+    const out = await executeTool({ id: '1', name: 'propose_setup', arguments: { reasons: [{ key: 'table', why: '想看列表' }] } }, ctx);
+    expect(out).toMatch(/^错误.*尚未提议/);
+    expect(ctx.ops).toEqual([]);
+  });
+
   it('propose_setup refuses unknown modules', async () => {
     const ctx = ctxWith();
     const out = await executeTool({ id: '1', name: 'propose_setup', arguments: { add: ['notion'], reasons: [] } }, ctx);
