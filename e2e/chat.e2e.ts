@@ -22,7 +22,7 @@ const script = (page: Page, s: { text?: string; wait?: boolean; search?: string[
     w.asked = [];
     w.script = (asked: string) => (w.asked.push(asked), { text: s.text ?? `回复 ${w.asked.length}`, wait: s.wait, search: s.search });
   }, s);
-const finish = (page: Page) => page.evaluate(() => (window as any).finish());
+const finish = (page: Page) => page.waitForFunction(() => ((window as any).finish ? ((window as any).finish(), true) : false));
 async function start(page: Page, s?: Parameters<typeof script>[1]) {
   await open(page, READY);
   await toAgent(page, /AI/);
@@ -49,8 +49,10 @@ test('a long answer: everything fits, code and tables scroll inside, time is sho
   await page.screenshot({ path: '.cache/playwright/chat-empty.png' });
   await say(page, '请安排复习 ' + 'x'.repeat(160));
   await expect(page.getByRole('heading', { name: '复习安排' })).toBeVisible(FIRST_REPLY);
-  await expect(page.getByText(/已执行 1 个步骤，用时/)).toBeVisible();
-  await page.getByText(/已执行 1 个步骤/).click();
+  // How it was done is there for whoever asks, and not in the way.
+  await expect(page.getByText('统计机器学习 复习方法')).toHaveCount(0);
+  await page.locator('[data-message=assistant]').hover();
+  await page.locator('[data-steps]').click();
   await expect(page.getByText('统计机器学习 复习方法')).toBeVisible();
   for (const [width, height] of [[1400, 900], [900, 620], [700, 900]] as const) {
     await page.setViewportSize({ width, height });
@@ -65,6 +67,25 @@ test('a long answer: everything fits, code and tables scroll inside, time is sho
   }
   await expect(page.locator('[data-message=assistant]').getByText(/^\d\d:\d\d$/)).toBeVisible();
   await expect(page.getByText('今天', { exact: true })).toBeVisible();
+});
+
+test('an answer comes as messages, one matter each, and not half written', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 760 });
+  await start(page, { text: '报告的第三节最费时间。\n\n可以先写第二节，图表都已做好。\n\n- 图 1 放在开头\n- 图 2 放在结论前', wait: true });
+  await say(page, '先写哪一节？');
+  await expect(page.locator('[data-message=live] [data-typing]')).toBeVisible(FIRST_REPLY);
+  await expect(page.locator('[data-chat-typing]')).toBeVisible();
+  await expect(page.locator('[data-message=live] [data-bubble]')).toHaveCount(0);
+  await page.screenshot({ path: '.cache/playwright/chat-typing.png' });
+  const face = () => page.locator('[data-chat] [data-speaker]').last().boundingBox();
+  const before = (await face())!;
+  await finish(page);
+  await expect(page.locator('[data-message=assistant] [data-bubble]')).toHaveCount(2);
+  // Its place does not jump when the answer lands.
+  expect(Math.abs((await face())!.y - before.y)).toBeLessThan(2);
+  await expect(page.locator('[data-typing], [data-chat-typing]')).toHaveCount(0);
+  expect(await outside(page)).toEqual([]);
+  await page.screenshot({ path: '.cache/playwright/chat-bubbles.png' });
 });
 
 test('selected text can be quoted, and the model reads the quote', async ({ page }) => {
@@ -84,7 +105,7 @@ test('selected text can be quoted, and the model reads the quote', async ({ page
 test('a reply goes on while the conversation is hidden; its button says so', async ({ page }) => {
   await start(page, { text: '写完了', wait: true });
   await say(page, '开始');
-  await expect(page.locator('[data-message=live]')).toContainText('写完了', FIRST_REPLY);
+  await expect(page.locator('[data-message=live]')).toBeVisible(FIRST_REPLY);
   await page.locator('[data-chat-toggle]').click();
   await expect(page.locator('[data-chat-column]')).toHaveCount(0);
   await expect(page.locator('[data-chat-mark=running]')).toBeVisible();
@@ -98,7 +119,7 @@ test('a reply goes on while the conversation is hidden; its button says so', asy
 test('messages queue behind a reply; Esc stops and hands them back', async ({ page }) => {
   await start(page, { text: '进行中', wait: true });
   await say(page, '一');
-  await expect(page.locator('[data-message=live]')).toContainText('进行中', FIRST_REPLY);
+  await expect(page.locator('[data-message=live]')).toBeVisible(FIRST_REPLY);
   await say(page, '二');
   await expect(page.locator('[data-chat-queue]')).toContainText('二');
   await page.screenshot({ path: '.cache/playwright/chat-queue.png' });
@@ -144,7 +165,7 @@ test('one conversation: those of before are joined in it, and what was said is f
   await page.reload();
   await toAgent(page, /AI/);
   await expect(page.locator('[data-message=user]').last()).toContainText('整理房间');
-  await expect(page.locator('[data-chat] [data-speaker]').last()).toContainText('Verity');
+  await expect(page.locator('[data-chat] [data-speaker]').last()).toHaveAttribute('aria-label', 'Verity');
   await page.locator('[data-chat-search]').click();
   await page.keyboard.type('统计学');
   await expect(page.locator('[data-chat-found]')).toHaveCount(1);

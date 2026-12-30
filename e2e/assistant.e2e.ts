@@ -85,6 +85,19 @@ test('sources: added by address, refused with a reason, imported, removed', asyn
   await expect(says).toContainText('无法关注此地址');
   await expect(about(page).locator('[data-source]')).toHaveCount(1);
   await shot(page, 'sources');
+  // In order by any side, and narrowed by any other: what a word says is a way to the others like it.
+  const groups = about(page).locator('[data-shelf] h4');
+  const before = await groups.allTextContents();
+  await about(page).getByRole('combobox').click();
+  await page.getByRole('option', { name: '立场' }).click();
+  await expect(groups).toHaveText(['介绍自家产品或成果', '立场独立', '多方说法']);
+  expect(before).not.toEqual(await groups.allTextContents());
+  await about(page).locator('[data-shelved]').getByRole('button', { name: '版本与变更' }).first().click();
+  await expect(about(page).locator('[data-only]')).toHaveText('形式：版本与变更');
+  await expect(groups).toHaveText(['介绍自家产品或成果']);
+  await shot(page, 'sources-filtered');
+  expect(await misfits(page)).toEqual([]);
+  await about(page).locator('[data-only]').click();
   // One from the shelf, which then leaves the shelf.
   const shelf = about(page).locator('[data-shelved]');
   const n = await shelf.count();

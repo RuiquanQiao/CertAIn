@@ -5,6 +5,7 @@ import type { TaskTreeIndex } from '@/lib/taskTree';
 import { describeGoal } from './world';
 import { rulesNote, type Rule } from './rules';
 import { SHELF } from './shelf';
+import { TAG_RULES, readTags } from './facets';
 import { choseSources, follow, loadSources, theSources, type Source } from './sources';
 
 /**
@@ -43,7 +44,9 @@ export async function chooseSources(o: {
           `- more：清单之外、你确知存在且仍在更新的一手来源，最多 ${MORE} 个：主办方或官方的公告页与更新日志、代码仓库的发布页、亲自做这件事的人的网站。他的领域不在清单中时，主要靠这一项。不收媒体转述、营销账号、需要登录的页面。没有把握就不写。`,
           '- 娱乐、作息、情绪、日常英语阅读一类的事不需要消息源。完全看不出他的领域时，两项都留空；他在使用本应用不说明他从事 AI 或软件。',
           `why 用${o.language === 'zh' ? '中文' : '英文'}，不超过 30 字，写能从中获知什么。`,
-          '只输出 JSON：{"pick":[编号],"more":[{"name":"…","url":"https://…","why":"…"}]}',
+          '- **角度要有搭配**，不要全是同一类：既有发布者自己的说法，也有与其没有利益关系、敢于指出问题的；既有当天就要知道的，也有一年后仍值得读的；目标涉及推广、收入、求职时，除技术外还要有谈怎样获得用户、怎样被录用的。',
+          `more 的每一条另附各个方面的性质，每个方面只选一个给定的英文值：\n${TAG_RULES}`,
+          '只输出 JSON：{"pick":[编号],"more":[{"name":"…","url":"https://…","why":"…","field":"…","origin":"…","stake":"…","form":"…","effort":"…","shelf":"…","lang":"…"}]}',
           ...(o.rules?.length ? ['', rulesNote(o.rules)] : []),
           '',
           '清单：',
@@ -63,9 +66,9 @@ export async function chooseSources(o: {
   const wanted = [
     ...[...new Set((Array.isArray(raw.pick) ? raw.pick : []).map(Number))].flatMap((n) => {
       const x = SHELF[n - 1];
-      return x ? [{ url: x.url, home: x.home, name: x.name, why: x.why[o.language] }] : [];
+      return x ? [{ url: x.url, home: x.home, tags: undefined, name: x.name, why: x.why[o.language] }] : [];
     }),
-    ...(Array.isArray(raw.more) ? (raw.more as Record<string, unknown>[]) : []).slice(0, MORE).flatMap((x) => (text(x?.url) ? [{ url: text(x.url), name: text(x.name), why: text(x.why) }] : [])),
+    ...(Array.isArray(raw.more) ? (raw.more as Record<string, unknown>[]) : []).slice(0, MORE).flatMap((x) => (text(x?.url) ? [{ url: text(x.url), name: text(x.name), why: text(x.why), tags: readTags(x) }] : [])),
   ];
   const added: Source[] = [];
   const rest = [...wanted];

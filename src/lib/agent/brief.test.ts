@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { aboutPassed, paragraphs, str } from './brief';
-import { pictureIn, webSearch } from './webTools';
+import { webSearch } from './webTools';
 
 it('a long point ends with a sentence, or at least with a word', () => {
   const long = 'Deezer receives 90,000 tracks a day. Spotify hides artists. Bandcamp bans substantially generated music.';
@@ -13,16 +13,6 @@ it('a long point ends with a sentence, or at least with a word', () => {
 it('running text keeps its paragraphs and loses its Markdown', () => {
   expect(paragraphs('第一段。\n\n## 小标题\n- **要点**')).toBe('第一段。\n\n小标题\n\n要点');
   expect(paragraphs(null)).toBe('');
-});
-
-it('the picture of a page: its own, on the open internet, and not an emblem', () => {
-  const page = (...m: string[]) => pictureIn(m.map((x) => `<meta ${x}>`).join(''), 'https://example.org/a/b');
-  expect(page('property="og:image" content="/p/1.jpg?a=1&amp;b=2"')).toBe('https://example.org/p/1.jpg?a=1&b=2');
-  expect(page("content='http://cdn.example.org/x.png' name='twitter:image'")).toBe('https://cdn.example.org/x.png');
-  expect(page('property="og:image" content="https://example.org/logo.png"', 'name="twitter:image" content="https://example.org/photo.webp"')).toBe('https://example.org/photo.webp');
-  expect(page('property="og:image" content="http://192.168.0.1/x.png"')).toBeNull();
-  expect(page('property="og:image" content="https://blog.example.org/changelog-social/improvements.jpg"')).toBeNull();
-  expect(page('property="og:image:width" content="1200"')).toBeNull();
 });
 
 it('when the general search turns programs away, the open ones are asked', async () => {

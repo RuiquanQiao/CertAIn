@@ -1,28 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Check, Circle, CircleCheck, ExternalLink, FileUp, ImageUp, ListPlus, Loader2, Plus, Trash2, Undo2, X } from 'lucide-react';
+import { ArrowLeft, Check, Circle, CircleCheck, ImageUp, ListPlus, Plus, Trash2, Undo2 } from 'lucide-react';
 import clsx from 'clsx';
 import { store } from '@/db';
 import { isTerminalStatus, type Task, type TimeBlock } from '@/types/domain';
 import { FACES, NAME_MAX, type AssistantLook } from '@/types/prefs';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { addNote, closeNote, dropNote, editNote, loadNotebook, reopenNote, useNotebook, type NotebookEntry } from '@/lib/agent/notebook';
-import { follow, followAll, loadSources, seeAgain, unfollow, useLess, useSources, type Source } from '@/lib/agent/sources';
+import { loadSources } from '@/lib/agent/sources';
 import { dropAim, loadSelf, takeUp, useSelf } from '@/lib/agent/self';
-import { FIELDS, SHELF, type Shelved } from '@/lib/agent/shelf';
 import { answerDate, answerOverrun, leaveOverrun, outlookOf, spoken, useStanding } from '@/lib/standing';
 import { moreChoices, overruns } from '@/lib/overrun';
 import { localDateString } from '@/lib/calendarDays';
 import type { TaskTreeIndex } from '@/lib/taskTree';
 import { planDayOf } from '@/lib/today';
 import { DateTimePicker } from '@/components/ui/DateTimePicker';
-import { openExternal } from '@/lib/openExternal';
 import { tip } from '@/components/ui/tip';
 import { translate, useT } from '@/lib/i18n';
 import { ICON } from '@/lib/iconSize';
 import { FaceOf, useAssistantName } from '../chat/Avatar';
 import { Blueprint, Changes } from './Blueprint';
 import { Brief } from './Brief';
-import { Day, act, button, dim, head } from './parts';
+import { Sources } from './Sources';
+import { Day, TaskLink, act, button, dim, head } from './parts';
 
 const TABS = ['overview', 'notes', 'sources', 'look'] as const;
 type Tab = (typeof TABS)[number];
@@ -171,16 +170,6 @@ function Attention({ tasks, blocks, onSelectTask, onChange }: { tasks: Task[]; b
       </ul>
       {asking > 1 && <p className={clsx(dim, 'mt-1')}>{t('attention.more', { n: asking - 1 })}</p>}
     </section>
-  );
-}
-
-function TaskLink({ id, tasks, onSelectTask, big }: { big?: true; id: string; tasks: Task[]; onSelectTask?: (id: string) => void }) {
-  const task = tasks.find((x) => x.id === id);
-  if (!task) return null;
-  return (
-    <button type="button" onClick={() => onSelectTask?.(id)} className={clsx('min-w-0 max-w-full truncate text-left hover:underline', big ? 'block text-body font-medium' : 'text-label text-[var(--color-accent)]')}>
-      {task.title}
-    </button>
   );
 }
 
@@ -345,148 +334,6 @@ function Notes({ tasks, onSelectTask, onChange }: { tasks: Task[]; onSelectTask?
         </>
       )}
     </section>
-  );
-}
-
-// ── What it keeps an eye on ───────────────────────────────────────────────
-function Sources({ tasks, onSelectTask }: { tasks: Task[]; onSelectTask?: (id: string) => void }) {
-  const t = useT();
-  const all = useSources();
-  const less = useLess();
-  const { prefs } = useAppPrefs();
-  const file = useRef<HTMLInputElement | null>(null);
-  const [url, setUrl] = useState('');
-  const [busy, setBusy] = useState<string | null>(null);
-  const [note, setNote] = useState<string | null>(null);
-  const add = async () => {
-    if (!url.trim() || busy) return;
-    setBusy(t('assistant.sources.adding'));
-    setNote(null);
-    const r = await follow({ url: url.trim(), by: 'user' }).catch(() => ({ failed: 'unreadable' as const }));
-    setBusy(null);
-    if ('failed' in r) return setNote(t(`assistant.sources.${r.failed === 'address' ? 'badAddress' : r.failed}`));
-    setUrl('');
-    setNote(t(r.already ? 'assistant.sources.already' : r.source.feed ? 'assistant.sources.byFeed' : r.source.log ? 'assistant.sources.byLog' : 'assistant.sources.byPage', { x: r.source.name }));
-  };
-  const load = async (f: File | undefined) => {
-    if (!f) return;
-    setNote(null);
-    const say = (n: number, of: number) => setBusy(t('assistant.sources.importing', { n, of }));
-    say(0, 0);
-    const r = await followAll(await f.text(), say).finally(() => setBusy(null));
-    if (!r.added && !r.already && !r.failed.length) return setNote(t('assistant.sources.noOpml'));
-    setNote([
-      t('assistant.sources.imported', { n: r.added }),
-      r.already ? t('assistant.sources.importedAlready', { n: r.already }) : '',
-      r.failed.length ? t('assistant.sources.importedFailed', { x: r.failed.join(t('desk.comma')) }) : '',
-    ].filter(Boolean).join(' '));
-  };
-  // Switched on from the shelf; off again with the bin of its row above.
-  const [taking, setTaking] = useState<string[]>([]);
-  const shelf = SHELF.filter((x) => !all.some((s) => s.feed === x.url || s.url === x.url || s.url === x.home));
-  const take = async (x: Shelved) => {
-    setTaking((l) => [...l, x.url]);
-    setNote(null);
-    const r = await follow({ url: x.url, home: x.home, name: x.name, why: x.why[prefs.language === 'en' ? 'en' : 'zh'], by: 'user' }).catch(() => ({ failed: 'unreadable' as const }));
-    setTaking((l) => l.filter((u) => u !== x.url));
-    if ('failed' in r) setNote(t('assistant.sources.importedFailed', { x: x.name }));
-  };
-  return (
-    <>
-      <p className={dim}>{t(prefs.worldWatch ? 'assistant.sources.hint' : 'assistant.sources.off')}</p>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <input
-          value={url}
-          data-source-new
-          spellCheck={false}
-          disabled={!!busy}
-          aria-label={t('assistant.sources.address')}
-          placeholder={t('assistant.sources.address')}
-          onChange={(e) => setUrl(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && void add()}
-          className="h-8 min-w-40 flex-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 text-body outline-none placeholder:text-[var(--color-fg-dim)] focus:border-[var(--color-accent)]"
-        />
-        <button type="button" className={button} disabled={!url.trim() || !!busy} onClick={() => void add()}>{t('assistant.sources.add')}</button>
-        <button type="button" className={button} disabled={!!busy} onClick={() => file.current?.click()} {...tip(t('assistant.sources.import.tip'))}>
-          <FileUp size={ICON.md} />{t('assistant.sources.import')}
-        </button>
-        <input ref={file} type="file" accept=".opml,.xml" className="hidden" onChange={(e) => {
-          void load(e.target.files?.[0]);
-          e.target.value = '';
-        }} />
-      </div>
-      {(busy || note) && (
-        <p role="status" className={clsx(dim, 'mt-2 flex items-start gap-1.5 [overflow-wrap:anywhere]')}>
-          {busy && <Loader2 size={ICON.md} className="mt-0.5 shrink-0 animate-spin" />}{busy ?? note}
-        </p>
-      )}
-      {all.length === 0
-        ? <p className={clsx(dim, 'mt-6')}>{t('assistant.sources.none')}</p>
-        : (
-          <ul className="mt-4 divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
-            {[...all].sort((a, b) => b.told - a.told || (b.newestAt ?? b.addedAt) - (a.newestAt ?? a.addedAt)).map((s) => <SourceRow key={s.id} s={s} tasks={tasks} onSelectTask={onSelectTask} />)}
-          </ul>
-        )}
-      {less.length > 0 && (
-        <section data-less-list className="mt-8">
-          <h3 className={head}>{t('brief.less.title')}</h3>
-          <ul className="mt-2 flex flex-wrap gap-2">
-            {less.map((x) => (
-              <li key={x} className="flex min-w-0 items-center rounded-lg border border-[var(--color-border)] pl-3 text-label [overflow-wrap:anywhere]">
-                {x}<button type="button" className={act} onClick={() => void seeAgain(x)} {...tip(t('brief.less.undo'))}><X size={ICON.md} /></button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {shelf.length > 0 && (
-        <section data-shelf className="mt-8">
-          <h3 className={head}>{t('assistant.shelf.title')}</h3>
-          <p className={dim}>{t('assistant.shelf.hint')}</p>
-          {FIELDS.filter((f) => shelf.some((x) => x.field === f)).map((f) => (
-            <div key={f} className="mt-5">
-              <h4 className="text-label font-medium">{t(`assistant.shelf.${f}`)}</h4>
-              <ul className="mt-1 divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
-                {shelf.filter((x) => x.field === f).map((x) => (
-                  <li key={x.url} data-shelved className="flex items-center gap-2 py-2">
-                    <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                      <button type="button" onClick={() => void openExternal(x.home ?? x.url)} className="text-left text-body hover:underline">{x.name}</button>
-                      <p className={dim}>{x.why[prefs.language === 'en' ? 'en' : 'zh']}</p>
-                    </div>
-                    <button type="button" className={act} disabled={taking.includes(x.url)} onClick={() => void take(x)} {...tip(t('assistant.shelf.add'))}>
-                      {taking.includes(x.url) ? <Loader2 size={ICON.md} className="animate-spin" /> : <Plus size={ICON.lg} />}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </section>
-      )}
-    </>
-  );
-}
-
-function SourceRow({ s, tasks, onSelectTask }: { s: Source; tasks: Task[]; onSelectTask?: (id: string) => void }) {
-  const t = useT();
-  return (
-    <li data-source className="flex items-start gap-1 py-2.5">
-      <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-        <button type="button" onClick={() => void openExternal(s.url)} className="inline-flex max-w-full items-center gap-1.5 text-left text-body font-medium hover:underline">
-          <span className="min-w-0 truncate">{s.name}</span><ExternalLink size={ICON.sm} className="shrink-0 text-[var(--color-fg-dim)]" />
-        </button>
-        {s.why && <p className="text-label">{s.why}</p>}
-        <p className={dim}>
-          {(s.failed ?? 0) >= 4
-            ? <span className="text-[var(--color-blocked-text)]">{t('assistant.sources.broken')}</span>
-            : <>{t(s.feed ? 'assistant.sources.way.feed' : s.log ? 'assistant.sources.way.log' : 'assistant.sources.way.page')}{s.came ? t('assistant.sources.count', { came: s.came, told: s.told }) : t('assistant.sources.quiet')}{s.newestAt && <>{t('assistant.sources.newest')}<Day at={s.newestAt} /></>}</>}
-        </p>
-        {s.goals.length > 0 && <div className="flex min-w-0 flex-wrap gap-x-3">{s.goals.map((id) => <TaskLink key={id} id={id} tasks={tasks} onSelectTask={onSelectTask} />)}</div>}
-      </div>
-      <button type="button" className={act} onClick={() => void unfollow(s.id)} {...tip(t('assistant.sources.remove'))}>
-        <Trash2 size={ICON.md} />
-      </button>
-    </li>
   );
 }
 

@@ -1,7 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import { store } from '@/db';
 import { feedLinks, likelyFeeds, logItems, looksLikeFeed, pageItems, pageTitle, parseFeed, publishedAt, readOpml, type FeedItem } from '@/lib/feeds';
-import { SHELF } from './shelf';
+import { SHELF, onShelf } from './shelf';
+import { readTags, sortOut, type Tags } from './facets';
+import type { AIProvider } from '@/lib/ai/provider';
+import type { Kind } from './kinds';
 import { getPage, publicAddress } from './webTools';
 
 /**
@@ -20,6 +23,8 @@ export interface Source {
   /** Without a feed: the page is a list of changes, by day or version. */
   log?: true;
   why?: string;
+  /** What it is like (facets.ts); none = nobody has said yet. */
+  tags?: Tags;
   goals: string[];
   by: 'assistant' | 'user';
   addedAt: number;
@@ -72,7 +77,8 @@ export interface Story {
   refs: { url: string; from: string; title?: string; minutes?: number }[];
   topic?: string;
   task?: string;
-  picture?: { src: string; from: string };
+  /** What sort of news it is (kinds.ts). */
+  kind?: Kind;
 }
 /** The brief of one day (brief.ts). */
 export interface Edition {
@@ -165,7 +171,7 @@ export function loadSources(): Promise<void> {
   loading ??= store.getKV<Partial<Saved>>(KEY).then((raw) => {
     data = {
       sources: (Array.isArray(raw?.sources) ? raw.sources : []).filter((s) => s && typeof s.id === 'string' && !!publicAddress(s.url))
-        .map((s) => ({ ...s, goals: s.goals ?? [], known: s.known ?? [], came: s.came ?? 0, told: s.told ?? 0 })),
+        .map((s) => ({ ...s, ...(s.tags ?? onShelf(s)?.tags ? { tags: readTags(s.tags ?? onShelf(s)!.tags) } : {}), goals: s.goals ?? [], known: s.known ?? [], came: s.came ?? 0, told: s.told ?? 0 })),
       received: Array.isArray(raw?.received) ? raw.received : [],
       editions: (Array.isArray(raw?.editions) ? raw.editions : []).flatMap(readEdition),
       less: Array.isArray(raw?.less) ? raw.less : [],
@@ -241,6 +247,7 @@ export interface Wanted {
   url: string;
   name?: string;
   why?: string;
+  tags?: Tags;
   goal?: string;
   /** The page to open, where `url` is a feed. */
   home?: string;
@@ -278,6 +285,8 @@ export async function follow(w: Wanted, now = Date.now()): Promise<Followed> {
   };
   const recent = w.since ? (await withDates(way.items.slice(0, way.feed || way.log ? 50 : 6), !way.feed && !way.log)).filter((i) => i.at && i.at >= w.since! && i.at <= now + DAY).slice(0, FIRST) : [];
   source.came = recent.length;
+  const tags = onShelf(source)?.tags ?? (w.tags && Object.keys(w.tags).length ? w.tags : undefined);
+  if (tags) source.tags = tags;
   await save({ sources: [...data.sources, source], ...taken(recent, source, now) });
   return { source };
 }
@@ -285,6 +294,12 @@ export const unfollow = async (id: string): Promise<void> => {
   await loadSources();
   await save({ sources: data.sources.filter((s) => s.id !== id) });
 };
+/** Have those sorted that nobody has said anything about. */
+export async function sortSources(provider: AIProvider): Promise<void> {
+  await loadSources();
+  const tags = await sortOut(provider, data.sources.filter((s) => !s.tags).slice(0, 40));
+  if (tags.size) await save({ sources: data.sources.map((s) => (tags.has(s.id) ? { ...s, tags: tags.get(s.id)! } : s)) });
+}
 /** Follow everything in an OPML file, unless it does not answer. */
 export async function followAll(opml: string, tell?: (done: number, of: number) => void): Promise<{ added: number; already: number; failed: string[] }> {
   const list = readOpml(opml);

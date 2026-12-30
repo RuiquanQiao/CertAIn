@@ -19,8 +19,8 @@ import { localDateString } from '@/lib/calendarDays';
 import { dateLocked } from '@/lib/lockedDates';
 import { dueAt } from '@/lib/replan';
 import { planDayOf } from '@/lib/today';
-import { missesNow, outlook, slipDays, type Change, type Outlook } from '@/lib/blueprint';
-import { keepLedger } from '@/lib/ledger';
+import { outlook, slipDays, type Change, type Outlook } from '@/lib/blueprint';
+import { keepLedger, theLedger } from '@/lib/ledger';
 import { overruns, roundUp } from '@/lib/overrun';
 
 /**
@@ -62,8 +62,6 @@ interface Standing {
   /** Whose dates are: set by the outside world, the user's own aim, or not
    *  clear, each for the date it was asked about. */
   dates: Record<string, { due: number; whose: 'outside' | 'own' | 'unsure' }>;
-  /** Goals whose expected day has moved for the worse, since when, and the day told. */
-  shifted: Record<string, { since: number; told?: number }>;
   /** Fixed dates that do not fit, the date they had, and what is missing. */
   late: Record<string, number>;
   short: Record<string, number>;
@@ -77,7 +75,7 @@ interface Standing {
     told: string[];
   };
 }
-const NOTHING: Standing = { asked: {}, quiet: {}, corrected: [], dates: {}, shifted: {}, late: {}, short: {}, world: { goals: [], urls: [], told: [] } };
+const NOTHING: Standing = { asked: {}, quiet: {}, corrected: [], dates: {}, late: {}, short: {}, world: { goals: [], urls: [], told: [] } };
 let state: Standing | null = null;
 let searching = false;
 let sifting = false;
@@ -176,7 +174,8 @@ export const outlookOf = (o: CareInput): Outlook =>
 /** The same for the assistant to read. */
 function outlookNote(o: CareInput): string {
   const { goals } = outlookOf(o);
-  return goals.length ? `按目前的进度估计：\n${goals.map((g) => `- 「${g.title}」：剩余约 ${Math.round(g.leftMin / 60)} 小时，预计 ${dayText(g.end)} 完成${g.due !== undefined ? `，期限 ${dayText(g.due)}` : ''}`).join('\n')}` : '';
+  const moved = theLedger()?.today?.effects.map((e) => `「${e.title}」${slipDays(e) > 0 ? '推迟' : '提前'} ${Math.abs(slipDays(e))} 天`) ?? [];
+  return goals.length ? `按目前的进度估计：\n${goals.map((g) => `- 「${g.title}」：剩余约 ${Math.round(g.leftMin / 60)} 小时，预计 ${dayText(g.end)} 完成${g.due !== undefined ? `，期限 ${dayText(g.due)}` : ''}`).join('\n')}${moved.length ? `\n今天的变动（蓝图上已画出，不必告知）：${moved.join('，')}。` : ''}` : '';
 }
 
 /** A date set by hand that will not hold. The user's own aim moves to the day
@@ -216,36 +215,14 @@ export async function answerDate(t: Task, whose: 'outside' | 'own'): Promise<voi
   await save({ dates: { ...state!.dates, [t.id]: { due: t.deadline!, whose } } });
 }
 
-/** So long a change has to last before it is told: the user may be in the middle of planning. */
-const LASTS_MS = 10 * 60_000;
-const SLIP_DAYS = 3;
-/** Keep the record of the blueprint, and tell of a change that matters: a goal
- *  that now misses its date, or is expected days later than before. */
+/** Keep the record of the blueprint. Plans move all the time, so a move is
+ *  drawn on the page and never announced; a fixed date it endangers is
+ *  (watchLate), and whether anything else is worth a word the assistant
+ *  decides in its own work (brief.ts `say`). */
 export async function watchBlueprint(o: StandingInput): Promise<void> {
-  if (!state) return;
-  const change = await keepLedger(outlookOf(o), o.blocks, o.prefs.dayStartHour, o.now);
-  // That less was done than expected, the user knows: the page shows what comes
-  // of it, and it is not brought up. A fixed date it endangers is (watchLate).
-  const causes = (change?.causes ?? []).filter((c) => c.kind !== 'idle' && c.kind !== 'pace');
-  const bad = (causes.length ? change!.effects : []).filter((e) => missesNow(e) || slipDays(e) >= SLIP_DAYS);
-  const shifted = Object.fromEntries(bad.map((e) => [e.goalId, state!.shifted[e.goalId] ?? { since: o.now }]));
-  // One whose missed fixed date is told already (watchLate) is not told twice.
-  const tell = bad.filter((e) => o.now - shifted[e.goalId]!.since >= LASTS_MS && shifted[e.goalId]!.told !== change!.day && !(e.goalId in state!.short));
-  for (const e of tell) shifted[e.goalId] = { ...shifted[e.goalId]!, told: change!.day };
-  if (JSON.stringify(shifted) !== JSON.stringify(state.shifted)) await save({ shifted });
-  if (tell.length) await post({ key: 'blueprint', content: blueprintNote(o, { ...change!, causes, effects: tell }) });
+  await keepLedger(outlookOf(o), o.blocks, o.prefs.dayStartHour, o.now);
 }
 const dayText = (day: number) => localDateString(dueAt(day));
-const TOLD_CAUSES = 3;
-export function blueprintNote(o: Pick<StandingInput, 't' | 'tasks'>, c: Change): string {
-  const name = (id: string) => plain(o.tasks.find((x) => x.id === id)?.title ?? '');
-  return [
-    `### ${o.t('blueprint.told.title')}`,
-    c.effects.map((e) => `- ${o.t(e.due !== undefined && e.to > e.due ? 'blueprint.told.misses' : 'blueprint.told.later', { goal: plain(e.title), from: dayText(e.from), to: dayText(e.to), due: e.due !== undefined ? dayText(e.due) : '' })}`).join('\n'),
-    c.causes.length ? `${o.t('blueprint.told.because')}\n${c.causes.slice(0, TOLD_CAUSES).map((x) => `- ${causeText(o.t, x, name)}`).join('\n')}` : '',
-    o.t('blueprint.told.end'),
-  ].filter(Boolean).join('\n\n');
-}
 export function causeText(t: T, c: Change['causes'][number], name: (id: string) => string): string {
   if (c.kind === 'estimate') return t('blueprint.cause.estimate', { task: name(c.taskId), from: spoken(t, c.from), to: spoken(t, c.to) });
   if (c.kind === 'idle') return t('blueprint.cause.idle', { n: c.days, min: c.min < 1 ? t('desk.minutes', { n: 0 }) : spoken(t, c.min), expected: spoken(t, c.expected) });
@@ -372,7 +349,7 @@ export async function watchSources(o: StandingInput, provider: AIProvider | null
     if (!provider || !editor) return;
     await loadSelf();
     const base: Omit<BriefInput, 'items'> = {
-      provider, passed: passedNote(), goals: goalsToWatch(o.tasks, o.index).slice(0, 12), tasks: o.tasks, index: o.index, memory: o.memory, less: theLess(), rules: getRules(), language: languageOf(o), now: o.now, signal,
+      provider, passed: passedNote(), goals: goalsToWatch(o.tasks, o.index).slice(0, 12), tasks: o.tasks, index: o.index, memory: o.memory, less: theLess(), nature: natures(), rules: getRules(), language: languageOf(o), now: o.now, signal,
     };
     // After days away there is more than one lot; a brief is not written on half of it.
     for (let lot = 0; lot < LOTS; lot++) {
@@ -396,10 +373,11 @@ export async function watchSources(o: StandingInput, provider: AIProvider | null
     await loadChats();
     const waiting = unread(day);
     const { edition, ...work } = await workDay({
-      ...base, passed: undefined, provider: editor, items: kept, total, outlook: outlookNote(o), self: selfNote(), before: theEditions().filter((e) => e.day < day), unread: waiting,
+      ...base, passed: undefined, provider: editor, items: kept, total, outlook: outlookNote(o), self: selfNote(), before: theEditions().filter((e) => e.day < day), unread: waiting, told: state.world.told.slice(-8),
       said: theMessages().flatMap((m) => (m.role === 'user' && m.content ? [m.content.replace(/\s+/g, ' ').slice(0, 300)] : [])).slice(-12),
     });
     await publish({ ...edition, day });
+    if (work.say) await post({ key: `say:${day}`, content: work.say });
     await letGo(work.passed);
     const off = await retire(o.now, (id) => o.tasks.some((x) => x.id === id && !isTerminalStatus(x.status) && x.archivedAt === undefined));
     await logDay(work.aims, { day, at: o.now, looked: work.looked, did: [work.did, off.length ? o.t('self.retired', { x: off.join(o.t('desk.comma')) }) : ''].filter(Boolean).join(' '), next: work.next });
@@ -409,6 +387,11 @@ export async function watchSources(o: StandingInput, provider: AIProvider | null
     if (notChosen) throw notChosen;
   }
 }
+/** What each source is like, in a few words for the model. */
+const ORIGIN = { official: '发布者本人', maker: '亲历者', researcher: '研究者', analyst: '分析者', media: '媒体', hub: '汇集平台' };
+const STAKE = { own: '介绍自家产品或成果', independent: '立场独立', mixed: '多方说法' };
+const natures = () =>
+  new Map(theSources().flatMap((s) => (s.tags?.origin || s.tags?.stake ? [[s.name, [s.tags.origin && ORIGIN[s.tags.origin], s.tags.stake && STAKE[s.tags.stake]].filter(Boolean).join('，')] as const] : [])));
 const languageOf = (o: StandingInput) => (o.prefs.language === 'en' ? ('en' as const) : ('zh' as const));
 
 // ── The assistant's own notebook ──────────────────────────────────────────

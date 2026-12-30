@@ -383,7 +383,7 @@ function leaveOut(gone: (m: ChatMessage) => boolean): void {
 const retract = (keys: (key: string) => boolean) => leaveOut((m) => open(m) && !m.undo && keys(m.key!));
 /** What earlier versions asked or announced here and the app now settles by
  *  itself, or shows on the assistant's page, and notes they left as settled. */
-const outdated = (m: ChatMessage) => (open(m) && !m.undo && /^(over|world):/.test(m.key!)) || (m as { settled?: boolean }).settled === true;
+const outdated = (m: ChatMessage) => (open(m) && !m.undo && /^(?:(?:over|world):|blueprint$)/.test(m.key!)) || (m as { settled?: boolean }).settled === true;
 const free = () =>
   new Promise<void>((done) => {
     if (!run) return done();

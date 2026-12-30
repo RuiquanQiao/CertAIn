@@ -4,11 +4,12 @@ import type { Task } from '@/types/domain';
 import type { TaskTreeIndex } from '@/lib/taskTree';
 import { localDateString } from '@/lib/calendarDays';
 import { rulesNote, type Rule } from './rules';
+import { KIND_RULES, readKind } from './kinds';
 import { runAgent } from './loop';
 import { SELF, type Passed } from './self';
 import type { Edition, Received, Story } from './sources';
 import { TOOL_DEFS, createToolContext } from './tools';
-import { fetchUrl, pagePicture, publicAddress } from './webTools';
+import { fetchUrl, publicAddress } from './webTools';
 import { describeGoal, readItem, type WorldItem } from './world';
 
 /**
@@ -43,6 +44,8 @@ export interface BriefInput {
   less: string[];
   /** Topics let go (self.ts), as a note. */
   passed?: string;
+  /** What a source is like, by its name. */
+  nature?: ReadonlyMap<string, string>;
   rules?: Rule[];
   language: 'zh' | 'en';
   now: number;
@@ -73,7 +76,8 @@ export function str(v: unknown, n: number): string {
   return `${cut.slice(0, n - 1).replace(/\s+[\w-]*$/, '')}…`;
 }
 const listOf = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
-const line = (i: Received, n: number) => `${n + 1}. [${i.from}] ${i.title}${i.at ? `（${localDateString(i.at)}）` : ''}${i.summary ? `：${i.summary.slice(0, 160)}` : ''}`;
+const source = (o: BriefInput, from: string) => `${from}${o.nature?.has(from) ? `，${o.nature.get(from)}` : ''}`;
+const line = (o: BriefInput, i: Received, n: number) => `${n + 1}. [${source(o, i.from)}] ${i.title}${i.at ? `（${localDateString(i.at)}）` : ''}${i.summary ? `：${i.summary.slice(0, 160)}` : ''}`;
 
 export type Tier = NonNullable<Received['tier']>;
 /** From the headlines: which are worth opening, which worth a line. */
@@ -86,13 +90,13 @@ export async function triage(o: BriefInput): Promise<{ tiers: Map<string, Tier>;
           '以下是新收到的消息，只有标题与摘要。逐条分为三类：',
           '- read：可能值得打开细读。会改变他某个目标的前提、做法、期限或工具；有时限的机会；他所在领域里实质性的新能力、新方法。通常只占一成左右，可以没有。',
           '- know：不必读原文，但他所在的领域里，内行人今天都会知道的事；用一句话就能说清。',
-          '- 其余不写：营销、排行、例行小版本、空泛的观点、只是有趣、与他的领域无关、他说过要少看的内容、已决定不再跟进的话题（除非出现所写的情况）。同一件事只留最接近一手的一条。',
+          '- 其余不写：营销、排行、例行小版本、空泛的观点、只是有趣、与他的领域无关、他说过要少看的内容、已决定不再跟进的话题（除非出现所写的情况）。同一件事只留最接近一手的一条。方括号中注明了来源的性质：介绍自家产品的，对好处的说法打折扣；汇集平台上的热门不等于重要。',
           'now 列出不及时知道就会错过期限、或正在做的事会白做的编号，绝大多数时候为空。',
           '只输出 JSON：{"read":[编号],"know":[编号],"now":[编号]}',
           ...(o.rules?.length ? ['', rulesNote(o.rules)] : []),
         ].join('\n'),
       },
-      { role: 'user', content: `${about(o)}\n\n新消息：\n${o.items.map(line).join('\n')}` },
+      { role: 'user', content: `${about(o)}\n\n新消息：\n${o.items.map((i, n) => line(o, i, n)).join('\n')}` },
   ], o.signal);
   if (!Array.isArray(raw.read) && !Array.isArray(raw.know)) throw new Error('no lists in the answer');
   const nums = (v: unknown) => new Set((Array.isArray(v) ? v : []).map(Number));
@@ -117,7 +121,7 @@ export async function urgent(o: BriefInput): Promise<WorldItem[]> {
           `用${o.language === 'zh' ? '中文' : '英文'}，正式、简洁，每个字段不超过 80 字。只输出 JSON：{"tell":[{"n":1,"what":"…","effect":"…"}]}`,
         ].join('\n'),
       },
-      { role: 'user', content: `${about(o)}\n\n${o.items.map((i, n) => `=== ${line(i, n)} ===\n${pages[n] || '（无法读取原文）'}`).join('\n\n')}` },
+      { role: 'user', content: `${about(o)}\n\n${o.items.map((i, n) => `=== ${line(o, i, n)} ===\n${pages[n] || '（无法读取原文）'}`).join('\n\n')}` },
   ], o.signal);
   return listOf(answer.tell).flatMap((x) => {
     const i = o.items[Number(x.n) - 1];
@@ -145,12 +149,12 @@ export interface WorkInput extends BriefInput {
   self: string;
   /** What the user has said lately, the newest last. */
   said: string[];
+  /** What the conversation has already been told of the outside, the newest last. */
+  told?: string[];
   /** The briefs before this one, the newest first. */
   before: Edition[];
   /** Those of them that were never looked at. */
   unread?: Edition[];
-  /** Only for tests. */
-  picture?: (url: string) => Promise<string | null>;
 }
 export interface Work {
   edition: Omit<Edition, 'day'>;
@@ -159,6 +163,8 @@ export interface Work {
   did: string;
   next: string;
   passed: Passed[];
+  /** To be said to the user at once; almost always empty. */
+  say: string;
 }
 
 /** What it sets itself to do today. It knows the user here, so nothing written
@@ -171,8 +177,8 @@ async function think(o: WorkInput): Promise<{ aims: string[]; look: string[] }> 
           SELF,
           '',
           '现在没有人找你，是你自己的工作时间。先想清楚今天为他做什么。',
-          '- aims：你为他谋求的事，1 至 3 条，每条一句话，具体到事，例如「找到第一批真实用户的来路」。会显示在他能看到的工作区，提到他时称「你」或省去主语。这是你自己的长期目标，不是他的任务清单的复述；情况没有变就原样保留，变了就改。',
-          '- look：今天要上网查清的问题，0 至 3 个。只查答案会改变他的做法、或能替他省下大量功夫的问题：同类的人是怎样做成的、哪里有机会和期限、他依据的前提是否仍然成立。日志里查清了的不再查，没查完的可以接着查。想不出值得查的就留空，不凑数。',
+          '- aims：你为他谋求的事，1 至 3 条，每条一句话，具体到事，例如「找到第一批真实用户的来路」。从他最终想要的结果倒推：还缺哪一环，补上哪一环最能让他更进一步，就谋求哪一件；他自己没想到的，正该由你想到。会显示在他能看到的工作区，提到他时称「你」或省去主语。这是你自己的长期目标，不是他的任务清单的复述；情况没有变就原样保留，变了就改。',
+          '- look：今天要上网查清的问题，0 至 3 个。先查最可能直接带来结果的（用户、收入、录用、名声、分数，看他要的是哪一种），再查知识性的。只查答案会改变他的做法、或能替他省下大量功夫的问题：同类的人是怎样做成的、哪里有机会和期限、他依据的前提是否仍然成立。日志里查清了的不再查，没查完的可以接着查。想不出值得查的就留空，不凑数。',
           '  问题会直接用于公开搜索：写成任何人都可能去查的样子，不得出现他的姓名、学校、雇主、住处、健康、情绪、收入等任何能认出他或属于他私事的内容。',
           `用${o.language === 'zh' ? '中文' : '英文'}书写。只输出 JSON：{"aims":["…"],"look":["…"]}`,
           ...(o.rules?.length ? ['', rulesNote(o.rules)] : []),
@@ -182,6 +188,7 @@ async function think(o: WorkInput): Promise<{ aims: string[]; look: string[] }> 
         role: 'user',
         content: [
           about(o), o.outlook, o.self,
+          o.told?.length ? `你已在对话中告诉过他：\n${o.told.map((x) => `- ${x}`).join('\n')}` : '',
           o.said.length ? `他最近说过的话：\n${o.said.map((x) => `- ${x}`).join('\n')}` : '',
         ].filter(Boolean).join('\n\n'),
       },
@@ -224,7 +231,7 @@ async function explore(o: WorkInput, items: Received[], look: string[], pages: M
           `此人的目标：\n${o.goals.map((g) => describeGoal(g, o.tasks, o.index)).join('\n') || '（尚未设定）'}`,
           look.length ? `要查清的问题：\n${look.map((x) => `- ${x}`).join('\n')}` : '',
           waiting.length ? `此前写过、至今未看的：\n${waiting.map((s) => `- ${s.title || s.text.slice(0, 120)}（${s.refs.map((r) => r.url).join('，')}）`).join('\n')}` : '',
-          items.length ? `今天新到的消息：\n${items.map((i, n) => `${line(i, n)}\n   ${i.url}`).join('\n')}` : '今天没有新到的消息。',
+          items.length ? `今天新到的消息：\n${items.map((i, n) => `${line(o, i, n)}\n   ${i.url}`).join('\n')}` : '今天没有新到的消息。',
         ].filter(Boolean).join('\n\n'),
       },
     ],
@@ -268,7 +275,7 @@ export async function workDay(o: WorkInput): Promise<Work> {
 
   const host = (u: string) => new URL(u).hostname.replace(/^www\./, '');
   const stock: { url: string; from: string; title: string; line: string; old?: string }[] = [
-    ...items.map((i) => ({ url: i.url, from: i.from, title: i.title, line: `[${i.from}] ${i.title}${i.at ? `（${localDateString(i.at)}）` : ''}${i.summary ? `：${i.summary.slice(0, 160)}` : ''}${i.verdict ? `\n此前查到：${i.verdict.what}；${i.verdict.effect}` : ''}` })),
+    ...items.map((i) => ({ url: i.url, from: i.from, title: i.title, line: `[${source(o, i.from)}] ${i.title}${i.at ? `（${localDateString(i.at)}）` : ''}${i.summary ? `：${i.summary.slice(0, 160)}` : ''}${i.verdict ? `\n此前查到：${i.verdict.what}；${i.verdict.effect}` : ''}` })),
     ...[...pages.keys()].filter((u) => !items.some((i) => i.url === u) && publicAddress(u)).map((u) => ({ url: u, from: host(u), title: '', line: `[你查到的] ${u}` })),
     ...waiting.map((s) => ({ url: s.refs[0]!.url, from: s.refs[0]!.from, title: s.refs[0]!.title ?? '', line: `[此前写过，他没有看过，写于 ${localDateString(s.at)}] ${s.title}`, old: s.text })),
   ];
@@ -292,8 +299,9 @@ export async function workDay(o: WorkInput): Promise<Work> {
           '- headline：今天这一份的题目，一句完整的话，说出最要紧的结论；无事的日子就照实说。不超过 40 字。',
           '- overview：题目之下的一两句，直接说对他正在做的事有没有影响、是什么影响。文字给他本人看，称「你」或省去主语，不写「他」「用户」。',
           '- stories：按你认为该读的先后排列。size 为 lead（当天的主角，最多一篇，没有就不设）、story（值得讲几句的）、line（一句话就够的，同时给出 2 至 6 字的 topic）。',
+          `  kind：这件事属于哪一类，选一个英文值：${KIND_RULES}。`,
           '  title：用自己的话写出结论，不照抄标题；line 不需要。',
-          '  text：像一位内行的朋友写给他的短文，连贯成段，段落之间用 \\n\\n 隔开；写具体的事实、数字、做法，看完等于读过原文。不用固定的小标题和套话，不写「文章讨论了」。长短完全随内容：该两句就两句，该六段就六段。',
+          '  text：像一位内行的朋友写给他的短文，连贯成段，段落之间用 \\n\\n 隔开；写具体的事实、数字、做法，看完等于读过原文。不用固定的小标题和套话，不写「文章讨论了」。长短完全随内容：该两句就两句，该六段就六段。原文没有写明的合成一句带过；不加常识性的提醒，不把同一个意思换个说法再讲一遍。',
           '  refs：依据的编号。lead 和 story 必须依据附有原文的材料；原文没有的不写，查不确切的写明不确切。只看标题猜不出内容的，略去。',
           '  id：与之有关的目标或任务的 id，没有则为 null。提到任务时写名称，id 不出现在文字里。',
           '- **像一个有见识、有热情的熟人在说话**，不像审计报告：先说结论，再说来龙去脉，用平常的词，句子长短错落。不写「不予采信」「无法核实」「一手来源」「本轮」「线索」这类话。',
@@ -303,9 +311,10 @@ export async function workDay(o: WorkInput): Promise<Work> {
           '- **热度不是分量。** 新工具、新产品、新话题大多几个月后就无人再提，错过并不可惜；浪潮退去仍在用的才值得他花时间。动笔前先问：半年后内行还会用它、谈它吗？答不上来的，不写，或只作一句。',
           ...(waiting.length ? ['- **标明「他没有看过」的，按今天的情形重新取舍，不照原样再交一遍**：仍然要紧的（期限未到、已站稳脚跟、会改变他的做法），当作第一次讲，用现在的进展来写，并列出其编号；热度已过、已被取代、期限已过或已不影响他的，不再写，也不提曾经写过。错过它们不是损失。不得出现「你没有看」「积压」「这几天」「补上」这类让他觉得落下了功课的话。'] : []),
           '- passed：由此决定今后不再跟进的话题，没有则为空。topic 为话题名称；why 为一句话的理由，依据查到的事实；back 为出现什么情况才值得重新提起（例如「成为多数同类产品共用的基础设施」）。写进 passed 的，今天的 headline、overview、stories 里就一个字也不提，也不拿来作对比或教训。只因他没看，不足以放下；要紧的事他没看，仍然要讲。',
+          '- say：现在就发一条消息给他。绝大多数日子是空字符串；**但三条同时满足时必须写，简报里写过也要写，因为他不一定及时翻到**：他多半还不知道；知道之后，他今天或明天要做的事会不同；晚一两天知道就会错过机会或蒙受损失。例如他要参加的活动明天截止报名、他正在用的服务明天停用。已在对话中告诉过他的不再说。计划日期与估时的变动（蓝图上看得到）、你做了什么、简报写好了、值得一读的文章，都不算。写时像熟人发消息，一至三句，第一句就说是哪件事。',
           '- did：你今天做了什么、得出什么结论，记进自己的工作日志，两三句。next：打算接着查什么，没有则为空。',
           `所有文字用${o.language === 'zh' ? '中文' : '英文，句子要短，用词要简单'}，正式、书面，不夸张。`,
-          '只输出 JSON：{"weight":"usual","headline":"…","overview":"…","stories":[{"size":"story","title":"…","text":"…","topic":"…","refs":[1],"id":null}],"did":"…","next":"…","passed":[{"topic":"…","why":"…","back":"…"}]}',
+          '只输出 JSON：{"weight":"usual","headline":"…","overview":"…","stories":[{"size":"story","kind":"method","title":"…","text":"…","topic":"…","refs":[1],"id":null}],"did":"…","next":"…","passed":[{"topic":"…","why":"…","back":"…"}],"say":""}',
           ...(o.rules?.length ? ['', rulesNote(o.rules), '（输出格式仍为上面规定的 JSON。）'] : []),
         ].join('\n'),
       },
@@ -331,7 +340,8 @@ export async function workDay(o: WorkInput): Promise<Work> {
     const nums = [...new Set((Array.isArray(x.refs) ? x.refs : [x.refs]).map((n) => Number(n) - 1))].filter((n) => stock[n]);
     if (!nums.length) continue;
     const refs = nums.map((n) => ({ url: stock[n]!.url, from: stock[n]!.from, ...(stock[n]!.title ? { title: stock[n]!.title } : {}), ...(pages.has(stock[n]!.url) ? { minutes: minutesToRead(pages.get(stock[n]!.url)!) } : {}) }));
-    const task = o.tasks.some((t) => t.id === x.id) ? { task: x.id as string } : {};
+    const kind = readKind(x.kind);
+    const task = { ...(kind ? { kind } : {}), ...(o.tasks.some((t) => t.id === x.id) ? { task: x.id as string } : {}) };
     // Told at length only on the strength of what was read, not of a headline.
     if (x.size !== 'line' && str(x.title, 160) && nums.some(based)) {
       const text = paragraphs(x.text);
@@ -342,33 +352,16 @@ export async function workDay(o: WorkInput): Promise<Work> {
       if (text && seen.line++ < MOST_LINES) stories.push({ size: 'line', title: '', text, refs, topic: str(x.topic, 40) || undefined, ...task });
     }
   }
-  await illustrate(stories, o.picture ?? pagePicture);
   return {
     edition: {
       at: o.now, weight: WEIGHTS.find((w) => w === raw.weight) ?? 'usual', headline: str(raw.headline, 200), overview, stories, total: o.total,
     },
     aims, looked: look, did: str(raw.did, 1000) || overview, next: str(raw.next, 400),
     passed,
+    say: typeof raw.say === 'string' ? raw.say.trim().slice(0, 500) : '',
   };
 }
 const PARAGRAPHS = 12;
 /** Running text of several paragraphs, without Markdown. */
 export const paragraphs = (v: unknown): string =>
   typeof v !== 'string' ? '' : v.split(/\n\s*\n|\n/).map((p) => str(p.replace(/^\s*(?:#+|[-*•])\s+/, '').replace(/\*\*/g, ''), 1500)).filter(Boolean).slice(0, PARAGRAPHS).join('\n\n');
-
-/** The picture the page itself puts forward, where it has one. The same picture
- *  for two of them is the site's emblem and shows nothing. */
-async function illustrate(stories: Story[], picture: (url: string) => Promise<string | null>): Promise<void> {
-  const found = await Promise.all(stories.map(async (s) => {
-    if (s.size === 'line') return null;
-    for (const r of s.refs.slice(0, 3)) {
-      const src = await picture(r.url).catch(() => null);
-      if (src) return { src, from: r.from };
-    }
-    return null;
-  }));
-  stories.forEach((s, i) => {
-    const f = found[i];
-    if (f && found.filter((x) => x?.src === f.src).length === 1) s.picture = f;
-  });
-}

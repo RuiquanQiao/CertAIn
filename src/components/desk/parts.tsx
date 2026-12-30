@@ -1,6 +1,8 @@
+import clsx from 'clsx';
 import { format, isSameYear } from 'date-fns';
 import { useDateFmt, useT } from '@/lib/i18n';
 import { fromDayKey } from '@/lib/calendarDays';
+import type { Task } from '@/types/domain';
 
 export const act =
   'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-40 disabled:hover:bg-transparent';
@@ -24,4 +26,14 @@ export function useDayText(): (day: number) => string {
     const at = fromDayKey(day);
     return format(at, t(Math.abs(at - Date.now()) < NEAR ? 'chat.fmt.day' : 'chat.fmt.year'), { locale });
   };
+}
+
+export function TaskLink({ id, tasks, onSelectTask, big }: { big?: true; id: string; tasks: Task[]; onSelectTask?: (id: string) => void }) {
+  const task = tasks.find((x) => x.id === id);
+  if (!task) return null;
+  return (
+    <button type="button" onClick={() => onSelectTask?.(id)} className={clsx('min-w-0 max-w-full truncate text-left hover:underline', big ? 'block text-body font-medium' : 'text-label text-[var(--color-accent)]')}>
+      {task.title}
+    </button>
+  );
 }

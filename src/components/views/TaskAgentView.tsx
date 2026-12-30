@@ -32,7 +32,7 @@ import { AssistantPage } from '../desk/AssistantPage';
 import { Avatar, useAssistantName } from '../chat/Avatar';
 import { CHAT_COMMANDS } from '../chat/commands';
 import { Composer } from '../chat/Composer';
-import { DayLine, LiveReply, Message, NewLine, Speaker, type MessageActions } from '../chat/Message';
+import { LiveReply, Message, NewLine, When, type MessageActions } from '../chat/Message';
 import { Lightbox } from '../chat/Attached';
 import { ContextMenu } from '@/components/ui/ContextMenu';
 import { useConfirm } from '@/components/ui/ConfirmProvider';
@@ -44,7 +44,7 @@ const STARTERS = ['tooMuch', 'putOff', 'behind', 'tired'] as const;
 const startRow =
   'flex items-start gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-[var(--color-bg-hover)]';
 const PAGE = 40;
-const FACE_AGAIN = 10 * 60_000;
+const PAUSE = 10 * 60_000;
 /** This close to the end counts as reading along. */
 const NEAR_END = 60;
 
@@ -392,6 +392,7 @@ export function TaskAgentView({
             <Avatar size="1.75rem" />
             <span className="min-w-0 truncate text-body font-medium">{name}</span>
           </button>
+          {run && <span data-chat-typing className="min-w-0 self-center truncate pl-1 text-label text-[var(--color-fg-dim)]">{t('chat.typing')}</span>}
         </div>
         <ChatSearch className={bar} onPick={seek} />
         <button
@@ -481,11 +482,12 @@ export function TaskAgentView({
               const prev = shown[i - 1];
               const day = m.at !== undefined && (!prev?.at || !isSameDay(prev.at, m.at));
               const isNew = m.at !== undefined && m.at === firstNew();
-              // Its face again after a while, not over every message in a row.
-              const face = m.role === 'assistant' && (prev?.role !== 'assistant' || day || isNew || (m.at ?? 0) - (prev.at ?? 0) > FACE_AGAIN);
+              const paused = m.at !== undefined && (day || m.at - (prev?.at ?? 0) > PAUSE);
+              // Its face beside the first of a row, not beside every one.
+              const face = m.role === 'assistant' && (prev?.role !== 'assistant' || paused || isNew);
               return (
                 <div key={m.at ?? `i${idx}`} data-at={m.at} className={clsx('flex flex-col gap-5', m.at !== undefined && m.at === sought && 'chat-sought')}>
-                  {day && <DayLine at={m.at!} />}
+                  {paused && <When at={m.at!} day={day} />}
                   {isNew && <NewLine />}
                   <Message m={m} idx={idx} last={idx === lastIdx} running={!!run} face={face} act={act}>
                     {!!m.ops?.length && (
@@ -526,7 +528,7 @@ export function TaskAgentView({
               );
             })}
 
-            {run && <div className="flex flex-col gap-2"><Speaker /><LiveReply run={run} /></div>}
+            {run && <LiveReply run={run} face={shown.at(-1)?.role !== 'assistant'} />}
           </div>
         </div>
         {away && (

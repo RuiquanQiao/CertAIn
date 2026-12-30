@@ -15,7 +15,8 @@ import { describe, expect, it } from 'vitest';
  *
  * Both are one class name away from coming back, so the ban is a test.
  * Loading spinners (`animate-spin`) stay allowed: they run only while
- * something is actually being waited on, and stop when it lands.
+ * something is actually being waited on, and stop when it lands. So do the
+ * dots of a message being written (`chat-typing`).
  */
 
 const SRC = path.resolve(__dirname, '..');
@@ -50,7 +51,7 @@ function hits(re: RegExp): string[] {
 
 describe('idle cost', () => {
   it('no endless decorative animations (pulse / ping / bounce / infinite)', () => {
-    expect(hits(/\banimate-(pulse|ping|bounce)\b|animation[^;\n]*\binfinite\b/g)).toEqual([]);
+    expect(hits(/\banimate-(pulse|ping|bounce)\b|animation[^;\n]*\binfinite\b/g).filter((h) => !h.includes('animation: chat-typing '))).toEqual([]);
   });
 
   it('no transitions on layout properties (width / height / top / left / margin / padding)', () => {

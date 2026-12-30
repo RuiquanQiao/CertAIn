@@ -1,3 +1,4 @@
+import { SIDES, type Side } from '@/lib/agent/facets';
 import {
   createContext,
   useCallback,
@@ -198,6 +199,7 @@ export function migrateAppPrefs(stored: unknown): AppPrefs {
       ? (parsed.typeface as Typeface)
       : (parsed.look ?? 'certain') === 'certain' && (oldFont === 'serif' || oldFont === 'mono') ? oldFont : 'look',
     cursors: parsed.cursors === 'system' ? 'system' : 'app',
+    sourcesBy: SIDES.includes(parsed.sourcesBy as Side) ? (parsed.sourcesBy as Side) : DEFAULT_APP_PREFS.sourcesBy,
     worldWatch: WORLD_WATCH_DAYS.includes(parsed.worldWatch as number) ? (parsed.worldWatch as number) : DEFAULT_APP_PREFS.worldWatch,
     chat: normaliseChatPanel(parsed.chat),
     assistant: normaliseAssistant(parsed.assistant),

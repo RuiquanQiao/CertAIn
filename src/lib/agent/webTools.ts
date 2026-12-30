@@ -135,30 +135,6 @@ export async function getPage(address: string, since: { etag?: string; modified?
   }
 }
 
-/** Emblems, avatars and cards made of the title: no picture of the matter. */
-const NO_PICTURE = /changelog-social|\/og\/|\/cards?\/|open-?graph[-_]?image|og[-_]?(?:image|default)|social[-_]?(?:card|share|preview)|logo|avatar|favicon|placeholder|default[-_.]|\bicon|opengraph\.githubassets|gravatar|\.svg(?:$|\?)/i;
-/** The picture a page names for being shared with, out of its markup. */
-export function pictureIn(html: string, base: string): string | null {
-  const metas = (html.slice(0, 400_000).match(/<meta\s[^>]*>/gi) ?? []).flatMap((tag) => {
-    const get = (name: string) => tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i'))?.slice(1).find((x) => x !== undefined);
-    const key = (get('property') ?? get('name') ?? '').toLowerCase();
-    const src = get('content');
-    return /^(?:og:image(?::secure_url|:url)?|twitter:image(?::src)?)$/.test(key) && src ? [src.replace(/&amp;/g, '&').trim()] : [];
-  });
-  for (const m of metas) {
-    let url: string | null = null;
-    try {
-      url = publicAddress(new URL(m, base).href.replace(/^http:/, 'https:'));
-    } catch { /* not an address */ }
-    if (url && !NO_PICTURE.test(url)) return url;
-  }
-  return null;
-}
-export async function pagePicture(url: string): Promise<string | null> {
-  const page = await getPage(url);
-  return page && pictureIn(page.text, page.url);
-}
-
 /** Fetch a URL and return its readable text (or raw body for non-HTML). The
  *  Markdown header announces the source so the model can cite it. */
 export async function fetchUrl(url: string, maxChars: number = FETCH_CHAR_CAP): Promise<string> {

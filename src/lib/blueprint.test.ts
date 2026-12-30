@@ -4,7 +4,7 @@ import type { Task, TaskRelation, TimeBlock } from '@/types/domain';
 const kv = new Map<string, unknown>();
 vi.mock('@/db', () => ({ store: { getKV: async (k: string) => structuredClone(kv.get(k)), setKV: async (k: string, v: unknown) => void kv.set(k, structuredClone(v)) } }));
 
-const { daysLate, diff, missesNow, outlook, slipDays, snapshot } = await import('./blueprint');
+const { daysLate, diff, drift, missesNow, outlook, slipDays, snapshot } = await import('./blueprint');
 const { keepLedger, resetLedgerForTest, theLedger } = await import('./ledger');
 const { buildTaskTreeIndex } = await import('./taskTree');
 const { dueAt } = await import('./replan');
@@ -84,6 +84,15 @@ describe('what changed, and what came of it', () => {
     const c = diff(was, snapshot(look([...plan(240), task('c', { estimateMinutes: 240, deadline: due(1) })])))!;
     expect(c.causes).toEqual([{ kind: 'added', goalId: 'c', n: 1, min: 240 }]);
     expect(diff(was, snapshot(look([plan(240)[1]!])))!.causes[0]).toMatchObject({ kind: 'less', goalId: 'a', n: 1 });
+  });
+});
+
+describe('where an end has stood', () => {
+  const moved = (d: number, from: number, to: number, goalId = 'g') => ({ day: today - d * DAY, causes: [], effects: [{ goalId, title: '', from: today + from * DAY, to: today + to * DAY }] });
+  it('from the first place it stood at to the present one, other goals left out', () => {
+    const past = [moved(2, 8, 12), moved(9, 5, 8), moved(3, 1, 2, 'x'), moved(60, 1, 5)];
+    expect(drift('g', today + 13 * DAY, past, today - 30 * DAY).map((p) => [day(p.day), day(p.end)])).toEqual([[-10, 5], [-9, 8], [-2, 13]]);
+    expect(drift('y', today, past, today - 30 * DAY)).toEqual([]);
   });
 });
 

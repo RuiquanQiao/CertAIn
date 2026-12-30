@@ -1,9 +1,10 @@
-import { memo, useEffect, useState } from 'react';
-import { AlertCircle, ChevronRight, Loader2, Pencil, RotateCcw, Volume2 } from 'lucide-react';
+import { memo, useState } from 'react';
+import { AlertCircle, ListTree, Pencil, RotateCcw, Volume2 } from 'lucide-react';
 import clsx from 'clsx';
 import { format, isSameDay } from 'date-fns';
 import { tokensBreakdown, type ChatMessage, type ChatStep } from '@/lib/ai/provider';
 import type { Run } from '@/lib/agent/chats';
+import { bubbles, finished } from '@/lib/agent/bubbles';
 import { canSpeak, toggleSpeak } from '@/lib/speech';
 import { tip } from '@/components/ui/tip';
 import { useDateFmt, useT } from '@/lib/i18n';
@@ -21,7 +22,7 @@ export function useSpent() {
   };
 }
 
-function Steps({ steps, live }: { steps: ChatStep[]; live?: boolean }) {
+function Steps({ steps }: { steps: ChatStep[] }) {
   const t = useT();
   const name = (tool: string) => {
     const key = `chat.tool.${tool}`;
@@ -38,7 +39,6 @@ function Steps({ steps, live }: { steps: ChatStep[]; live?: boolean }) {
             <>
               <span className="shrink-0">{name(s.tool!)}</span>
               {s.about && <span className="min-w-0 truncate opacity-75">{s.about}</span>}
-              {live && i === steps.length - 1 && <Loader2 size={ICON.sm} className="shrink-0 animate-spin self-center" />}
             </>
           )}
         </li>
@@ -94,7 +94,7 @@ export const Message = memo(function Message({
   last: boolean;
   /** A reply is being written here: the conversation cannot be rewound. */
   running: boolean;
-  /** Headed by who is speaking, and when. */
+  /** The first of a row: the assistant's face stands beside it. */
   face?: boolean;
   act: MessageActions;
   children?: React.ReactNode;
@@ -120,8 +120,8 @@ export const Message = memo(function Message({
   const bar = clsx(
     'flex h-7 items-center transition-opacity',
     // Its room is part of the gap to the next message.
-    !last && '-mb-4',
-    !(last && !mine) && 'opacity-0 focus-within:opacity-100 group-hover:opacity-100',
+    (!last || running) && '-mb-4',
+    'opacity-0 focus-within:opacity-100 group-hover:opacity-100',
   );
 
   if (mine)
@@ -192,24 +192,8 @@ export const Message = memo(function Message({
     );
 
   return (
-    <div data-message="assistant" className="group flex min-w-0 flex-col gap-2">
-      {face && <Speaker>{time}</Speaker>}
-      {!!m.steps?.length && (
-        <div>
-          <button
-            type="button"
-            aria-expanded={showSteps}
-            onClick={() => setShowSteps((v) => !v)}
-            className="-ml-1 flex items-center gap-1 rounded-md px-1 py-0.5 text-label text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]"
-          >
-            <ChevronRight size={ICON.md} className={clsx('transition-transform', showSteps && 'rotate-90')} />
-            {t('chat.steps', { n: m.steps.length })}
-            {m.ms !== undefined && t('chat.stepsSpent', { d: spent(m.ms) })}
-          </button>
-          {showSteps && <div className="ml-1.5 mt-1.5"><Steps steps={m.steps} /></div>}
-        </div>
-      )}
-      {m.content && <div data-chat-text><ChatMarkdown content={m.content} /></div>}
+    <Beside role="assistant" face={face}>
+      {bubbles(m.content).map((text, i) => <Bubble key={i} first={i === 0 && face}><ChatMarkdown content={text} /></Bubble>)}
       {m.stopped && <div className="text-label text-[var(--color-fg-dim)]">{t('chat.stopped')}</div>}
       {m.error && (
         <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-[var(--color-blocked)]/40 bg-[var(--color-blocked)]/8 px-3.5 py-2.5 text-body">
@@ -223,11 +207,18 @@ export const Message = memo(function Message({
         </div>
       )}
       {children}
-      <div className={clsx(bar, '-ml-1.5')}>
+      {showSteps && !!m.steps?.length && <div className="mt-1"><Steps steps={m.steps} /></div>}
+      <div className={bar}>
+        {time}
         {m.content && <CopyButton text={m.content} className={tool} />}
         {m.content && canSpeak() && (
           <button type="button" className={tool} {...tip(t('chat.speak'))} onClick={() => toggleSpeak(m.content)}>
             <Volume2 size={ICON.md} />
+          </button>
+        )}
+        {!!m.steps?.length && (
+          <button type="button" data-steps className={tool} aria-expanded={showSteps} {...tip(`${t('chat.steps', { n: m.steps.length })}${m.ms !== undefined ? t('chat.stepsSpent', { d: spent(m.ms) }) : ''}`)} onClick={() => setShowSteps((v) => !v)}>
+            <ListTree size={ICON.md} />
           </button>
         )}
         {last && !running && !m.error && !m.key && (
@@ -235,45 +226,42 @@ export const Message = memo(function Message({
             <RotateCcw size={ICON.md} />
           </button>
         )}
-        {!face && time}
       </div>
-    </div>
+    </Beside>
   );
 });
 
-/** The reply being written: what it has done, what it has said so far. */
-export function LiveReply({ run }: { run: Run }) {
-  const t = useT();
-  const spent = useSpent();
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
+/** What the assistant sends stands beside its face, on its side. */
+function Beside({ role, face, children }: { role: 'assistant' | 'live'; face?: boolean; children: React.ReactNode }) {
+  const name = useAssistantName();
   return (
-    <div data-message="live" aria-busy="true" className="flex min-w-0 flex-col gap-2.5">
-      {run.steps.length > 0 && <Steps steps={run.steps} live={!run.text} />}
-      {run.text ? (
-        <div data-chat-text><ChatMarkdown content={run.text} /></div>
-      ) : (
-        <div className="flex items-center gap-2 text-label tabular-nums text-[var(--color-fg-dim)]">
-          <Loader2 size={ICON.md} className="animate-spin" />
-          {t(run.steps.length ? 'chat.working' : 'chat.thinking', { d: spent(now - run.startedAt) })}
-        </div>
-      )}
+    <div data-message={role} aria-busy={role === 'live' || undefined} className="group flex min-w-0 items-start gap-2">
+      <div className="w-8 shrink-0">
+        {face && <span data-speaker role="img" aria-label={name}><Avatar size="2rem" /></span>}
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">{children}</div>
     </div>
   );
 }
+const Bubble = ({ first, children }: { first?: boolean; children: React.ReactNode }) => (
+  <div data-chat-text data-bubble className={clsx('max-w-full rounded-2xl bg-[var(--color-fg)]/6 px-3.5 py-2 @2xl:max-w-[88%]', first && 'rounded-tl-md')}>{children}</div>
+);
 
-/** Who is speaking, and since when. */
-export function Speaker({ children }: { children?: React.ReactNode }) {
-  const name = useAssistantName();
+/** A message on its way: that it is being written, and what is being looked up
+ *  for it. A long one is shown as far as it is finished. */
+export function LiveReply({ run, face }: { run: Run; face?: boolean }) {
+  const t = useT();
+  const step = run.steps.at(-1);
+  const known = step?.tool ? t(`chat.tool.${step.tool}`) : '';
+  const doing = run.text || !step?.tool ? '' : `${known.startsWith('chat.tool.') ? step.tool : known}${step.about ? `${t('chat.stepAbout')}${step.about}` : ''}`;
   return (
-    <div data-speaker className="flex items-center gap-2">
-      <Avatar size="1.75rem" />
-      <span className="min-w-0 truncate text-label font-medium">{name}</span>
-      {children && <span className="-ml-1.5 flex shrink-0">{children}</span>}
-    </div>
+    <Beside role="live" face={face}>
+      {finished(run.text).map((text, i) => <Bubble key={i} first={i === 0 && face}><ChatMarkdown content={text} /></Bubble>)}
+      <div role="status" className="flex max-w-full items-center gap-2.5">
+        <span data-typing className="chat-typing" aria-label={t('chat.typing')}><i /><i /><i /></span>
+        {doing && <span className="min-w-0 truncate text-label text-[var(--color-fg-dim)]">{doing}</span>}
+      </div>
+    </Beside>
   );
 }
 
@@ -289,23 +277,16 @@ export function NewLine() {
   );
 }
 
-/** The line between messages of different days. */
-export function DayLine({ at }: { at: number }) {
+/** When what follows was said: at the start of a day, and after a pause. */
+export function When({ at, day }: { at: number; day: boolean }) {
   const t = useT();
   const { locale } = useDateFmt();
-  const now = Date.now();
-  const yesterday = new Date(now);
+  const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
-  const label = isSameDay(at, now)
-    ? t('chat.today')
-    : isSameDay(at, yesterday)
-      ? t('chat.yesterday')
-      : format(at, t('chat.fmt.divider'), { locale });
   return (
-    <div className="flex items-center gap-3 text-caption text-[var(--color-fg-dim)]">
-      <span className="h-px flex-1 bg-[var(--color-border)]" />
-      <span className="whitespace-nowrap">{label}</span>
-      <span className="h-px flex-1 bg-[var(--color-border)]" />
+    <div data-when className="flex justify-center gap-1.5 text-caption tabular-nums text-[var(--color-fg-dim)]">
+      {day && <span>{isSameDay(at, Date.now()) ? t('chat.today') : isSameDay(at, yesterday) ? t('chat.yesterday') : format(at, t('chat.fmt.divider'), { locale })}</span>}
+      <span>{format(at, 'HH:mm')}</span>
     </div>
   );
 }

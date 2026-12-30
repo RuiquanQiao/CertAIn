@@ -5,6 +5,7 @@ import { store } from '@/db';
 import { DEMO } from '@/demo/demo';
 import { buildTaskTreeIndex } from '@/lib/taskTree';
 import { aiProvider, currentAi, lightAi } from '@/lib/ai';
+import { sortSources } from '@/lib/agent/sources';
 import { loadStanding, watchBlueprint, watchDates, watchLate, watchNotebook, watchOverruns, watchSources, watchWorld, worldDue, type StandingInput } from '@/lib/standing';
 import { hereToday, watchPresence } from '@/lib/presence';
 import { commitDaily } from '@/lib/library/git';
@@ -80,7 +81,7 @@ export function useStandingBy(o: Input): void {
           await watchNotebook(await read(), ai);
         }
         // Reading the sources takes a while when many are due: not waited for.
-        if (Date.now() >= sourcesFrom) void read().then((i) => watchSources(i, ai && lightAi(), ai)).catch((e: unknown) => {
+        if (Date.now() >= sourcesFrom) void read().then((i) => watchSources(i, ai && lightAi(), ai)).then(() => (ai ? sortSources(lightAi()) : undefined)).catch((e: unknown) => {
           sourcesFrom = Date.now() + RETRY_MS;
           console.warn('[sources]', e);
         });

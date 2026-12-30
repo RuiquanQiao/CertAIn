@@ -213,6 +213,15 @@ export interface Change {
 export const missesNow = (e: Effect): boolean => e.due !== undefined && e.from <= e.due && e.to > e.due;
 export const slipDays = (e: Effect): number => Math.round((e.to - e.from) / DAY_MS);
 
+/** Where a goal's likely end has stood on the days it moved, oldest first and
+ *  now last; empty when it has not moved since `since`. */
+export function drift(goalId: string, end: number, changes: Change[], since: number): { day: number; end: number }[] {
+  const moved = changes.filter((c) => c.day >= since).sort((a, b) => a.day - b.day).flatMap((c) => c.effects.filter((e) => e.goalId === goalId).map((e) => ({ day: c.day, ...e })));
+  if (!moved.length) return [];
+  const at = [{ day: moved[0]!.day - DAY_MS, end: moved[0]!.from }, ...moved.map((m) => ({ day: m.day, end: m.to }))];
+  at[at.length - 1]!.end = end;
+  return at.filter((p, i) => i === at.length - 1 || p.end !== at[i + 1]!.end);
+}
 /** Null when no goal is expected on another day than before. `workedMin`: what
  *  was put in between the two days. */
 export function diff(was: Snapshot, now: Snapshot, workedMin = 0): Change | null {

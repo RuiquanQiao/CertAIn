@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, EyeOff, Loader2, MessageSquareText, RefreshCw } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { CalendarClock, ChartLine, ChevronLeft, ChevronRight, EyeOff, FlaskConical, Loader2, MessageSquareText, Newspaper, PackagePlus, Quote, RefreshCw, Scale, ShieldAlert, Wrench, type LucideIcon } from 'lucide-react';
 import clsx from 'clsx';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { briefNow } from '@/hooks/useStandingBy';
 import { aiProvider } from '@/lib/ai';
 import { lookedAtNews, seeLess, useEditions, useLess, useReceived, useSources, useUnlooked, type Story } from '@/lib/agent/sources';
+import { kindBySource, type Kind } from '@/lib/agent/kinds';
 import { useWorldState } from '@/lib/standing';
 import { planDayOf } from '@/lib/today';
 import { openExternal } from '@/lib/openExternal';
@@ -15,25 +16,20 @@ import type { Task } from '@/types/domain';
 import { Day, act, button, dim, head, useDayText } from './parts';
 
 const PAGE = 30;
-/** From the page itself; left out when it does not load or is only an emblem. */
-function Picture({ src, from, big }: { src: string; from: string; big: boolean }) {
+const KIND_ICON: Record<Kind, LucideIcon> = {
+  chance: CalendarClock, risk: ShieldAlert, rule: Scale, release: PackagePlus, method: Wrench, research: FlaskConical, market: ChartLine, view: Quote, news: Newspaper,
+};
+/** What sort of thing it is, before its title. */
+function KindMark({ kind, size }: { kind: Kind; size: number }) {
   const t = useT();
-  const [gone, setGone] = useState(false);
-  if (gone) return null;
-  return (
-    <img
-      src={src} alt={t('brief.picture', { from })} loading="lazy" referrerPolicy="no-referrer" data-picture
-      onError={() => setGone(true)}
-      onLoad={(x) => x.currentTarget.naturalWidth < 240 && setGone(true)}
-      className={clsx('rounded-lg bg-[var(--color-bg-elev)] object-cover', big ? 'mb-3 aspect-[2/1] w-full' : 'float-right mb-2 ml-4 aspect-[3/2] w-2/5 max-w-[11rem]')}
-    />
-  );
+  const Icon = KIND_ICON[kind];
+  return <span data-kind={kind} role="img" className="mt-[0.2em] flex shrink-0 text-[var(--color-accent)]" {...tip(t(`brief.kind.${kind}`))}><Icon size={size} /></span>;
 }
 
 /**
  * The brief of the day (docs/ai-agent.md 2.17), laid out as the assistant wrote
- * it: a sentence on a quiet day, an article with its picture on a day that will
- * be remembered. Only the pile it was made from is folded away.
+ * it: a sentence on a quiet day, an article on a day that will be remembered.
+ * Every title says by its icon what sort of thing it is. Only the pile it was made from is folded away.
  */
 const SETTLING_MS = 90_000;
 export function Brief({ tasks, onSelectTask, onDiscuss, onSources }: { tasks: Task[]; onSelectTask?: (id: string) => void; onDiscuss: (quote: string) => void; onSources: () => void }) {
@@ -45,6 +41,9 @@ export function Brief({ tasks, onSelectTask, onDiscuss, onSources }: { tasks: Ta
   const editions = all.filter((x) => !x.folded);
   const received = useReceived();
   const sources = useSources();
+  const byName = useMemo(() => new Map(sources.map((x) => [x.name, x.tags])), [sources]);
+  /** Written before kinds were: by what its source usually brings. */
+  const kindOf = (s: Story): Kind => s.kind ?? kindBySource(byName.get(s.refs[0]!.from));
   const less = useLess();
   const unlooked = useUnlooked() > 0;
   const { reading } = useWorldState();
@@ -100,14 +99,18 @@ export function Brief({ tasks, onSelectTask, onDiscuss, onSources }: { tasks: Ta
       {onItsWay && <p className={dim}>{t('brief.writing')}</p>}
       {e && !onItsWay && (
         <>
-          {e.headline && <h4 data-headline className="mt-2 text-title font-semibold leading-snug [overflow-wrap:anywhere]">{e.headline}</h4>}
+          {e.headline && (
+            <h4 data-headline className="mt-2 flex items-start gap-2 text-title font-semibold leading-snug">
+              {e.stories[0] && <KindMark kind={kindOf(e.stories[0])} size={ICON.xl} />}<span className="min-w-0 [overflow-wrap:anywhere]">{e.headline}</span>
+            </h4>
+          )}
           <p data-overview className="mt-1.5 text-prose [overflow-wrap:anywhere]">{e.overview || t('brief.nothing')}</p>
           {told.map((s) => (
-            <article key={s.refs[0]!.url + s.title} data-story={s.size} className="mt-5 flow-root border-t border-[var(--color-border)] pt-4 [overflow-wrap:anywhere]">
-              {s.picture && <Picture {...s.picture} big={s.size === 'lead'} />}
-              <h5 className={clsx('font-medium leading-snug', s.size === 'lead' ? 'text-heading' : 'text-prose')}>{s.title}</h5>
+            <article key={s.refs[0]!.url + s.title} data-story={s.size} className="mt-5 border-t border-[var(--color-border)] pt-4 [overflow-wrap:anywhere]">
+              <h5 className={clsx('flex items-start gap-2 font-medium leading-snug', s.size === 'lead' ? 'text-heading' : 'text-prose')}><KindMark kind={kindOf(s)} size={ICON.lg} /><span className="min-w-0">{s.title}</span></h5>
               {s.text.split('\n\n').map((p, i) => <p key={i} className={clsx('mt-2', s.size === 'lead' ? 'text-prose' : 'text-body')}>{p}</p>)}
               <div className={clsx(dim, 'mt-2 flex flex-wrap items-center gap-x-3')}>
+                <span>{t(`brief.kind.${kindOf(s)}`)}</span>
                 {s.refs.map((r) => (
                   <button key={r.url} type="button" className={link} onClick={() => void openExternal(r.url)} {...tip(r.title ?? r.url)}>{t(r.minutes ? 'brief.original' : 'brief.original.plain', { from: r.from, m: r.minutes ?? 0 })}</button>
                 ))}
@@ -124,9 +127,10 @@ export function Brief({ tasks, onSelectTask, onDiscuss, onSources }: { tasks: Ta
                     {topic && <p className={dim}>{topic}</p>}
                     <ul className="mt-0.5 space-y-1.5 text-body">
                       {lines.map((l, i) => (
-                        <li key={i}>
-                          {l.text}{' '}
-                          <span className="text-label">{l.refs.map((r, n) => <span key={r.url}>{n > 0 && t('desk.comma')}<button type="button" className={link} onClick={() => void openExternal(r.url)}>{r.from}</button></span>)}</span>
+                        <li key={i} className="flex items-start gap-2">
+                          <KindMark kind={kindOf(l)} size={ICON.md} />
+                          <span className="min-w-0">{l.text}{' '}
+                          <span className="text-label">{l.refs.map((r, n) => <span key={r.url}>{n > 0 && t('desk.comma')}<button type="button" className={link} onClick={() => void openExternal(r.url)}>{r.from}</button></span>)}</span></span>
                         </li>
                       ))}
                     </ul>
@@ -144,9 +148,12 @@ export function Brief({ tasks, onSelectTask, onDiscuss, onSources }: { tasks: Ta
           {shown > 0 && (
             <ul className="mt-2 divide-y divide-[var(--color-border)]">
               {pile.slice(0, shown).map((r) => (
-                <li key={r.id} data-received className="py-2 [overflow-wrap:anywhere]">
+                <li key={r.id} data-received className="flex items-start gap-2 py-2 [overflow-wrap:anywhere]">
+                  <KindMark kind={kindBySource(byName.get(r.from))} size={ICON.md} />
+                  <div className="min-w-0 flex-1">
                   <button type="button" onClick={() => void openExternal(r.url)} className="text-left text-label hover:underline">{r.title}</button>
                   <div className={clsx(dim, 'flex flex-wrap gap-x-3')}><span>{r.from}</span><Day at={r.at ?? r.foundAt} /></div>
+                  </div>
                 </li>
               ))}
             </ul>

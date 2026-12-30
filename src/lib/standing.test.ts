@@ -237,35 +237,17 @@ describe('dates that will not hold', () => {
   });
 });
 
-describe('the blueprint in the conversation', () => {
-  const at = (min: number) => watchBlueprint(input([], [], NOW + min * MIN));
-  it('tells once when a goal comes to miss its date, with the cause, after it has lasted', async () => {
+describe('the blueprint', () => {
+  it('a plan that moves is on record and never announced', async () => {
+    const at = (min: number) => watchBlueprint(input([], [], NOW + min * MIN));
     const due = new Date(2026, 5, 13, 23, 59).getTime();
     task('写论文', { estimateMinutes: 300, deadline: due });
     await at(0);
     task('写论文', { estimateMinutes: 1500, deadline: due });
-    await at(1);
-    expect(notes()).toEqual([]); // the user may still be typing
-    await at(12);
-    await at(13);
-    expect(notes()).toHaveLength(1);
-    expect(notes()[0]!.content).toMatch(/^### 蓝图有变\n\n- 「写论文」预计完成日由 2026-06-\d\d 变为 2026-06-\d\d，晚于期限 2026-06-13。\n\n原因：\n- 「写论文」的预估由 5 小时 改为 25 小时/);
-  });
-  it('does not bring up that little was done: the page shows what comes of it', async () => {
-    const due = new Date(2026, 5, 13, 23, 59).getTime();
-    task('写论文', { estimateMinutes: 300, deadline: due });
-    await at(0);
-    await at(10 * 24 * 60);
-    await at(10 * 24 * 60 + 12);
+    for (const min of [1, 12, 60]) await at(min);
     expect(theLedger()!.today!.effects.length).toBeGreaterThan(0);
-    expect(notes()).toEqual([]);
-  });
-  it('says nothing of a day more or less', async () => {
-    task('写论文', { estimateMinutes: 300, deadline: NOW + 30 * DAY });
-    await at(0);
-    task('写论文', { estimateMinutes: 480, deadline: NOW + 30 * DAY });
-    await at(1);
-    await at(30);
+    await at(10 * 24 * 60);
+    expect(theLedger()!.past.length).toBeGreaterThan(0);
     expect(notes()).toEqual([]);
   });
 });

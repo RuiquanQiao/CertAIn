@@ -1,3 +1,4 @@
+import type { Side } from '@/lib/agent/facets';
 import type { TimelineRangeKey } from '@/lib/timelineRange';
 import { DEFAULT_MATCH_PREFS, type MatchTimelinePrefs } from '@/lib/matchTimeline';
 import { DEFAULT_DAY_PART_BOUNDS, type DayPartBounds } from '@/lib/dayParts';
@@ -433,6 +434,8 @@ export interface AppPrefs {
   /** Days between looks at what has changed in the world for the goals under
    *  way (lib/standing.ts); 0 = never. */
   worldWatch: number;
+  /** By which side of them the sources are grouped (lib/agent/facets.ts). */
+  sourcesBy: Side;
   theme: ThemeMode;
   typeface: Typeface;
   fontSize: FontSize;
@@ -568,6 +571,7 @@ export function normaliseChatPanel(p: Partial<ChatPanelPrefs> | undefined): Chat
 export const DEFAULT_APP_PREFS: AppPrefs = {
   autoFill: true,
   worldWatch: 7,
+  sourcesBy: 'field',
   theme: 'system',
   look: 'pi',
   chat: DEFAULT_CHAT_PANEL,

@@ -61,12 +61,12 @@ describe.runIf(LIVE)('standing by, live', () => {
     await chooseSources({ provider: liveProvider(), goals: tasks.slice(0, goals), tasks, index: buildTaskTreeIndex(tasks, []), memory, language: 'zh', now });
     console.log(followed.map((x) => x.name).join(' | '));
     const shelf = followed.flatMap((x) => SHELF.find((s) => s.url === x.url) ?? []);
-    return { all: [...followed], fields: new Set(shelf.map((s) => s.field)), shelf: shelf.length };
+    return { all: [...followed], fields: new Set(shelf.map((s) => s.tags.field)), shelf: shelf.length };
   };
   it('sources: one task tells the trade', async () => {
     const r = await choose([task('g', '新年前调整好状态'), task('a', '重构自己开发的 AI 桌面应用'), task('b', '每天读一篇英语文章')], 1);
     expect(r.shelf).toBeGreaterThanOrEqual(5);
-    expect(r.fields).toContain('tools');
+    expect(r.fields).toContain('agents');
     // A bare name of a project, explained only by one line of the memory.
     const bare = await choose([task('g', '新年前调整好状态'), task('a', 'reform Notely'), task('b', '每天读一篇英语文章')], 1, '计算机专业在读，方向是 AI Agent，个人项目为桌面应用。');
     expect(bare.shelf).toBeGreaterThanOrEqual(5);

@@ -34,7 +34,7 @@ const items = [
 ];
 const goals = [task('g1', '用 Create React App 开发并发布一个记账网站', { deadline: now + 40 * DAY }), task('g2', '通过雅思考试，总分 7.0', { deadline: now + 60 * DAY })];
 const base = { goals, tasks: goals, index: buildTaskTreeIndex(goals, []), memory: '', less: [], language: 'zh' as const, now, read: async (u: string) => pages[u] ?? '',
-  outlook: '', self: '', said: [], before: [], picture: async () => null };
+  outlook: '', self: '', said: [], before: [] };
 const write = async (o: Parameters<typeof workDay>[0]) => {
   const w = await workDay(o);
   console.log('did:', w.did);

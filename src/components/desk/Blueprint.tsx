@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, ChevronDown, CircleHelp, Clock3, Undo2 } from 'lucide-react';
 import clsx from 'clsx';
 import type { Task } from '@/types/domain';
-import { daysLate, slipDays, type Change, type GoalOutlook, type Outlook } from '@/lib/blueprint';
+import { daysLate, drift, slipDays, type Change, type GoalOutlook, type Outlook } from '@/lib/blueprint';
 import { loadLedger, useLedger } from '@/lib/ledger';
 import { causeText, spoken, undoCorrected, useStanding } from '@/lib/standing';
 import { undoPlan, useCare } from '@/lib/care';
@@ -16,20 +16,28 @@ const DAY_MS = 86_400_000;
 /** The axis stops here; what lies further off is shown at its edge. */
 const AHEAD = 240;
 const BEHIND = 14;
+/** How far back a goal's earlier forecasts are drawn. */
+const DRIFT_DAYS = 30;
+/** A slip is written out from here on; a day either way is only drawn. */
+const SAY_FROM = 2;
 /** Steps between two dates on the axis, in days. */
 const STEPS = [1, 2, 7, 14, 30, 60];
 
 /**
  * Where everything is heading (docs/ai-agent.md 2.16): one line per goal, from
  * when it was begun to the day it is likely to be done, with its date beside
- * it. Read off the tasks; nothing here is a plan of its own.
+ * it, and where that day stood before it moved. Read off the tasks; nothing here is a plan of its own.
  */
 export function Blueprint({ plan, onSelectTask, onAsk }: { plan: Outlook; onSelectTask?: (id: string) => void; onAsk: (text: string) => void }) {
   const t = useT();
   const text = useDayText();
   const ledger = useLedger();
-  const was = new Map(ledger?.today?.effects.map((e) => [e.goalId, e.from] as const));
   const { goals, unknown, small, finished } = plan;
+  const drifts = useMemo(() => {
+    const changes = [...(ledger?.today ? [ledger.today] : []), ...(ledger?.past ?? [])];
+    return new Map(goals.map((g) => [g.id, drift(g.id, g.end, changes, plan.day - DRIFT_DAYS * DAY_MS)]));
+  }, [ledger, goals, plan.day]);
+  const moved = [...drifts.values()].some((d) => d.length > 1);
   const dated = goals.filter((g) => g.due !== undefined);
   const late = dated.filter((g) => daysLate(g)! > 0);
   const last = goals.length ? Math.max(...goals.map((g) => g.end)) : plan.day;
@@ -39,13 +47,13 @@ export function Blueprint({ plan, onSelectTask, onAsk }: { plan: Outlook; onSele
 
   const span = useMemo(() => {
     const from = Math.max(plan.day - BEHIND * DAY_MS, Math.min(plan.day - 2 * DAY_MS, ...goals.map((g) => g.since)));
-    const to = Math.min(plan.day + AHEAD * DAY_MS, Math.max(plan.day + 6 * DAY_MS, ...goals.flatMap((g) => [g.end, g.due ?? 0])));
+    const to = Math.min(plan.day + AHEAD * DAY_MS, Math.max(plan.day + 6 * DAY_MS, ...goals.flatMap((g) => [g.end, g.due ?? 0, ...(drifts.get(g.id) ?? []).map((d) => d.end)])));
     const days = (to - from) / DAY_MS + 1;
     const step = STEPS.find((s) => days / s <= 6) ?? 60;
     const ticks: number[] = [];
     for (let d = plan.day + step * DAY_MS; d <= to; d += step * DAY_MS) ticks.push(d);
     return { from, to, days, ticks };
-  }, [plan, goals]);
+  }, [plan, goals, drifts]);
   /** The middle of a day, across the axis. */
   const x = (day: number) => ((Math.min(Math.max(day, span.from), span.to) - span.from) / DAY_MS + 0.5) / span.days * 100;
 
@@ -67,13 +75,13 @@ export function Blueprint({ plan, onSelectTask, onAsk }: { plan: Outlook; onSele
             </div>
           </div>
           <ul className="border-t border-[var(--color-border)]">
-            {goals.map((g) => <Row key={g.id} g={g} plan={plan} x={x} was={was.get(g.id)} ticks={span.ticks} beyond={g.end > span.to} onSelectTask={onSelectTask} />)}
+            {goals.map((g) => <Row key={g.id} g={g} plan={plan} x={x} past={drifts.get(g.id)!} ticks={span.ticks} beyond={g.end > span.to} onSelectTask={onSelectTask} />)}
           </ul>
           <div aria-hidden className={clsx(dim, 'mt-2 flex flex-wrap items-center gap-x-5 gap-y-1')}>
             <span className="flex items-center gap-1.5"><i className="h-1.5 w-5 rounded-full bg-[var(--color-accent-fill)]" />{t('blueprint.key.done')}</span>
             <span className="flex items-center gap-1.5"><i className="h-1.5 w-5 rounded-full bg-[color-mix(in_srgb,var(--color-accent)_35%,var(--color-bg))]" />{t('blueprint.key.left')}</span>
             {dated.length > 0 && <span className="flex items-center gap-1.5"><Diamond />{t('blueprint.key.due')}</span>}
-            {was.size > 0 && <span className="flex items-center gap-1.5"><i className="h-3 w-0 border-l-2 border-dotted border-[var(--color-fg-dim)]" />{t('blueprint.key.was')}</span>}
+            {moved && <span className="flex items-center gap-1.5"><span className="relative h-4 w-8"><Drift from={6} to={94} marks={[6, 45]} /></span>{t('blueprint.key.was')}</span>}
           </div>
         </div>
       )}
@@ -103,8 +111,18 @@ export function Blueprint({ plan, onSelectTask, onAsk }: { plan: Outlook; onSele
 
 const Diamond = () => <i className="h-2.5 w-2.5 rotate-45 border-2 border-[var(--color-fg)] bg-[var(--color-bg)]" />;
 
-function Row({ g, plan, x, was, ticks, beyond, onSelectTask }: {
-  g: GoalOutlook; plan: Outlook; x: (day: number) => number; was?: number; ticks: number[]; beyond: boolean; onSelectTask?: (id: string) => void;
+/** From where the end first stood to where it stands: a thin arrow under the
+ *  bar, with a mark at each day it stood at in between. */
+const Drift = ({ from, to, marks }: { from: number; to: number; marks: number[] }) => (
+  <>
+    <i className="absolute bottom-0 h-px bg-[var(--color-fg-dim)]" style={{ left: `${Math.min(from, to)}%`, width: `${Math.abs(to - from)}%` }} />
+    {marks.map((m, i) => <i key={i} data-was className="absolute bottom-0 h-1.5 w-px bg-[var(--color-fg-dim)]" style={{ left: `${m}%` }} />)}
+    <i className={clsx('absolute bottom-0 h-1.5 w-1.5 origin-center translate-y-[2.5px] border-[var(--color-fg-dim)]', to >= from ? '-translate-x-full rotate-45 border-r border-t' : '-rotate-45 border-l border-t')} style={{ left: `${to}%` }} />
+  </>
+);
+
+function Row({ g, plan, x, past, ticks, beyond, onSelectTask }: {
+  g: GoalOutlook; plan: Outlook; x: (day: number) => number; past: { day: number; end: number }[]; ticks: number[]; beyond: boolean; onSelectTask?: (id: string) => void;
 }) {
   const t = useT();
   const text = useDayText();
@@ -115,6 +133,9 @@ function Row({ g, plan, x, was, ticks, beyond, onSelectTask }: {
     g.over ? t('blueprint.row.over') : '',
     g.unsized ? t('blueprint.row.unsized', { n: g.unsized }) : '',
   ].filter(Boolean).join(t('blueprint.sep'));
+  const first = past.length > 1 ? past[0] : undefined;
+  const slip = first ? Math.round((g.end - first.end) / DAY_MS) : 0;
+  const moves = first && Math.abs(slip) >= SAY_FROM ? t(slip > 0 ? 'blueprint.drift.later' : 'blueprint.drift.earlier', { date: text(first.day), n: Math.abs(slip) }) : '';
   const [a, now, b] = [x(Math.min(g.since, plan.day)), x(plan.day), x(g.end)];
   return (
     <li data-goal={g.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-2 border-b border-[var(--color-border)] py-3 @3xl:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_10rem]">
@@ -124,15 +145,15 @@ function Row({ g, plan, x, was, ticks, beyond, onSelectTask }: {
       </div>
       <div
         role="img"
-        aria-label={`${g.title}: ${t('blueprint.row.end', { date: text(g.end) })}${state ? `, ${state}` : ''}`}
-        data-tip={[t('blueprint.row.spent', { d: g.spentMin >= 1 ? spoken(t, g.spentMin) : t('desk.minutes', { n: 0 }) }), t('blueprint.row.left', { d: spoken(t, g.leftMin) }), g.due !== undefined ? t('blueprint.row.due', { date: text(g.due) }) : ''].filter(Boolean).join('\n')}
+        aria-label={`${g.title}: ${t('blueprint.row.end', { date: text(g.end) })}${state ? `, ${state}` : ''}${moves ? `, ${moves}` : ''}`}
+        data-tip={[t('blueprint.row.spent', { d: g.spentMin >= 1 ? spoken(t, g.spentMin) : t('desk.minutes', { n: 0 }) }), t('blueprint.row.left', { d: spoken(t, g.leftMin) }), g.due !== undefined ? t('blueprint.row.due', { date: text(g.due) }) : '', first ? t('blueprint.drift.all', { x: past.map((p) => text(p.end)).join(' → ') }) : ''].filter(Boolean).join('\n')}
         className="relative order-last col-span-2 h-7 @3xl:order-none @3xl:col-span-1"
       >
         {ticks.map((d) => <i key={d} className="absolute inset-y-0 w-px bg-[var(--color-border)]" style={{ left: `${x(d)}%` }} />)}
         <i className="absolute inset-y-0 w-px bg-[var(--color-fg-dim)]" style={{ left: `${now}%` }} />
         <i className="absolute top-1/2 h-2 -translate-y-1/2 rounded-l-full bg-[var(--color-accent-fill)]" style={{ left: `${a}%`, width: `${now - a}%` }} />
         <i data-ahead className={clsx('absolute top-1/2 h-2 min-w-1 -translate-y-1/2 bg-[color-mix(in_srgb,var(--color-accent)_35%,var(--color-bg))]', !beyond && 'rounded-r-full')} style={{ left: `calc(${now}% + 2px)`, width: `calc(${b - now}% - 2px)` }} />
-        {was !== undefined && was !== g.end && <i className="absolute inset-y-1 border-l-2 border-dotted border-[var(--color-fg-dim)]" style={{ left: `${x(was)}%` }} />}
+        {first && <Drift from={x(first.end)} to={b} marks={past.slice(0, -1).map((p) => x(p.end))} />}
         {g.due !== undefined && <span className="absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2" style={{ left: `${x(g.due)}%` }}><Diamond /></span>}
       </div>
       <div className="text-right">
@@ -142,6 +163,7 @@ function Row({ g, plan, x, was, ticks, beyond, onSelectTask }: {
             {off! > 0 ? <Clock3 size={ICON.sm} className="shrink-0" /> : <Check size={ICON.sm} className="shrink-0" />}{state}
           </div>
         )}
+        {moves && <div data-drift={slip} className={dim}>{moves}</div>}
       </div>
     </li>
   );
