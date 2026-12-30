@@ -55,7 +55,16 @@ const about = (o: BriefInput): string => {
   ].filter(Boolean).join('\n\n');
 };
 const json = (text: string): Record<string, unknown> => JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
-const str = (v: unknown, n: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
+/** At most `n` characters, never broken off inside a sentence that can be left
+ *  out whole, nor inside a word. */
+export function str(v: unknown, n: number): string {
+  const s = typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '';
+  if (s.length <= n) return s;
+  const cut = s.slice(0, n);
+  const ends = [...cut.matchAll(/[。！？；]|[.!?;](?=\s)/g)].at(-1);
+  if (ends && ends.index > n / 3) return cut.slice(0, ends.index + 1);
+  return `${cut.slice(0, n - 1).replace(/\s+[\w-]*$/, '')}…`;
+}
 const listOf = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
 const line = (i: Received, n: number) => `${n + 1}. [${i.from}] ${i.title}${i.at ? `（${localDateString(i.at)}）` : ''}${i.summary ? `：${i.summary.slice(0, 160)}` : ''}`;
 
@@ -141,7 +150,7 @@ export async function compose(o: BriefInput & { total: number }): Promise<Omit<E
           '  「影响」指他要做的事、做法、期限或工具会因此具体不同。舆论、情绪、融资、市值、排名、行业趋势都不算影响，不得写成「关系到选型」「影响风险评估」一类的话。',
           '- read：最值得他细读的，按先后排列，**最多 3 条，可以一条也没有**，只能从附有原文的消息中选。排序只看对他正在做的事有多大用处。',
           '  headline：用自己的话写出这篇说了什么结论，不照抄标题，不超过 40 字。',
-          '  points：2 至 4 条要点，写出具体的结论、数字、做法，看完等于读过；不写「文章讨论了……」这类话。原文没有提供的不写。',
+          '  points：2 至 4 条要点，写出具体的结论、数字、做法，看完等于读过；每条一至两句，内容多就分成几条；不写「文章讨论了……」这类话。原文没有提供的不写。',
           '  why：为什么排在这个位置，与他正在做的哪件事有关，一句话。只能写「了解趋势、积累参考」的，不该放进 read。',
           '  id：有关目标或任务的 id，没有则为 null。',
           '- know：知道即可的，按主题归类，每个主题 1 至 4 行，全部合计不超过 8 行。text 直接写出结论，讲同一件事的几条合成一行；refs 是所依据的编号。topic 为 2 至 6 字的主题名。',
@@ -172,7 +181,7 @@ export async function compose(o: BriefInput & { total: number }): Promise<Omit<E
   };
   const first = listOf(raw.read).slice(0, 3).flatMap((x): Edition['read'] => {
     const [headline, why] = [str(x.headline, 160), str(x.why, 240)];
-    const points = (Array.isArray(x.points) ? x.points : []).map((p) => str(p, 300)).filter(Boolean).slice(0, 5);
+    const points = (Array.isArray(x.points) ? x.points : []).map((p) => str(p, 500)).filter(Boolean).slice(0, 5);
     // Not on the strength of a headline: what it says has to have been read.
     const got = headline && points.length && pages[Number(x.n) - 1] ? take(x.n) : null;
     if (!got) return [];
