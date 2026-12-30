@@ -109,7 +109,7 @@ class CertainDb extends Dexie {
             delete d.newScheduledEnd;
           });
       });
-    // v4: daily reflection journal (the agent's "三省吾身" output). New table
+    // v4: daily reflection journal (the agent's daily reviews). New table
     // only — no data migration. Indexed by day for date-grouped reads.
     this.version(4).stores({
       tasks: 'id, status, deadline, plannedFor, type, createdAt, updatedAt',

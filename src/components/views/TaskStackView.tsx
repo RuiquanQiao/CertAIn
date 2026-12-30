@@ -74,14 +74,13 @@ import { ICON } from '@/lib/iconSize';
  * one. This view is the missing middle — the several-day stretch you decide to
  * make mean something.
  *
- * Three rules it is built on, all of them the user's:
+ * Three rules it is built on:
  *
  *  1. **No preset length.** The projected days are computed FROM the weight you
  *     picked up, and they move when you change what you're carrying. They are
- *     never a length agreed in advance — that would be a sentence, not a
- *     campaign.
+ *     never a length agreed in advance.
  *  2. **Only closing ends it.** An empty stack doesn't; the button just gets loud.
- *  3. **Changing scope is a new version, not a sin.** `26.1` → `26.1.1` records
+ *  3. **Changing scope is a new version.** `26.1` → `26.1.1` records
  *     that you took two more things on and that it cost you 1.7 days. C5's
  *     wording discipline applies: that is a prediction updated, never a failure.
  *
@@ -2346,7 +2345,7 @@ const StackRow = memo(function StackRow({
     <div
       // The whole block opens the task, not just the letters of its title. The
       // row is a big coloured target and every pixel of it is about this one
-      // task; making the user aim at the text was a dart game (same judgement
+      // task; the text alone was too small a target (same judgement
       // as A3's "hover targets follow the content, not the glyph"). Buttons
       // inside it opt out through the app-wide `data-stop-row-click` guard —
       // the same line the table's rows use.

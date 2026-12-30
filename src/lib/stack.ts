@@ -15,13 +15,11 @@ import { descendantsOf, rollupSum, type TaskTreeIndex } from './taskTree';
  * Two rules, and neither is negotiable:
  *
  *  1. **A leg has no preset length.** Its length is an OUTCOME, read off after
- *     it ends ("that one took six days"), never a duration agreed up front. A
- *     fixed window would turn a campaign into a sentence to serve.
+ *     it ends ("that one took six days"), never a duration agreed up front.
  *  2. **Only closing ends a leg, and it empties the stack outright.** An empty
  *     stack does not close a leg — the user says when it's over. And when they
  *     do, EVERYTHING comes off the stack regardless of status
- *     (2026-08-24): finishing things to 80% can be exactly the relief worth calling
- *     a campaign over, and a task at 80% is neither done nor a debt to drag
+ *     (2026-08-24): a task at 80% is neither done nor a debt to carry
  *     into the next one. Nothing is carried; the next campaign is one you pick
  *     up deliberately. **No status is ever written by closing** — an unfinished
  *     task leaves the stack exactly as unfinished as it was.
@@ -368,8 +366,7 @@ export function computeStackWeight(
 /**
  * How many days this much work is expected to take.
  *
- * Divided by a deliberately un-heroic `dailyHours` (default 7, not the 10 the
- * user can manage on a clear day): odd jobs will land on the days ahead, and a
+ * Divided by a deliberately un-heroic `dailyHours` (default 7): odd jobs will land on the days ahead, and a
  * projection that assumes a perfect day is a projection that is always wrong in
  * the same direction.
  */

@@ -48,12 +48,11 @@ import { ICON } from '@/lib/iconSize';
  *   - drag the BODY anywhere: horizontal = shift the whole plan, vertical =
  *     change row (drop rejected if it would overlap another bar). Shoving a bar
  *     RIGHT into same-lane tasks behind it PUSHES them further right instead of
- *     bouncing back — 顶到后面的任务就把它们一起顺延，级联到本行末尾（激进的
- *     ddl 常要延期，延期不该有挫败感）。The gap in front is eaten first; a
+ *     bouncing back — 顶到后面的任务就把它们一起顺延，级联到本行末尾（延期只是更新预测）。The gap in front is eaten first; a
  *     downstream bar only moves once you touch it, then rides along in contact;
  *   - plain click (no movement) opens the task's detail panel;
  *   - drag the ⚬ port on a bar's right edge onto another bar to create a
- *     `precedes` relation (先学线代才能学 SML) — the same relations the
+ *     `precedes` relation (A 完成后才能开始 B) — the same relations the
  *     graph/table already store; existing ones render as arrows here (a
  *     toolbar toggle hides the arrows for a clean view — relations untouched).
  *

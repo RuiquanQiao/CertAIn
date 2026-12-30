@@ -81,8 +81,7 @@ export interface Task {
   type?: TaskType;
   /**
    * @deprecated 目标已改为**结构性推导**：没有 contains 父任务的顶层任务就
-   * 是目标（目标用户会把一切可归纳的小任务挂进大任务，落单在顶层的就是大
-   * 到找不到父任务的 goal）。手动勾选被否决（表格丑 + 多余操作）。此字段
+   * 是目标。不采用手动勾选：多一列、多一步操作。此字段
    * 仅作旧数据残留，任何代码不得再读写。
    */
   isGoal?: boolean;
@@ -310,9 +309,8 @@ export interface SessionResult {
  *  2. **The verdict is never derived from it.** Win/loss stays a decision the
  *     user makes; a 9/1/4 does not make a session a win, and 0/0/0 does not
  *     make it a loss.
- *  3. **0/0/0 is a normal outcome, not an empty one.** Alone at a desk you can
- *     score yourself minutely; with other people in the room you may not want
- *     to touch it at all (it can look odd to them). Nothing anywhere may
+ *  3. **0/0/0 is a normal outcome, not an empty one.** Scoring
+ *     is optional every time. Nothing anywhere may
  *     nag about an unscored session or treat it as incomplete.
  */
 export interface SessionKda {
@@ -402,7 +400,7 @@ export interface StackEvent {
   name?: string;
 }
 
-/** Daily reflection ("三省吾身"). The agent turns a spoken recap into a dated
+/** Daily reflection. The agent turns a spoken recap into a dated
  *  entry that gives the day's fragmented time blocks meaning. */
 export type JournalPeriod = 'morning' | 'afternoon' | 'evening';
 

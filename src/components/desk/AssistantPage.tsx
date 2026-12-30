@@ -7,6 +7,7 @@ import { FACES, NAME_MAX, type AssistantLook } from '@/types/prefs';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { addNote, closeNote, dropNote, editNote, loadNotebook, reopenNote, useNotebook, type NotebookEntry } from '@/lib/agent/notebook';
 import { follow, followAll, loadSources, seeAgain, unfollow, useLess, useSources, type Source } from '@/lib/agent/sources';
+import { dropAim, loadSelf, useSelf } from '@/lib/agent/self';
 import { FIELDS, SHELF, type Shelved } from '@/lib/agent/shelf';
 import { answerDate, answerOverrun, leaveOverrun, outlookOf, spoken, useStanding } from '@/lib/standing';
 import { moreChoices, overruns } from '@/lib/overrun';
@@ -64,6 +65,7 @@ export function AssistantPage({ tasks, index, blocks, onBack, onSelectTask, onCh
   useEffect(() => {
     void loadNotebook();
     void loadSources();
+    void loadSelf();
   }, []);
   return (
     <div
@@ -109,7 +111,7 @@ export function AssistantPage({ tasks, index, blocks, onBack, onSelectTask, onCh
                   <div className="min-w-0"><Changes tasks={tasks} onSelectTask={onSelectTask} onChange={onChange} /></div>
                 </div>
               </div>
-            ) : <div className="max-w-[46rem]">{tab === 'notes' ? <Notes tasks={tasks} onSelectTask={onSelectTask} onChange={onChange} /> : tab === 'sources' ? <Sources tasks={tasks} onSelectTask={onSelectTask} /> : <Looks />}</div>}
+            ) : <div className="max-w-[46rem]">{tab === 'notes' ? <div className="space-y-9"><Self /><Notes tasks={tasks} onSelectTask={onSelectTask} onChange={onChange} /></div> : tab === 'sources' ? <Sources tasks={tasks} onSelectTask={onSelectTask} /> : <Looks />}</div>}
           </div>
         </div>
       </div>
@@ -182,6 +184,49 @@ function TaskLink({ id, tasks, onSelectTask, big }: { big?: true; id: string; ta
   );
 }
 
+// ── What it is after, and what it has done about it ───────────────────────
+const LOG_PAGE = 5;
+function Self() {
+  const t = useT();
+  const { aims, log } = useSelf();
+  const [shown, setShown] = useState(LOG_PAGE);
+  const line = 'flex items-start gap-1 py-2';
+  return (
+    <>
+      <section data-aims>
+        <h3 className={head}>{t('self.aims')}</h3>
+        <p className={clsx(dim, 'mt-1')}>{t('self.aims.hint')}</p>
+        {aims.length > 0 ? (
+          <ul className="mt-3 divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
+            {aims.map((a) => (
+              <li key={a} className={line}>
+                <p className="min-w-0 flex-1 py-1 text-body [overflow-wrap:anywhere]">{a}</p>
+                <button type="button" className={act} onClick={() => void dropAim(a)} {...tip(t('common.delete'))}><Trash2 size={ICON.md} /></button>
+              </li>
+            ))}
+          </ul>
+        ) : <p className={clsx(dim, 'mt-3')}>{t('self.aims.none')}</p>}
+      </section>
+      {log.length > 0 && (
+        <section data-work-log>
+          <h3 className={head}>{t('self.log')}</h3>
+          <ol className="mt-3 divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
+            {log.slice(0, shown).map((w) => (
+              <li key={w.day} className="py-3 [overflow-wrap:anywhere]">
+                <p className={dim}><Day at={w.at} time /></p>
+                <p className="mt-0.5 text-body">{w.did}</p>
+                {w.looked.length > 0 && <ul className="mt-1 text-label text-[var(--color-fg-dim)]">{w.looked.map((x) => <li key={x}>{t('self.log.looked', { x })}</li>)}</ul>}
+                {w.next && <p className="mt-1 text-label text-[var(--color-fg-dim)]">{t('self.log.next', { x: w.next })}</p>}
+              </li>
+            ))}
+          </ol>
+          {log.length > shown && <button type="button" className={clsx(button, 'mt-2')} onClick={() => setShown((n) => n + 10)}>{t('self.log.more')}</button>}
+        </section>
+      )}
+    </>
+  );
+}
+
 // ── Its notebook ──────────────────────────────────────────────────────────
 function Notes({ tasks, onSelectTask, onChange }: { tasks: Task[]; onSelectTask?: (id: string) => void; onChange: () => Promise<void> | void }) {
   const t = useT();
@@ -201,8 +246,9 @@ function Notes({ tasks, onSelectTask, onChange }: { tasks: Task[]; onSelectTask?
     onSelectTask?.(task.id);
   };
   return (
-    <>
-      <p className={dim}>{t('assistant.notes.hint')}</p>
+    <section>
+      <h3 className={head}>{t('self.notes')}</h3>
+      <p className={clsx(dim, 'mt-1')}>{t('assistant.notes.hint')}</p>
       <ul className="mt-3 divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
         {open.map((e) => (
           <li key={e.id} data-note className="flex items-start gap-1 py-2">
@@ -280,7 +326,7 @@ function Notes({ tasks, onSelectTask, onChange }: { tasks: Task[]; onSelectTask?
           )}
         </>
       )}
-    </>
+    </section>
   );
 }
 

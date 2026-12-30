@@ -37,7 +37,7 @@ export const MODULES: ModuleInfo[] = [
       zh: '每天选定最多三件具体的事，全部做完即为今日已完成，其余时间自由安排。',
       en: 'Up to three concrete things a day; once they are done, so is the day, and the rest of it is free.',
     },
-    forWhom: '每天很忙却说不出做成了什么、靠坐够时间换心安、做完了也不敢休息的人。',
+    forWhom: '希望每天只专注少数几件事、做完即可安心休息的人。',
   },
   {
     key: 'checklist',
@@ -46,7 +46,7 @@ export const MODULES: ModuleInfo[] = [
       zh: '可逐层展开的勾选清单：大任务下列出子任务，完成一项勾选一项。',
       en: 'A checklist that unfolds level by level: smaller tasks sit under larger ones, and each is ticked off when done.',
     },
-    forWhom: '不想学软件、只想知道"今天该做什么、做完了没有"的人；粗线条的人的首选。',
+    forWhom: '只需要一份简单清单的人。',
   },
   {
     key: 'table',
@@ -61,7 +61,7 @@ export const MODULES: ModuleInfo[] = [
     key: 'calendar',
     labelKey: 'view.calendar',
     pitch: {
-      zh: '按截止日期把任务放进月历，看哪天扎堆。',
+      zh: '按截止日期把任务放进月历，查看截止日期集中在哪几天。',
       en: 'Tasks placed on a monthly calendar by deadline, showing which days are crowded.',
     },
     forWhom: '有很多 deadline（作业、考试、面试）要盯的人。',
@@ -91,14 +91,14 @@ export const MODULES: ModuleInfo[] = [
       zh: '把近几天要完成的任务放入栈中，查看剩余工作量和预计天数。',
       en: 'Put the tasks for the next few days on a stack, and see the work and the days left.',
     },
-    forWhom: '总觉得每天做不成什么、需要几天一个小里程碑来获得成就感的人。',
+    forWhom: '按几天为一个阶段推进工作的人。',
   },
   {
     key: 'swimlane',
     labelKey: 'view.swimlane',
     pitch: {
       zh: '大目标的时间轴：每个目标一条，拖动即可规划起止日期。',
-      en: 'A timeline of large goals only, one lane per goal: dragging a goal plans it, and the view shows what share of each goal today moved forward.',
+      en: 'A timeline of large goals, one lane each: drag a goal to plan when it starts and ends.',
     },
     forWhom: '有几个月级别的大目标（学一门技术、做一个项目、备考）的人。',
   },
@@ -124,10 +124,10 @@ export const MODULES: ModuleInfo[] = [
     key: 'schedule',
     labelKey: 'view.schedule',
     pitch: {
-      zh: '像学校课表一样的作息表，每一节写下自己做了什么，看每一节利用了多少。',
-      en: 'A daily timetable in the style of a school timetable: record what each period was spent on and see how much of each period was used.',
+      zh: '将一天按节次或小时划分，记录每个时段的安排，并查看其中实际投入的时间。',
+      en: 'The day divided into periods or hours: note what each one is for, and see how much of it was actually spent working.',
     },
-    forWhom: '想给自己定作息、按"节"安排一天的学生。',
+    forWhom: '需要自己安排作息、按时段工作或学习的人。',
   },
   {
     key: 'diary',
@@ -136,16 +136,16 @@ export const MODULES: ModuleInfo[] = [
       zh: '随时写下所想，可用密码加密；AI 从中整理人生编年史，并对照任务记录指出反复出现的问题。',
       en: 'Write down whatever comes to mind, under a password if you like; the AI makes a chronicle of it and, checked against your tasks, names the problems that keep coming back.',
     },
-    forWhom: '想写日记、想找人倾诉、想弄清自己为什么总在同一个地方停下来的人。助手读不到其中的内容，整理由此功能自己进行。',
+    forWhom: '想写日记、回顾经历的人。助手读不到其中的内容，整理由此功能自己进行。',
   },
   {
     key: 'analytics',
     labelKey: 'view.analytics',
     pitch: {
-      zh: '可自选的统计图表：时间分布、完成回顾、估时准不准、目标进度。',
+      zh: '可自选的统计图表：时间分布、完成回顾、估时准确度、目标进度。',
       en: 'Configurable charts: time distribution, completed work, estimate accuracy and goal progress.',
     },
-    forWhom: '喜欢看数据复盘、想知道自己是不是在进步的人。',
+    forWhom: '习惯用数据回顾的人。',
   },
   {
     key: 'desk',
@@ -160,10 +160,10 @@ export const MODULES: ModuleInfo[] = [
     key: 'agent',
     labelKey: 'view.agent',
     pitch: {
-      zh: 'AI 助手：聊天拆任务、估时、排计划，所有改动经你同意才生效。',
+      zh: 'AI 助手：聊天拆任务、估时、排计划，所有改动经用户同意后生效。',
       en: 'The AI assistant breaks tasks down, estimates them and plans in conversation; no change takes effect without approval.',
     },
-    forWhom: '所有人（一直开着，关不掉）。',
+    forWhom: '所有人（始终开启）。',
   },
 ];
 
@@ -189,7 +189,7 @@ export const EXTRAS: (FeatureInfo & { key: ExtraKey })[] = [
       zh: '在任务旁开始计时，记录实际投入；统计中可查看每日投入与时间分布。',
       en: 'Start a timer beside any task to record the time spent; Analytics can then show daily hours and where time went.',
     },
-    forWhom: '想知道时间花在哪里、用番茄钟或计时器工作的人。为时长焦虑、靠坐够时间换心安的人不要主动推荐。',
+    forWhom: '想知道时间花在哪里、用番茄钟或计时器工作的人。容易以时长衡量努力的人不要主动推荐。',
   },
   {
     key: 'estimate',
@@ -199,7 +199,7 @@ export const EXTRAS: (FeatureInfo & { key: ExtraKey })[] = [
       zh: '比较预估时长与实际用时，了解自己的估计偏差。',
       en: 'Compare estimated with actual time to learn how far your estimates tend to be off.',
     },
-    forWhom: '总是低估任务、计划经常排不下的人。',
+    forWhom: '希望计划更准确的人。',
   },
   {
     key: 'pace',
@@ -224,10 +224,10 @@ export const EXTRAS: (FeatureInfo & { key: ExtraKey })[] = [
     labelKey: 'feature.game',
     needs: 'timer',
     pitch: {
-      zh: '英雄联盟风格的专注记录：对局时钟、KDA、胜负与段位曲线。',
-      en: 'Focus sessions in the style of League of Legends: match clock, KDA, wins and losses, and a ranked climb.',
+      zh: '将每次专注视为一局，由本人评定胜负，累积为段位；课桌外的活动可作为单独的一局记录，不计时。采用《英雄联盟》的段位与对局时钟。',
+      en: 'Each focus session is a game you mark as won or lost, and the results add up to a rank. Time away from the desk can be added as a game of its own, without a timer. Tiers and match clock follow League of Legends.',
     },
-    forWhom: '玩英雄联盟、明确喜欢把专注当对局的人。没有提到游戏就不要推荐。',
+    forWhom: '喜欢竞技游戏、希望用胜负和段位激励自己的人。没有提到游戏就不要推荐。',
   },
   {
     key: 'usage',

@@ -52,8 +52,8 @@ The only thing you know for sure at the start is what you want. CertAIn hands yo
 | **1. Break it down** | A vague big thing with no first step | Every task the goal needs, and which must come first |
 | **2. Estimate** | Not starting because you can't tell how big it is | A time on every task, adjusted by how long your past tasks really took |
 | **3. Place it** | A goal with no end in sight | A date on the timeline, checked against the hours left; you're told at once if it can't hold |
-| **4. Settle the day** | Going to bed sure you got nothing done | Which of today's tasks are finished. All of them? Then the day is done |
-| **5. Re-plan** | Pushing twenty deadlines back by hand after one slips | Every dependent date moved for you, in one approval |
+| **4. Settle the day** | A full day, and no clear idea of what got done | Which of today's tasks are finished. All of them? Then the day is done |
+| **5. Re-plan** | Changing every later deadline by hand after one slips | Every dependent date moved for you, in one approval |
 
 Then it loops back to step 3. Each day's real hours feed the next estimate, so the longer you use CertAIn, the more its dates can be trusted, and Analytics shows that accuracy improving month by month. A later date is treated as a better forecast, not a failure.
 
@@ -127,7 +127,7 @@ While the app is open, the assistant keeps watch. What it finds waits on the Blu
 
 - **The blueprint**: when each goal is likely to be done at the pace you really work, how far that is from its date, and day by day what moved it.
 - **Adjusted without asking**: when work runs over or cannot meet a date you set yourself, the assistant changes the estimate or the date, says why, and lets you put it back. It asks only when it cannot tell. The first estimate stays visible.
-- **A daily brief**: the conclusion first, then at most three things worth reading with what they say, the rest in a line or left out. It draws on sources the assistant sets up by itself from your goals and tasks: official announcements, change logs, blogs, releases. They are checked every three hours without any AI, and only what is new is judged. Once a week it also searches, for what speaks against a goal too. Add sources yourself, or import an OPML list.
+- **A daily brief**: as long as the day deserves. A quiet day gets a sentence; a big one gets an article with its picture, so that you need not open the original. The assistant has aims and a work log of its own, and decides each day what to look into. It draws on sources the assistant sets up by itself from your goals and tasks: official announcements, change logs, blogs, releases. They are checked every three hours without any AI, and only what is new is judged. Once a week it also searches, for what speaks against a goal too. Add sources yourself, or import an OPML list.
 - **Mission deadlines are yours alone.** The AI cannot move them unless you say so.
 
 #### Table — estimates and actual time roll up the tree

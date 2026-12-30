@@ -135,6 +135,30 @@ export async function getPage(address: string, since: { etag?: string; modified?
   }
 }
 
+/** Emblems, avatars and cards made of the title: no picture of the matter. */
+const NO_PICTURE = /changelog-social|\/og\/|\/cards?\/|open-?graph[-_]?image|og[-_]?(?:image|default)|social[-_]?(?:card|share|preview)|logo|avatar|favicon|placeholder|default[-_.]|\bicon|opengraph\.githubassets|gravatar|\.svg(?:$|\?)/i;
+/** The picture a page names for being shared with, out of its markup. */
+export function pictureIn(html: string, base: string): string | null {
+  const metas = (html.slice(0, 400_000).match(/<meta\s[^>]*>/gi) ?? []).flatMap((tag) => {
+    const get = (name: string) => tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i'))?.slice(1).find((x) => x !== undefined);
+    const key = (get('property') ?? get('name') ?? '').toLowerCase();
+    const src = get('content');
+    return /^(?:og:image(?::secure_url|:url)?|twitter:image(?::src)?)$/.test(key) && src ? [src.replace(/&amp;/g, '&').trim()] : [];
+  });
+  for (const m of metas) {
+    let url: string | null = null;
+    try {
+      url = publicAddress(new URL(m, base).href.replace(/^http:/, 'https:'));
+    } catch { /* not an address */ }
+    if (url && !NO_PICTURE.test(url)) return url;
+  }
+  return null;
+}
+export async function pagePicture(url: string): Promise<string | null> {
+  const page = await getPage(url);
+  return page && pictureIn(page.text, page.url);
+}
+
 /** Fetch a URL and return its readable text (or raw body for non-HTML). The
  *  Markdown header announces the source so the model can cite it. */
 export async function fetchUrl(url: string, maxChars: number = FETCH_CHAR_CAP): Promise<string> {
@@ -219,7 +243,8 @@ async function searchDuckDuckGo(query: string, limit: number): Promise<SearchHit
   const res = await httpFetch(url, {
     headers: { 'User-Agent': 'CertAIn-Agent/1.0' },
   });
-  if (!res.ok) throw new Error(`DuckDuckGo ${res.status} ${res.statusText}`);
+  // 202 is its page asking for proof of a human: it wants no programs now.
+  if (res.status !== 200) throw new Error(`DuckDuckGo ${res.status}`);
   const html = await res.text();
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const hits: SearchHit[] = [];
@@ -244,6 +269,28 @@ async function searchDuckDuckGo(query: string, limit: number): Promise<SearchHit
   return hits;
 }
 
+/** Two that are open to programs, for when the general search turns them away:
+ *  an encyclopedia, and what was posted and argued about on Hacker News. */
+export async function searchOpen(query: string, limit: number): Promise<SearchHit[]> {
+  const get = async (url: string) => {
+    const res = await httpFetch(url, { signal: AbortSignal.timeout(15_000) });
+    if (!res.ok) throw new Error(String(res.status));
+    return res.json() as Promise<{ query?: { search?: Array<{ title: string; snippet: string }> }; hits?: Array<{ title?: string; url?: string; points?: number; created_at?: string }> }>;
+  };
+  const plain = (x: string) => x.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#0?39;/g, "'");
+  const wiki = `https://${/\p{Script=Han}/u.test(query) ? 'zh' : 'en'}.wikipedia.org`;
+  const q = encodeURIComponent(query);
+  const [a, b] = await Promise.allSettled([
+    get(`https://hn.algolia.com/api/v1/search?tags=story&hitsPerPage=${limit}&query=${q}`),
+    get(`${wiki}/w/api.php?action=query&list=search&format=json&origin=*&srlimit=3&srsearch=${q}`),
+  ]);
+  if (a.status === 'rejected' && b.status === 'rejected') throw new Error('no search service answered');
+  return [
+    ...(a.status === 'fulfilled' ? a.value.hits ?? [] : []).flatMap((h) => (h.title && h.url ? [{ title: h.title, url: h.url, snippet: `Hacker News, ${h.created_at?.slice(0, 10) ?? ''}, ${h.points ?? 0} points` }] : [])),
+    ...(b.status === 'fulfilled' ? b.value.query?.search ?? [] : []).map((h) => ({ title: h.title, url: `${wiki}/wiki/${encodeURIComponent(h.title.replace(/ /g, '_'))}`, snippet: plain(h.snippet) })),
+  ].slice(0, limit + 3);
+}
+
 /** Run a web search and return a Markdown-formatted result block. The model
  *  reads the snippets to decide which URLs are worth a follow-up
  *  `fetch_url`. */
@@ -259,8 +306,12 @@ export async function webSearch(query: string, limit: number = 5): Promise<strin
       hits = await searchTavily(q, key, cap);
       backend = 'tavily';
     } else {
-      hits = await searchDuckDuckGo(q, cap);
       backend = 'duckduckgo';
+      hits = await searchDuckDuckGo(q, cap).catch(() => []);
+      if (!hits.length) {
+        backend = 'Hacker News, Wikipedia; the general search is not answering, few plain keywords work best here';
+        hits = await searchOpen(q, cap);
+      }
     }
   } catch (e) {
     return `[web_search] ${e instanceof Error ? e.message : String(e)}`;

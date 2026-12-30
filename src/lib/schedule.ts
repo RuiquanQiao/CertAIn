@@ -2,9 +2,8 @@
  * 作息表（schedule）—— 一张**自己拥有的**课表，外加「这一格我干了什么」的
  * 自然语言记录。
  *
- * WHY（2026-09-18）：没有外界作息的人，可以借一张熟悉的课表找回一天的节奏。
- * 这个视图承载那张表，而且不光显示，还能记录：用自然语言写下每一节做了什么，
- * 并能切换时间尺度。
+ * WHY：没有外界作息的人，需要一张自己定的节次表来分清一天。这个视图承载那张表，
+ * 并且可以记录：用自然语言写下每一节做了什么，并能切换时间尺度。
  *
  * ⚠️ 和 `dailySchedule.ts` 同名不同物，别合并（2026-09-19 改名为 schedule 之后
  * 尤其容易混）：
@@ -13,8 +12,8 @@
  *     百分比，喂给统计视图的工作/休息卡；2026-10-31 起用户可调，存在
  *     `AppPrefs.paceSegments`）。它只产出数字，不承载任何记录。
  *   - 这里的 `ScheduleSlot[]` 是**用户资产**（V1）：节次的名字、起止、性质全部
- *     可改可删可加，存在 `AppPrefs.scheduleView.slots` 里，默认值只是把一张
- *     高中课表抄了一遍作为**种子**，不是常量（V2）。
+ *     可改可删可加，存在 `AppPrefs.scheduleView.slots` 里，默认值只是
+ *     **种子**，不是常量（V2）。
  *
  * ── 三条定了就别改的建模决定 ─────────────────────────────────────────────
  *
@@ -33,7 +32,7 @@
  *
  * 3. **`kind` 不分高下。** 它只是用户给这一节贴的标签（上课/自习/课间/吃饭/
  *    休息），**不参与任何计算，也不许让某一类格子看起来"不算数"**：有人能
- *    用掉一大半课间，休息时间同样可以有进度条。课间和晚自习
+ *    用掉一大半课间，休息时间同样可以有进度条。课间和工作时段
  *    在这个视图里是同一等公民（K1.1）。
  *
  * 4. **空档（课间）是一行，但它只回答"利用了多少"，不收字**（2026-09-19 定：
@@ -92,32 +91,26 @@ export function slotLabelOf(slot: ScheduleSlot, t: (key: string) => string): str
 }
 
 /**
- * 默认课表 = 一张高中作息表（2026-09-18）。名字走
- * `labelKey`，所以**跟着界面语言变**（2026-09-19：语言要和当前设置
- * 一致）；用户一改名就变成他自己的字符串，不再翻译。
+ * 默认课表：上午、下午、晚间各分几节，中间是午餐和晚餐，对上班、上课、自学的人
+ * 都说得通，只作为起点。名字走 `labelKey`，所以**跟着界面语言变**；用户一改名就
+ * 变成他自己的字符串，不再翻译。
  *
- * 注意节次之间**故意留着空档**（07:40→07:50、09:45→09:55……）：那是课间，原表
- * 没有给它名字，所以这里不发明一节 —— 视图给它一行**矮的、只有进度色块和
+ * 节次之间**故意留着空档**（10:30→10:45……）：视图给它一行**矮的、只有进度色块和
  * 时长、没有文本框**的格子（头注第 4 条 / `scheduleRows` + `writableRows`）。
  */
+const seed = (id: string, name: string, start: [number, number], end: [number, number], kind: ScheduleSlotKind): ScheduleSlot => ({
+  id, labelKey: `schedule.slot.${name}`, startMin: start[0] * 60 + start[1], endMin: end[0] * 60 + end[1], kind,
+});
 export const DEFAULT_SCHEDULE_SLOTS: ScheduleSlot[] = [
-  { id: 'morning-reading', labelKey: 'schedule.slot.morningReading', startMin: 7 * 60 + 10,  endMin: 7 * 60 + 40,  kind: 'study' },
-  { id: 'p1',              labelKey: 'schedule.slot.p1',             startMin: 7 * 60 + 50,  endMin: 8 * 60 + 35,  kind: 'class' },
-  { id: 'big-break',       labelKey: 'schedule.slot.bigBreak',       startMin: 8 * 60 + 35,  endMin: 9 * 60 + 5,   kind: 'break' },
-  { id: 'p2',              labelKey: 'schedule.slot.p2',             startMin: 9 * 60 + 5,   endMin: 9 * 60 + 45,  kind: 'class' },
-  { id: 'p3',              labelKey: 'schedule.slot.p3',             startMin: 9 * 60 + 55,  endMin: 10 * 60 + 45, kind: 'class' },
-  { id: 'p4',              labelKey: 'schedule.slot.p4',             startMin: 10 * 60 + 55, endMin: 11 * 60 + 45, kind: 'class' },
-  { id: 'lunch',           labelKey: 'schedule.slot.lunch',          startMin: 11 * 60 + 45, endMin: 12 * 60 + 40, kind: 'meal' },
-  { id: 'siesta',          labelKey: 'schedule.slot.siesta',         startMin: 12 * 60 + 40, endMin: 13 * 60 + 20, kind: 'rest' },
-  { id: 'p5',              labelKey: 'schedule.slot.p5',             startMin: 13 * 60 + 30, endMin: 14 * 60 + 15, kind: 'class' },
-  { id: 'p6',              labelKey: 'schedule.slot.p6',             startMin: 14 * 60 + 25, endMin: 15 * 60 + 10, kind: 'class' },
-  { id: 'p7',              labelKey: 'schedule.slot.p7',             startMin: 15 * 60 + 20, endMin: 16 * 60 + 5,  kind: 'class' },
-  { id: 'p8',              labelKey: 'schedule.slot.p8',             startMin: 16 * 60 + 15, endMin: 17 * 60,      kind: 'class' },
-  { id: 'drill',           labelKey: 'schedule.slot.drill',          startMin: 17 * 60 + 5,  endMin: 17 * 60 + 35, kind: 'study' },
-  { id: 'dinner',          labelKey: 'schedule.slot.dinner',         startMin: 17 * 60 + 35, endMin: 18 * 60 + 20, kind: 'meal' },
-  { id: 'evening-1',       labelKey: 'schedule.slot.evening1',       startMin: 18 * 60 + 20, endMin: 19 * 60 + 40, kind: 'study' },
-  { id: 'evening-2',       labelKey: 'schedule.slot.evening2',       startMin: 19 * 60 + 50, endMin: 20 * 60 + 55, kind: 'study' },
-  { id: 'evening-ext',     labelKey: 'schedule.slot.eveningExt',     startMin: 21 * 60 + 5,  endMin: 21 * 60 + 50, kind: 'study' },
+  seed('morning-1', 'morning1', [9, 0], [10, 30], 'study'),
+  seed('morning-2', 'morning2', [10, 45], [12, 15], 'study'),
+  seed('midday', 'lunch', [12, 15], [13, 30], 'meal'),
+  seed('afternoon-1', 'afternoon1', [13, 30], [15, 0], 'study'),
+  seed('afternoon-2', 'afternoon2', [15, 15], [16, 45], 'study'),
+  seed('afternoon-3', 'afternoon3', [17, 0], [18, 0], 'study'),
+  seed('supper', 'dinner', [18, 0], [19, 0], 'meal'),
+  seed('evening-a', 'evening1', [19, 0], [20, 30], 'study'),
+  seed('evening-b', 'evening2', [20, 45], [22, 0], 'study'),
 ];
 
 /**
@@ -232,7 +225,7 @@ export function rowWindowMs(
 /**
  * 归一化一张课表：每节的时间夹进一天内、保证有正时长、按开始时间排序、id 去重。
  *
- * **不做的事**：不删重叠的节次。用户可能故意让两节重叠（比如把「晚自习 2」和
+ * **不做的事**：不删重叠的节次。用户可能故意让两节重叠（比如把「晚间 2」和
  * 「答疑」并排记两套），砍掉它就是为了整齐砍自由（V1）。重叠的归属由
  * `groupLogsByRow` 的「重叠最多者胜」确定性地解决。
  */
@@ -263,50 +256,18 @@ export function normaliseSlots(slots: ScheduleSlot[]): ScheduleSlot[] {
   return out.sort((a, b) => a.startMin - b.startMin || slotDurationMin(a) - slotDurationMin(b));
 }
 
+/** Start times of the default before 2026-12-31, a 17-period school day. */
+const EARLIER_DEFAULT = '430 470 515 545 595 655 705 760 810 865 920 975 1025 1055 1100 1190 1265';
+const SEED_NAMES = new Set(DEFAULT_SCHEDULE_SLOTS.map((s) => s.labelKey));
 /**
- * 2026-09-18 那一版**把种子名字当字面量存进了库**（那时还没有 `labelKey`），
- * 所以升级上来的那张表里每一节看起来都"被用户改过名"，于是切到 English 之后
- * 节次名还是中文——违反「语言要和当前设置一致」（2026-09-19 定）。
- *
- * 这张表就是当时那 17 个字面量，用于**一次性**把它们认回种子：只有
- * `id` 对得上、且 `label` 和当时那个字面量**完全相同**的才会被换回
- * `labelKey`。用户真的改过一个字，就不再完全相同，于是原样保留——这个迁移
- * 不可能吃掉任何人手打的名字。
+ * 换掉旧的默认课表：从没改过的，直接换成现在的默认；改过的是用户自己的课表，时间
+ * 一概不动，其中仍沿用旧默认名称的节次改用类型名（那些名称已不存在）。幂等。
  */
-const LEGACY_SEED_LABELS: Record<string, string> = {
-  'morning-reading': '早读',
-  p1: '第 1 节课',
-  'big-break': '大课间（跑操 30min）',
-  p2: '第 2 节课',
-  p3: '第 3 节课（含眼保健操）',
-  p4: '第 4 节课',
-  lunch: '午餐',
-  siesta: '午休',
-  p5: '第 5 节课',
-  p6: '第 6 节课',
-  p7: '第 7 节课',
-  p8: '第 8 节课',
-  drill: '小练',
-  dinner: '晚餐',
-  'evening-1': '晚自习 1',
-  'evening-2': '晚自习 2',
-  'evening-ext': '晚延长',
-};
-
-/**
- * 把"其实没被改过名"的种子节次认回 `labelKey`，让它重新跟着界面语言走。
- * 在 `migrateAppPrefs` 里跑，幂等：已经是 `labelKey` 的、或者名字真被改过的，
- * 一个字节都不动。时间和 `kind` 也一概不动——用户可能只改了时间没改名字。
- */
-export function reseedSeedLabels(slots: ScheduleSlot[]): ScheduleSlot[] {
-  const seedByIdLabelKey = new Map(DEFAULT_SCHEDULE_SLOTS.map((s) => [s.id, s.labelKey!] as const));
-  return slots.map((s) => {
-    const legacy = LEGACY_SEED_LABELS[s.id];
-    const key = seedByIdLabelKey.get(s.id);
-    if (!key || legacy === undefined || s.label !== legacy) return s;
-    const { label: _dropped, ...rest } = s;
-    return { ...rest, labelKey: key };
-  });
+export function renewDefaultSlots(slots: ScheduleSlot[]): ScheduleSlot[] {
+  if (slots.every((s) => !s.label) && slots.map((s) => s.startMin).join(' ') === EARLIER_DEFAULT) return DEFAULT_SCHEDULE_SLOTS;
+  return slots.map((s) =>
+    s.labelKey?.startsWith('schedule.slot.') && !SEED_NAMES.has(s.labelKey) ? { ...s, labelKey: `schedule.kind.${s.kind}` } : s,
+  );
 }
 
 /**

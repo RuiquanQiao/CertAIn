@@ -21,14 +21,14 @@ const REST_AFTER_DECLINE_DAYS = 60;
 
 export type HabitKey = 'delay' | 'tooBig' | 'tooMany' | 'planning' | 'hours' | 'tinkering' | 'underestimate' | 'noStop';
 export const HABITS: Record<HabitKey, { name: string; change: string }> = {
-  delay: { name: '一再后挪', change: '问清是不想做、不会做，还是其实不必做；不必做就明确放弃，要做就只定下第一步' },
-  tooBig: { name: '任务太大，看不到做完的一天', change: '每次只从大任务里切出今天能做完的一步，做完就勾掉' },
-  tooMany: { name: '同时开很多件', change: '只留两件在进行，其余放回待办；做完一件才开下一件' },
-  planning: { name: '只计划，不开始', change: '这一周不再新建任务，每天从已有的里挑十五分钟能开始的一件' },
-  hours: { name: '用时长换心安', change: '这一周只写「做到什么算完」，以做完为准，先不看时长' },
-  tinkering: { name: '把时间花在工具上', change: '这一周不加功能、不改结构，只留两个视图' },
-  underestimate: { name: '总是低估', change: '新任务直接按他自己的历史倍数放宽，一天少排一件' },
-  noStop: { name: '停不下来', change: '当天选定的事做完就结束，晚上不再开新任务' },
+  delay: { name: '同一任务多次延期', change: '问清是不想做、不会做，还是其实不必做；不必做就明确放弃，要做就只定下第一步' },
+  tooBig: { name: '任务过大，难以完成', change: '每次只从大任务里切出今天能做完的一步，做完就勾掉' },
+  tooMany: { name: '同时进行的任务过多', change: '只留两件在进行，其余放回待办；做完一件才开下一件' },
+  planning: { name: '计划多，开始少', change: '这一周不再新建任务，每天从已有的里挑十五分钟能开始的一件' },
+  hours: { name: '以时长衡量进展', change: '这一周只写「做到什么算完」，以做完为准，先不看时长' },
+  tinkering: { name: '频繁调整工具设置', change: '这一周不加功能、不改结构，只留两个视图' },
+  underestimate: { name: '估时偏低', change: '新任务直接按他自己的历史倍数放宽，一天少排一件' },
+  noStop: { name: '完成当天任务后仍继续工作', change: '当天选定的事做完就结束，晚上不再开新任务' },
 };
 
 export interface Habit {

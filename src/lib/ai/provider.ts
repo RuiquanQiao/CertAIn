@@ -169,8 +169,6 @@ export interface ChatMessage {
   choices?: NoteChoice[];
   /** The answer picked. */
   chosen?: string;
-  /** The matter resolved itself before the user answered. */
-  settled?: boolean;
   /** Passages the user quoted (user messages only). */
   quotes?: string[];
   mentions?: ChatMention[];

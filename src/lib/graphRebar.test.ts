@@ -328,7 +328,7 @@ describe('rebar: vertical growth drifts downstream vertically (P0 beats P5)', ()
 });
 
 describe('rebar: intra-container precedence is rigid too (children follow)', () => {
-  // The user's real bug: OOP → Generic are both CHILDREN of one container
+  // Regression: OOP → Generic are both CHILDREN of one container
   // ("Java Syntax"). Resizing OOP must carry Generic (a sibling) inside the
   // container, keeping the line rigid — the whole reason for this change.
   it('fan-out inside a container: resizing a child carries its sibling successors', () => {
@@ -455,7 +455,7 @@ describe('rebar: settle-style separation clears FAN-OUT sibling overlaps (roots 
 });
 
 describe('rebar: separation may bend the shoved box\'s line (P0 way ③)', () => {
-  // The user's real bug: `scenic` fans out to two siblings (Murrays, hotel) with
+  // Regression: `scenic` fans out to two siblings (Murrays, hotel) with
   // NO direct line between them. Growing Murrays overlaps hotel; the separation
   // shoves hotel aside — but the stored `scenic→hotel` vector would drag it back
   // onto Murrays next enforce. Fix: de-overlapping is a sanctioned line

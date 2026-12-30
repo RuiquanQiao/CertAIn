@@ -2,12 +2,9 @@
  * A League-of-Legends match clock laid over the current work SESSION.
  *
  * WHY this exists (2026-08-15): a match decides for the player what each of its
- * stretches is for, so every minute feels accounted for, while at a
- * desk three to ten minutes slip by unnoticed. A ranked game never leaves you
- * wondering what minute it is — the map
- * tells you. Grubs at 6:00, herald at 14:00, baron at 20:00; the clock is
- * scaffolding, and it is why 30 minutes of LoL feel accounted for while 30
- * minutes at a desk can evaporate.
+ * stretches is for. A ranked game always shows what
+ * minute it is and what comes next. Grubs at 6:00, herald at 14:00, baron at 20:00; the clock is
+ * scaffolding.
  *
  * So the session gets the same scaffolding. Session start = you pressed
  * "queue"; a few minutes of pre-game (queue → champ select → loading) map onto

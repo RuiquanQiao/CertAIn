@@ -62,17 +62,46 @@ export interface Received {
   /** Worth opening, worth a line, or neither; none = not judged yet. */
   tier?: 'read' | 'know' | 'skip';
 }
+/** One matter in a brief: the day's main one, one told in a few words, or a line. */
+export interface Story {
+  size: 'lead' | 'story' | 'line';
+  /** Empty for a line. */
+  title: string;
+  /** Paragraphs, with an empty line between them. */
+  text: string;
+  refs: { url: string; from: string; title?: string; minutes?: number }[];
+  topic?: string;
+  task?: string;
+  picture?: { src: string; from: string };
+}
 /** The brief of one day (brief.ts). */
 export interface Edition {
   /** Day key (calendarDays.ts). */
   day: number;
   at: number;
+  /** How the day compares with others; the length goes by it. */
+  weight: 'quiet' | 'usual' | 'big' | 'landmark';
+  headline: string;
   overview: string;
   /** In the order to read them. */
-  read: { id: string; url: string; title: string; from: string; at: number; headline: string; points: string[]; why: string; minutes?: number; task?: string }[];
-  know: { topic: string; lines: { text: string; refs: { url: string; from: string }[] }[] }[];
+  stories: Story[];
   /** How many had come in. */
   total: number;
+}
+/** An edition as it is kept, from when every one had the same two lists too. */
+function readEdition(raw: unknown): Edition[] {
+  const e = raw as Partial<Edition> & {
+    read?: { url: string; from: string; title: string; headline: string; points: string[]; minutes?: number; task?: string }[];
+    know?: { topic: string; lines: { text: string; refs: Story['refs'] }[] }[];
+  };
+  if (typeof e?.day !== 'number' || typeof e.at !== 'number') return [];
+  const stories: Story[] = Array.isArray(e.stories) ? e.stories : [
+    ...(e.read ?? []).map((r): Story => ({
+      size: 'story', title: r.headline, text: r.points.join('\n\n'), refs: [{ url: r.url, from: r.from, title: r.title, ...(r.minutes ? { minutes: r.minutes } : {}) }], ...(r.task ? { task: r.task } : {}),
+    })),
+    ...(e.know ?? []).flatMap((k) => k.lines.map((l): Story => ({ size: 'line', title: '', text: l.text, refs: l.refs, topic: k.topic }))),
+  ];
+  return [{ day: e.day, at: e.at, weight: e.weight ?? 'usual', headline: e.headline ?? '', overview: e.overview ?? '', stories, total: e.total ?? 0 }];
 }
 interface Saved {
   sources: Source[];
@@ -118,10 +147,10 @@ export const theEditions = () => data.editions;
 export const useEditions = () => useSyncExternalStore(subscribe, theEditions);
 export const theLess = () => data.less;
 export const useLess = () => useSyncExternalStore(subscribe, theLess);
-/** What the newest brief says to read, if it has not been looked at. */
+/** How many matters the newest brief tells of, if it has not been looked at. */
 export const useUnlooked = () => useSyncExternalStore(subscribe, () => {
   const e = data.editions[0];
-  return e && e.at > (data.lookedAt ?? 0) ? e.read.length : 0;
+  return e && e.at > (data.lookedAt ?? 0) ? e.stories.filter((s) => s.size !== 'line').length : 0;
 });
 /** Not judged yet, the newest first. */
 export const unjudged = (now: number): Received[] =>
@@ -134,7 +163,7 @@ export function loadSources(): Promise<void> {
       sources: (Array.isArray(raw?.sources) ? raw.sources : []).filter((s) => s && typeof s.id === 'string' && !!publicAddress(s.url))
         .map((s) => ({ ...s, goals: s.goals ?? [], known: s.known ?? [], came: s.came ?? 0, told: s.told ?? 0 })),
       received: Array.isArray(raw?.received) ? raw.received : [],
-      editions: Array.isArray(raw?.editions) ? raw.editions : [],
+      editions: (Array.isArray(raw?.editions) ? raw.editions : []).flatMap(readEdition),
       less: Array.isArray(raw?.less) ? raw.less : [],
       ...(raw?.chosen ? { chosen: raw.chosen } : {}),
       ...(raw?.lookedAt ? { lookedAt: raw.lookedAt } : {}),
@@ -340,7 +369,7 @@ export const judged = (tiers: ReadonlyMap<string, NonNullable<Received['tier']>>
 export const publish = (e: Edition): Promise<void> => {
   const again = data.editions.some((x) => x.day === e.day);
   const by = new Map<string, number>();
-  if (!again) for (const r of e.read) by.set(r.from, (by.get(r.from) ?? 0) + 1);
+  if (!again) for (const s of e.stories) if (s.size !== 'line') for (const from of new Set(s.refs.map((r) => r.from))) by.set(from, (by.get(from) ?? 0) + 1);
   return save({
     editions: [e, ...data.editions.filter((x) => x.day !== e.day)].slice(0, EDITIONS),
     sources: data.sources.map((s) => (by.has(s.name) ? { ...s, told: s.told + by.get(s.name)! } : s)),

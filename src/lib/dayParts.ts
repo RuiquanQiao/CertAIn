@@ -15,8 +15,8 @@ import { atLocalMinute } from './calendarDays';
  *
  * ── Two decisions worth stating ──────────────────────────────────────────
  *
- * 1. THE THREE PARTS PARTITION THE WHOLE DAY. The user named 6–11 / 11–16 /
- *    16–21, which are the hours they normally work, not a partition — it
+ * 1. THE THREE PARTS PARTITION THE WHOLE DAY. The default 6–11 / 11–16 /
+ *    16–21 is a working window, not a partition — it
  *    leaves 21:00–06:00 homeless. Time logged at 05:00 or at midnight is still
  *    time spent, and a view that silently drops it is lying about the day. So
  *    for CREDITING, only the two INNER boundaries are real (default 11:00 and
@@ -25,8 +25,8 @@ import { atLocalMinute } from './calendarDays';
  *    a different view.
  *
  *    But painting the morning panel all the way from midnight left a tall blank
- *    slab of empty night on top of it (same for evening below), so the user
- *    (2026-08-17) asked for the panels to be cropped to their working window
+ *    slab of empty night on top of it (same for evening below), so the panels
+ *    are cropped to the working window
  *    without dropping any time. Hence two more, VISUAL-ONLY bounds
  *    (`morningStart` 6, `eveningEnd` 21): they crop where the morning/evening
  *    panels are PAINTED, but time logged before `morningStart` still credits to
@@ -422,12 +422,12 @@ export const DAY_PART_DOMINANCE = 0.7;
  * THE BAR A THIRD OF THE DAY HAS TO CLEAR: 2h (2026-09-04). A day counts only if
  * each of its three parts got at least 2h — so the day's standard is
  * 6h of real work spread over its three thirds, and anything under 2h in a part
- * is 荒废. It used to be 1h, which passed a morning that had barely started.
+ * is low.
  */
 export const DAY_PART_QUALIFY_MS = 2 * 3_600_000;
 
 /**
- * Inside 荒废, the line between "barely anything" and "some real work, just not
+ * Below the bar, the line between "barely anything" and "some real work, just not
  * enough": under 1h the part is dead and reads grey; between 1h and the bar it
  * keeps its dominant-type colour on the frame (see `dayPartVerdict`).
  */
@@ -449,9 +449,9 @@ export const DAY_PART_TRACE_MS = 3_600_000;
  *    lists nothing — you click for the breakdown card (2026-09-04: a part with
  *    little time in it has a short card anyway).
  *  • `dead`  — ended, under 1h (an empty past part included), nothing closed.
- *    A slept-through morning or a phone-shaped evening: grey frame, grey word.
+ *    Little or nothing recorded: grey frame, grey word.
  *
- * `thin` and `dead` are BOTH 荒废 — they differ only in how loudly the panel
+ * `thin` and `dead` are both below the bar — they differ only in how loudly the panel
  * says so. Neither lists task bars.
  */
 export type DayPartVerdict = 'open' | 'met' | 'thin' | 'dead';

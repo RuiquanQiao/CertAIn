@@ -40,7 +40,7 @@ import {
   normaliseHourlyRange,
   normaliseSlots,
   normaliseWindowDays,
-  reseedSeedLabels,
+  renewDefaultSlots,
 } from '@/lib/schedule';
 import { normalisePaceSegments } from '@/lib/dailySchedule';
 import { loadPersisted, persistPersisted } from '@/lib/persistedPrefs';
@@ -143,11 +143,8 @@ export function migrateAppPrefs(stored: unknown): AppPrefs {
       return {
         ...DEFAULT_SCHEDULE_VIEW_PREFS,
         ...(stored ?? {}),
-        // `reseedSeedLabels` 补的是 2026-09-18 那一版留下的问题：那一版把种子
-        // 名字当字面量存库，于是每一节看起来都"被改过名"、切成英文也不翻译。
-        // 只有和当时字面量**完全相同**的才认回种子 key，手打过的名字一律保留。
         slots: Array.isArray(stored?.slots)
-          ? reseedSeedLabels(normaliseSlots(stored.slots))
+          ? renewDefaultSlots(normaliseSlots(stored.slots))
           : DEFAULT_SCHEDULE_VIEW_PREFS.slots,
         windowDays: normaliseWindowDays(
           stored?.windowDays ?? DEFAULT_SCHEDULE_VIEW_PREFS.windowDays,

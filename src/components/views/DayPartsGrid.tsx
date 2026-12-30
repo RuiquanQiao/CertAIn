@@ -109,14 +109,14 @@ export function DayPartPanel({
     );
   };
 
-  // A part that's OVER and under the 2h bar while closing nothing out is 荒废 —
+  // A part that's OVER and under the 2h bar while closing nothing out is low —
   // a passive, after-the-fact verdict, never a nag. `dayPartVerdict` owns the
   // thresholds; the panel only decides how each verdict is PAINTED:
   //
   //   • `dead` (<1h, an empty past part included) → grey frame, grey word.
   //   • `thin` (1h–2h) → the part keeps its dominant-type COLOUR on the frame,
   //     because real work happened here; it just lists nothing. The breakdown is
-  //     one click away, and it's short by definition — that's the user's point.
+  //     one click away, and it's short by definition.
   //   • `open` / `met` → the normal panel with its task bars.
   const verdict = dayPartVerdict(summary, now);
   const squandered = verdict === 'thin' || verdict === 'dead';

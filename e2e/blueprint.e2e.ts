@@ -47,16 +47,24 @@ async function seed(page: Page, lang: 'zh' | 'en', long = false) {
     await loadSources();
     await receive(Array.from({ length: 16 }, (_, i) => ({ id: `n${i}`, title: `Example item ${i}`, url: `https://example.org/${i}`, from: 'Example Blog', at: now - i * 3_600_000, foundAt: now - 1000 })));
     const day = planDayOf(now, 0);
-    const read = (n: number, zh: string, e: string, task?: string) => ({
-      id: `n${n}`, url: `https://example.org/${n}`, title: `Example item ${n}`, from: 'Example Blog', at: now - DAY, minutes: 6, headline: x(zh, e),
-      points: [x('在四十个小型数据集上，微调最后两层的准确率与全部微调相差不到 1%。', 'On forty small datasets, tuning the last two layers came within 1% of tuning all of them.'), x('训练时间由 3 小时降至 20 分钟。', 'Training time fell from 3 hours to 20 minutes.')],
-      why: x('课程项目的模型训练正在进行，时间不足。', 'The model for the course project is being trained, and time is short.'), ...(task ? { task } : {}),
-    });
-    await publish({ day: day - DAY, at: now - DAY, overview: x('昨天没有影响目标的消息。', 'Nothing yesterday bears on the goals.'), read: [], know: [], total: 7 });
+    const ref = (n: number, from = 'Example Blog') => ({ url: `https://example.org/${n}`, from, title: `Example item ${n}`, minutes: 6 });
+    await publish({ day: day - DAY, at: now - DAY, weight: 'quiet', headline: '', overview: x('昨天没有影响目标的消息。', 'Nothing yesterday bears on the goals.'), stories: [], total: 7 });
     await publish({
-      day, at: now, total: 16, overview: x('一项研究给出了更省时间的训练方法，可用于正在进行的课程项目；其余与目标无关。', 'One study describes a faster way to train that fits the course project. Nothing else bears on the goals.'),
-      read: [read(0, '小数据集只需微调最后两层', 'Small datasets need only the last two layers tuned', course), read(1, '报告中应写明数据的划分方式', 'Reports should state how the data was split')],
-      know: [{ topic: x('开发工具', 'Developer tools'), lines: [{ text: x('Node.js 26 成为长期支持版本。', 'Node.js 26 is now the long-term support release.'), refs: [{ url: 'https://example.org/5', from: 'Example Blog' }, { url: 'https://example.org/6', from: 'Another Blog' }] }] }],
+      day, at: now, total: 16, weight: 'big', headline: x('小数据集只需微调最后两层，训练由三小时降至二十分钟', 'Tuning only the last two layers cuts training from three hours to twenty minutes'),
+      overview: x('这一方法可直接用于正在进行的课程项目；其余与目标无关。', 'The method fits the course project under way. Nothing else bears on the goals.'),
+      stories: [
+        {
+          size: 'lead', title: x('四十个数据集的对照试验：准确率相差不到 1%', 'Across forty data sets, accuracy differs by less than 1%'), refs: [ref(0), ref(3, 'Another Blog')], task: course,
+          text: [
+            x('研究者在四十个小型图像数据集上比较了两种做法：微调整个网络，以及只微调最后两层。后者的准确率平均低 0.7 个百分点，训练时间却由 3 小时降至 20 分钟。', 'The authors compared two ways of adapting a network to forty small image sets: tuning all of it, and tuning only the last two layers. The second was 0.7 points less accurate on average, and took 20 minutes in place of 3 hours.'),
+            x('差距只在图像风格与预训练数据相去甚远时才明显，例如医学影像。普通照片一类的数据，两种做法几乎没有区别。', 'The gap only shows when the pictures look nothing like the ones the network first learned from, such as medical scans. On ordinary photographs the two are nearly the same.'),
+            x('课程项目使用的正是普通照片，按这一结果，训练可以在当天完成多次对照，而不必等上一夜。', 'The course project uses ordinary photographs, so by this result several comparisons fit into one day instead of one a night.'),
+          ].join('\n\n'),
+          picture: { src: 'https://example.org/picture.png', from: 'Example Blog' },
+        },
+        { size: 'story', title: x('报告中应写明数据的划分方式', 'Reports should state how the data was split'), text: x('一份课程指南指出，缺少划分说明是最常见的扣分原因。', 'A course guide names a missing description of the split as the most common reason for lost marks.'), refs: [ref(1)] },
+        { size: 'line', title: '', topic: x('开发工具', 'Developer tools'), text: x('Node.js 26 成为长期支持版本。', 'Node.js 26 is now the long-term support release.'), refs: [ref(5), ref(6, 'Another Blog')] },
+      ],
     });
     // Yesterday's picture, from which today differs.
     const [tasks, relations, blocks] = await Promise.all([store.listTasks(), store.listRelations(), store.listTimeBlocks()]);
@@ -66,7 +74,10 @@ async function seed(page: Page, lang: 'zh' | 'en', long = false) {
     await store.setKV('certain.blueprint.v1', { base: snapshot(o), now: snapshot(o), past: [] });
   }, { DAY, en: lang === 'en', long });
 }
+/** Two bars: what the picture of the made-up article shows. */
+const PICTURE = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600"><rect width="1200" height="600" fill="#f2efe6"/><g font-family="Noto Sans SC, sans-serif" font-size="34" fill="#3a3a38"><rect x="300" y="170" width="760" height="90" rx="8" fill="#8aa0b4"/><rect x="300" y="330" width="86" height="90" rx="8" fill="#b07924"/><text x="270" y="227" text-anchor="end">All layers</text><text x="270" y="387" text-anchor="end">Last two</text><text x="1040" y="227" text-anchor="end" fill="#fff">3 h</text><text x="406" y="387">20 min</text></g></svg>`;
 async function start(page: Page, lang: 'zh' | 'en', more: object = {}, long = false) {
+  await page.route('https://example.org/picture.png', (r) => r.fulfill({ contentType: 'image/svg+xml', body: PICTURE }));
   await prefs(page, { language: lang, modules: { views: ['today', 'table', 'graph', 'desk', 'agent'] }, ...more });
   await open(page, READY, lang);
   await seed(page, lang, long);
@@ -95,7 +106,10 @@ test('which goals will be late, what caused it, and what to read first', async (
   await at(page).getByRole('button', { name: '前一份' }).click();
   await expect(at(page).locator('[data-overview]')).toHaveText('昨天没有影响目标的消息。');
   await at(page).getByRole('button', { name: '后一份' }).click();
-  await expect(at(page).locator('[data-read]')).toHaveCount(2);
+  await expect(at(page).locator('[data-story]')).toHaveCount(2);
+  // The article of the day comes with its picture; a dead picture leaves no hole.
+  await expect(at(page).locator('[data-story=lead] [data-picture]')).toBeVisible();
+  await expect(at(page).locator('[data-story=lead] p')).toHaveCount(3);
   // Less of a kind: on record with the sources, where it is taken back.
   await at(page).locator('[data-less]').click();
   await at(page).locator('[data-assistant-tab=sources]').click();

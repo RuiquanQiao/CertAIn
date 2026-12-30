@@ -125,7 +125,13 @@ export interface ToolContext {
   /** Told of every call before it runs, so the chat can show it. */
   onTool?: (name: string, args: Record<string, unknown>) => void;
   /** Told when a web search has come back with results. */
-  onFound?: () => void;
+  onFound?: (found: string) => void;
+  /** Which addresses may be opened; without it, any public one. */
+  mayOpen?: (url: string) => boolean;
+  /** A page has been read. */
+  onPage?: (url: string, text: string) => void;
+  /** Only for tests: in place of the web. */
+  readPage?: (url: string) => Promise<string>;
   /** Computed once per run on first use. */
   memo: { profile?: EstimationProfile; quantiles?: RatioQuantiles; ownSpentMin?: Map<string, number> };
 }
@@ -583,7 +589,7 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: 'get_today_blocks',
     description:
-      '查看今天的时间块（按任务聚合：任务标题 + 投入分钟数 + 总计）。用于「三省吾身」回顾：把零碎时间块和用户口述对应起来，判断实质进度。',
+      '查看今天的时间块（按任务聚合：任务标题 + 投入分钟数 + 总计）。用于每日回顾：把零碎时间块和用户口述对应起来，判断实质进度。',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
@@ -820,7 +826,7 @@ export const TOOL_DEFS: ToolDef[] = [
   },
   {
     name: 'get_journals',
-    description: '最近的每日回顾（结算、三省吾身记下的；用户自己的「日记」读不到），默认最近 7 天。写新的结算前看一眼，免得重复。',
+    description: '最近的每日回顾（用户自己的「日记」读不到），默认最近 7 天。写新的结算前看一眼，免得重复。',
     parameters: {
       type: 'object',
       properties: { days: { type: 'number', description: '往回看几天，默认 7' } },
@@ -1810,7 +1816,7 @@ underwayWithoutDoneWhen: { hint: '进行中或今天要做、但没写完成标�
       if (!query) return '错误：query 不能为空';
       const limit = typeof a.limit === 'number' && a.limit > 0 ? Math.round(a.limit) : 5;
       const found = await webSearch(query, limit);
-      if (!found.startsWith('[web_search]')) ctx.onFound?.();
+      if (!found.startsWith('[web_search]')) ctx.onFound?.(found);
       return found;
     }
     case 'fetch_url': {
@@ -1818,7 +1824,10 @@ underwayWithoutDoneWhen: { hint: '进行中或今天要做、但没写完成标�
       if (!url) return '错误：url 不能为空';
       const maxChars =
         typeof a.maxChars === 'number' && a.maxChars > 0 ? Math.round(a.maxChars) : undefined;
-      return await fetchUrl(url, maxChars);
+      if (ctx.mayOpen && !ctx.mayOpen(url)) return '错误：只能打开列出的或搜索到的网址';
+      const page = await (ctx.readPage?.(url) ?? fetchUrl(url, maxChars));
+      if (page && !page.startsWith('[fetch_url]')) ctx.onPage?.(url, page);
+      return page || '[fetch_url] empty page';
     }
     default:
       return `错误：未知工具 ${call.name}`;

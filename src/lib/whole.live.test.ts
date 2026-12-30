@@ -14,6 +14,17 @@ vi.mock('@/db', () => ({
     listKV: async () => [], listTasks: async () => [...tasks.values()], getTask: async (id: string) => tasks.get(id),
   },
 }));
+/** There is no DOM here, so pages are read with a few patterns; the rest is real. */
+vi.mock('./agent/webTools', async (all) => {
+  const real = await all<typeof import('./agent/webTools')>();
+  const get = (u: string) => fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(20_000) }).then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))));
+  const text = (h: string) => h.replace(/<(script|style|nav|footer|header|svg)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&#x27;|&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+  return {
+    ...real,
+    fetchUrl: async (u: string, n = 8000) => (real.publicAddress(u) ? get(u).then((h) => text(h).slice(0, n), (e: Error) => `[fetch_url] ${e.message}`) : '[fetch_url] not a public address'),
+    webSearch: async (q: string) => (await real.searchOpen(q, 6)).map((h, i) => `${i + 1}. **${h.title}**\n   ${h.url}\n   > ${h.snippet}`).join('\n') || '[web_search] no results',
+  };
+});
 beforeAll(() => void vi.stubGlobal('window', { fetch }));
 
 it.runIf(process.env.LIVE_AI === '1' && !!process.env.LIVE_WEB)('from nothing to the first brief', async () => {
@@ -46,5 +57,7 @@ it.runIf(process.env.LIVE_AI === '1' && !!process.env.LIVE_WEB)('from nothing to
   expect(got.length).toBeGreaterThan(0);
   expect(kept.length).toBeLessThan(got.length);
   expect(theEditions()).toHaveLength(1);
-  expect(theEditions()[0]!.read.length).toBeLessThanOrEqual(3);
-}, 110_000);
+  const { theSelf } = await import('./agent/self');
+  console.log(JSON.stringify(theSelf(), null, 1));
+  expect(theSelf().log).toHaveLength(1);
+}, 300_000);

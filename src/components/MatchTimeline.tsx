@@ -159,7 +159,7 @@ export function MatchClockStrip({ timeline }: { timeline: MatchTimeline }) {
   return (
     // The hover target is the WHOLE strip, not the bar inside it. Anchoring on
     // the bar meant aiming at a 3px hairline — padding it out to 11px helped
-    // and was still a dart game. Everything in this box is about the match, so
+    // and was still too small a target. Everything in this box is about the match, so
     // the whole box is the thing you hover.
     <Tooltip content={<MatchTimelineCard timeline={timeline} />}>
       <div className="w-full cursor-help rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-1.5">

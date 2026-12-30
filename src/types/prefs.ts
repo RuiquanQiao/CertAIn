@@ -178,8 +178,7 @@ export const DEFAULT_SCHEDULE_PREFS: SchedulePrefs = {
  *
  * The slot list lives HERE (not in a Dexie table) for the same reason the match
  * timeline's phase times do: it is one small record per device that the user
- * tunes and the views read on every render. The default is merely a SEED — the
- * user's own high-school timetable, transcribed — and every field of every slot
+ * tunes and the views read on every render. The default is merely a SEED, and every field of every slot
  * is theirs to change (V1/V2). `lib/schedule.ts` owns the shape.
  */
 export type ScheduleDayAlign = 'week' | 'today';
@@ -187,10 +186,9 @@ export type ScheduleDayAlign = 'week' | 'today';
 export interface ScheduleViewPrefs {
   /**
    * Where the rows come from (docs/relation-graph.md K7):
-   *   - `timetable` the user's own periods + the gaps between them (the
-   *                 high-school bell schedule — for days run on bells);
-   *   - `hourly`    plain back-to-back clock rows, no breaks (`hourly` below —
-   *                 for studying out somewhere with no bells).
+   *   - `timetable` the user's own periods + the gaps between them;
+   *   - `hourly`    plain back-to-back clock rows, no breaks (`hourly` below),
+   *                 for days without fixed periods.
    * Each note belongs to the mode it was written in (`ScheduleLog.layout`,
    * K7.1) and only shows up there — so looking back, a day's notes say which
    * mode that day was run in. Switching never moves or deletes a note.
@@ -314,7 +312,7 @@ export const DEFAULT_TIMELINE_VIEW_PREFS: TimelineViewPrefs = {
  * real session" is exactly the thing that shifts as the user's habits change.
  * Baking 10 / 25 into the engine would be the hardcoded-window mistake again.
  *
- * `aramWeight` is the user's own call (half a ranked game's swing); real LoL
+ * `aramWeight` defaults to half a ranked game's swing; real LoL
  * gives ARAM no ranked LP at all, which `0` reproduces if they ever want it.
  */
 export interface RankPrefs {
@@ -389,7 +387,7 @@ export const DEFAULT_STACK_TUNING: StackTuning = {
   versionGapMin: 10,
   fallbackEstimateMin: 120,
   showPaceLine: true,
-  // Two weeks: long enough that one wrecked day doesn't set the tone, short
+  // Two weeks: long enough that one unusual day doesn't set the tone, short
   // enough to still be about how things are going NOW.
   dailyWindowDays: 14,
 };
@@ -487,8 +485,8 @@ export interface AppPrefs {
   /**
    * The League-of-Legends layer: the match clock and KDA row on the timer, the
    * ranked-climb block in Analytics (win/loss per session, LP, tiers). One
-   * switch in Settings. Off for a fresh install — it is the user's own flavour,
-   * not something a stranger should meet on day one — and ON for anyone whose
+   * switch in Settings. Off for a fresh install, because it only suits people who enjoy
+   * competitive games, and ON for anyone whose
    * stored prefs predate the switch (2026-10-22), so nobody loses it. Hiding
    * never deletes: KDA, verdicts and match settings stay in the database and
    * come back when it is switched on again.

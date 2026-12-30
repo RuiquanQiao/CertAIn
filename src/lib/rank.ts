@@ -1,10 +1,8 @@
 /**
  * A League-of-Legends ranked ladder laid over work SESSIONS.
  *
- * WHY this exists (docs/ai-agent.md C4 结算): the
- * user can sit through a 40-minute stretch and feel it produced nothing, but
- * will happily queue LoL game after LoL game. One of the reasons is that a
- * ranked ladder turns a pile of individual games into a single legible number
+ * WHY this exists (docs/ai-agent.md C4 结算): people who enjoy competitive
+ * games know the pull of a ranked ladder, which turns a pile of individual games into a single legible number
  * that goes up — up means progress — on rules everybody can state in a sentence.
  * So a work session is a GAME, the user calls it a win or a loss, and this
  * module turns that verdict stream into an LP curve.

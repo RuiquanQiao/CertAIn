@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { migrateAppPrefs } from '@/hooks/useAppPrefs';
 import {
   DEFAULT_SCHEDULE_SLOTS,
   MAX_WINDOW_DAYS,
@@ -16,7 +17,7 @@ import {
   windowContainsDay,
   windowStartFor,
   parseHHMM,
-  reseedSeedLabels,
+  renewDefaultSlots,
   rowAtMinute,
   rowForRange,
   rowWindowMs,
@@ -257,35 +258,15 @@ describe('the window starts on the first weekday and only grows to the right', (
   });
 });
 
-describe("the default schedule is the user's own, transcribed", () => {
-  it('has every period in order, positive length, and no double-booking inside a period', () => {
-    const slots = DEFAULT_SCHEDULE_SLOTS;
-    expect(slots).toHaveLength(17);
-    for (const s of slots) expect(slotDurationMin(s)).toBeGreaterThan(0);
-    for (let i = 1; i < slots.length; i++) {
-      const prevEnd = slots[i - 1]!.startMin + slotDurationMin(slots[i - 1]!);
-      expect(slots[i]!.startMin).toBeGreaterThanOrEqual(prevEnd);
-    }
-    // 抽查两头：早读 07:10 开始、晚延长 21:50 结束。
-    expect(minutesToHHMM(slots[0]!.startMin)).toBe('07:10');
-    const last = slots[slots.length - 1]!;
-    expect(minutesToHHMM(last.endMin)).toBe('21:50');
-  });
-
-  it('turns every passing period into a row of its own (10 gaps in that timetable)', () => {
+describe('the default schedule', () => {
+  it('has every period in order, of positive length, with no double-booking', () => {
+    for (const s of DEFAULT_SCHEDULE_SLOTS) expect(slotDurationMin(s)).toBeGreaterThan(0);
     const rows = scheduleRows(DEFAULT_SCHEDULE_SLOTS);
+    expect(rows.filter((r) => r.type === 'slot')).toHaveLength(DEFAULT_SCHEDULE_SLOTS.length);
+    // 每个空档自成一行，行按时间接起来，永不重叠。
     const gaps = rows.filter((r) => r.type === 'gap');
-    expect(rows.filter((r) => r.type === 'slot')).toHaveLength(17);
-    // 那张表里恰好 10 个课间：07:40、09:45、10:45、13:20、14:15、15:10、16:05、
-    // 17:00、19:40、20:55 各一个（午餐/午休/晚餐是紧接着的，没有空档）。
-    expect(gaps).toHaveLength(10);
-    // 第一个空档就是 07:40→07:50 那 10 分钟。
-    expect([gaps[0]!.startMin, gaps[0]!.durationMin]).toEqual([460, 10]);
-    // 行是按时间接起来的：每一行都从上一行的结束或更晚开始，永不重叠。
-    for (let i = 1; i < rows.length; i++) {
-      const prevEnd = rows[i - 1]!.startMin + rows[i - 1]!.durationMin;
-      expect(rows[i]!.startMin).toBeGreaterThanOrEqual(prevEnd);
-    }
+    expect(gaps.map((g) => minutesToHHMM(g.startMin))).toEqual(['10:30', '15:00', '16:45', '20:30']);
+    for (let i = 1; i < rows.length; i++) expect(rows[i]!.startMin).toBeGreaterThanOrEqual(rows[i - 1]!.startMin + rows[i - 1]!.durationMin);
   });
 });
 
@@ -296,34 +277,34 @@ describe('period names follow the language setting until the user renames one', 
   it('resolves a SEED period through its i18n key', () => {
     const seed = DEFAULT_SCHEDULE_SLOTS[0]!;
     expect(seed.label).toBeUndefined();
-    expect(seed.labelKey).toBe('schedule.slot.morningReading');
-    expect(slotLabelOf(seed, t)).toBe('T:schedule.slot.morningReading');
+    expect(seed.labelKey).toBe('schedule.slot.morning1');
+    expect(slotLabelOf(seed, t)).toBe('T:schedule.slot.morning1');
   });
 
   it("prefers the user's own name once they have typed one", () => {
-    const renamed: ScheduleSlot = { ...DEFAULT_SCHEDULE_SLOTS[0]!, label: '我的早读' };
-    expect(slotLabelOf(renamed, t)).toBe('我的早读');
+    const renamed: ScheduleSlot = { ...DEFAULT_SCHEDULE_SLOTS[0]!, label: '我的一节' };
+    expect(slotLabelOf(renamed, t)).toBe('我的一节');
   });
 
   it('falls back to empty (the placeholder takes over) for an unnamed new period', () => {
     expect(slotLabelOf({ id: 'x', startMin: 60, endMin: 120, kind: 'class' }, t)).toBe('');
     // 空字符串不算"用户起过名"，否则清空名字就再也回不到种子名。
-    expect(slotLabelOf({ ...DEFAULT_SCHEDULE_SLOTS[1]!, label: '' }, t)).toBe('T:schedule.slot.p1');
+    expect(slotLabelOf({ ...DEFAULT_SCHEDULE_SLOTS[1]!, label: '' }, t)).toBe('T:schedule.slot.morning2');
   });
 
   it('carries BOTH name fields through normalisation', () => {
     const out = normaliseSlots([
-      { id: 'seed', labelKey: 'schedule.slot.p1', startMin: 60, endMin: 120, kind: 'class' },
+      { id: 'seed', labelKey: 'schedule.slot.morning1', startMin: 60, endMin: 120, kind: 'class' },
       { id: 'mine', label: '我的一节', startMin: 180, endMin: 240, kind: 'study' },
     ]);
-    expect(out[0]!.labelKey).toBe('schedule.slot.p1');
+    expect(out[0]!.labelKey).toBe('schedule.slot.morning1');
     expect(out[0]!.label).toBeUndefined();
     expect(out[1]!.label).toBe('我的一节');
     expect(out[1]!.labelKey).toBeUndefined();
   });
 
   it('gives every seed period a name key that REALLY EXISTS in both languages', () => {
-    // 少一个 key 的后果不是报错，是界面上直接印出 `schedule.slot.p3` —— 所以
+    // 少一个 key 的后果不是报错，是界面上直接印出 `schedule.slot.morning1` —— 所以
     // 这条断言比"有没有 labelKey"重要。
     for (const s of DEFAULT_SCHEDULE_SLOTS) {
       expect(s.labelKey).toBeTruthy();
@@ -354,43 +335,23 @@ describe('utilisation — every period gets one, rest included', () => {
   });
 });
 
-describe('the one-shot reseed of the old literal seed names', () => {
-  const t = (key: string) => `T:${key}`;
+describe('the earlier default', () => {
+  const starts = [430, 470, 515, 545, 595, 655, 705, 760, 810, 865, 920, 975, 1025, 1055, 1100, 1190, 1265];
+  const earlier = (): ScheduleSlot[] => starts.map((startMin, i) => ({ id: `s${i}`, labelKey: `schedule.slot.old${i}`, startMin, endMin: startMin + 30, kind: 'class' }));
 
-  it('recognises an untouched seed period and puts it back on the language', () => {
-    // 2026-09-18 那一版存下来的样子：名字是中文字面量、没有 labelKey。
-    const stored: ScheduleSlot[] = [
-      { id: 'morning-reading', label: '早读', startMin: 430, endMin: 460, kind: 'study' },
-    ];
-    const out = reseedSeedLabels(stored);
-    expect(out[0]!.label).toBeUndefined();
-    expect(slotLabelOf(out[0]!, t)).toBe('T:schedule.slot.morningReading');
+  it('gives way to the present one when nobody touched it', () => {
+    expect(migrateAppPrefs({ scheduleView: { slots: earlier() } }).scheduleView.slots).toEqual(DEFAULT_SCHEDULE_SLOTS);
   });
-
-  it('NEVER touches a name the user actually typed', () => {
-    const mine: ScheduleSlot[] = [
-      { id: 'morning-reading', label: '早读（背单词）', startMin: 430, endMin: 460, kind: 'study' },
-      { id: 'p1', label: '数学', startMin: 470, endMin: 515, kind: 'class' },
-      { id: 'my-own', label: '加练', startMin: 600, endMin: 640, kind: 'study' },
-    ];
-    expect(reseedSeedLabels(mine)).toEqual(mine);
-  });
-
-  it('leaves times and kinds alone — someone may have re-timed without renaming', () => {
-    const retimed: ScheduleSlot[] = [
-      { id: 'lunch', label: '午餐', startMin: 700, endMin: 740, kind: 'rest' },
-    ];
-    const out = reseedSeedLabels(retimed)[0]!;
-    expect(out.startMin).toBe(700);
-    expect(out.endMin).toBe(740);
-    expect(out.kind).toBe('rest');
-    expect(out.labelKey).toBe('schedule.slot.lunch');
-  });
-
-  it('is idempotent on an already-reseeded list', () => {
-    const once = reseedSeedLabels(DEFAULT_SCHEDULE_SLOTS);
-    expect(reseedSeedLabels(once)).toEqual(once);
-    expect(once).toEqual(DEFAULT_SCHEDULE_SLOTS);
+  it('stays as it is once edited; only names that no longer exist become the kind', () => {
+    const mine = earlier();
+    mine[0] = { ...mine[0]!, label: '数学' };
+    const out = renewDefaultSlots(mine);
+    expect(out.map((s) => s.startMin)).toEqual(starts);
+    expect(out[0]!.label).toBe('数学');
+    expect(DICT[out[1]!.labelKey!]).toBeDefined();
+    expect(renewDefaultSlots(out)).toEqual(out);
+    expect(renewDefaultSlots(DEFAULT_SCHEDULE_SLOTS)).toEqual(DEFAULT_SCHEDULE_SLOTS);
+    expect(renewDefaultSlots([])).toEqual([]);
   });
 });
 

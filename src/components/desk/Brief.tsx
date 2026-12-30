@@ -4,8 +4,7 @@ import clsx from 'clsx';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { briefNow } from '@/hooks/useStandingBy';
 import { aiProvider } from '@/lib/ai';
-import { lookedAtNews, seeLess, useEditions, useLess, useReceived, useSources } from '@/lib/agent/sources';
-import { localDateString } from '@/lib/calendarDays';
+import { lookedAtNews, seeLess, useEditions, useLess, useReceived, useSources, type Story } from '@/lib/agent/sources';
 import { useWorldState } from '@/lib/standing';
 import { openExternal } from '@/lib/openExternal';
 import { tip } from '@/components/ui/tip';
@@ -15,10 +14,25 @@ import type { Task } from '@/types/domain';
 import { Day, act, button, dim, head, useDayText } from './parts';
 
 const PAGE = 30;
+/** From the page itself; left out when it does not load or is only an emblem. */
+function Picture({ src, from, big }: { src: string; from: string; big: boolean }) {
+  const t = useT();
+  const [gone, setGone] = useState(false);
+  if (gone) return null;
+  return (
+    <img
+      src={src} alt={t('brief.picture', { from })} loading="lazy" referrerPolicy="no-referrer" data-picture
+      onError={() => setGone(true)}
+      onLoad={(x) => x.currentTarget.naturalWidth < 240 && setGone(true)}
+      className={clsx('rounded-lg bg-[var(--color-bg-elev)] object-cover', big ? 'mb-3 aspect-[2/1] w-full' : 'float-right mb-2 ml-4 aspect-[3/2] w-2/5 max-w-[11rem]')}
+    />
+  );
+}
+
 /**
- * The brief of the day (docs/ai-agent.md 2.14): the conclusion, then what to
- * read first with what it says, then what is good to know in a line. All of it
- * is on the page; only the pile it was made from is folded away.
+ * The brief of the day (docs/ai-agent.md 2.17), laid out as the assistant wrote
+ * it: a sentence on a quiet day, an article with its picture on a day that will
+ * be remembered. Only the pile it was made from is folded away.
  */
 export function Brief({ tasks, onSelectTask, onDiscuss, onSources }: { tasks: Task[]; onSelectTask?: (id: string) => void; onDiscuss: (quote: string) => void; onSources: () => void }) {
   const t = useT();
@@ -35,7 +49,10 @@ export function Brief({ tasks, onSelectTask, onDiscuss, onSources }: { tasks: Ta
   const e = editions[Math.min(back, editions.length - 1)];
   // Seen by being on the screen: this only runs while the page is.
   useEffect(() => void lookedAtNews(), [editions]);
-  const minutes = e?.read.reduce((n, r) => n + (r.minutes ?? 0), 0) ?? 0;
+  const told = e?.stories.filter((s) => s.size !== 'line') ?? [];
+  const byTopic = new Map<string, Story[]>();
+  for (const s of e?.stories ?? []) if (s.size === 'line') byTopic.set(s.topic ?? '', [...(byTopic.get(s.topic ?? '') ?? []), s]);
+  const topics = [...byTopic];
   const pile = e ? received.filter((r) => r.foundAt <= e.at && r.foundAt > (editions[editions.indexOf(e) + 1]?.at ?? 0)).sort((a, b) => (b.at ?? b.foundAt) - (a.at ?? a.foundAt)) : [];
   const again = () => {
     setFailed(false);
@@ -63,57 +80,44 @@ export function Brief({ tasks, onSelectTask, onDiscuss, onSources }: { tasks: Ta
       {!e && <p className={dim}>{t(!prefs.worldWatch ? 'assistant.sources.off' : !sources.length ? 'assistant.news.choosing' : reading ? 'brief.writing' : 'brief.none')}</p>}
       {e && (
         <>
-          <p data-overview className="mt-1 text-prose [overflow-wrap:anywhere]">{e.overview || t('brief.nothing')}</p>
-          {e.read.length > 0 && (
-            <>
-              <h4 className="mt-5 text-label font-medium">{t(minutes ? 'brief.read' : 'brief.read.plain', { n: e.read.length, m: minutes })}</h4>
-              <ol className="mt-1 divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
-                {e.read.map((r, i) => (
-                  <li key={r.id} data-read className="flex items-start gap-3 py-3">
-                    <span className="w-4 shrink-0 text-heading tabular-nums text-[var(--color-accent)]">{i + 1}</span>
-                    <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                      <p className="text-body font-medium">{r.headline}</p>
-                      <ul className="mt-1 list-disc space-y-1 pl-4 text-body marker:text-[var(--color-fg-dim)]">
-                        {r.points.map((p, n) => <li key={n}>{p}</li>)}
-                      </ul>
-                      {r.why && <p className="mt-2 text-label text-[var(--color-fg-dim)]">{t('brief.why')}{r.why}</p>}
-                      <div className={clsx(dim, 'mt-1.5 flex flex-wrap items-center gap-x-3')}>
-                        <button type="button" className={link} onClick={() => void openExternal(r.url)} {...tip(r.title)}>{t(r.minutes ? 'brief.original' : 'brief.original.plain', { from: r.from, m: r.minutes ?? 0 })}</button>
-                        <Day at={r.at} />
-                        {r.task && tasks.some((x) => x.id === r.task) && <button type="button" className={clsx(link, 'max-w-full truncate')} onClick={() => onSelectTask?.(r.task!)}>{tasks.find((x) => x.id === r.task)!.title}</button>}
-                      </div>
-                    </div>
-                    <button type="button" className={act} onClick={() => onDiscuss(`${r.headline}（${r.from}，${localDateString(r.at)}，${r.url}）`)} {...tip(t('assistant.news.discuss'))}><MessageSquareText size={ICON.md} /></button>
-                  </li>
+          {e.headline && <h4 data-headline className="mt-2 text-title font-semibold leading-snug [overflow-wrap:anywhere]">{e.headline}</h4>}
+          <p data-overview className="mt-1.5 text-prose [overflow-wrap:anywhere]">{e.overview || t('brief.nothing')}</p>
+          {told.map((s) => (
+            <article key={s.refs[0]!.url + s.title} data-story={s.size} className="mt-5 flow-root border-t border-[var(--color-border)] pt-4 [overflow-wrap:anywhere]">
+              {s.picture && <Picture {...s.picture} big={s.size === 'lead'} />}
+              <h5 className={clsx('font-medium leading-snug', s.size === 'lead' ? 'text-heading' : 'text-prose')}>{s.title}</h5>
+              {s.text.split('\n\n').map((p, i) => <p key={i} className={clsx('mt-2', s.size === 'lead' ? 'text-prose' : 'text-body')}>{p}</p>)}
+              <div className={clsx(dim, 'mt-2 flex flex-wrap items-center gap-x-3')}>
+                {s.refs.map((r) => (
+                  <button key={r.url} type="button" className={link} onClick={() => void openExternal(r.url)} {...tip(r.title ?? r.url)}>{t(r.minutes ? 'brief.original' : 'brief.original.plain', { from: r.from, m: r.minutes ?? 0 })}</button>
                 ))}
-              </ol>
-            </>
-          )}
-          {e.know.length > 0 && (
-            <>
-              <h4 className="mt-5 text-label font-medium">{t('brief.know')}</h4>
-              <div className="mt-1 divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
-                {e.know.map((k) => (
-                  <div key={k.topic} data-know className="flex items-start gap-3 py-3">
-                    <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                      <p className={dim}>{k.topic}</p>
-                      <ul className="mt-0.5 space-y-1.5 text-body">
-                        {k.lines.map((l, i) => (
-                          <li key={i}>
-                            {l.text}{' '}
-                            <span className="text-label">{l.refs.map((r, n) => <span key={r.url}>{n > 0 && t('desk.comma')}<button type="button" className={link} onClick={() => void openExternal(r.url)}>{r.from}</button></span>)}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                    <button type="button" data-less className={act} disabled={less.includes(k.topic)} onClick={() => void seeLess(k.topic)} {...tip(t(less.includes(k.topic) ? 'brief.less.done' : 'brief.less'))}><EyeOff size={ICON.md} /></button>
-                  </div>
-                ))}
+                {s.task && tasks.some((x) => x.id === s.task) && <button type="button" className={clsx(link, 'max-w-full truncate')} onClick={() => onSelectTask?.(s.task!)}>{tasks.find((x) => x.id === s.task)!.title}</button>}
+                <button type="button" className={act} onClick={() => onDiscuss(`${s.title}（${s.refs.map((r) => `${r.from}，${r.url}`).join('；')}）`)} {...tip(t('assistant.news.discuss'))}><MessageSquareText size={ICON.md} /></button>
               </div>
-            </>
+            </article>
+          ))}
+          {topics.length > 0 && (
+            <div className="mt-5 divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
+              {topics.map(([topic, lines]) => (
+                <div key={topic} data-know className="flex items-start gap-3 py-3">
+                  <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                    {topic && <p className={dim}>{topic}</p>}
+                    <ul className="mt-0.5 space-y-1.5 text-body">
+                      {lines.map((l, i) => (
+                        <li key={i}>
+                          {l.text}{' '}
+                          <span className="text-label">{l.refs.map((r, n) => <span key={r.url}>{n > 0 && t('desk.comma')}<button type="button" className={link} onClick={() => void openExternal(r.url)}>{r.from}</button></span>)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  {topic && <button type="button" data-less className={act} disabled={less.includes(topic)} onClick={() => void seeLess(topic)} {...tip(t(less.includes(topic) ? 'brief.less.done' : 'brief.less'))}><EyeOff size={ICON.md} /></button>}
+                </div>
+              ))}
+            </div>
           )}
           <div className={clsx(dim, 'mt-3 flex flex-wrap items-center gap-x-3 gap-y-2')}>
-            <span>{t('brief.total', { n: e.total, k: Math.max(0, e.total - e.read.length - e.know.reduce((n, k) => n + k.lines.reduce((m, l) => m + l.refs.length, 0), 0)) })}</span>
+            <span>{t('brief.total', { n: e.total, k: Math.max(0, e.total - new Set(e.stories.flatMap((x) => x.refs.map((r) => r.url))).size) })}</span>
             <button type="button" className={link} onClick={onSources}>{t('assistant.news.sources', { n: sources.length })}</button>
             {pile.length > 0 && <button type="button" data-all-news aria-expanded={shown > 0} className={link} onClick={() => setShown((n) => (n ? 0 : PAGE))}>{t(shown ? 'assistant.news.hideAll' : 'brief.pile')}</button>}
           </div>

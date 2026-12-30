@@ -468,8 +468,7 @@ export function TimerWidget({
  *  2. **Left click +1, right click −1.** No dialog, no stepper chrome sitting
  *     there permanently: the frame only appears under the cursor, so a widget
  *     you stare at all day stays quiet until you reach for it.
- *  3. **0/0/0 is a real answer.** Alone you can score yourself minutely; with
- *     someone else in the room you may not want to touch it at all. Nothing
+ *  3. **0/0/0 is a real answer.** Scoring is optional every time. Nothing
  *     nags, nothing highlights an unscored session, and the verdict is never
  *     derived from these numbers — win or loss stays the user's separate call.
  */

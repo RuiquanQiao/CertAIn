@@ -14,6 +14,7 @@ import { applyChangeSetWithUndo } from './changeset';
 import { featureNote, featuresOf } from '@/lib/modules';
 import { getRules } from './rules';
 import { loadNotebook, notebookNote, theNotes } from './notebook';
+import { loadSelf, selfNote } from './self';
 import { assistantName } from '@/lib/assistant';
 import { buildOnboardingPrompt, buildSystemPrompt, runAgent, stampMessageTimes } from './loop';
 import { summarizeConversation } from './summarize';
@@ -224,7 +225,7 @@ export function readTranscript(raw: unknown): ChatMessage[] {
       role: 'assistant' as const, ...base, tokens: readTokens(m.tokens), ops,
       opsStatus: ops ? (decided ? m.opsStatus : null) : undefined,
       createdIds: some(m.createdIds), undo: some(m.undo), autoApplied: m.autoApplied || undefined,
-      key: m.key, choices: some(m.choices), chosen: m.chosen, settled: m.settled,
+      key: m.key, choices: some(m.choices), chosen: m.chosen, ...(m as { settled?: boolean }).settled === true ? { settled: true } : {},
       replies: some(m.replies), steps: some(m.steps), error: m.error, stopped: m.stopped, ms: m.ms, model: m.model,
     });
     return out.content || ops || out.error || out.stopped || out.steps ? [out] : [];
@@ -284,6 +285,7 @@ export function loadChats(): Promise<void> {
     }
     lastAt = messages.at(-1)?.at ?? 0;
     ready = true;
+    leaveOut(outdated);
     if (looking()) seen();
     changed();
   })();
@@ -367,19 +369,21 @@ export interface Note {
   ops?: ChatMessage['ops'];
   undo?: ChatMessage['undo'];
 }
-const open = (m: ChatMessage) => !!m.key && !m.chosen && !m.settled;
-/** Take the unanswered notes on `keys` back: gone if the user has not seen
- *  them, otherwise marked as settled. Notes that report a change stay. */
-function retract(keys: (key: string) => boolean): void {
-  // What the model has been told of in the summary stays, so that the count of
-  // summarised messages goes on fitting.
-  const covered = messages.filter(forModel)[state.summarized - 1]?.at ?? 0;
-  const next = messages.flatMap((m) => {
-    if (!open(m) || m.undo || !keys(m.key!)) return [m];
-    return isNew(m) && m.at! > covered ? [] : [{ ...m, settled: true, choices: undefined }];
-  });
-  if (next.length !== messages.length || next.some((m, i) => m !== messages[i])) setMessages(next);
+const open = (m: ChatMessage) => !!m.key && !m.chosen;
+/** Leave messages out, keeping count of those the summary covers. */
+function leaveOut(gone: (m: ChatMessage) => boolean): void {
+  if (!messages.some(gone)) return;
+  const covered = messages.filter(forModel).slice(0, state.summarized).filter((m) => !gone(m)).length;
+  if (newFrom !== undefined) newFrom = messages.find((m) => (m.at ?? 0) >= newFrom! && !gone(m))?.at;
+  setMessages(messages.filter((m) => !gone(m)));
+  if (covered !== state.summarized) setState({ summarized: covered });
 }
+/** Take the unanswered notes on `keys` back: what no longer holds is not left
+ *  standing in the conversation. Notes that report a change stay. */
+const retract = (keys: (key: string) => boolean) => leaveOut((m) => open(m) && !m.undo && keys(m.key!));
+/** What earlier versions asked or announced here and the app now settles by
+ *  itself, or shows on the assistant's page, and notes they left as settled. */
+const outdated = (m: ChatMessage) => (open(m) && !m.undo && /^(over|world):/.test(m.key!)) || (m as { settled?: boolean }).settled === true;
 const free = () =>
   new Promise<void>((done) => {
     if (!run) return done();
@@ -573,7 +577,9 @@ async function reply(global: boolean, own?: { matter: string; key: string }): Pr
         /* no summary this time: the window below still applies */
       }
     }
-    await loadNotebook().catch(() => {}); // unread, it can neither be shown nor written to
+    // Unread, they can neither be shown nor written to.
+    await Promise.all([loadNotebook(), loadSelf()]).catch(() => {});
+    const self = selfNote();
     const care = await careNote({ tasks: e.tasks, index: e.index, blocks: e.blocks, prefs, memory: e.memory, now: Date.now() }).catch(() => '');
     const system =
       buildSystemPrompt(e.typeOptions, e.memory, rules, assistantName(prefs)) +
@@ -581,6 +587,7 @@ async function reply(global: boolean, own?: { matter: string; key: string }): Pr
       (prefs.onboarded ? '' : `\n\n${buildOnboardingPrompt()}`) +
       (care && `\n\n${care}`) +
       `\n\n${notebookNote(theNotes(), Date.now(), (id) => ctx.byId.get(id)?.title)}` +
+      (self && `\n\n=== 你自己 ===\n${self}`) +
       (summary.trim() ? `\n\n=== 你们更早谈过的（摘要；原话用 recall 查） ===\n${summary.trim()}` : '');
     const result = await runAgent({
       provider: ai,

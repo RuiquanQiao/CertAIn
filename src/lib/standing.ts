@@ -8,7 +8,8 @@ import { loadChats, post, theMessages, wake, withdraw } from '@/lib/agent/chats'
 import { closeFinished, closeNote, dueNotes, editNote, noteLine, theNotes } from '@/lib/agent/notebook';
 import { askSources, chosenLast, follow, forBrief, judged, loadSources, publish, receive, theEditions, theLess, theSources, unjudged } from '@/lib/agent/sources';
 import { chooseSources, shouldChoose } from '@/lib/agent/chooseSources';
-import { HEADLINES, compose, triage, urgent, type BriefInput } from '@/lib/agent/brief';
+import { HEADLINES, triage, urgent, workDay, type BriefInput } from '@/lib/agent/brief';
+import { loadSelf, logDay, selfNote } from '@/lib/agent/self';
 import { askDates, askRemaining, type Remaining } from '@/lib/agent/reestimate';
 import { WORLD_GOALS, goalsToWatch, searchWorld, type WorldItem } from '@/lib/agent/world';
 import { linkIsDead } from '@/lib/agent/webTools';
@@ -118,9 +119,6 @@ const KEPT = 100;
 export async function watchOverruns(o: StandingInput, provider: AIProvider | null, signal?: AbortSignal): Promise<boolean> {
   if (!state) return false;
   const over = overruns(o.tasks, o.blocks, o.now);
-  await loadChats();
-  // Asked in the conversation by an earlier version.
-  if (theMessages().some((m) => m.choices && /^(over|world):/.test(m.key ?? ''))) await withdraw((k) => /^(over|world):/.test(k));
   const fresh = over.filter((x) => state!.asked[x.task.id] !== x.task.estimateMinutes && state!.quiet[x.task.id] !== x.task.estimateMinutes).slice(0, 5);
   if (!fresh.length) return false;
 
@@ -174,6 +172,12 @@ async function replanAfter(o: StandingInput): Promise<number> {
 // ── The blueprint ─────────────────────────────────────────────────────────
 export const outlookOf = (o: CareInput): Outlook =>
   outlook({ tasks: o.tasks, index: o.index, blocks: o.blocks, now: o.now, startHour: o.prefs.dayStartHour, dailyHours: o.prefs.stackTuning.dailyHours });
+
+/** The same for the assistant to read. */
+function outlookNote(o: CareInput): string {
+  const { goals } = outlookOf(o);
+  return goals.length ? `按目前的进度估计：\n${goals.map((g) => `- 「${g.title}」：剩余约 ${Math.round(g.leftMin / 60)} 小时，预计 ${dayText(g.end)} 完成${g.due !== undefined ? `，期限 ${dayText(g.due)}` : ''}`).join('\n')}` : '';
+}
 
 /** A date set by hand that will not hold. The user's own aim moves to the day
  *  it is likely to be done; what the outside world set stays; where it is not
@@ -342,8 +346,8 @@ export const worldNote = (t: T, items: WorldItem[]): string =>
   ].join('\n\n');
 
 // ── What the sources bring in ─────────────────────────────────────────────
-/** Ask the sources that are due, judge what came, and write the brief of the
- *  day. `provider` = null: what is new waits until there is a service.
+/** Ask the sources that are due, judge what came, and once a day let the
+ *  assistant do its own work and write the brief. `provider` = null: what is new waits until there is a service.
  *  `editor`: the model that writes; `again`: write today's anew. */
 export async function watchSources(o: StandingInput, provider: AIProvider | null, editor = provider, again = false, signal?: AbortSignal): Promise<void> {
   if (!state || sifting) return;
@@ -377,8 +381,17 @@ export async function watchSources(o: StandingInput, provider: AIProvider | null
       }
     }
     const day = planDayOf(o.now, o.prefs.dayStartHour);
+    if (!again && theEditions()[0]?.day === day) return;
     const { items: kept, total } = forBrief(day);
-    if (total && (again || theEditions()[0]?.day !== day)) await publish(kept.length ? { ...(await compose({ ...base, provider: editor, items: kept, total })), day } : { day, at: o.now, overview: '', read: [], know: [], total });
+    // Nothing to go by yet: neither a goal nor a source.
+    if (!total && !base.goals.length) return;
+    await Promise.all([loadSelf(), loadChats()]);
+    const { edition, ...work } = await workDay({
+      ...base, provider: editor, items: kept, total, outlook: outlookNote(o), self: selfNote(), before: theEditions().filter((e) => e.day < day),
+      said: theMessages().flatMap((m) => (m.role === 'user' && m.content ? [m.content.replace(/\s+/g, ' ').slice(0, 300)] : [])).slice(-12),
+    });
+    await publish({ ...edition, day });
+    await logDay(work.aims, { day, at: o.now, looked: work.looked, did: work.did, next: work.next });
   } finally {
     sifting = false;
     tell();

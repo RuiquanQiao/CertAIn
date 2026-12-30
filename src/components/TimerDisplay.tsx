@@ -35,8 +35,7 @@ export function TimerDisplay({
  * A running TOTAL — `baseMs` (everything already recorded) plus the open block's
  * live portion. **This is the thing that ticks**: where a total is shown next to
  * a running timer, the total itself counts, rather than a second clock appearing
- * beside it. A separate stopwatch in the same row was rejected outright ("正在
- * 进行的任务直接在 actual 上面计时，你怎么还在左边多加一个").
+ * beside it. A separate stopwatch in the same row shows the same thing twice.
  *
  * Shows seconds, because a figure that claims to be live has to visibly move —
  * the app's usual `formatDurationMs` rounds to minutes, so past an hour of work

@@ -30,8 +30,7 @@ import { ICON } from '@/lib/iconSize';
 /**
  * Planning calendar: 7 days × 3 five-hour blocks. The day is split into
  * Morning (06–11), Afternoon (11–16), Night (16–21) — five hours each,
- * matching the user's 15-productive-hour-day mental model (16 awake hours
- * minus 1 floating "down" hour, then partitioned into three chunky units).
+ * so a day is planned in three large units.
  *
  * Tasks are placed on the grid by their `deadline` alone — the slot a
  * card lives in is wherever its deadline timestamp falls (with lenient

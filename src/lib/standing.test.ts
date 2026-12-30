@@ -40,7 +40,7 @@ const provider = {
 };
 vi.mock('@/lib/ai', () => ({ currentAi: () => provider, aiProvider: provider }));
 
-const { newCount, theMessages, post, resetChatsForTest, setChatEnvironment, withdraw, watchChat } = await import('@/lib/agent/chats');
+const { loadChats, newCount, theMessages, post, resetChatsForTest, setChatEnvironment, withdraw, watchChat } = await import('@/lib/agent/chats');
 const { answerDate, answerOverrun, loadStanding, undoCorrected, resetStandingForTest, watchBlueprint, watchDates, watchLate, watchNotebook, watchOverruns, watchSources, watchWorld, worldDue, worldNote } = await import('./standing');
 const { buildTaskTreeIndex } = await import('@/lib/taskTree');
 const { DEFAULT_APP_PREFS } = await import('@/types/prefs');
@@ -51,6 +51,7 @@ const { askSources, choseSources, follow, loadSources, resetSourcesForTest, seeL
 const { moreChoices } = await import('./overrun');
 const { localDateString } = await import('./calendarDays');
 const { SHELF } = await import('@/lib/agent/shelf');
+const { resetSelfForTest, theSelf } = await import('@/lib/agent/self');
 const { resetLedgerForTest } = await import('./ledger');
 
 const NOW = new Date(2026, 5, 10, 15, 0).getTime();
@@ -90,6 +91,7 @@ beforeEach(async () => {
   resetStandingForTest();
   resetNotebookForTest();
   resetSourcesForTest();
+  resetSelfForTest();
   resetLedgerForTest();
   pages.clear();
   answers.length = 0;
@@ -117,10 +119,9 @@ describe('what the assistant says of its own accord', () => {
     expect(notes()).toEqual([]);
     expect(newCount()).toBe(0);
     await post({ key: 'b', content: '二', choices: [{ label: '好' }] });
-    look(); // seen: it does not vanish, it is marked
+    look(); // seen or not, what no longer holds is not left standing
     await withdraw((k) => k === 'b');
-    expect(notes()).toMatchObject([{ content: '二', settled: true }]);
-    expect(notes()[0]!.choices).toBeUndefined();
+    expect(notes()).toEqual([]);
   });
 });
 
@@ -161,12 +162,17 @@ describe('work that runs over', () => {
     expect(tasks.get('调试')!.status).toBe('done');
     expect(notes()).toEqual([]);
   });
-  it('takes back what an earlier version asked in the conversation', async () => {
-    await post({ key: 'over:调试', content: '超出预估', choices: [{ label: '已完成' }] });
-    look();
-    await watchOverruns(input(), null);
-    expect(notes()).toMatchObject([{ settled: true }]);
-    expect(notes()[0]!.choices).toBeUndefined();
+  it('what earlier versions asked or announced in the conversation is gone, and what was said stays', async () => {
+    const say = (content: string, at: number, more = {}) => ({ role: 'assistant', content, at, ...more });
+    kv.set('certain.talkState.v1', { summary: '摘要', summarized: 3, seenAt: 9 });
+    kv.set('certain.talk.v1:1970-01', [
+      say('超出预估', 1, { key: 'over:调试', choices: [{ label: '已完成' }] }), { role: 'user', content: '你好', at: 2 }, say('外界动态', 3, { key: 'world:1', settled: true }),
+      say('你好', 4), say('已改', 5, { key: 'over:写作', chosen: '约 1 小时' }), say('期限冲突', 6, { key: 'late', settled: true }), say('期限冲突', 7, { key: 'late' }),
+    ]);
+    await loadChats();
+    expect(theMessages().map((m) => m.at)).toEqual([2, 4, 5, 7]);
+    expect(kv.get('certain.talk.v1:1970-01')).toHaveLength(4);
+    expect(kv.get('certain.talkState.v1')).toMatchObject({ summary: '摘要', summarized: 1 });
   });
   it('leaves a few minutes over, finished work and unestimated work alone', async () => {
     task('a', { estimateMinutes: 60 });
@@ -326,35 +332,50 @@ describe('sources', () => {
     expect(notes()).toEqual([]);
     await choseSources(NOW, 1); // chosen before: not again
 
-    // Nothing new: the model is not asked at all.
+    // Nothing new: nothing is judged, and the assistant only does its own work.
     const spy = vi.spyOn(provider, 'chat');
-    await watchSources({ ...o, now: NOW + 4 * 3_600_000 }, provider as never);
-    expect(spy).not.toHaveBeenCalled();
+    const idle = ['{"aims":[],"look":[]}', '{"weight":"quiet","overview":"无事","stories":[]}'];
+    answers.push(...idle);
+    await watchSources({ ...o, now: NOW - 20 * 3_600_000 }, provider as never);
+    expect(spy).toHaveBeenCalledTimes(2);
+    spy.mockClear();
 
     pages.set(FEED, feed(['旧文章', NOW - DAY], ['发布自动记账', NOW + 5 * 3_600_000], ['团队合影', NOW + 5 * 3_600_000]));
     const n = notes().length;
     pages.set(`https://blog.example.org/${encodeURIComponent('发布自动记账')}`, '<p>三家应用同日开放自动记账。</p>');
-    const brief = (why: string) => JSON.stringify({
-      overview: '同类应用开始免费提供自动记账。',
-      read: [{ n: 1, headline: '自动记账已成为免费功能', points: ['三家应用同日开放'], why, id: '开发记账应用', url: 'https://evil.example/' }, { n: 1, headline: '重复', points: ['重复'] }, { n: 9, headline: '不存在', points: ['x'] }],
-      know: [{ topic: '行业', lines: [{ text: '没有依据的一行', refs: [42] }] }],
+    const thought = JSON.stringify({ aims: ['找到第一批真实用户'], look: ['记账应用怎样获得第一批用户'] });
+    const brief = (headline: string) => JSON.stringify({
+      weight: 'big', headline, overview: '同类应用开始免费提供自动记账。', did: '读了一篇', next: '查各家的条件',
+      stories: [
+        { size: 'lead', title: '自动记账已成为免费功能', text: '三家应用同日开放。\n\n## 均不限次数', refs: [1, 9], id: '开发记账应用', url: 'https://evil.example/' },
+        { size: 'story', title: '没有依据', text: 'x', refs: [42] },
+      ],
     });
+    answer = '笔记：没有别的发现';
     // Judged, the one that cannot wait read and passed on, then the brief of the day.
-    answers.push('{"read":[1],"know":[],"now":[1]}', JSON.stringify({ tell: [{ n: 1, what: '同类应用免费提供自动记账', effect: '首个版本的卖点不再成立', url: 'https://evil.example/' }] }), brief('与首个版本的卖点有关'));
+    answers.push('{"read":[1],"know":[],"now":[1]}', JSON.stringify({ tell: [{ n: 1, what: '同类应用免费提供自动记账', effect: '首个版本的卖点不再成立', url: 'https://evil.example/' }] }), thought, brief('自动记账免费了'));
     await watchSources({ ...o, now: NOW + 8 * 3_600_000 }, provider as never);
-    expect(spy).toHaveBeenCalledTimes(3);
-    expect(theEditions()).toHaveLength(1);
-    expect(theEditions()[0]).toMatchObject({ overview: '同类应用开始免费提供自动记账。', read: [{ headline: '自动记账已成为免费功能', task: '开发记账应用', from: '示例博客' }], know: [], total: 2 });
+    expect(spy).toHaveBeenCalledTimes(4);
+    expect(theEditions()).toHaveLength(2);
+    expect(theEditions()[0]).toMatchObject({
+      weight: 'big', headline: '自动记账免费了', overview: '同类应用开始免费提供自动记账。', total: 2,
+      stories: [{ size: 'lead', title: '自动记账已成为免费功能', text: '三家应用同日开放。\n\n均不限次数', task: '开发记账应用', refs: [{ from: '示例博客' }] }],
+    });
+    // On its own record, which it reads the next time.
+    expect(theSelf().aims).toEqual(['找到第一批真实用户']);
+    expect(theSelf().log[0]).toMatchObject({ did: '读了一篇', next: '查各家的条件', looked: ['记账应用怎样获得第一批用户'] });
     expect(JSON.stringify(theEditions())).not.toContain('evil');
     // One a day: the same evening nothing is written again, unless asked for.
     await watchSources({ ...o, now: NOW + 8.5 * 3_600_000 }, provider as never);
-    expect(spy).toHaveBeenCalledTimes(3);
+    expect(spy).toHaveBeenCalledTimes(4);
     await seeLess('行业');
-    answers.push(brief('重新整理'));
+    answers.push(thought, brief('重新整理'));
     await watchSources({ ...o, now: NOW + 8.6 * 3_600_000 }, provider as never, provider as never, true);
     expect(asked).toContain('「行业」');
-    expect(theEditions()).toHaveLength(1);
-    expect(theEditions()[0]!.read[0]!.why).toBe('重新整理');
+    expect(theEditions()).toHaveLength(2);
+    expect(theEditions()[0]!.headline).toBe('重新整理');
+    expect(asked).toContain('查各家的条件');
+    expect(theSelf().log).toHaveLength(2);
     expect(notes()).toHaveLength(n + 1);
     expect(notes().at(-1)!.content).toContain('同类应用免费提供自动记账');
     expect(notes().at(-1)!.content).toContain('https://blog.example.org/');
@@ -387,7 +408,7 @@ describe('sources', () => {
     await expect(watchSources(later, provider as never)).rejects.toThrow();
     expect(unjudged(NOW)).toEqual([]);
     expect(theEditions()).toEqual([]);
-    answers.push('{"overview":"无","read":[],"know":[]}');
+    answers.push('{"aims":[],"look":[]}', '{"weight":"quiet","overview":"无","stories":[]}');
     await watchSources(later, provider as never);
     expect(theEditions()).toHaveLength(1);
   });
@@ -395,26 +416,28 @@ describe('sources', () => {
   it('chooses sources by itself: from the shelf and beyond, only those that answer; again later if none fitted', async () => {
     const o = { ...goals(), memory: '做 AI 应用的开发者' };
     const spy = vi.spyOn(provider, 'chat');
-    answers.push('{"pick":[],"more":[]}');
+    const idle = ['{"aims":[],"look":[]}', '{"weight":"quiet","overview":"无事","stories":[]}'];
+    answers.push('{"pick":[],"more":[]}', ...idle);
     await watchSources(o, provider as never);
     expect(asked).toContain('做 AI 应用的开发者');
     expect(theSources()).toEqual([]);
-    await watchSources({ ...o, now: NOW + DAY }, provider as never);
-    expect(spy).toHaveBeenCalledTimes(1);
+    await watchSources({ ...o, now: NOW + 3_600_000 }, provider as never);
+    expect(spy).toHaveBeenCalledTimes(3);
     pages.set(SHELF[0]!.url, feed(['发布', NOW + 2 * DAY], ['旧发布', NOW - 30 * DAY]));
     pages.set('https://blog.example.org/', '<link rel="alternate" type="application/rss+xml" href="/feed">');
     pages.set(FEED, feed(['旧文章', NOW]));
-    answers.push('{"pick":[1,2,999],"more":[{"name":"示例博客","url":"https://blog.example.org/","why":"同类应用"},{"url":"https://made-up.example.org/"}]}', '{"read":[],"know":[]}');
+    answers.push('{"pick":[1,2,999],"more":[{"name":"示例博客","url":"https://blog.example.org/","why":"同类应用"},{"url":"https://made-up.example.org/"}]}', '{"read":[],"know":[]}', '{"aims":[],"look":[]}', '{"weight":"quiet","overview":"今日无事","stories":[]}');
     await watchSources({ ...o, now: NOW + 4 * DAY }, provider as never);
     expect(theSources().map((s) => [s.name, s.url]).sort()).toEqual([[SHELF[0]!.name, SHELF[0]!.home], ['示例博客', 'https://blog.example.org/']].sort());
     // The last days are taken in at once, what is older is not, and all of it is judged.
     expect(theReceived().map((r) => r.title).sort()).toEqual(['发布', '旧文章'].sort());
     expect(unjudged(NOW)).toEqual([]);
-    // Nothing worth a line: a brief that says so, written without the model.
-    expect(theEditions()[0]).toMatchObject({ overview: '', read: [], know: [], total: 2 });
-    // From then on only the sources are asked.
+    // Nothing worth a line: a brief that says so.
+    expect(theEditions()[0]).toMatchObject({ weight: 'quiet', overview: '今日无事', stories: [], total: 2 });
+    // From then on the sources are asked, and the assistant does its own work.
+    answers.push('{"aims":[],"look":[]}', '{"weight":"quiet","overview":"仍无事","stories":[]}');
     await watchSources({ ...o, now: NOW + 9 * DAY }, provider as never);
-    expect(spy).toHaveBeenCalledTimes(3);
+    expect(spy).toHaveBeenCalledTimes(9);
     spy.mockRestore();
   });
 

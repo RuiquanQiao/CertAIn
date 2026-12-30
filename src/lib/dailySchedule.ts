@@ -49,7 +49,7 @@ export interface PaceSegment {
 }
 
 /** 50 minutes of every desk hour — a sixth of the hour is rest. A fraction,
- *  not 83, so 12h of desk lands on exactly 10h. */
+ *  not 83, so 6h of desk lands on exactly 5h. */
 export const DEFAULT_STRICT_PCT = (5 / 6) * 100;
 
 const seg = (
@@ -67,16 +67,11 @@ const seg = (
   strictPct: DEFAULT_STRICT_PCT,
 });
 
-/** The user's day as they described it on 2026-10-31: 12h of desk between four
- *  away ranges, 06:00–22:00. */
+/** An ordinary working day, as a start: 7.5h of desk between 09:00 and 18:00. */
 export const DEFAULT_PACE_SEGMENTS: PaceSegment[] = [
-  seg('breakfast', 'schedule.breakfast', [6, 0], [7, 30], 'away'),
-  seg('morning', 'schedule.morningStudy', [7, 30], [12, 0], 'desk'),
-  seg('lunch', 'schedule.lunch', [12, 0], [12, 30], 'away'),
-  seg('afternoon', 'schedule.afternoonStudy', [12, 30], [17, 0], 'desk'),
-  seg('dinner', 'schedule.dinner', [17, 0], [18, 0], 'away'),
-  seg('evening', 'schedule.eveningStudy', [18, 0], [21, 0], 'desk'),
-  seg('grooming', 'schedule.eveningGrooming', [21, 0], [22, 0], 'away'),
+  seg('morning', 'schedule.morningStudy', [9, 0], [12, 0], 'desk'),
+  seg('lunch', 'schedule.lunch', [12, 0], [13, 30], 'away'),
+  seg('afternoon', 'schedule.afternoonStudy', [13, 30], [18, 0], 'desk'),
 ];
 
 /** Display name: the user's label, else the seed's translated key, else ''. */

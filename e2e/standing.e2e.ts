@@ -104,10 +104,12 @@ test('news from outside: on the page, only what cannot wait in the conversation,
   await page.evaluate(() => {
     const item = (n: string, more = {}) => ({ what: `第 ${n} 条：同类应用已免费提供自动记账`, date: '2026-01-02', url: `https://example.org/${n}`, source: '示例新闻', effect: '自动记账不再是与众不同之处', ...more });
     const entry = (n: number) => `<item><title>第 ${n} 篇</title><link>https://example.org/blog/${n}</link></item>`;
-    (window as any).pages = { 'https://example.org/1': '好', 'https://example.org/2': '好', 'https://example.org/blog': `<rss><channel><title>博客</title>${entry(1)}${entry(2)}</channel></rss>` };
+    (window as any).pages = { 'https://example.org/1': '好', 'https://example.org/2': '好', 'https://example.org/blog/1': '三家应用同日开放自动记账。', 'https://example.org/blog/2': '均不限次数。', 'https://example.org/blog': `<rss><channel><title>博客</title>${entry(1)}${entry(2)}</channel></rss>` };
     (window as any).script = (asked: string) => {
       const id = (t: string) => new RegExp(`id=(\\S+) 「${t}」`).exec(asked)?.[1];
-      if (/此前查到：/.test(asked)) return { text: JSON.stringify({ overview: '同类应用开始免费提供自动记账。', read: [1, 2].map((n) => ({ n, headline: `同类应用已免费提供自动记账（${n}）`, points: ['三家应用同日开放', '均不限次数'], why: '与「开发记账应用」首个版本的卖点相同', id: id('开发记账应用') })), know: [] }) };
+      if (/前些天的简报：/.test(asked)) return { text: JSON.stringify({ weight: 'usual', headline: '自动记账免费了', overview: '同类应用开始免费提供自动记账。', did: '读了两篇报道，三家应用同日开放。', next: '', stories: [1, 2].map((n) => ({ size: 'story', title: `同类应用已免费提供自动记账（${n}）`, text: '三家应用同日开放，均不限次数。', refs: [n], id: id('开发记账应用') })) }) };
+      if (/今天新到的消息：/.test(asked)) return { text: '三家应用同日开放：https://example.org/2' };
+      if (/用户的目标：/.test(asked) && !/消息/.test(asked)) return { text: JSON.stringify({ aims: ['为记账应用找到第一批用户'], look: ['同类应用怎样获得第一批用户'] }) };
       return id('开发记账应用')
         ? { search: ['记账 应用 自动记账'], text: JSON.stringify({ goals: [{ id: id('开发记账应用'), items: [item('1'), item('gone'), item('2', { now: true })], sources: [{ url: 'https://example.org/blog', name: '示例博客' }] }, { id: id('通过语言考试'), items: [] }] }) }
         : { text: '好的' };
@@ -128,7 +130,7 @@ test('news from outside: on the page, only what cannot wait in the conversation,
   await expect(notes(page).locator('[data-note-choices]')).toHaveCount(0);
   await shot(page, 'world');
   await page.locator('[data-view=desk]').click();
-  const read = desk(page).locator('[data-read]');
+  const read = desk(page).locator('[data-story]');
   await expect(read).toHaveCount(2);
   await expect(desk(page).locator('[data-overview]')).toHaveText('同类应用开始免费提供自动记账。');
   await expect(desk(page)).toContainText('关注 1 个来源');
@@ -142,6 +144,14 @@ test('news from outside: on the page, only what cannot wait in the conversation,
   await expect(page.locator('[data-chat-composer]')).toContainText('同类应用已免费提供自动记账');
   await desk(page).locator('[data-all-news]').click();
   await expect(desk(page).locator('[data-received]')).toHaveCount(2);
+  // What it is after and what it did are on its own page; an aim can be taken off it.
+  await desk(page).locator('[data-assistant-tab=notes]').click();
+  await expect(desk(page).locator('[data-work-log]')).toContainText('读了两篇报道');
+  await expect(desk(page).locator('[data-aims] li')).toHaveText('为记账应用找到第一批用户');
+  await shot(page, 'workspace');
+  expect(await misfits(page)).toEqual([]);
+  await desk(page).locator('[data-aims] button').click();
+  await expect(desk(page).locator('[data-aims] li')).toHaveCount(0);
 });
 
 test('Mission dates are locked, and which types are is the user’s choice', async ({ page }) => {

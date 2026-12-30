@@ -6,11 +6,11 @@ import { ICON } from '@/lib/iconSize';
 /** The answers to a note the app wrote by itself, or what became of it. */
 export function NoteAnswers({ m, busy, onPick }: { m: ChatMessage; busy: boolean; onPick: (c: NoteChoice) => void }) {
   const t = useT();
-  if (m.chosen || m.settled)
+  if (m.chosen)
     return (
       <div data-note-answered className="flex items-start gap-1.5 text-label text-[var(--color-fg-dim)]">
         <Check size={ICON.md} className="mt-0.5 shrink-0" />
-        <span className="min-w-0 [overflow-wrap:anywhere]">{m.chosen ? t('chat.desk.chosen', { x: m.chosen }) : t('chat.desk.settled')}</span>
+        <span className="min-w-0 [overflow-wrap:anywhere]">{t('chat.desk.chosen', { x: m.chosen })}</span>
       </div>
     );
   if (!m.choices?.length) return null;
