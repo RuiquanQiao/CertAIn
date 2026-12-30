@@ -11,7 +11,7 @@ import { orderSiblings } from '@/lib/checklist';
  * is asked) only puts it into words, and the debrief card shows it as is.
  *
  * Progress is the swimlane's INTRINSIC progress, computed the same way so the
- * two never disagree (TaskSwimlaneView, docs/ai-agent.md 2.3):
+ * two never disagree (TaskSwimlaneView, docs/views/swimlane.md G4):
  *  - done      → its original estimate (an overrun doesn't inflate progress)
  *  - dropped   → out of scope (numerator and denominator)
  *  - otherwise → time invested, capped at its estimate

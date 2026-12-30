@@ -99,7 +99,7 @@ export function TaskCalendarView({
   const { prefs, update: updateAppPrefs } = useAppPrefs();
   const scheme = prefs.calendar;
   // Rolled-up estimate per task (own + every descendant), the app-wide rule
-  // from `docs/relation-graph.md` S5. A parent whose hours all sit on its
+  // from `docs/views/stack.md` S5. A parent whose hours all sit on its
   // children used to land at the lightest end of the band.
   const estimateByTaskId = useMemo(() => {
     const own = new Map(index.hiddenEstimates);

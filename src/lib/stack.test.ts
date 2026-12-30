@@ -8,6 +8,7 @@ import {
   currentLeg,
   deriveLegs,
   expandStackMembers,
+  memberSpans,
   projectDays,
   projectFinishAt,
   stackMemberOf,
@@ -549,5 +550,20 @@ describe('buildBurndown', () => {
     const legs = deriveLegs([ev('push', 0, 'a'), ev('close', 2 * HOUR)]);
     const pts = buildBurndown(legs[0]!, tasks, [], T0 + 10 * DAY, 77, flat, new Map());
     expect(pts[0]!.remainingMin).toBe(77);
+  });
+});
+
+describe('memberSpans (S9)', () => {
+  const on = (events: StackEvent[], id: string, at: number) => (memberSpans(events).get(id) ?? []).some((s) => T0 + at >= s.from && T0 + at < s.to);
+  it('keeps a finished task on the stack', () => {
+    expect(on([ev('push', 0, 'a'), ev('pop', HOUR, 'a')], 'a', 5 * HOUR)).toBe(true);
+  });
+  it('ends with the leg, whose last day still counts', () => {
+    const events = [ev('push', 0, 'a'), ev('close', 2 * HOUR)];
+    expect(on(events, 'a', 5 * HOUR)).toBe(true);
+    expect(on(events, 'a', DAY)).toBe(false);
+  });
+  it('ends when the task is taken off', () => {
+    expect(on([ev('push', 0, 'a'), ev('drop', HOUR, 'a')], 'a', 5 * HOUR)).toBe(false);
   });
 });

@@ -26,7 +26,7 @@ import { DiarySettings } from './DiarySettings';
 import { ICON_BTN, OUTLINE, PRIMARY, QUIET } from './parts';
 import { ProtectDialog, UnlockDialog, UnlockForm } from './Unlock';
 
-/** The diary (docs/ai-agent.md 2.13): write, and read what the AI made of it. */
+/** The diary (docs/ai-agent.md 7): write, and read what the AI made of it. */
 type Tab = 'write' | 'chronicle' | 'insight';
 const TABS: Tab[] = ['write', 'chronicle', 'insight'];
 /** Runs something that needs the key: asks for a password to be set the first

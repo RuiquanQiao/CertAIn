@@ -2,7 +2,7 @@ import type { Task } from '@/types/domain';
 
 /**
  * Puts one task on the calendar the user already looks at (docs/ai-agent.md
- * 2.12). A link to that calendar's own new-event page with everything filled
+ * 3.6). A link to that calendar's own new-event page with everything filled
  * in: nothing to export or import, no account to connect, and it reaches the
  * phone through the calendar itself. The user presses save there.
  */

@@ -18,7 +18,7 @@ import { ICON } from '@/lib/iconSize';
 
 /**
  * Checklist view — the simplest channel onto the task tree
- * (docs/relation-graph.md 第九部分 L0–L3; docs/ai-agent.md X5).
+ * (docs/views/checklist.md 第九部分 L0–L3; docs/ai-agent.md X5).
  *
  * For someone who doesn't want to learn a tool: big things with their small
  * things nested underneath, a box to tick, nothing else to understand. Same

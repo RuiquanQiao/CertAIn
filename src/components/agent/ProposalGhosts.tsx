@@ -10,7 +10,7 @@ import { ICON } from '@/lib/iconSize';
 
 /**
  * The agent's undecided proposal drawn ON the relation graph (docs/ai-agent.md
- * 4.3.1 + X6): dashed ghost boxes exactly where — and as big as — the new
+ * 6.4 + X6): dashed ghost boxes exactly where — and as big as — the new
  * tasks will be once accepted (new boxes holding their children, chains in
  * rows), dashed arrows for the proposed order, a dashed outline round each
  * existing task it would change and round the size an existing box will grow

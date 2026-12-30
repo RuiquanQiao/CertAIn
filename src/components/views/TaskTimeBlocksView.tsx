@@ -615,7 +615,7 @@ function BoundInput({
 
 // — Day header: the date, and a press-to-open card for the WHOLE day ————————
 //
-// B4 (docs/relation-graph.md): a day is a window like a session is a window, so
+// B4 (docs/views/time-blocks.md): a day is a window like a session is a window, so
 // pressing the date opens the SAME card a session does — same `windowGoal-
 // Breakdown` numbers, same `<SessionTree>` indentation, same pin / press-again /
 // press-away / Escape behaviour. The only difference is the span it covers.

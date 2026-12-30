@@ -9,7 +9,7 @@ import { extractProgressBlock } from './changeset';
 import { rulesNote, type Rule } from './rules';
 
 /** How much is left of a task that has run over; no `moreMin` when what is
- *  known does not tell. Then the user is asked (docs/ai-agent.md 2.14). */
+ *  known does not tell. Then the user is asked (docs/ai-agent.md 3.3). */
 export interface Remaining {
   id: string;
   moreMin?: number;

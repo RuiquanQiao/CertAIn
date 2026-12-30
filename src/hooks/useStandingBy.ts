@@ -67,7 +67,7 @@ export function useStandingBy(o: Input): void {
       if (busy.current || stop) return;
       busy.current = true;
       try {
-        // On days nobody comes nothing is judged, written or said (docs/ai-agent.md 2.19).
+        // On days nobody comes nothing is judged, written or said (docs/ai-agent.md 5.4).
         const here = hereToday(Date.now(), latest!.prefs.dayStartHour);
         const ai = here && aiProvider.isAvailable() ? currentAi() : null;
         if (on && here) {

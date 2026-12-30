@@ -239,7 +239,7 @@ export function Composer({
               onClick={x.pick}
               className={clsx('flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left', i === picked && 'bg-[var(--color-bg-hover)]')}
             >
-              {x.icon && <x.icon size={15} className="shrink-0 text-[var(--color-fg-dim)]" />}
+              {x.icon && <x.icon size={ICON.sm} className="shrink-0 text-[var(--color-fg-dim)]" />}
               <span className={clsx('truncate text-body', x.icon ? 'shrink-0' : 'min-w-0')}>{x.title}</span>
               <span className="min-w-0 flex-1 truncate text-label text-[var(--color-fg-dim)]">{x.note}</span>
             </button>

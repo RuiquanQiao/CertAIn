@@ -9,7 +9,7 @@ import { formatSpread } from './estimateText';
 import { rulesNote, type Rule } from './rules';
 
 /**
- * Filling in what the user left out of a task (docs/ai-agent.md 2.9): how long
+ * Filling in what the user left out of a task (docs/ai-agent.md 3.2): how long
  * it takes, what finished means, and whether the outside world has set a date.
  * The model answers those; planned dates are worked out by code (lib/replan.ts).
  * Only empty fields are written, and each is marked as the app's guess.

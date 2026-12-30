@@ -22,7 +22,7 @@ import { createToolContext } from './tools';
 
 /**
  * The one conversation with the assistant, and the reply being written in it
- * (docs/ai-agent.md 4.4).
+ * (docs/ai-agent.md 6.2).
  *
  * There is a single conversation and it never starts over: the assistant is one
  * person the user goes on talking to, and what it says of its own accord is said

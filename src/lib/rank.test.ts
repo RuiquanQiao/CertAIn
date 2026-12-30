@@ -7,6 +7,7 @@ import {
   classifySession,
   computeLadder,
   describeRank,
+  gamesByDay,
   ladderGridLines,
   type LadderGame,
   type RankConfig,
@@ -334,5 +335,14 @@ describe('ladder state', () => {
     expect(s.position.tier.key).toBe('challenger');
     // 3300 LP is not reachable in a handful of games, even at 70%.
     expect(s.points.findIndex((p) => p.lpAfter >= 3300)).toBeGreaterThan(150);
+  });
+});
+
+describe('gamesByDay (A10)', () => {
+  it('counts the weeks on screen, not the ones after them', () => {
+    const at = (d: number) => new Date(2026, 2, d, 20).getTime();
+    const game = (d: number) => ({ startedAt: at(d), win: true, durationMs: 30 * MIN });
+    const r = gamesByDay([game(1), game(5), game(5), game(20)], new Date(2026, 2, 2).getTime(), new Date(2026, 2, 16).getTime());
+    expect([r.totalGames, r.totalMs / MIN, r.perDay.size]).toEqual([2, 60, 1]);
   });
 });

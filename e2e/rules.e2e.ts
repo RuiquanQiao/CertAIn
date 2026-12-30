@@ -1,4 +1,4 @@
-/** Settings → AI rules: the user's own requirements (docs/ai-agent.md 2.11). */
+/** Settings → AI rules: the user's own requirements (docs/ai-agent.md 4.2). */
 import { expect, test, type Page } from '@playwright/test';
 import { misfits } from './fit';
 

@@ -129,7 +129,7 @@ export interface DayPartSpan {
 /** The day's three spans, back to back, covering the whole calendar day.
  *  The bounds are WALL-CLOCK hours — "afternoon starts at 12" means 12:00 on
  *  the clock even on a DST switch day, which is 23 or 25 hours long
- *  (docs/relation-graph.md V4). */
+ *  (docs/views/principles.md V4). */
 export function dayPartSpans(dayStartMs: number, bounds: DayPartBounds): DayPartSpan[] {
   const { afternoonStart, eveningStart } = normaliseBounds(bounds);
   const afternoonMs = atLocalMinute(dayStartMs, afternoonStart * 60);

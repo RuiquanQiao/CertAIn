@@ -166,8 +166,8 @@ export function migrateAppPrefs(stored: unknown): AppPrefs {
     // missing = never touched → the seed. An empty list stays empty.
     paceSegments: normalisePaceSegments(parsed.paceSegments),
     // Stored prefs from before the switch existed belong to someone already
-    // using the game layer 鈥?keep it on for them. Only a fresh install (no
-    // stored prefs at all 鈫?DEFAULT_APP_PREFS) starts with it off.
+    // using the game layer: keep it on for them. Only a fresh install (no
+    // stored prefs at all: DEFAULT_APP_PREFS) starts with it off.
     gamification: typeof parsed.gamification === 'boolean' ? parsed.gamification : true,
     // Stored prefs without modules belong to someone who had every view and
     // never chose among them: they get the everyday ones, once, as does whoever

@@ -2,7 +2,7 @@ import { differenceInCalendarDays } from 'date-fns';
 
 /**
  * Calendar-day arithmetic — the ONE place the app decides what "a day" is.
- * The law is docs/relation-graph.md V4; this file is how it's kept.
+ * The law is docs/views/principles.md V4; this file is how it's kept.
  *
  * Three ways time zones bite, and the rule for each:
  *
@@ -46,7 +46,7 @@ export function dayIndexIn(ms: number, firstDayMs: number): number {
 
 /** A stretch of time cut where the day turns over, `startHour` past midnight:
  *  work that ran past it belongs to both days. Never file a whole stretch
- *  under the day it began (docs/relation-graph.md V4). */
+ *  under the day it began (docs/views/principles.md V4). */
 export function daySlices(from: number, to: number, startHour = 0): { from: number; ms: number }[] {
   const out: { from: number; ms: number }[] = [];
   for (let s = from; s < to; ) {

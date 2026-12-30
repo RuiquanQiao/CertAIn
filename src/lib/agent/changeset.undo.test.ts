@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DelayRecord, EstimateRecord, JournalEntry, Task, TaskRelation } from '@/types/domain';
 
 /**
- * Undo of an accepted proposal (docs/ai-agent.md 2.7): every row it created
+ * Undo of an accepted proposal (docs/ai-agent.md 6.3): every row it created
  * goes, every field it overwrote comes back — and the calibration history
  * (estimate / delay rows) forgets it too.
  */

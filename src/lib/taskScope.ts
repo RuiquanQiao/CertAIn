@@ -3,7 +3,7 @@ import { buildTaskTreeIndex, descendantsOf, type TaskTreeIndex } from './taskTre
 
 /** Which tasks the planning views show. The record views (statistics, time
  *  blocks, timeline, schedule, campaigns) always cover everything: archiving
- *  tidies the plate, it does not rewrite history (docs/relation-graph.md V6). */
+ *  tidies the plate, it does not rewrite history (docs/views/principles.md V6). */
 export type TaskScope = 'current' | 'archive' | 'all';
 
 export const inScope = (task: Task, scope: TaskScope): boolean =>

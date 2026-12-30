@@ -24,7 +24,7 @@ import { keepLedger, theLedger } from '@/lib/ledger';
 import { overruns, roundUp } from '@/lib/overrun';
 
 /**
- * Standing by (docs/ai-agent.md 2.14): what the app notices by itself. It opens
+ * Standing by (docs/ai-agent.md 5.5): what the app notices by itself. It opens
  * nothing. Almost all of it waits on the assistant's page until the user looks;
  * the conversation is for the little that goes wrong if it is not known in
  * time. Nothing here is a list of things to do: a matter shown on the page is

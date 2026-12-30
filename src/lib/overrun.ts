@@ -1,7 +1,7 @@
 import type { Task, TimeBlock } from '@/types/domain';
 import { STATUS_ONHOLD, isOutOfPlay } from '@/types/domain';
 
-/** Work that has taken longer than it was given (docs/ai-agent.md 2.14). */
+/** Work that has taken longer than it was given (docs/ai-agent.md 3.3). */
 export interface Overrun {
   task: Task;
   spentMin: number;

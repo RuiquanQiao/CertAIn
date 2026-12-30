@@ -7,7 +7,7 @@ import { onChatsChanged, patchMessage, theMessages } from './chats';
  * The agent's proposal that is still waiting for the user, in the
  * conversation — shared between the chat (where it was made) and the relation
  * graph (where it is reviewed in place, as ghost nodes; docs/ai-agent.md
- * 4.3.1). Read from the conversation itself (chats.ts), so deciding in one
+ * 6.4). Read from the conversation itself (chats.ts), so deciding in one
  * place is seen in the other.
  */
 

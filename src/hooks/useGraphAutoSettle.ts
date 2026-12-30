@@ -9,7 +9,7 @@ import { loadTitleHeightCache } from '@/lib/graphTitleHeightCache';
  * Keeps graph positions settled the moment data changes — but only WHILE THE
  * GRAPH ISN'T THE ACTIVE VIEW. So switching to the graph reads pre-computed
  * coordinates and renders instantly, with nothing to compute in-view
- * (docs/relation-graph.md P4). When the graph IS active it owns its own live
+ * (docs/views/graph.md P4). When the graph IS active it owns its own live
  * layout + exit-settle, and re-anchoring under the user would yank tasks mid-
  * view — so this stays off.
  *

@@ -11,7 +11,7 @@ const files = (dir: string): string[] =>
 
 it('icon sizes come from ICON, never a number', () => {
   const bad = files(SRC).flatMap((f) =>
-    [...fs.readFileSync(f, 'utf8').matchAll(/<(?!PieChart|RankEmblem)[A-Z][\w.]*(?:[^<>{}]|\{[^{}]*\})*?\bsize=\{[^}]*\d[^}]*\}/g)].map((m) => `${path.relative(SRC, f)}: ${m[0].slice(0, 80)}`),
+    [...fs.readFileSync(f, 'utf8').matchAll(/<(?!PieChart|RankEmblem)(?:[A-Z]|[a-z]\w*\.)[\w.]*(?:[^<>{}]|\{[^{}]*\})*?\bsize=\{[^}]*\d[^}]*\}/g)].map((m) => `${path.relative(SRC, f)}: ${m[0].slice(0, 80)}`),
   );
   expect(bad).toEqual([]);
 });

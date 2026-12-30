@@ -9,7 +9,7 @@
  * `toStandardMarkdown` puts the missing blank lines in and lines nested items up
  * with their parent. Text that already is standard comes back unchanged, so it
  * runs on every open and nothing is stored until the user edits
- * (docs/relation-graph.md, part 7).
+ * (docs/views/task-page.md).
  */
 
 const FENCE = /^(\s*)(`{3,}|~{3,})(.*)$/;

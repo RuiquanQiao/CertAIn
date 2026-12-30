@@ -52,7 +52,7 @@ const NEAR_END = 60;
  * The assistant's page: one conversation, drawn from lib/agent/chats.ts, which
  * also writes the replies. Shown beside the workspace (ChatColumn), over the
  * whole window, or in a window of its own (AgentFloatingDock); nothing here is
- * lost when it closes. Design: docs/ai-agent.md 4.4.
+ * lost when it closes. Design: docs/ai-agent.md 6.2.
  */
 export function TaskAgentView({
   tasks,
@@ -452,7 +452,7 @@ export function TaskAgentView({
                                 focusInput();
                               }}
                             >
-                              <c.icon size={16} className="mt-0.5 shrink-0 text-[var(--color-accent)]" />
+                              <c.icon size={ICON.md} className="mt-0.5 shrink-0 text-[var(--color-accent)]" />
                               <span className="min-w-0">
                                 <span className="block text-body font-medium">{t(c.label)}</span>
                                 <span className="mt-0.5 block text-label text-[var(--color-fg-dim)]">{t(c.hint)}</span>

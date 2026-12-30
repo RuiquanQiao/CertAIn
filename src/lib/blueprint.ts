@@ -1,13 +1,13 @@
 import type { Task, TimeBlock } from '@/types/domain';
 import { STATUS_ONHOLD, isOutOfPlay, isTerminalStatus } from '@/types/domain';
-import { fromDayKey } from '@/lib/calendarDays';
+import { atLocalMinute, fromDayKey } from '@/lib/calendarDays';
 import { dateLocked } from '@/lib/lockedDates';
 import { UNSIZED_MIN, dayCapacity } from '@/lib/replan';
 import { planDayOf } from '@/lib/today';
 import type { TaskTreeIndex } from '@/lib/taskTree';
 
 /**
- * The blueprint (docs/ai-agent.md 2.16): when each goal is likely to be done if
+ * The blueprint (docs/ai-agent.md 3.4): when each goal is likely to be done if
  * work goes on as it has lately, and how far that is from its date. Worked out
  * from the tasks every time, never kept as a plan of its own.
  *
@@ -251,4 +251,4 @@ export function diff(was: Snapshot, now: Snapshot, workedMin = 0): Change | null
   effects.sort((a, b) => Number(missesNow(b)) - Number(missesNow(a)) || slipDays(b) - slipDays(a));
   return { day: now.day, causes, effects };
 }
-export const startOfDay = (day: number, startHour: number): number => fromDayKey(day) + startHour * 3_600_000;
+export const startOfDay = (day: number, startHour: number): number => atLocalMinute(fromDayKey(day), startHour * 60);

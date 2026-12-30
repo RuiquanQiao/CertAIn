@@ -2,7 +2,7 @@ import type { Task } from '@/types/domain';
 import type { TaskTreeIndex } from '@/lib/taskTree';
 
 /**
- * Ordering for the checklist view (docs/relation-graph.md 第九部分 L0–L3):
+ * Ordering for the checklist view (docs/views/checklist.md 第九部分 L0–L3):
  * the order a list is read in is the order the work is done in.
  */
 

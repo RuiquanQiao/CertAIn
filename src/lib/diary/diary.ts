@@ -6,7 +6,7 @@ import { keepKey, keyByPresence, keyWithoutAsking, methodHere, presenceKind, typ
 import type { Chronicle } from './chronicle';
 
 /**
- * The diary (docs/ai-agent.md 2.13). Rows of the library's key-value table, one
+ * The diary (docs/ai-agent.md 7). Rows of the library's key-value table, one
  * per entry, so no table was added and a git history shows which entries changed:
  *
  *   diary:lock            the password's lock, and whether it covers the whole diary

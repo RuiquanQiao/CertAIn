@@ -25,7 +25,7 @@ export const TINT_CAP = 0.6;
  * What a block's colour DEPTH is computed from. Both numbers are the
  * **rolled-up** ones — own + every descendant — because that is what the app
  * means by "how much work is this" everywhere else (table's Estimated / Actual
- * columns, the detail panel's `Σ`, the stack's weight; `docs/relation-graph.md`
+ * columns, the detail panel's `Σ`, the stack's weight; `docs/views/stack.md`
  * S5).
  *
  * The caller supplies them rather than the function digging them out of the

@@ -233,7 +233,7 @@ export function App() {
   // module singleton that never reopens, so the v12 migration can silently
   // skip). Keyed on a KV flag so it clears every stored rebar vector exactly
   // ONCE per database: the next layout pass re-captures them from the settled,
-  // on-screen geometry (docs/relation-graph.md). This is what makes a DB that
+  // on-screen geometry (docs/views/graph.md). This is what makes a DB that
   // went through the buggy build (garbage vectors) heal itself with zero user
   // action, even when only HMR — not a full reload — delivered the fix.
   const healRanRef = useRef(false);
@@ -264,7 +264,7 @@ export function App() {
   // Keep graph positions pre-settled while the graph ISN'T open, so switching to
   // it is instant (no in-view compute). Off while the graph is active — that
   // view owns its own layout and re-anchoring under the user would move things
-  // mid-view (docs/relation-graph.md P4).
+  // mid-view (docs/views/graph.md P4).
   useGraphAutoSettle(view !== 'graph', scoped.tree.tasks, scoped.tree.relations, scoped.tree.index, allTimeBlocks, refresh);
 
   // Bump time-blocks reload counter alongside the task refresh, so the
@@ -559,7 +559,7 @@ export function App() {
                *  (view!=='graph')` keeps pre-settling it while hidden, and the
                *  table re-freezes its recency snapshot when it becomes visible
                *  (via `active`). Nothing moves under the user's eyes —
-               *  docs/relation-graph.md V0. (Graph is the one view Activity
+               *  docs/views/principles.md V0. (Graph is the one view Activity
                *  can't fully speed up: hidden it culls to a 0-size viewport, so
                *  showing it still re-renders its nodes + re-runs layout/focus
                *  effects — that cost is its own, not the mount teardown.)

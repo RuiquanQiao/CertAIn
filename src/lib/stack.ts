@@ -1,11 +1,11 @@
-import { addDays } from 'date-fns';
+import { addDays, startOfDay } from 'date-fns';
 import type { StackEvent, Task, TimeBlock } from '@/types/domain';
 import { descendantsOf, rollupSum, type TaskTreeIndex } from './taskTree';
 
 /**
  * The stack engine — one stage (a "leg") and everything derived from it.
  *
- * Why this exists (docs/ai-agent.md 2.8): the app's feedback used to
+ * Why this exists (docs/views/stack.md): the app's feedback used to
  * come at two timescales only — one session (~30 min, the ranked ladder) and one
  * goal (~100 h, the swimlane). A day can't contain an achievement, so a daily
  * settlement can only ever hand out reassurance; a goal takes a month, so its
@@ -461,7 +461,7 @@ export function buildBurndown(
   const stamps = new Set<number>([leg.startedAt, endMs]);
   for (const ev of leg.events) stamps.add(ev.at);
   // Real midnights, stepped by calendar day — `+= 24 h` drifts off midnight
-  // after a DST switch (docs/relation-graph.md V4).
+  // after a DST switch (docs/views/principles.md V4).
   const firstMidnight = new Date(leg.startedAt);
   firstMidnight.setHours(24, 0, 0, 0);
   for (let t = firstMidnight.getTime(); t < endMs; t = addDays(t, 1).getTime()) stamps.add(t);
@@ -499,4 +499,28 @@ export function buildBurndown(
     out.push({ at, remainingMin: w.remainingMin, event: eventAt.get(at) });
   }
   return out;
+}
+
+/**
+ * When each task was itself on the stack (docs/views/stack.md S9). Finishing
+ * one leaves it there (S2.2): only taking it off, or the end of the leg, ends
+ * it. A leg's last day counts whole: the hours that brought it to its end were
+ * spent on it.
+ */
+export function memberSpans(events: readonly StackEvent[]): Map<string, { from: number; to: number }[]> {
+  const spans = new Map<string, { from: number; to: number }[]>();
+  const open = new Map<string, number>();
+  const end = (id: string, to: number) => {
+    const from = open.get(id);
+    if (from === undefined) return;
+    spans.set(id, [...(spans.get(id) ?? []), { from, to }]);
+    open.delete(id);
+  };
+  for (const e of [...events].sort((a, b) => a.at - b.at)) {
+    if (e.kind === 'close') for (const id of [...open.keys()]) end(id, addDays(startOfDay(e.at), 1).getTime());
+    else if (e.kind === 'drop' && e.taskId) end(e.taskId, e.at);
+    else if (e.kind === 'push' && e.taskId && !open.has(e.taskId)) open.set(e.taskId, e.at);
+  }
+  for (const id of [...open.keys()]) end(id, Infinity);
+  return spans;
 }

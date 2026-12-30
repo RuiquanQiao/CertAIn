@@ -8,7 +8,7 @@ import type { Kind } from './kinds';
 import { getPage, publicAddress } from './webTools';
 
 /**
- * The places the assistant keeps an eye on for the user (docs/ai-agent.md 2.14):
+ * The places the assistant keeps an eye on for the user (docs/ai-agent.md 5.1):
  * the first of the two layers of news from outside. Asking them what is new is
  * plain code and costs no tokens; only what is new goes on to be judged and
  * written up (brief.ts).

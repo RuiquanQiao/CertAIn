@@ -34,6 +34,7 @@ import type { StackLeg } from '@/lib/stack';
 import {
   buildBurndown,
   computeStackWeight,
+  memberSpans,
   spentUpTo,
   projectDays,
   projectFinishAt,
@@ -66,7 +67,7 @@ import { DropPanel } from '@/components/ui/DropPanel';
 import { ICON } from '@/lib/iconSize';
 
 /**
- * 任务栈 (the Stack view) — docs/ai-agent.md 2.8.
+ * 任务栈 (the Stack view) — docs/views/stack.md.
  *
  * The app already had feedback at one session (~30 min, the ranked ladder) and
  * at one goal (~100 h, the swimlane). Neither is the size of an achievement you
@@ -679,31 +680,8 @@ export function TaskStackView({
   //
   // So: a day counts an hour as on-stack if the task — or an ancestor carrying
   // it (S6) — was on the stack when that day ended. Today is judged as of now.
-  // `close` doesn't end membership, because closing carries whatever is left into
-  // the next leg; only `drop` and `pop` do.
-  const memberSpans = useMemo(() => {
-    const spans = new Map<string, { from: number; to: number }[]>();
-    const open = new Map<string, number>();
-    const add = (id: string, from: number, to: number) => {
-      const arr = spans.get(id) ?? [];
-      arr.push({ from, to });
-      spans.set(id, arr);
-    };
-    for (const ev of [...stack.events].sort((a, b) => a.at - b.at)) {
-      if (!ev.taskId) continue;
-      if (ev.kind === 'push') {
-        if (!open.has(ev.taskId)) open.set(ev.taskId, ev.at);
-      } else if (ev.kind === 'drop' || ev.kind === 'pop') {
-        const from = open.get(ev.taskId);
-        if (from !== undefined) {
-          add(ev.taskId, from, ev.at);
-          open.delete(ev.taskId);
-        }
-      }
-    }
-    for (const [id, from] of open) add(id, from, Infinity);
-    return spans;
-  }, [stack.events]);
+  // When membership ends: see `memberSpans` (lib/stack.ts).
+  const spans = useMemo(() => memberSpans(stack.events), [stack.events]);
 
   const wasOnStackAt = useMemo(
     () => (taskId: string, at: number) => {
@@ -711,12 +689,12 @@ export function TaskStackView({
       const seen = new Set<string>();
       while (cur && !seen.has(cur)) {
         seen.add(cur);
-        if ((memberSpans.get(cur) ?? []).some((s) => at >= s.from && at < s.to)) return true;
+        if ((spans.get(cur) ?? []).some((s) => at >= s.from && at < s.to)) return true;
         cur = index.parentOf.get(cur);
       }
       return false;
     },
-    [memberSpans, index],
+    [spans, index],
   );
 
   // Which stretch of days the bars show. The window is a pref (V2), the page is
@@ -2046,7 +2024,7 @@ function legLabel(leg: StackLeg): string {
  * and a stray click on the header must not end a campaign. Enter confirms. It
  * shows the leg's name so you can see which campaign you're calling.
  *
- * Neither interrupts anything (docs/relation-graph.md, part six):
+ * Neither interrupts anything (docs/views/stack.md):
  * both open only from a button the user pressed.
  *
  * The field GROWS with what you write (2026-08-31). A campaign's name is a
@@ -2162,7 +2140,7 @@ function LegNameDialog({
               // name is the one sentence you get to write about a week of your life
               // and nothing downstream needs it short — the header truncates at
               // 22rem on its own, the hover card shows the rest, and the box above
-              // grows to hold however much you wrote. See V2 (docs/relation-graph.md).
+              // grows to hold however much you wrote. See V2 (docs/views/principles.md).
               // `resize-none`: the height is already the text's own, so the grip
               // would only fight the measurement on the next keystroke. `max-h`
               // keeps an absurdly long name from pushing closing and 取消 off the

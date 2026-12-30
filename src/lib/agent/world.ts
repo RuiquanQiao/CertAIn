@@ -11,7 +11,7 @@ import { sourcesNote, type Source } from './sources';
 import { publicAddress } from './webTools';
 
 /**
- * What has changed in the world for the user's goals (docs/ai-agent.md 2.14).
+ * What has changed in the world for the user's goals (docs/ai-agent.md 5.3).
  *
  * It starts from the goals, not from what the user likes to read; it looks for
  * what speaks against a goal as well as for it; and "nothing worth changing"

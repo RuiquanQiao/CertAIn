@@ -3,6 +3,7 @@
 process.env.TZ = 'Australia/Sydney';
 
 import { describe, expect, it } from 'vitest';
+import { startOfDay as dayStart } from './blueprint';
 import { addDays, addWeeks, startOfDay, startOfWeek, subDays, subWeeks } from 'date-fns';
 import {
   atLocalMinute,
@@ -41,6 +42,12 @@ describe('the zone really has DST (otherwise these tests prove nothing)', () => 
     const fallDay = new Date(2026, 3, 5).getTime();
     expect(addDays(springDay, 1).getTime() - springDay).toBe(23 * H);
     expect(addDays(fallDay, 1).getTime() - fallDay).toBe(25 * H);
+  });
+});
+
+describe('the hour a day starts at', () => {
+  it('is what the clock reads, on a switch day too', () => {
+    expect(new Date(dayStart(new Date(2026, 9, 4).getTime(), 5)).getHours()).toBe(5);
   });
 });
 

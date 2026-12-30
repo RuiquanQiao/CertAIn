@@ -18,7 +18,7 @@ import { loadLeafHeightCache } from './graphTitleHeightCache';
 /**
  * View-independent graph settle — the SAME rigid re-anchor `TaskGraphView` runs
  * on enter/exit, extracted so it can run the moment data changes regardless of
- * the active view. docs/relation-graph.md P4: positions are pre-computed off
+ * the active view. docs/views/graph.md P4: positions are pre-computed off
  * the critical path, so opening the graph reads settled coords and shows
  * instantly (no in-view compute, no hidden-canvas wait).
  *
@@ -90,7 +90,7 @@ export interface GraphSettleResult {
 }
 
 /**
- * Full settle pipeline, all rigid (docs/relation-graph.md P0/P2):
+ * Full settle pipeline, all rigid (docs/views/graph.md P0/P2):
  *
  *   1. `autoSeedPositions` — hand a position to anything that lacks one.
  *   2. `enforceRebarVectors` — a size change since the last settle (title

@@ -11,7 +11,7 @@ const main =
   'inline-flex items-center whitespace-nowrap rounded-md bg-[var(--color-accent)] px-3 py-1.5 text-label font-medium text-[var(--color-on-accent)] transition-opacity hover:opacity-90';
 
 /** Claude Code cannot answer yet: what is missing, and the button that settles
- *  it (docs/ai-agent.md 4.1.1). Shown over the message box and in Settings. */
+ *  it (docs/ai-runtime.md 1.1). Shown over the message box and in Settings. */
 export function ClaudeAccess({ offerApi }: { offerApi?: boolean }) {
   const t = useT();
   useAiSource(); // re-renders with the sign-in

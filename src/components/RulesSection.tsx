@@ -12,7 +12,7 @@ const field =
   'field-sizing-content block w-full min-w-0 flex-1 resize-none bg-transparent text-body outline-none placeholder:text-[var(--color-fg-dim)]';
 
 /** What the user asks of the assistant, above what it does unless told
- *  otherwise (docs/ai-agent.md 2.11). */
+ *  otherwise (docs/ai-agent.md 4.2). */
 export function RulesSection() {
   const t = useT();
   const rules = useAgentRules();

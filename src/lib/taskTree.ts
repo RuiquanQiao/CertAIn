@@ -226,7 +226,7 @@ export function buildTreeRows(
  * The sibling-ordering callback for the table's "recently worked" sort, as a
  * pure function so the component and its regression test share one source of
  * truth. `recency` is a subtree-recency map (usually the FROZEN snapshot — see
- * `TaskTableView` / docs `relation-graph.md` T3). A task **absent** from the map
+ * `TaskTableView` / docs `views/table.md` T3). A task **absent** from the map
  * was created after the snapshot was taken, so it ranks `+∞` and lands at the
  * newest end — the top in the default `desc` order — surfacing as a fresh
  * dynamic without disturbing the frozen positions of the existing rows (T4).

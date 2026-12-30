@@ -17,7 +17,7 @@ function currentZone(): string {
  * `main.tsx` keys the whole app on it: a zone change REMOUNTS the tree, so no
  * memo anywhere is left holding day keys computed in the old zone next to
  * lookups computed in the new one — the exact mismatch that blanks a chart
- * (docs/relation-graph.md V4). Every number is stored as an absolute instant
+ * (docs/views/principles.md V4). Every number is stored as an absolute instant
  * or a zone-independent day key, so a remount loses nothing.
  *
  * A DST switch is NOT a zone change (the zone's rules already include it), so

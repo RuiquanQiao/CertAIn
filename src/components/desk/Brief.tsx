@@ -27,7 +27,7 @@ function KindMark({ kind, size }: { kind: Kind; size: number }) {
 }
 
 /**
- * The brief of the day (docs/ai-agent.md 2.17), laid out as the assistant wrote
+ * The brief of the day (docs/ai-agent.md 5.2), laid out as the assistant wrote
  * it: a sentence on a quiet day, an article on a day that will be remembered.
  * Every title says by its icon what sort of thing it is. Only the pile it was made from is folded away.
  */

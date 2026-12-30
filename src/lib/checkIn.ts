@@ -4,7 +4,7 @@ import type { TaskTreeIndex } from '@/lib/taskTree';
 import { planDayOf } from '@/lib/today';
 
 /**
- * One small question at a good moment (docs/ai-agent.md 2.12): right after the
+ * One small question at a good moment (docs/ai-agent.md 3.6): right after the
  * user has finished something or put in a good stretch, how is that small
  * thing that was waiting? Never on opening the app, never after an absence,
  * never while a timer runs; one a day, and the same thing not twice a week.

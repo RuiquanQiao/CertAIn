@@ -321,7 +321,7 @@ export function TaskGraphView({
     });
   }, []);
   /** The two display overlays (precedence arrows + debug envelopes) collapse
-   *  into one popover so the toolbar stays lean — 见 docs/relation-graph.md. */
+   *  into one popover so the toolbar stays lean — 见 docs/views/graph.md. */
   const [showDisplayMenu, setShowDisplayMenu] = useState(false);
   /** Toolbar cursor mode. 'pan' (default): drag canvas to pan, click a node to
    *  open its detail. 'select': drag the canvas to marquee-select many nodes,
@@ -2243,7 +2243,7 @@ export function TaskGraphView({
   }, [resizeOp, layout, tasks, liveRailRelations, heights, tasksById, measureFont, index, titleHeights]);
 
   // ── The agent's undecided proposal, as ghosts on the canvas ─────────────
-  // (docs/ai-agent.md 4.3.1 + X6). Display-only: never part of the layout, so
+  // (docs/ai-agent.md 6.4 + X6). Display-only: never part of the layout, so
   // no real node moves and nothing is written until the user accepts. The
   // ghosts sit where `placeProposal` puts the new tasks — the same
   // coordinates accepting writes, so what you approve is what you get.
@@ -2998,7 +2998,7 @@ export function TaskGraphView({
   // Which label each week gets is decided at the zoom React last committed
   // (`transform.k`: at rest, and every ¼ octave while zooming out), so a narrow
   // column never wraps its label into a pile over its neighbours — it gets a
-  // shorter one, a tick, or none (planWeekLabels, docs/relation-graph.md V5).
+  // shorter one, a tick, or none (planWeekLabels, docs/views/principles.md V5).
   // Labels never wrap (`nowrap`): their width is what was measured.
   const labelK = transform.k;
   const weekStripElements = useMemo(() => {

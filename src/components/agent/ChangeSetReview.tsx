@@ -43,7 +43,7 @@ import { tip } from '@/components/ui/tip';
 import { ICON } from '@/lib/iconSize';
 
 /**
- * The review card for what the agent proposes (docs/ai-agent.md 4.3, X3, X5).
+ * The review card for what the agent proposes (docs/ai-agent.md 6.3, X3, X5).
  * Nothing is applied until Accept; the parent applies only the ops left
  * ticked.
  *

@@ -2,7 +2,7 @@
  * Crest geometry for `RankEmblem`, kept out of the component because it is
  * DATA, not markup — three long path strings per shape and nothing else.
  *
- * How these were made (see `docs/relation-graph.md` A12): the client's own tier
+ * How these were made (see `docs/views/analytics.md` A12): the client's own tier
  * crests were traced — alpha channel for the silhouette, two luminance bands
  * for the recesses and the specular — then reduced hard (a few dozen points
  * where the trace had hundreds) and rebuilt symmetric from the LEFT half

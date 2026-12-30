@@ -26,12 +26,14 @@ src-tauri/target
 
 # Design notes are public one by one; anything else in docs/ is personal and stays on this machine
 docs/*
+!docs/README.md
 !docs/ai-agent.md
+!docs/ai-runtime.md
 !docs/library.md
 !docs/looks.md
-!docs/relation-graph.md
 !docs/ui-chrome.md
 !docs/users.md
+!docs/views/
 
 # Website demo build (npm run build:demo; CI builds it for GitHub Pages)
 dist-demo

@@ -3,7 +3,7 @@ import type { ChangeOp } from './changeset';
 import type { Rule } from './rules';
 
 /** The last look at a proposal before the user sees it: is it a book's contents
- *  page turned into tasks (docs/ai-agent.md 2.11)? The prompt says not to; a
+ *  page turned into tasks (docs/ai-agent.md 4.2)? The prompt says not to; a
  *  model still does it now and then, so it is counted here. */
 const NUM = '[\\d一二三四五六七八九十百]+';
 /** One chapter: "第2章", "Chapter 2"; not "前两章" or "第1、2章". */

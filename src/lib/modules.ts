@@ -3,7 +3,7 @@ import type { Language } from '@/types/prefs';
 
 /**
  * The feature catalog — what a user can have in their copy of CertAIn
- * (docs/ai-agent.md §0.2 and §1 C0).
+ * (docs/ai-agent.md §C0 and §1 C0).
  *
  * A feature is either a view (MODULES: a tab above the workspace) or something
  * that is not a page of its own (EXTRAS: the timer, the match clock, …). Each

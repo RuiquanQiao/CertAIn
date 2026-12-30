@@ -9,7 +9,7 @@ import { TAG_RULES, readTags } from './facets';
 import { choseSources, follow, loadSources, theSources, type Source } from './sources';
 
 /**
- * The assistant sets up what it watches (docs/ai-agent.md 2.14). Someone who
+ * The assistant sets up what it watches (docs/ai-agent.md 5.1). Someone who
  * has no time for news does not know where it comes from either, so the sources
  * are there without being asked for: picked from the shelf by the user's
  * fields, plus a few the model knows of, which count only if they answer.

@@ -25,7 +25,7 @@ const SAY_FROM = 2;
 const STEPS = [1, 2, 7, 14, 30, 60];
 
 /**
- * Where everything is heading (docs/ai-agent.md 2.16): one line per goal, from
+ * Where everything is heading (docs/ai-agent.md 3.4): one line per goal, from
  * when it was begun to the day it is likely to be done, with its date beside
  * it, and where that day stood before it moved. Read off the tasks; nothing here is a plan of its own.
  */

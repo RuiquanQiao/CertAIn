@@ -5,7 +5,7 @@ import type { EntryKind } from '@/lib/matchTimeline';
  * icons — the same marks that sit on the map during a game, so the strip reads
  * without translation.
  *
- * How these were made (same method as the rank crests, docs/relation-graph.md
+ * How these were made (same method as the rank crests, docs/views/analytics.md
  * A12): the client's minimap icons were traced, hard-reduced, and re-emitted
  * into a 24x24 box. The one thing that took three attempts is worth recording,
  * because it is not obvious:

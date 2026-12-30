@@ -103,7 +103,7 @@ export function clipBlocksToWindow(
  * It is deliberately a thin wrapper (clip, then delegate) rather than a second
  * algorithm: "what did this stretch of time go into" must be answered by ONE
  * piece of code, or the day card and the session card would drift apart in
- * exactly the way `docs/relation-graph.md` A9 forbids.
+ * exactly the way `docs/views/analytics.md` A9 forbids.
  */
 export function windowGoalBreakdown(opts: {
   /** Blocks that may overlap the window; clipped to it internally. */
@@ -154,7 +154,7 @@ function rootIdOf(taskId: string, index: TaskTreeIndex): string {
  * them were subtasks of the fifth. That throws away exactly the information the
  * card exists to give: whether a sitting was scattered or was really one thing.
  *
- * Nesting follows the same rule the completion block uses (`docs/relation-graph.md`
+ * Nesting follows the same rule the completion block uses (`docs/views/analytics.md`
  * A7): a task hangs under its nearest `contains` ancestor **that was also worked
  * in this same session**. An ancestor nobody touched is SKIPPED rather than
  * drawn as empty scaffolding — the indentation only ever claims a relationship

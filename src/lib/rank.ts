@@ -1,3 +1,5 @@
+import { startOfDay } from 'date-fns';
+
 /**
  * A League-of-Legends ranked ladder laid over work SESSIONS.
  *
@@ -466,4 +468,20 @@ export function ladderGridLines(lo: number, hi: number): { lp: number; tier: Tie
     out.push({ lp: v, tier: tierFloors.get(v) ?? null });
   }
   return out;
+}
+
+/** The games of [from, to), filed under the local day each began on. */
+export function gamesByDay(games: readonly { startedAt: number; win: boolean; durationMs: number }[], from: number, to: number) {
+  const perDay = new Map<number, { games: number; wins: number; ms: number }>();
+  let totalGames = 0;
+  let totalMs = 0;
+  for (const g of games) {
+    if (g.startedAt < from || g.startedAt >= to) continue;
+    const key = startOfDay(g.startedAt).getTime();
+    const cur = perDay.get(key) ?? { games: 0, wins: 0, ms: 0 };
+    perDay.set(key, { games: cur.games + 1, wins: cur.wins + Number(g.win), ms: cur.ms + g.durationMs });
+    totalGames += 1;
+    totalMs += g.durationMs;
+  }
+  return { perDay, totalGames, totalMs };
 }

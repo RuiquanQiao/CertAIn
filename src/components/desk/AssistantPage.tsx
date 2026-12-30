@@ -31,7 +31,7 @@ const ICONS = { talk: MessageSquareText, brief: Newspaper, notes: NotebookPen, y
 const field =
   'field-sizing-content block w-full min-w-0 resize-none bg-transparent text-body outline-none placeholder:text-[var(--color-fg-dim)]';
 /**
- * The assistant's own page (docs/ai-agent.md 2.22): it is there, one can see it
+ * The assistant's own page (docs/ai-agent.md 6.1): it is there, one can see it
  * is ready to listen, and it asks to be told; beside it everything of its own,
  * the conversation first. What the two of them make of it is on the other tabs.
  */

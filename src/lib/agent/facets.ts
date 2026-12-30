@@ -2,7 +2,7 @@ import { askJson } from '@/lib/ai/json';
 import type { AIProvider } from '@/lib/ai/provider';
 
 /**
- * The same sources seen from many sides (docs/ai-agent.md 2.14). No one way of
+ * The same sources seen from many sides (docs/ai-agent.md 5.1). No one way of
  * sorting them is the right one: what a source is about says nothing of whether
  * it sells something, how long it takes to read or whether it has been of use.
  * What it is like is judged once, by whoever put it on the shelf or by a small

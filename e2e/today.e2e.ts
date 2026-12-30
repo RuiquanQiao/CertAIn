@@ -1,5 +1,5 @@
 /**
- * The Today view and what changed around it (docs/relation-graph.md 第十部分):
+ * The Today view and what changed around it (docs/views/today.md 第十部分):
  * three concrete picks, "done" decided by finished tasks alone, and goal lanes
  * that hold goals only. Everything is driven the way a person would.
  */

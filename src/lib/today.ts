@@ -5,7 +5,7 @@ import { goalOf } from '@/lib/daily';
 import { isGoalTask, type TaskTreeIndex } from '@/lib/taskTree';
 
 /**
- * "Today" (docs/relation-graph.md 第十部分 D0–D6): the few things that, once
+ * "Today" (docs/views/today.md 第十部分 D0–D6): the few things that, once
  * finished, make the day done. It counts finished things and nothing else.
  * Time is recorded elsewhere and never decides whether a day was enough: the
  * old measure divided minutes by an estimate, so the slower the work, the more

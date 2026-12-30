@@ -3,7 +3,7 @@ import { store } from '@/db';
 import { localDateString } from '@/lib/calendarDays';
 
 /**
- * The assistant's own notebook (docs/ai-agent.md 2.15): what it has promised to
+ * The assistant's own notebook (docs/ai-agent.md 4.3): what it has promised to
  * do, what it is waiting for, what it means to come back to.
  *
  * Kept apart from the user's tasks on purpose. A task is something the user has

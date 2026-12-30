@@ -23,16 +23,14 @@ import { cursor } from '@/lib/cursors';
 import { ICON } from '@/lib/iconSize';
 
 /**
- * Goal swimlane view — docs/ai-agent.md C3 (安置) 的主战场 + C4 (结算) 的显示屏。
+ * Goal swimlane view — docs/views/swimlane.md; docs/ai-agent.md C3。
  *
  * Bars, not lanes-with-labels: each goal is a free bar with its title
  * written ON it — no left label column. A row holds any number of bars as
  * long as their spans don't overlap. 细枝末节不进泳道。
  *
- * What counts as a goal is DERIVED, not marked: **a task with no contains-
- * parent is a goal** (X1). The target user files every subsumable task under
- * a bigger one, so whatever remains at the top level is exactly the stuff
- * too big to have a parent. No manual starring, no extra table column.
+ * What counts as a goal is DERIVED, not marked: a top-level task that has
+ * sub-tasks or was put on the lanes by hand (`isGoalTask`, X1).
  *
  * Bar geometry is PLANNING data, not records (泳道图用来规划而非记录):
  *   - left edge  = `Task.planStartAt` — the subjective "when I start
@@ -79,7 +77,7 @@ const EDGE_W = 8;
 const DEFAULT_SPAN_DAYS = 30;
 /** Day-column widths (px). Spread wide enough that the most zoomed-OUT step
  *  fits roughly a year in a typical viewport and the most zoomed-IN step
- *  fits roughly a month — see docs/ai-agent.md C3 (泳道图是规划视角). */
+ *  fits roughly a month — see docs/views/swimlane.md G5. */
 const ZOOMS = [4, 7, 11, 17, 26, 40, 60] as const;
 const DEFAULT_ZOOM = 17;
 /** Minimum px between two day-number centres. A 2-digit number in the axis
@@ -370,7 +368,7 @@ export function TaskSwimlaneView({
     for (const g of goals) {
       const subtree = new Set(descendantsOf(g.id, index));
       subtree.add(g.id);
-      // Intrinsic progress (spec, docs/ai-agent.md 2.3):
+      // Intrinsic progress (docs/views/swimlane.md G4):
       //   done      → counts its ORIGINAL estimate (overruns don't inflate
       //               progress — a 10h-estimated task done in 15h is +10h);
       //   dropped   → out of scope entirely (numerator AND denominator);

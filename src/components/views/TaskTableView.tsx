@@ -472,7 +472,7 @@ export function TaskTableView({
       // task's precedence partners, and the precedence pickers exclude its
       // whole containment chain (ancestors + descendants). Intra-subtree
       // precedence is meaningless (the layout skips it) — see
-      // docs/relation-graph.md.
+      // docs/views/graph.md.
       const pe = new Set<string>([tid, ...descSet, ...predIds, ...succIds]);
       if (parentId) pe.add(parentId);
       parentEx.set(tid, pe);
@@ -567,7 +567,7 @@ export function TaskTableView({
   const rows = useMemo<FlatTreeRow[]>(() => {
     if (!flatMode) {
       // Frozen snapshot (see above) + new-tasks-to-top, as a shared pure helper
-      // so this and its regression test can't drift (docs relation-graph.md T3/T4).
+      // so this and its regression test can't drift (docs views/table.md T3/T4).
       const order = recencyOnly
         ? makeRecencyOrder(frozenSubtreeRecency, sorts[0]?.dir ?? 'desc')
         : undefined;
@@ -710,7 +710,7 @@ export function TaskTableView({
       // Reparenting outside the graph flips the frame of this task's stored
       // graph coords (root-absolute ⇄ parent-relative), so the old values are
       // stale — clear them so autoSeedPositions reseeds the node tidily instead
-      // of stretching the new container to wrap it (docs/relation-graph.md P4).
+      // of stretching the new container to wrap it (docs/views/graph.md P4).
       const ts = tasksRef.current;
       let inherit: ReturnType<typeof inheritedChildType> = null;
       if (newParentId) {

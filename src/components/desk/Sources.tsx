@@ -16,7 +16,7 @@ import { Day, TaskLink, act, button, dim, head } from './parts';
 type TKey = Parameters<ReturnType<typeof useT>>[0];
 
 /**
- * What the assistant keeps an eye on (docs/ai-agent.md 2.14). The same list can
+ * What the assistant keeps an eye on (docs/ai-agent.md 5.1). The same list can
  * be put in order by any one side of it, and narrowed by any of the others: a
  * press on a word shows whatever else it holds for.
  */

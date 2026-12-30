@@ -81,7 +81,7 @@ export const DICT: Record<string, Entry> = {
   'view.swimlane': { zh: '目标泳道', en: 'Goal lanes' },
   'view.timeline': { zh: '时间线', en: 'Timeline' },
 
-  // Stack view (docs/ai-agent.md 2.8). A leg in the code is a stage here. Wording discipline: a leg that
+  // Stack view (docs/views/stack.md). A leg in the code is a stage here. Wording discipline: a leg that
   // grows or runs long is a prediction updated, never a failure (C5).
   'stack.empty': {
     zh: '任务栈为空。在任意视图中右击任务，或单击任务上的「进栈」，将近几天要完成的任务加入；加入第一项后，新的阶段即开始。',
@@ -451,7 +451,7 @@ export const DICT: Record<string, Entry> = {
   'agent.handoff.table': { zh: '表格', en: 'Table' },
   'agent.handoff.graph': { zh: '关系图', en: 'Graph' },
 
-  // 课表视图（docs/relation-graph.md 第八部分 K0–K7）。
+  // 课表视图（docs/views/schedule.md 第八部分 K0–K7）。
   //
   // 节次名分两种（K3.1，2026-09-19：语言要和当前设置一致）：**种子**那
   // 17 节走下面的 `schedule.slot.*`，所以跟着界面语言变；用户**一改名**就变成他

@@ -22,7 +22,7 @@
  *    窗口重叠最多的那条记录归它，`groupLogsByRow`）。理由是课表本身会被用户改：
  *    如果记录里存了 slotId，改一次课表就有两个真理源（记录说 A，几何说 B），而
  *    这个项目在关系图的端口上已经为「第二个真理源」付过一次代价了
- *    （`docs/relation-graph.md` P1「端口就该是常量」）。时间是唯一的锚，改课表
+ *    （`docs/views/graph.md` P1「端口就该是常量」）。时间是唯一的锚，改课表
  *    永远不会把一条记录挪走或弄丢：找不到容身的行就落到「表外」那一行。
  *
  * 2. **这里不下任何判定。** 没有「这一格合格了吗」，没有阈值。三段格（B3）的
@@ -199,7 +199,7 @@ export function slotDurationMin(slot: ScheduleSlot): number {
  *
  * 节次写的是**钟面时间**：「第一节 08:00」在夏令时切换那天也是墙上 08:00，
  * 不是「零点后 8 小时」（那天会落到 09:00 或 07:00）。所以走 `atLocalMinute`，
- * 时间块视图的格子也按钟面画，两边一致（docs/relation-graph.md V4）。
+ * 时间块视图的格子也按钟面画，两边一致（docs/views/principles.md V4）。
  */
 export function slotWindowMs(
   dayStartMs: number,

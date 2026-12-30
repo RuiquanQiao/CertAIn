@@ -1,5 +1,5 @@
 /**
- * A task's page: its notes (src/blockmd, docs/relation-graph.md part 7) and its
+ * A task's page: its notes (src/blockmd, docs/views/task-page.md) and its
  * property list. Driven the way a person would, in a real browser: contenteditable,
  * drag and drop and layout do not exist in jsdom.
  */

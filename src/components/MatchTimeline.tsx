@@ -43,7 +43,7 @@ import { ICON } from '@/lib/iconSize';
  * what it always was.
  *
  * Colours are literal hues, not theme tokens, for the same reason the task
- * statuses are (docs/relation-graph.md A1): an objective's colour is semantic —
+ * statuses are (docs/views/analytics.md A1): an objective's colour is semantic —
  * dragon is fire-orange, baron is purple, herald is blue — and should read the
  * same in light, dark, sepia and mint.
  */

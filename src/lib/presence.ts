@@ -2,7 +2,7 @@ import { planDayOf } from '@/lib/today';
 
 /**
  * When the user was last here: looking at the app, or using it (docs/ai-agent.md
- * 2.19). On days nobody comes the assistant writes nothing and tells nothing,
+ * 5.4). On days nobody comes the assistant writes nothing and tells nothing,
  * so there is never a pile to come back to; it takes stock when they return.
  */
 let at = 0;

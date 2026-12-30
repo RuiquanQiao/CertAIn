@@ -70,6 +70,7 @@ import {
   classifySession,
   computeLadder,
   describeRank,
+  gamesByDay,
   ladderGridLines,
   type LadderGame,
   type RankConfig,
@@ -777,7 +778,7 @@ export function TaskAnalyticsView({
   // + every descendant), which is what `blockDepth: 'estimate'` has to read.
   // Without it a purely organisational parent — every minute of its work
   // estimated on its children — coloured as if it were the smallest thing on
-  // the chart (`docs/relation-graph.md` S5; 2026-08-22).
+  // the chart (`docs/views/stack.md` S5; 2026-08-22).
   const lifetimeEstimateOf = useMemo(() => {
     const own = new Map<string, number>();
     for (const [, task] of tasksById) {
@@ -4566,7 +4567,7 @@ function RankClimbBlock({
 }
 
 /** How many weeks of history the activity grid can show. Presets, not a cap —
- *  see V2 (`docs/relation-graph.md`): the user picks the horizon. */
+ *  see V2 (`docs/views/principles.md`): the user picks the horizon. */
 // Caps at 26 weeks — a year-long grid was too wide to read. To see further back,
 // page whole windows with the ‹ › arrows instead of stretching one grid.
 const RANK_ACTIVITY_WEEK_PRESETS = [8, 16, 26];
@@ -4634,20 +4635,7 @@ function RankActivityGrid({
     // cell misses (lib/calendarDays.ts).
     const lastWeekStart = subWeeks(base, clampedOffset).getTime();
     const firstWeekStart = subWeeks(lastWeekStart, weeks - 1).getTime();
-    const perDay = new Map<number, { games: number; wins: number; ms: number }>();
-    let totalGames = 0;
-    let totalMs = 0;
-    for (const g of games) {
-      if (g.startedAt < firstWeekStart) continue;
-      const key = startOfDay(g.startedAt).getTime();
-      const cur = perDay.get(key) ?? { games: 0, wins: 0, ms: 0 };
-      cur.games += 1;
-      if (g.win) cur.wins += 1;
-      cur.ms += g.durationMs;
-      perDay.set(key, cur);
-      totalGames += 1;
-      totalMs += g.durationMs;
-    }
+    const { perDay, totalGames, totalMs } = gamesByDay(games, firstWeekStart, addWeeks(lastWeekStart, 1).getTime());
     const columns = Array.from({ length: weeks }, (_, w) => {
       const weekStart = addWeeks(firstWeekStart, w).getTime();
       return {
@@ -5471,7 +5459,7 @@ function GoalsBlock({ ctx }: { ctx: RenderCtx }) {
 
 // ── Pace trend block — per-type learning acceleration ─────────────────────
 //
-// docs/ai-agent.md §9 #5 (加速度追踪). For each Task.type with enough
+// docs/ai-agent.md C2 (whether the pace is changing). For each Task.type with enough
 // samples, show recent vs lifetime estimation bias + a trend arrow:
 // ↓ improving (recent more accurate), ─ steady, ↑ worsening. The user
 // learns where they're getting faster vs where they keep underestimating.

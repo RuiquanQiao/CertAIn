@@ -3,7 +3,7 @@ import { buildTaskTreeIndex, buildTreeRows, makeRecencyOrder, rollupMax } from '
 import type { Task, TaskRelation } from '@/types/domain';
 
 // Regression tests for the table's "recently worked" order — specifically the
-// two bugs from docs/relation-graph.md V0 (机器绝不在用户眼皮底下挪东西) and the
+// two bugs from docs/views/principles.md V0 (机器绝不在用户眼皮底下挪东西) and the
 // table axioms T3 (frozen snapshot) / T4 (new task to top). The freeze itself
 // lives in the component (a ref captured on mount), but the DISPLAYED order is
 // produced by these two pure helpers — so feeding them a FROZEN map reproduces

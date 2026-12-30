@@ -7,7 +7,7 @@ import type { TaskTreeIndex } from '@/lib/taskTree';
 
 /**
  * Laying planned dates out again after a day did not go as planned
- * (docs/ai-agent.md 2.9). Two kinds of date live in `Task.deadline`:
+ * (docs/ai-agent.md 3.2). Two kinds of date live in `Task.deadline`:
  *  - fixed: the user, or the outside world, set it. Never moved here.
  *  - planned (`auto.deadline`): the app worked it out. Moved here, by itself,
  *    whether or not the tasks are linked to each other.

@@ -152,7 +152,7 @@ describe('buildMatchTimeline', () => {
  * gives the next reader a dated record of where they came from.
  *
  * Verified 2026-08-15 against Riot's 2026 Season One /dev preview and the
- * patch 26.1 notes (see docs/relation-graph.md M6 for the source list).
+ * patch 26.1 notes (see docs/views/timer.md M6 for the source list).
  */
 describe('the default preset matches live 2026 (patch 26.1) values', () => {
   const at = (kind: string) => DEFAULT_MATCH_PREFS.milestones.find((m) => m.kind === kind);

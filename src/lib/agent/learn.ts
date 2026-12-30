@@ -6,7 +6,7 @@ import { localDateString } from '@/lib/calendarDays';
 import { MEMORY_SECTIONS, factsOf, getMemory, setMemory, withFact } from './memory';
 
 /**
- * Keeping what is known of the user true (docs/ai-agent.md 2.21).
+ * Keeping what is known of the user true (docs/ai-agent.md 4.1).
  *
  * The assistant changes the long-term memory by itself, and every change goes on
  * record with what the user said, so that each can be looked at and taken back.

@@ -43,7 +43,7 @@ const KanbanCard = memo(function KanbanCard({
   typeColor: string | undefined;
   statusColor: string | undefined;
   scheme: BoardPrefs;
-  /** Rolled up: own + every descendant (see `docs/relation-graph.md` S5). */
+  /** Rolled up: own + every descendant (see `docs/views/stack.md` S5). */
   elapsedMs: number;
   /** Rolled up the same way, in minutes. */
   estimateMin: number;

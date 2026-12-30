@@ -1,4 +1,4 @@
-/** The assistant's own page (docs/ai-agent.md 2.22): met first, asking to be
+/** The assistant's own page (docs/ai-agent.md 6.1): met first, asking to be
  *  told, with everything of its own beside the conversation. */
 import { expect, test, type Page } from '@playwright/test';
 import { FIRST_REPLY, open, READY } from './fakeClaude';

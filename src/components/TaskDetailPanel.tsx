@@ -313,7 +313,7 @@ export function TaskDetailPanel({
   // never both. So the containment pickers also exclude this task's precedence
   // partners, and the precedence pickers also exclude its whole containment
   // chain (ancestors + descendants — intra-subtree precedence is meaningless,
-  // the layout skips it). See docs/relation-graph.md.
+  // the layout skips it). See docs/views/graph.md.
   const parentExcludes = new Set<string>([
     task.id,
     ...descendantSet,
@@ -388,7 +388,7 @@ export function TaskDetailPanel({
     [allTasks, index, ownElapsedByTaskId],
   );
   const range = estimateRange(rolledUpEstimateMin, spread);
-  // A goal's intrinsic progress, the swimlane's way (docs/ai-agent.md 2.3).
+  // A goal's intrinsic progress, the swimlane's way (docs/views/swimlane.md G4).
   const isGoal = !index.parentOf.has(task.id);
   const goalProgress = useMemo(() => {
     if (!isGoal) return null;
@@ -420,7 +420,7 @@ export function TaskDetailPanel({
     // Reparenting from outside the graph changes the frame of reference for
     // this task's stored graph coords (root-absolute ⇄ parent-relative), so the
     // old values are meaningless — clear them and let autoSeedPositions place
-    // the node afresh (docs/relation-graph.md P4). Without this the container
+    // the node afresh (docs/views/graph.md P4). Without this the container
     // balloons to wrap the child at its stale absolute coords.
     const inherit = newParentId
       ? inheritedChildType(task, allTasks.find((t) => t.id === newParentId))
@@ -928,7 +928,7 @@ export function TaskDetailPanel({
         </dl>
 
         {/* A goal: how far along, in hours — and when it won't make it, the
-         *  three ways out, one tap each (docs/ai-agent.md 2.3). */}
+         *  three ways out, one tap each (docs/ai-agent.md C3). */}
         {goalProgress && !isTerminalStatus(task.status) && (
           <div className="mt-4 space-y-2 rounded-md bg-[var(--color-bg-hover)]/60 px-3 py-2.5 text-body">
             <div className="flex items-center gap-2">

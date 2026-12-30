@@ -105,7 +105,7 @@ export interface ToolContext {
   rules: Rule[];
   /** Sidebar label of a module, in the user's language. */
   moduleLabel: (labelKey: string) => string;
-  /** The stack's event stream (任务栈, docs/ai-agent.md 2.8). */
+  /** The stack's event stream (任务栈, docs/views/stack.md). */
   stackEvents: StackEvent[];
   tuning: ToolTuning;
   /** The user's periods (课表视图) and how to name one. */
@@ -951,7 +951,7 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
     // A bare date is a LOCAL calendar date, "done by" that day — the same
     // 23:59 the swimlane's right edge writes. `Date.parse` would read it as
     // UTC midnight, which west of Greenwich is the evening of the day before
-    // (docs/relation-graph.md V4).
+    // (docs/views/principles.md V4).
     const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
     if (dateOnly) {
       return new Date(+dateOnly[1]!, +dateOnly[2]! - 1, +dateOnly[3]!, 23, 59).getTime();
@@ -1723,7 +1723,7 @@ underwayWithoutDoneWhen: { hint: '进行中或今天要做、但没写完成标�
         target = ms;
       } else if (typeof a.delayDays === 'number' && a.delayDays !== 0) {
         if (t.deadline === undefined) return '错误：这个任务还没有截止日期，用 newDeadlineIso 直接给一个';
-        target = t.deadline + Math.round(a.delayDays) * DAY_MS;
+        target = addDays(t.deadline, Math.round(a.delayDays)).getTime();
       } else {
         return '错误：给 newDeadlineIso 或 delayDays';
       }

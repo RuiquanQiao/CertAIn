@@ -18,7 +18,7 @@ import { NO_CHANGE, findHabits, habitNote, type Habit, type ChangeState, type Ha
 /**
  * What the app looks after by itself: missing details of new tasks, planned
  * dates after a day that went differently, and the one change the user is
- * trying this week (docs/ai-agent.md 2.9 and 2.10). Shown on the Today page;
+ * trying this week (docs/ai-agent.md 3.2 and 3.5). Shown on the Today page;
  * nothing here opens by itself.
  */
 

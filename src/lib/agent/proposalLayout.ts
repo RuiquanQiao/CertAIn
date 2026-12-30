@@ -4,7 +4,7 @@ import type { ProposalPlacement } from './placement';
 
 /**
  * What to draw for the agent's pending proposal on the relation graph — the
- * "ghost" overlay (docs/ai-agent.md 4.3.1 + X6, docs/relation-graph.md P4.1).
+ * "ghost" overlay (docs/ai-agent.md 6.4 + X6, docs/views/graph.md P4.1).
  *
  * Positions come from `placeProposal` (placement.ts): each ghost is drawn
  * exactly where the task will be once accepted, at the size it will have —

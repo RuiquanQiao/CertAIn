@@ -395,7 +395,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
    the line break the user typed. Don't swap it for `normal` (the break would
    collapse into a space) and don't compensate elsewhere with Markdown hard
    breaks (`<br>` + the newline after it = double-spaced lines). See
-   `docs/relation-graph.md` N2. */
+   `docs/views/task-page.md` N2. */
 .markdown-body p {
   margin: 0.5em 0;
   white-space: pre-wrap;
@@ -559,7 +559,7 @@ textarea.note-title-input::placeholder {
 }
 /* On the stack: an INSET ring, so a heavier-looking frame costs the box model
    nothing (a fatter border-width would eat the content area and re-wrap every
-   title — see docs/relation-graph.md P1). */
+   title — see docs/views/graph.md P1). */
 .node-glow-stacked {
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--color-accent) 35%, transparent);
 }

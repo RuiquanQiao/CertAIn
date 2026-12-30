@@ -4,7 +4,7 @@ import { localDateString } from '@/lib/calendarDays';
 
 /**
  * What the assistant is after, and what it has done about it (docs/ai-agent.md
- * 2.17). It is one individual, not a service that starts afresh each time: its
+ * 5.2). It is one individual, not a service that starts afresh each time: its
  * standing aims and its log are its own, it carries them from day to day, and
  * the conversation reads the same ones.
  */

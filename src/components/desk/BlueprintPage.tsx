@@ -12,7 +12,7 @@ import { Blueprint, Changes } from './Blueprint';
 import { TaskLink, button, dim, head } from './parts';
 
 /**
- * The user's plan as it stands (docs/ai-agent.md 2.16): where every goal is
+ * The user's plan as it stands (docs/ai-agent.md 3.4): where every goal is
  * heading, the one question about it the assistant cannot settle, and what
  * changed with what came of it. Nothing here is a second list of things to do,
  * and nothing of the assistant's own: that is on its page.

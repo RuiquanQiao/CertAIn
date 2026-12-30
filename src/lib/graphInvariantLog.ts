@@ -7,7 +7,7 @@ import { computeTimeAxisLayout } from './graphTimeLayout';
  * Graph invariant log — 关系图公理的运行时审计。
  *
  * 每一笔位置写入（自动或手动）都会留一条记录；自动写入还会对照公理做检查，
- * 违规时 `console.warn('[graph:违规] …')`。审计规则与 docs/relation-graph.md
+ * 违规时 `console.warn('[graph:违规] …')`。审计规则与 docs/views/graph.md
  * 的公理一一对应：
  *
  *  - P0/钢筋 · 向量即真理(`auditRebarVectors`):任何布局产出的最终状态里,

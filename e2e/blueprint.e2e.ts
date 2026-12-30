@@ -1,4 +1,4 @@
-/** The blueprint (docs/ai-agent.md 2.16) with a made-up user: when each goal is
+/** The blueprint (docs/ai-agent.md 3.4) with a made-up user: when each goal is
  *  likely to be done, what changed with what came of it, and the brief of the
  *  day; and the tabs above it, which keep their icons at any width. */
 import { expect, test, type Page } from '@playwright/test';

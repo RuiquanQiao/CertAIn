@@ -22,7 +22,7 @@ import { ICON } from '@/lib/iconSize';
 
 /**
  * Today: up to three concrete things. When they are done, the day is done
- * (docs/relation-graph.md 第十部分). The page counts finished things only; it
+ * (docs/views/today.md 第十部分). The page counts finished things only; it
  * shows no hours, no score, and adds nothing by itself once the day is done.
  */
 export function TaskTodayView({

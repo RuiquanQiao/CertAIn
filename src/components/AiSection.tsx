@@ -4,7 +4,7 @@ import { ModelSettings, RunModes } from './AiConfig';
 import { ApiProviders } from './ApiProviders';
 
 /** Settings: which AI answers in this app, and the API services it may use
- *  (docs/ai-agent.md 4.1). */
+ *  (docs/ai-runtime.md 1). */
 export function AiSection() {
   const t = useT();
   const source = useAiSource();

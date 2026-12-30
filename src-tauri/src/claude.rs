@@ -1,4 +1,4 @@
-//! Running the user's own Claude Code (docs/ai-agent.md, "Claude Code").
+//! Running the user's own Claude Code (docs/ai-runtime.md 1.1).
 //!
 //! The app starts the `claude` the user installed, signed in as they already
 //! are; it never reads or keeps their credentials. One process answers one

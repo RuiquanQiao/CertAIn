@@ -1,5 +1,5 @@
 /**
- * One reply as the messages a person would have sent (docs/ai-agent.md 4.4):
+ * One reply as the messages a person would have sent (docs/ai-agent.md 6.2):
  * a paragraph each. What only makes sense whole stays whole: a list with the
  * line that introduces it, a heading with its text, and anything laid out as a
  * document, which would fall to pieces.

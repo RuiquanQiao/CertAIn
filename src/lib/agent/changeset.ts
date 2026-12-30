@@ -140,7 +140,7 @@ export type ChangeOp = (
       reasons?: Array<{ key: FeatureKey; why: string }>;
     }
   | {
-      /** Put a task on the stack (任务栈, docs/ai-agent.md 2.8) — or take it off. */
+      /** Put a task on the stack (任务栈, docs/views/stack.md) — or take it off. */
       kind: 'stackPush' | 'stackDrop';
       taskId: string;
     }
@@ -250,7 +250,7 @@ export async function applyChangeSet(ops: ChangeOp[]): Promise<Map<string, strin
 }
 
 /**
- * One step of taking an accepted proposal back (docs/ai-agent.md 2.7 快照
+ * One step of taking an accepted proposal back (docs/ai-agent.md 6.3 快照
  * rollback). Recorded while the change set is applied — the exact rows it
  * created and the exact field values it overwrote — and stored on the chat
  * message, so the card's undo works after a restart. Plain JSON: a field that

@@ -9,7 +9,7 @@ import { fromDayKey, toDayKey } from '@/lib/calendarDays';
  * Loads every note once (they are short strings, a couple of dozen per day) and
  * then keeps the in-memory list in step with each write **locally**, instead of
  * re-reading the table after every keystroke-batch. Two reasons, both about not
- * moving things under the user's eyes (`docs/relation-graph.md` V0):
+ * moving things under the user's eyes (`docs/views/principles.md` V0):
  *
  *   - a refetch would re-order nothing visibly today, but it would re-create
  *     every row object and re-render the whole grid on each save;
@@ -20,7 +20,7 @@ import { fromDayKey, toDayKey } from '@/lib/calendarDays';
  * `refresh` is exposed for the rare case where something else wrote (an import,
  * a future agent tool); nothing in the view calls it on a normal edit.
  *
- * **The day is translated at this boundary** (docs/relation-graph.md V4,
+ * **The day is translated at this boundary** (docs/views/principles.md V4,
  * lib/calendarDays.ts): the store keeps a zone-independent `toDayKey`, the
  * view only ever sees that date's local midnight in the CURRENT zone. Notes
  * written before the rule hold a Sydney local midnight; `fromDayKey` reads

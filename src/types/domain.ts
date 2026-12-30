@@ -120,7 +120,7 @@ export interface Task {
    *  the record of what was promised. Non-indexed — no Dexie migration. */
   plannedFor?: Array<{ day: number; at: number }>;
   /**
-   * What the app filled in by itself (docs/ai-agent.md 2.9). A field marked
+   * What the app filled in by itself (docs/ai-agent.md 3.2). A field marked
    * here is the app's guess: `deadline` marks a planned date, which the app may
    * move when a day does not go as planned, while an unmarked one is fixed.
    * Changing a field by hand takes its mark off (dexie-store `updateTask`).
@@ -149,12 +149,12 @@ export interface Task {
   /** When the user archived this task; absent = current. Orthogonal to `status`
    *  on purpose: archiving something unfinished must not claim it was done.
    *  Set on every task of an archived subtree, never inherited, so deleting a
-   *  parent cannot change where its children are (docs/relation-graph.md V6).
+   *  parent cannot change where its children are (docs/views/principles.md V6).
    *  Non-indexed — no Dexie migration. */
   archivedAt?: number;
   /**
    * Stack membership: the moment the user picked this task UP for the current
-   * 任务栈 (`docs/ai-agent.md` 2.8). Set = the task is on the stack right now;
+   * 任务栈 (`docs/views/stack.md`). Set = the task is on the stack right now;
    * undefined = it isn't. Deliberately NOT a deadline — a deadline is a promise
    * to the world (and every change of it writes a `DelayRecord` that feeds the
    * estimate calibration), whereas this is a promise to yourself about the next
@@ -167,7 +167,7 @@ export interface Task {
   stackedAt?: number;
   /**
    * What the user said about how a finished task went against its estimate
-   * (docs/ai-agent.md 2.2 完成时结算问答). Asked passively — a one-line strip
+   * (docs/ai-agent.md C2 完成时结算问答). Asked passively — a one-line strip
    * in the detail panel of a done task, never a popup at the moment of
    * finishing — and skippable forever by simply ignoring it. Feeds the
    * assistant's calibration (`get_task`, `get_calibration`) as the "why" behind
@@ -225,7 +225,7 @@ export interface TaskRelation {
    * task's POSITION (rebased on drop) or creating the line (captured on
    * connect). A size change of either endpoint (resize / new child / title
    * wrap) must instead be absorbed by translating the other endpoint's root so
-   * this vector is preserved (docs/relation-graph.md P0). Undefined = not yet
+   * this vector is preserved (docs/views/graph.md P0). Undefined = not yet
    * captured (legacy line, or created outside the graph) → captured from
    * current geometry at the next layout pass. Non-indexed — no Dexie migration.
    */
@@ -297,7 +297,7 @@ export interface SessionResult {
 
 /**
  * A session's KDA — the user's own scoring of how a sitting went, in the shape
- * the ranked ladder already borrows from (`docs/relation-graph.md` M0–M7).
+ * the ranked ladder already borrows from (`docs/views/timer.md` M0–M7).
  *
  * Three rules, all the user's (2026-08-23):
  *
@@ -356,7 +356,7 @@ export interface ManualGame {
 /**
  * One thing that happened to the stack. See `src/lib/stack.ts` for the engine
  * that replays these into legs (任务栈) and version numbers, and
- * `docs/ai-agent.md` 2.8 for why the stack exists at all.
+ * `docs/views/stack.md` for why the stack exists at all.
  *
  *   - `push`  the user picked a task up
  *   - `pop`   a task left the stack because it was FINISHED (auto-recorded when
@@ -408,7 +408,7 @@ export interface JournalEntry {
   id: string;
   /** The date the entry belongs to: a `toDayKey` (zone-independent), or the
    *  local-midnight timestamp entries held before 2026-10-05. Read it only
-   *  through `fromDayKey` (docs/relation-graph.md V4). */
+   *  through `fromDayKey` (docs/views/principles.md V4). */
   day: number;
   period?: JournalPeriod;
   text: string;
@@ -418,7 +418,7 @@ export interface JournalEntry {
 }
 
 /**
- * 课表视图里用户自己写下的一条记录（`docs/relation-graph.md` 第八部分 K0–K8）。
+ * 课表视图里用户自己写下的一条记录（`docs/views/schedule.md` 第八部分 K0–K8）。
  *
  * 和 `TimeBlock` 是两种东西，别混：TimeBlock 是**机器记下的事实**（计时键按下
  * 到松开），这一条是**用户自己写的一句话**——「这一节我在干什么」。两者在同一
@@ -433,7 +433,7 @@ export interface ScheduleLog {
   id: string;
   /** 这条记录属于哪一天。已索引。新写入的是 `toDayKey`（那个日期的 UTC 零点，
    *  任何时区都是同一个数）；2026-10-05 以前写的是当时的本地零点。两种都只能经
-   *  `fromDayKey` 读——`useScheduleLogs` 在边界上统一换算（docs/relation-graph.md V4）。 */
+   *  `fromDayKey` 读——`useScheduleLogs` 在边界上统一换算（docs/views/principles.md V4）。 */
   day: number;
   /** 当天零点起算的**钟面**分钟数（夏令时那天 08:00 仍是 480，不是"零点后 8 小时"）。写下时取的是那一格的窗口，之后用户可以改。 */
   startMin: number;

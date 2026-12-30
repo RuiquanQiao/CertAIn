@@ -186,7 +186,7 @@ export type ScheduleDayAlign = 'week' | 'today';
 
 export interface ScheduleViewPrefs {
   /**
-   * Where the rows come from (docs/relation-graph.md K7):
+   * Where the rows come from (docs/views/schedule.md K7):
    *   - `timetable` the user's own periods + the gaps between them;
    *   - `hourly`    plain back-to-back clock rows, no breaks (`hourly` below),
    *                 for days without fixed periods.
@@ -203,7 +203,7 @@ export interface ScheduleViewPrefs {
    *  number the user types; paging moves by exactly this many days (V2). */
   windowDays: number;
   /**
-   * Which day the window is built around (docs/relation-graph.md K3):
+   * Which day the window is built around (docs/views/schedule.md K3):
    *   - `week`  starts on the first weekday from Settings; the day count only
    *             grows it to the right (drag this week's leftovers into next
    *             week from a Sunday);
@@ -244,7 +244,7 @@ export const DEFAULT_SCHEDULE_VIEW_PREFS: ScheduleViewPrefs = {
 /**
  * Swimlane view's colour scheme. `titleColor` tints the bar's title text;
  * `blockColor` picks the bar's hue. `blockDepth` is intentionally IGNORED by
- * the swimlane — per spec (docs/ai-agent.md 2.3) the bar's colour depth
+ * the swimlane — docs/views/swimlane.md G4 the bar's colour depth
  * always encodes the goal's intrinsic progress (完成的子任务按原估时计费),
  * so the palette only exposes the two hue rows there.
  */
@@ -338,7 +338,7 @@ export const DEFAULT_RANK_PREFS: RankPrefs = {
 };
 
 /**
- * Stack view (`docs/ai-agent.md` 2.8) — colour scheme plus the three numbers a
+ * Stack view (`docs/views/stack.md`) — colour scheme plus the three numbers a
  * leg's projection depends on. Scheme-wise the row plays the table's part:
  * `titleColor` tints the task title, `blockColor` + `blockDepth` tint the row.
  */

@@ -24,7 +24,7 @@ export const G = {
    * at 66. Since then every leaf ALSO reports itsreal rendered height through a
    * ResizeObserver and the layout takes `max(derived, measured)`, so the
    * invariant "text never leaves its box" no longer depends on this number
-   * being right (docs/relation-graph.md, P1 推论). Keeping it accurate only
+   * being right (docs/views/graph.md, P1 推论). Keeping it accurate only
    * saves a frame of correction and avoids reserving height nobody uses.
    *
    * Still: if you change the leaf's title row, re-measure and update this.
@@ -60,7 +60,7 @@ export const G = {
 
 /**
  * ══════════════════════════════════════════════════════════════════════════
- *  钢筋铁律 · THE REBAR LAW (highest priority — docs/relation-graph.md P0)
+ *  钢筋铁律 · THE REBAR LAW (highest priority — docs/views/graph.md P0)
  * ══════════════════════════════════════════════════════════════════════════
  * A `precedes` line's geometry — its stored vector `railDx/railDy` AND the two
  * ports it resolves to — is USER-OWNED TRUTH and RIGID. It may change in
@@ -567,7 +567,7 @@ export interface OverlapResolution {
   /** Positions that must change so nothing overlaps at rest. */
   positions: Map<string, { graphX: number; graphY: number }>;
   /** Vectors of lines attached to a box the SEPARATION shoved aside — de-
-   *  overlapping is a sanctioned line deformation (docs/relation-graph.md P0
+   *  overlapping is a sanctioned line deformation (docs/views/graph.md P0
    *  way ③), so these are rebased to the final geometry and the caller must
    *  persist them (`store.updateRelation`); otherwise the next enforce pass
    *  would drag the box back onto its neighbour. Empty without `rebar` or when
@@ -642,7 +642,7 @@ export function resolveOverlaps(
 
   // ── Pass 0: rebar enforcement (once) ─────────────────────────────────────
   // A size change moved some ports; translate the other end of every stored
-  // vector so no line stretches (docs/relation-graph.md P0). The operated
+  // vector so no line stretches (docs/views/graph.md P0). The operated
   // node is the propagation pin — its rigid body (at each level) stays under
   // the cursor; intra-container followers translate within their container.
   // (`pos` still equals the stored coords here, so `tasks` is the snapshot.)
@@ -1074,7 +1074,7 @@ const ARROW_CTRL_MAX = 200;
 /**
  * Source/target ports + cubic control points for a precedence arrow a→b.
  *
- * ⚖️ THE PRECEDENCE PORT LAW (docs/relation-graph.md P1, user-mandated
+ * ⚖️ THE PRECEDENCE PORT LAW (docs/views/graph.md P1, user-mandated
  * 2026-07-13): a precedence line ALWAYS leaves the predecessor's RIGHT-edge
  * midpoint and enters the successor's LEFT-edge midpoint — no other ports, ever.
  * Stored `fromSide`/`toSide` and the rail vector do NOT choose the side (that
@@ -1310,7 +1310,7 @@ export interface RebarEnforcement {
    *  the CURRENT box sizes. Keyed by taskId; the value is `graphX/graphY` in
    *  that task's own frame (absolute for roots, container-local for children).
    *  Children DO appear here now — an intra-container rebar translates a child
-   *  within its container (docs/relation-graph.md P2, amended). */
+   *  within its container (docs/views/graph.md P2, amended). */
   positions: Map<string, { graphX: number; graphY: number }>;
 }
 
@@ -1321,7 +1321,7 @@ const REBAR_EPS = 0.5;
 /**
  * 钢筋执法 (rebar enforcement) — makes every stored precedence-line vector
  * (`TaskRelation.railDx/railDy`) hold exactly under the current box sizes, by
- * TRANSLATING the two rigid bodies each line pins (docs/relation-graph.md P0: a
+ * TRANSLATING the two rigid bodies each line pins (docs/views/graph.md P0: a
  * size change — resize, new child, longer title — moves a box's edge-midpoint
  * ports; the line is a rigid rebar, so the body on the line's other end follows
  * the port instead of the line stretching).

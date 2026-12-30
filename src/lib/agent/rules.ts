@@ -2,7 +2,7 @@ import { mirrorPref } from '@/lib/prefsVault';
 import { localDateString } from '@/lib/calendarDays';
 
 /**
- * What the user asks of the assistant itself (docs/ai-agent.md 2.11), one entry
+ * What the user asks of the assistant itself (docs/ai-agent.md 4.2), one entry
  * each. CertAIn's own rules in the system prompt are defaults; these win over
  * them. Kept with the open library, never in the AI service's own memory or
  * configuration, so they hold whichever service answers.

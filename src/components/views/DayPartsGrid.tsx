@@ -62,7 +62,7 @@ export function DayPartPanel({
   /** Week-wide intensity range over main-task lines, for the dynamic tint. */
   intensityRange: { min: number; max: number } | undefined;
   /** Rolled-up estimate (minutes) per task — own + every descendant, the
-   *  app-wide rule (`docs/relation-graph.md` S5). The depth of a bar has to
+   *  app-wide rule (`docs/views/stack.md` S5). The depth of a bar has to
    *  mean the same thing here as it does in the table and the graph. */
   estimateByTaskId: Map<string, number>;
   onSelectTask: (taskId: string) => void;

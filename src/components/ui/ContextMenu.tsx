@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
+import { ICON } from '@/lib/iconSize';
 import { placeContextMenu, type MenuPlacement } from '@/lib/menuPlacement';
 
 /**
@@ -185,7 +186,7 @@ export function ContextMenu({
           >
             {anyIcon &&
               (entry.icon ? (
-                <entry.icon size={14} className="shrink-0 opacity-80" />
+                <entry.icon size={ICON.sm} className="shrink-0 opacity-80" />
               ) : (
                 // Keeps labels on one column even in a mixed menu.
                 <span className="w-[14px] shrink-0" />

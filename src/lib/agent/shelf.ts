@@ -1,7 +1,7 @@
 import { JUDGED, type Judged, type Tags } from './facets';
 
 /**
- * Sources ready to be watched (docs/ai-agent.md 2.14), so that nobody has to
+ * Sources ready to be watched (docs/ai-agent.md 5.1), so that nobody has to
  * know where news comes from first. The assistant picks from these for the
  * user's fields; the rest can be switched on by hand. Mostly first-hand:
  * those who release, build or measure the thing; the few that are not say so.

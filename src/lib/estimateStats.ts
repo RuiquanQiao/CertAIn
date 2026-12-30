@@ -246,7 +246,7 @@ export function computeAccelerationByType({
   return rows;
 }
 
-// ── Interval estimates (docs/ai-agent.md 2.2) ───────────────────────────────
+// ── Interval estimates (docs/ai-agent.md C2) ───────────────────────────────
 
 /** Fewer finished-and-timed tasks than this and the user's own spread says
  *  nothing yet — the range falls back to `DEFAULT_RATIOS`. */

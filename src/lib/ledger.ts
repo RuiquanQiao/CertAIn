@@ -4,7 +4,7 @@ import type { TimeBlock } from '@/types/domain';
 import { diff, snapshot, startOfDay, type Change, type Outlook, type Snapshot } from './blueprint';
 
 /**
- * What became of the blueprint, day by day (docs/ai-agent.md 2.16). A day is
+ * What became of the blueprint, day by day (docs/ai-agent.md 3.4). A day is
  * compared with how things stood when the day before ended, so a plan being
  * typed in, or an estimate changed three times, leaves one entry and not many.
  */

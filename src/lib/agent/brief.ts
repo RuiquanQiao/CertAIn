@@ -13,7 +13,7 @@ import { fetchUrl, publicAddress } from './webTools';
 import { describeGoal, readItem, type WorldItem } from './world';
 
 /**
- * What the assistant does with its own time (docs/ai-agent.md 2.17).
+ * What the assistant does with its own time (docs/ai-agent.md 5.2).
  *
  *  1. `triage`, for whatever has come in, by the small model from headlines
  *     alone: worth opening, worth a line, or neither.

@@ -326,7 +326,7 @@ class CertainDb extends Dexie {
     // v14: the stack's event stream (`StackEvent`) — push / pop / drop / close.
     // New table only, no data migration: an install with no events simply has no
     // legs yet, and the first task picked up opens 26.1. `at` is indexed because
-    // every read is a chronological replay (docs/ai-agent.md 2.8); `taskId` is
+    // every read is a chronological replay (docs/views/stack.md); `taskId` is
     // indexed so deleting a task can sweep its events without a table scan.
     this.version(14).stores({
       tasks: 'id, status, deadline, type, createdAt, updatedAt',

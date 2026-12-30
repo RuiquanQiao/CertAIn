@@ -3,7 +3,7 @@ import type { Task, TaskTypeOption } from '@/types/domain';
 /**
  * Types whose deadline the outside world set: an assignment, an exam. Nothing
  * in the app moves such a date, and the assistant may propose it only on the
- * user's own words (docs/ai-agent.md 2.14). Mission is one from the start;
+ * user's own words (docs/ai-agent.md 3.3). Mission is one from the start;
  * the user decides for every type, in the table's type menu.
  *
  * Kept here rather than passed around: planning runs in the background, far
