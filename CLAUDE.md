@@ -72,6 +72,11 @@ Tauri 2 + React + Vite + Dexie(IndexedDB)桌面应用。各视图 / Agent / UI �
 
 - 自带的提示词是**默认做法**,用户自己的要求(`src/lib/agent/rules.ts`,随资料库保存)优先于它。改默认做法时同步设置页「AI 规则」里的说明;新增会提议或写入内容的提示词时带上 `rulesNote(getRules())`。细则 `docs/ai-agent.md` 2.11。
 
+## 应用主动告知的内容只进「助手」对话(2026-12-30 定)
+
+- 后台发现的事(超出预估、期限排不下、外界动态)一律用 `chats.ts` 的 `post()` 写进固定的「助手」对话,不弹窗;事情解决后用 `withdraw()` 收回。细则 `docs/ai-agent.md` 2.14。
+- 锁定的截止日期(默认 Mission)只有用户能改,由 `src/lib/lockedDates.ts` 在代码中阻止。新增任何会改 `deadline` 的路径都要先经过 `dateLocked()`。
+
 ## 官网和在线演示(2026-12-02 建)
 
 - 官网是 `website/` 下的静态页面(中英两版,无构建步骤),线上地址 https://ruiquanqiao.github.io/CertAIn/ 。`.github/workflows/pages.yml` 在 `website/`、`src/` 等有改动推到 main 时自动发布。
