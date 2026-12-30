@@ -64,7 +64,7 @@ Then it loops back to step 3. Each day's real hours feed the next estimate, so t
       <p>It opens ready for work: Today, a table and a graph, with the conversation beside them. Write whatever is weighing on you, in any order. The assistant sorts it out and finds one small thing you can start on today.</p>
       <p>No templates to browse, no databases to design, no tutorial. The other features stay hidden until you want one, or until something you say calls for it and you agree.</p>
     </td>
-    <td width="48%"><img src=".github/assets/onboarding.png" alt="First launch: a conversation headed 'Whatever is on your mind, write it here' beside an empty Today page" /></td>
+    <td width="48%"><img src=".github/assets/onboarding.png" alt="First launch: the assistant’s portrait and a conversation headed 'Whatever is on your mind, write it here' beside an empty Today page" /></td>
   </tr>
 </table>
 
