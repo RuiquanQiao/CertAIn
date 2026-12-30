@@ -4,8 +4,9 @@ import clsx from 'clsx';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { briefNow } from '@/hooks/useStandingBy';
 import { aiProvider } from '@/lib/ai';
-import { lookedAtNews, seeLess, useEditions, useLess, useReceived, useSources, type Story } from '@/lib/agent/sources';
+import { lookedAtNews, seeLess, useEditions, useLess, useReceived, useSources, useUnlooked, type Story } from '@/lib/agent/sources';
 import { useWorldState } from '@/lib/standing';
+import { planDayOf } from '@/lib/today';
 import { openExternal } from '@/lib/openExternal';
 import { tip } from '@/components/ui/tip';
 import { useT } from '@/lib/i18n';
@@ -34,21 +35,39 @@ function Picture({ src, from, big }: { src: string; from: string; big: boolean }
  * it: a sentence on a quiet day, an article with its picture on a day that will
  * be remembered. Only the pile it was made from is folded away.
  */
+const SETTLING_MS = 90_000;
 export function Brief({ tasks, onSelectTask, onDiscuss, onSources }: { tasks: Task[]; onSelectTask?: (id: string) => void; onDiscuss: (quote: string) => void; onSources: () => void }) {
   const t = useT();
   const text = useDayText();
   const { prefs } = useAppPrefs();
-  const editions = useEditions();
+  const all = useEditions();
+  // One that went unread is taken up in a later one.
+  const editions = all.filter((x) => !x.folded);
   const received = useReceived();
   const sources = useSources();
   const less = useLess();
+  const unlooked = useUnlooked() > 0;
   const { reading } = useWorldState();
   const [back, setBack] = useState(0);
   const [shown, setShown] = useState(0);
   const [failed, setFailed] = useState(false);
   const e = editions[Math.min(back, editions.length - 1)];
   // Seen by being on the screen: this only runs while the page is.
-  useEffect(() => void lookedAtNews(), [editions]);
+  // One left unread from another day gives way to today's, which is on its way.
+  const [settling, setSettling] = useState(performance.now() < SETTLING_MS);
+  useEffect(() => {
+    if (!settling) return;
+    const id = setTimeout(() => setSettling(false), SETTLING_MS);
+    return () => clearTimeout(id);
+  }, [settling]);
+  const onItsWay = back === 0 && !!e && unlooked && e.day < planDayOf(Date.now(), prefs.dayStartHour) && prefs.worldWatch > 0 && aiProvider.isAvailable() && (reading || settling);
+  useEffect(() => {
+    if (onItsWay) return;
+    const look = () => document.visibilityState !== 'hidden' && document.hasFocus() && void lookedAtNews();
+    look();
+    window.addEventListener('focus', look);
+    return () => window.removeEventListener('focus', look);
+  }, [all, onItsWay]);
   const told = e?.stories.filter((s) => s.size !== 'line') ?? [];
   const byTopic = new Map<string, Story[]>();
   for (const s of e?.stories ?? []) if (s.size === 'line') byTopic.set(s.topic ?? '', [...(byTopic.get(s.topic ?? '') ?? []), s]);
@@ -78,7 +97,8 @@ export function Brief({ tasks, onSelectTask, onDiscuss, onSources }: { tasks: Ta
       </div>
       {failed && <p className={dim} role="alert">{t('brief.failed')}</p>}
       {!e && <p className={dim}>{t(!prefs.worldWatch ? 'assistant.sources.off' : !sources.length ? 'assistant.news.choosing' : reading ? 'brief.writing' : 'brief.none')}</p>}
-      {e && (
+      {onItsWay && <p className={dim}>{t('brief.writing')}</p>}
+      {e && !onItsWay && (
         <>
           {e.headline && <h4 data-headline className="mt-2 text-title font-semibold leading-snug [overflow-wrap:anywhere]">{e.headline}</h4>}
           <p data-overview className="mt-1.5 text-prose [overflow-wrap:anywhere]">{e.overview || t('brief.nothing')}</p>

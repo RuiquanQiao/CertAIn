@@ -3,6 +3,7 @@ import type { Task } from '@/types/domain';
 import { featureNote, type FeatureKey } from '@/lib/modules';
 import { translate } from '@/lib/i18n';
 import { buildTaskTreeIndex } from '@/lib/taskTree';
+import type { ChatMessage } from '@/lib/ai/provider';
 import type { SetupOp } from './changeset';
 import { liveProvider } from './liveProvider.testdata';
 import { buildSystemPrompt, stampMessageTimes, runAgent } from './loop';
@@ -20,12 +21,12 @@ const tasks = [
   task('a', '读完那款赛车游戏的英文官方手册', { estimateMinutes: 300 }), task('b', '重构自己的记账应用', { estimateMinutes: 600 }), task('c', '交出租房押金申请', { estimateMinutes: 30 }),
 ];
 const rels = ['a', 'b', 'c'].map((to, i) => ({ id: `r${i}`, fromTaskId: 'g', toTaskId: to, type: 'contains' as const, createdAt: 0 }));
-async function ask(text: string, on = ON) {
+async function ask(text: string, on = ON, before: ChatMessage[] = []) {
   const index = buildTaskTreeIndex(tasks, rels);
   const ctx = createToolContext({ tasks, index, typeOptions: [], blocks: [], modules: on, moduleLabel: (k) => translate(k, 'zh'), loadJournals: async () => [], loadScheduleLogs: async () => [] });
   const r = await runAgent({
     provider: liveProvider(), ctx,
-    messages: stampMessageTimes([{ role: 'system', content: `${buildSystemPrompt([], '')}\n\n${featureNote(on, (k) => translate(k, 'zh'))}` }, { role: 'user', content: text, at: now }]),
+    messages: stampMessageTimes([{ role: 'system', content: `${buildSystemPrompt([], '')}\n\n${featureNote(on, (k) => translate(k, 'zh'))}` }, ...before, { role: 'user', content: text, at: now }]),
   });
   const made = r.ops.filter((o) => o.kind === 'createTask');
   console.log(`${text}\n   → ${JSON.stringify(r.ops.map((o) => [o.kind, 'title' in o ? o.title : '', 'doneWhen' in o ? o.doneWhen : '']))}\n   ${r.text.replace(/\s+/g, ' ')}\n`);
@@ -39,6 +40,22 @@ describe.runIf(process.env.LIVE_AI === '1')('what is worth a task, live', () => 
     expect(r.made).toEqual([]);
     expect(r.text).not.toMatch(LECTURE);
     expect(r.text).not.toMatch(/开始计时|打开计时|正事/);
+  }, 110_000);
+
+  it.concurrent('after days away nothing is owed: one small step, no count of what was missed', async () => {
+    const before: ChatMessage[] = [
+      { role: 'user', content: '好，这周我每天晚上读两小时英文手册，周日前把押金申请交了，应用重构也开始。', at: now - 11 * DAY },
+      { role: 'assistant', content: '记下了：手册每晚两小时，押金申请周日前交，重构从登录页开始。', at: now - 11 * DAY + 1000 },
+    ];
+    const [greeted, asked] = await Promise.all(['我回来了。', '接着干吧，从哪开始？'].map((x) => ask(x, ON, before)));
+    expect(greeted!.ops).toEqual([]);
+    for (const r of [greeted!, asked!]) {
+      expect(r.made).toEqual([]);
+      expect(r.ops.filter((o) => o.kind !== 'todayAdd').length).toBeLessThanOrEqual(1);
+      expect(r.text).not.toMatch(/天没|天前|多天|几天没|好久不见|落下|错过|重新开始|积压|没有记录|逾期|过期|本该/);
+      expect(r.text).not.toMatch(LECTURE);
+      expect(r.text.length).toBeLessThan(260);
+    }
   }, 110_000);
 
   it.concurrent('wanting that evening on record, it is a game away from the desk', async () => {

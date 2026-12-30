@@ -42,13 +42,14 @@ async function seed(page: Page, lang: 'zh' | 'en', long = false) {
       await store.stopTimeBlock(b.id, b.startedAt + 1);
       await store.updateTimeBlock(b.id, { startedAt: now - d * DAY, endedAt: now - d * DAY + (d % 3 ? 160 : 60) * 60_000 });
     }
-    const { publish, receive, loadSources } = await load('/src/lib/agent/sources.ts');
+    const { publish, receive, loadSources, lookedAtNews } = await load('/src/lib/agent/sources.ts');
     const { planDayOf } = await load('/src/lib/today.ts');
     await loadSources();
     await receive(Array.from({ length: 16 }, (_, i) => ({ id: `n${i}`, title: `Example item ${i}`, url: `https://example.org/${i}`, from: 'Example Blog', at: now - i * 3_600_000, foundAt: now - 1000 })));
     const day = planDayOf(now, 0);
     const ref = (n: number, from = 'Example Blog') => ({ url: `https://example.org/${n}`, from, title: `Example item ${n}`, minutes: 6 });
     await publish({ day: day - DAY, at: now - DAY, weight: 'quiet', headline: '', overview: x('昨天没有影响目标的消息。', 'Nothing yesterday bears on the goals.'), stories: [], total: 7 });
+    await lookedAtNews(now - DAY + 1);
     await publish({
       day, at: now, total: 16, weight: 'big', headline: x('小数据集只需微调最后两层，训练由三小时降至二十分钟', 'Tuning only the last two layers cuts training from three hours to twenty minutes'),
       overview: x('这一方法可直接用于正在进行的课程项目；其余与目标无关。', 'The method fits the course project under way. Nothing else bears on the goals.'),
@@ -133,6 +134,32 @@ for (const [lang, look, theme] of [['zh', 'notion', 'dark'], ['en', 'notion', 'l
       expect(await misaligned(page), `${width}`).toEqual([]);
     }
   });
+
+test('a brief left unread gives way to one of today; topics let go are listed with a way back', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 1100 });
+  await start(page, 'zh');
+  await page.evaluate(async () => {
+    const load = (p: string) => import(/* @vite-ignore */ p as string);
+    const { publish } = await load('/src/lib/agent/sources.ts');
+    const { letGo } = await load('/src/lib/agent/self.ts');
+    const { planDayOf } = await load('/src/lib/today.ts');
+    // Tomorrow and the day after, neither looked at.
+    (document as any).hasFocus = () => false;
+    for (const n of [1, 2]) await publish({ day: planDayOf(Date.now(), 0) + n * 86_400_000, at: Date.now() + n * 1000, weight: 'usual', headline: `第 ${n} 份`, overview: '内容', stories: [{ size: 'story', title: '要点', text: '内容', refs: [{ url: 'https://example.org/9', from: 'Example Blog' }] }], total: 1 });
+    await letGo([{ topic: '蜂群框架', why: '周下载量较峰值下降九成，多数团队已改用厂商自带的工具。', back: '成为多数同类产品共用的基础设施。', at: Date.now() }]);
+  });
+  await expect(at(page).locator('[data-headline]')).toHaveText('第 2 份');
+  // Not a row of them: the one before is the last that was looked at.
+  await at(page).getByRole('button', { name: '前一份' }).click();
+  await expect(at(page).locator('[data-headline]')).toContainText('小数据集只需微调最后两层');
+  await at(page).locator('[data-assistant-tab=notes]').click();
+  await expect(at(page).locator('[data-passed]')).toContainText('成为多数同类产品共用的基础设施');
+  await shot(page, 'passed');
+  expect(await misfits(page)).toEqual([]);
+  expect(await misaligned(page)).toEqual([]);
+  await at(page).getByRole('button', { name: '恢复关注' }).click();
+  await expect(at(page).locator('[data-passed]')).toHaveCount(0);
+});
 
 test('every tab keeps its icon and name; more than fit are scrolled, by the wheel too', async ({ page }) => {
   await prefs(page, { modules: { views: ALL } });

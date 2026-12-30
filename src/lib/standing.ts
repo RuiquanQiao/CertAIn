@@ -6,10 +6,10 @@ import { applyChangeSetWithUndo, undoChangeSet, type ChangeOp, type UndoStep } f
 import { suppressDeadlineEvents } from '@/lib/deadlineEvents';
 import { loadChats, post, theMessages, wake, withdraw } from '@/lib/agent/chats';
 import { closeFinished, closeNote, dueNotes, editNote, noteLine, theNotes } from '@/lib/agent/notebook';
-import { askSources, chosenLast, follow, forBrief, judged, loadSources, publish, receive, theEditions, theLess, theSources, unjudged } from '@/lib/agent/sources';
+import { askSources, chosenLast, follow, forBrief, judged, loadSources, publish, receive, retire, theEditions, theLess, theSources, unjudged, unread } from '@/lib/agent/sources';
 import { chooseSources, shouldChoose } from '@/lib/agent/chooseSources';
 import { HEADLINES, triage, urgent, workDay, type BriefInput } from '@/lib/agent/brief';
-import { loadSelf, logDay, selfNote } from '@/lib/agent/self';
+import { letGo, loadSelf, logDay, passedNote, selfNote } from '@/lib/agent/self';
 import { askDates, askRemaining, type Remaining } from '@/lib/agent/reestimate';
 import { WORLD_GOALS, goalsToWatch, searchWorld, type WorldItem } from '@/lib/agent/world';
 import { linkIsDead } from '@/lib/agent/webTools';
@@ -224,13 +224,16 @@ const SLIP_DAYS = 3;
 export async function watchBlueprint(o: StandingInput): Promise<void> {
   if (!state) return;
   const change = await keepLedger(outlookOf(o), o.blocks, o.prefs.dayStartHour, o.now);
-  const bad = (change?.effects ?? []).filter((e) => missesNow(e) || slipDays(e) >= SLIP_DAYS);
+  // That less was done than expected, the user knows: the page shows what comes
+  // of it, and it is not brought up. A fixed date it endangers is (watchLate).
+  const causes = (change?.causes ?? []).filter((c) => c.kind !== 'idle' && c.kind !== 'pace');
+  const bad = (causes.length ? change!.effects : []).filter((e) => missesNow(e) || slipDays(e) >= SLIP_DAYS);
   const shifted = Object.fromEntries(bad.map((e) => [e.goalId, state!.shifted[e.goalId] ?? { since: o.now }]));
   // One whose missed fixed date is told already (watchLate) is not told twice.
   const tell = bad.filter((e) => o.now - shifted[e.goalId]!.since >= LASTS_MS && shifted[e.goalId]!.told !== change!.day && !(e.goalId in state!.short));
   for (const e of tell) shifted[e.goalId] = { ...shifted[e.goalId]!, told: change!.day };
   if (JSON.stringify(shifted) !== JSON.stringify(state.shifted)) await save({ shifted });
-  if (tell.length) await post({ key: 'blueprint', content: blueprintNote(o, { ...change!, effects: tell }) });
+  if (tell.length) await post({ key: 'blueprint', content: blueprintNote(o, { ...change!, causes, effects: tell }) });
 }
 const dayText = (day: number) => localDateString(dueAt(day));
 const TOLD_CAUSES = 3;
@@ -346,6 +349,8 @@ export const worldNote = (t: T, items: WorldItem[]): string =>
   ].join('\n\n');
 
 // ── What the sources bring in ─────────────────────────────────────────────
+/** Lots of headlines judged in one go. */
+const LOTS = 4;
 /** Ask the sources that are due, judge what came, and once a day let the
  *  assistant do its own work and write the brief. `provider` = null: what is new waits until there is a service.
  *  `editor`: the model that writes; `again`: write today's anew. */
@@ -365,11 +370,14 @@ export async function watchSources(o: StandingInput, provider: AIProvider | null
       }).catch((e: unknown) => void (notChosen = e));
     await askSources(o.now, again ? theSources() : undefined);
     if (!provider || !editor) return;
+    await loadSelf();
     const base: Omit<BriefInput, 'items'> = {
-      provider, goals: goalsToWatch(o.tasks, o.index).slice(0, 12), tasks: o.tasks, index: o.index, memory: o.memory, less: theLess(), rules: getRules(), language: languageOf(o), now: o.now, signal,
+      provider, passed: passedNote(), goals: goalsToWatch(o.tasks, o.index).slice(0, 12), tasks: o.tasks, index: o.index, memory: o.memory, less: theLess(), rules: getRules(), language: languageOf(o), now: o.now, signal,
     };
-    const items = unjudged(o.now).slice(0, HEADLINES);
-    if (items.length) {
+    // After days away there is more than one lot; a brief is not written on half of it.
+    for (let lot = 0; lot < LOTS; lot++) {
+      const items = unjudged(o.now).slice(0, HEADLINES);
+      if (!items.length) break;
       const { tiers, now } = await triage({ ...base, items });
       await judged(tiers);
       const known = new Set(state.world.urls);
@@ -385,13 +393,16 @@ export async function watchSources(o: StandingInput, provider: AIProvider | null
     const { items: kept, total } = forBrief(day);
     // Nothing to go by yet: neither a goal nor a source.
     if (!total && !base.goals.length) return;
-    await Promise.all([loadSelf(), loadChats()]);
+    await loadChats();
+    const waiting = unread(day);
     const { edition, ...work } = await workDay({
-      ...base, provider: editor, items: kept, total, outlook: outlookNote(o), self: selfNote(), before: theEditions().filter((e) => e.day < day),
+      ...base, passed: undefined, provider: editor, items: kept, total, outlook: outlookNote(o), self: selfNote(), before: theEditions().filter((e) => e.day < day), unread: waiting,
       said: theMessages().flatMap((m) => (m.role === 'user' && m.content ? [m.content.replace(/\s+/g, ' ').slice(0, 300)] : [])).slice(-12),
     });
     await publish({ ...edition, day });
-    await logDay(work.aims, { day, at: o.now, looked: work.looked, did: work.did, next: work.next });
+    await letGo(work.passed);
+    const off = await retire(o.now, (id) => o.tasks.some((x) => x.id === id && !isTerminalStatus(x.status) && x.archivedAt === undefined));
+    await logDay(work.aims, { day, at: o.now, looked: work.looked, did: [work.did, off.length ? o.t('self.retired', { x: off.join(o.t('desk.comma')) }) : ''].filter(Boolean).join(' '), next: work.next });
   } finally {
     sifting = false;
     tell();
@@ -421,6 +432,7 @@ export async function watchNotebook(o: StandingInput, provider: AIProvider | nul
   const done = await wake(
         [
           '（这不是用户的发言，而是你的记事本到时提醒。现在处理以下记事：）', line, '',
+          ...(due.some((e) => o.now - e.due! > DAY) ? ['有的提醒日子已过：先想清楚这件事现在还要不要紧。已不要紧的，直接了结，不提；仍要紧的，按今天的情形说，不说迟了几天、错过了什么。'] : []),
           '需要查证的先用工具查。能由你做完的直接做完。每一条处理后都要用 notebook 了结（done，写明 result），或改到更合适的时间（update，写新的 due）。',
           '需要他知道或答复时，直接写出要对他说的话，第一句点明是哪件事，像熟人开口那样自然、简短，不借机布置任务，不提「记事本」「提醒」这些内部说法；有几件时合成一条说。',
           '没有任何需要告诉他的，就只回复 SILENT。',

@@ -87,6 +87,8 @@ export interface Edition {
   stories: Story[];
   /** How many had come in. */
   total: number;
+  /** Never looked at, and taken up in a later one: not shown any more. */
+  folded?: true;
 }
 /** An edition as it is kept, from when every one had the same two lists too. */
 function readEdition(raw: unknown): Edition[] {
@@ -101,7 +103,7 @@ function readEdition(raw: unknown): Edition[] {
     })),
     ...(e.know ?? []).flatMap((k) => k.lines.map((l): Story => ({ size: 'line', title: '', text: l.text, refs: l.refs, topic: k.topic }))),
   ];
-  return [{ day: e.day, at: e.at, weight: e.weight ?? 'usual', headline: e.headline ?? '', overview: e.overview ?? '', stories, total: e.total ?? 0 }];
+  return [{ day: e.day, at: e.at, weight: e.weight ?? 'usual', headline: e.headline ?? '', overview: e.overview ?? '', stories, total: e.total ?? 0, ...(e.folded ? { folded: true as const } : {}) }];
 }
 interface Saved {
   sources: Source[];
@@ -152,6 +154,8 @@ export const useUnlooked = () => useSyncExternalStore(subscribe, () => {
   const e = data.editions[0];
   return e && e.at > (data.lookedAt ?? 0) ? e.stories.filter((s) => s.size !== 'line').length : 0;
 });
+/** Written on other days than `day` and never looked at. */
+export const unread = (day: number): Edition[] => data.editions.filter((e) => e.day < day && !e.folded && e.at > (data.lookedAt ?? 0));
 /** Not judged yet, the newest first. */
 export const unjudged = (now: number): Received[] =>
   data.received.filter((r) => !r.tier && now - r.foundAt < STALE).sort((a, b) => (b.at ?? b.foundAt) - (a.at ?? a.foundAt));
@@ -369,12 +373,22 @@ export const judged = (tiers: ReadonlyMap<string, NonNullable<Received['tier']>>
 export const publish = (e: Edition): Promise<void> => {
   const again = data.editions.some((x) => x.day === e.day);
   const by = new Map<string, number>();
-  if (!again) for (const s of e.stories) if (s.size !== 'line') for (const from of new Set(s.refs.map((r) => r.from))) by.set(from, (by.get(from) ?? 0) + 1);
+  if (!again) for (const s of e.stories) for (const from of new Set(s.refs.map((r) => r.from))) by.set(from, (by.get(from) ?? 0) + 1);
   return save({
-    editions: [e, ...data.editions.filter((x) => x.day !== e.day)].slice(0, EDITIONS),
+    // What went unread is taken up in this one: one brief is waiting, never a row of them.
+    editions: [e, ...data.editions.filter((x) => x.day !== e.day).map((x) => (x.day < e.day && x.at > (data.lookedAt ?? 0) ? { ...x, folded: true as const } : x))].slice(0, EDITIONS),
     sources: data.sources.map((s) => (by.has(s.name) ? { ...s, told: s.told + by.get(s.name)! } : s)),
   });
 };
+const TRIED = 30 * DAY;
+const TRIED_ITEMS = 15;
+/** Sources the assistant chose that have brought nothing worth telling, or
+ *  whose goals are all over, are dropped without asking. Returns their names. */
+export async function retire(now: number, alive: (goal: string) => boolean): Promise<string[]> {
+  const out = data.sources.filter((s) => s.by === 'assistant' && now - s.addedAt > TRIED && ((s.came >= TRIED_ITEMS && !s.told) || (s.goals.length > 0 && !s.goals.some(alive))));
+  if (out.length) await save({ sources: data.sources.filter((s) => !out.includes(s)) });
+  return out.map((s) => s.name);
+}
 /** Kept by triage since the brief before today's, and how many came in altogether. */
 export function forBrief(day: number): { items: Received[]; total: number } {
   const since = data.editions.find((e) => e.day < day)?.at ?? 0;

@@ -6,6 +6,7 @@ import { DEMO } from '@/demo/demo';
 import { buildTaskTreeIndex } from '@/lib/taskTree';
 import { aiProvider, currentAi, lightAi } from '@/lib/ai';
 import { loadStanding, watchBlueprint, watchDates, watchLate, watchNotebook, watchOverruns, watchSources, watchWorld, worldDue, type StandingInput } from '@/lib/standing';
+import { hereToday, watchPresence } from '@/lib/presence';
 import { commitDaily } from '@/lib/library/git';
 
 const TICK_MS = 60_000;
@@ -62,8 +63,10 @@ export function useStandingBy(o: Input): void {
       if (busy.current || stop) return;
       busy.current = true;
       try {
-        const ai = aiProvider.isAvailable() ? currentAi() : null;
-        if (on) {
+        // On days nobody comes nothing is judged, written or said (docs/ai-agent.md 2.19).
+        const here = hereToday(Date.now(), latest!.prefs.dayStartHour);
+        const ai = here && aiProvider.isAvailable() ? currentAi() : null;
+        if (on && here) {
           if (await watchOverruns(await read(), ai)) await latest!.onChange();
           // Failing here (offline, over quota) must not keep the rest from running.
           if (Date.now() >= datesFrom && (await watchDates(await read(), ai).catch((e: unknown) => {
@@ -72,8 +75,10 @@ export function useStandingBy(o: Input): void {
           }))) await latest!.onChange();
           await watchLate(await read(), !!ai);
         }
-        await watchBlueprint(await read());
-        await watchNotebook(await read(), ai);
+        if (here) {
+          await watchBlueprint(await read());
+          await watchNotebook(await read(), ai);
+        }
         // Reading the sources takes a while when many are due: not waited for.
         if (Date.now() >= sourcesFrom) void read().then((i) => watchSources(i, ai && lightAi(), ai)).catch((e: unknown) => {
           sourcesFrom = Date.now() + RETRY_MS;
@@ -96,10 +101,12 @@ export function useStandingBy(o: Input): void {
         busy.current = false;
       }
     };
+    const leave = watchPresence(() => void tick());
     void loadStanding().then(tick);
     const id = window.setInterval(() => void tick(), TICK_MS);
     return () => {
       stop = true;
+      leave();
       window.clearInterval(id);
     };
   }, [loading, on]);

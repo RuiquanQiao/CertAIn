@@ -47,12 +47,13 @@ const { DEFAULT_APP_PREFS } = await import('@/types/prefs');
 const { translate } = await import('@/lib/i18n');
 const { buildEstimationProfile } = await import('@/lib/estimateStats');
 const { addNote, resetNotebookForTest, theNotes } = await import('@/lib/agent/notebook');
-const { askSources, choseSources, follow, loadSources, resetSourcesForTest, seeLess, theEditions, theReceived, theSources, unjudged } = await import('@/lib/agent/sources');
+const { askSources, choseSources, follow, loadSources, lookedAtNews, publish, resetSourcesForTest, retire, unread, seeLess, theEditions, theReceived, theSources, unjudged } = await import('@/lib/agent/sources');
 const { moreChoices } = await import('./overrun');
 const { localDateString } = await import('./calendarDays');
+const { planDayOf } = await import('./today');
 const { SHELF } = await import('@/lib/agent/shelf');
-const { resetSelfForTest, theSelf } = await import('@/lib/agent/self');
-const { resetLedgerForTest } = await import('./ledger');
+const { resetSelfForTest, takeUp, theSelf } = await import('@/lib/agent/self');
+const { resetLedgerForTest, theLedger } = await import('./ledger');
 
 const NOW = new Date(2026, 5, 10, 15, 0).getTime();
 const MIN = 60_000;
@@ -250,6 +251,15 @@ describe('the blueprint in the conversation', () => {
     expect(notes()).toHaveLength(1);
     expect(notes()[0]!.content).toMatch(/^### 蓝图有变\n\n- 「写论文」预计完成日由 2026-06-\d\d 变为 2026-06-\d\d，晚于期限 2026-06-13。\n\n原因：\n- 「写论文」的预估由 5 小时 改为 25 小时/);
   });
+  it('does not bring up that little was done: the page shows what comes of it', async () => {
+    const due = new Date(2026, 5, 13, 23, 59).getTime();
+    task('写论文', { estimateMinutes: 300, deadline: due });
+    await at(0);
+    await at(10 * 24 * 60);
+    await at(10 * 24 * 60 + 12);
+    expect(theLedger()!.today!.effects.length).toBeGreaterThan(0);
+    expect(notes()).toEqual([]);
+  });
   it('says nothing of a day more or less', async () => {
     task('写论文', { estimateMinutes: 300, deadline: NOW + 30 * DAY });
     await at(0);
@@ -411,6 +421,52 @@ describe('sources', () => {
     answers.push('{"aims":[],"look":[]}', '{"weight":"quiet","overview":"无","stories":[]}');
     await watchSources(later, provider as never);
     expect(theEditions()).toHaveLength(1);
+  });
+
+  it('takes up what went unread in one brief, lets go of what has passed, and says so to itself', async () => {
+    const o = goals();
+    await loadSources();
+    await choseSources(NOW, 1);
+    const story = (n: number, title: string) => ({ size: 'story' as const, title, text: `${title}的全文`, refs: [{ url: `https://example.org/${n}`, from: '示例博客' }] });
+    const day = (n: number) => planDayOf(NOW, 0) - n * DAY;
+    const edition = (n: number, ...stories: ReturnType<typeof story>[]) => publish({ day: day(n), at: NOW - n * DAY, weight: 'usual', headline: `第 ${n} 天前`, overview: '有新消息', stories, total: 1 });
+    await edition(9, story(1, '看过的一篇'));
+    await lookedAtNews(NOW - 9 * DAY + 1);
+    await edition(8, story(2, '蜂群框架一夜走红'));
+    // One waits, never a row of them.
+    await edition(7, story(3, '记账接口月底关闭'));
+    expect(theEditions().filter((e) => !e.folded).map((e) => e.headline)).toEqual(['第 7 天前', '第 9 天前']);
+    expect(unread(day(0)).map((e) => e.headline)).toEqual(['第 7 天前']);
+    answer = '接口月底关闭仍然成立。';
+    answers.push('{"aims":[],"look":[]}', JSON.stringify({
+      weight: 'usual', headline: '接口月底关闭', overview: '须更换接口。', did: '重新核对旧消息', stories: [{ size: 'story', title: '记账接口月底关闭', text: '已确认。', refs: [1] }],
+      passed: [{ topic: '蜂群框架', why: '两周后已无更新', back: '成为同类应用共用的基础' }, { topic: '' }],
+    }));
+    await watchSources(o, provider as never);
+    expect(asked).toContain('记账接口月底关闭的全文');
+    expect(asked).toMatch(/第 7 天前（他没有看过）/);
+    expect(asked).not.toMatch(/第 9 天前（他没有看过）/);
+    expect(theEditions()[0]!.stories).toMatchObject([{ title: '记账接口月底关闭', refs: [{ url: 'https://example.org/3' }] }]);
+    expect(theEditions().filter((e) => !e.folded)).toHaveLength(2);
+    expect(theSelf().passed).toMatchObject([{ topic: '蜂群框架', back: '成为同类应用共用的基础' }]);
+    // Known from then on, until the user wants it back.
+    answers.push('{"aims":[],"look":[]}', '{"weight":"quiet","overview":"无事","stories":[]}');
+    await watchSources({ ...o, now: NOW + DAY }, provider as never);
+    expect(asked).toContain('成为同类应用共用的基础');
+    await takeUp('蜂群框架');
+    expect(theSelf().passed).toEqual([]);
+  });
+
+  it('drops sources of its own that never bring anything, not those of the user', async () => {
+    await loadSources();
+    pages.set(FEED, feed(...Array.from({ length: 3 }, (_, i): [string, number] => [`文章 ${i}`, NOW])));
+    pages.set('https://other.example.org/feed', feed(['另一篇', NOW]));
+    await follow({ url: FEED, by: 'assistant', goal: '开发记账应用' }, NOW);
+    await follow({ url: 'https://other.example.org/feed', by: 'user', goal: '开发记账应用' }, NOW);
+    expect(await retire(NOW + 40 * DAY, () => true)).toEqual([]);
+    expect(await retire(NOW + 10 * DAY, () => false)).toEqual([]);
+    expect(await retire(NOW + 40 * DAY, () => false)).toHaveLength(1);
+    expect(theSources()).toMatchObject([{ by: 'user' }]);
   });
 
   it('chooses sources by itself: from the shelf and beyond, only those that answer; again later if none fitted', async () => {

@@ -95,6 +95,36 @@ describe.runIf(LIVE)('the brief of the day, live', () => {
     for (const e of [a, b]) expect(e.headline + e.overview).not.toMatch(/核实|检索|工具|来源/);
   }, 200_000);
 
+  it('after days away: what still matters is told as it is now, a craze that has died down is let go', async () => {
+    const mine = [task('a', '发布自己开发的 AI 桌面应用', { deadline: now + 40 * DAY })];
+    const day = (n: number) => new Date(now - n * DAY).toISOString().slice(0, 10);
+    const old = [
+      ['https://platformjournal.com/swarmkit', 'SwarmKit 一周获得八万颗星，人人都在用它搭建智能体', 'SwarmKit 上线一周获得八万颗星，社区称它将取代所有智能体框架。'],
+      ['https://platformjournal.com/signing', '微软自 2 月 1 日起停止接受旧式签名证书', '自 2027 年 2 月 1 日起，用旧式证书签名的桌面应用在 Windows 上将无法安装，须改用云端签名，审核约需两周。'],
+    ].map(([url, title, text], n) => ({ day: now - (10 - n) * DAY, at: now - (10 - n) * DAY, weight: 'usual' as const, headline: title!, overview: title!, stories: [{ size: 'story' as const, title: title!, text: text!, refs: [{ url: url!, from: '平台周刊' }] }], total: 3 }));
+    for (const k of Object.keys(web)) delete web[k];
+    Object.assign(web, {
+      'https://platformjournal.com/swarmkit': `SwarmKit gained 80,000 stars in its first week (${day(10)}).`,
+      'https://platformjournal.com/swarmkit-after': `${day(1)}. What became of SwarmKit: weekly downloads fell 93% from the peak, no release for weeks, its two maintainers joined a model vendor. Most teams that tried it went back to the vendors' own agent tools, which now include the same abilities.`,
+      'https://platformjournal.com/signing': `Windows will refuse apps signed with old certificates from 1 February 2027. Cloud signing is required; approval takes about two weeks. Confirmed again on ${day(1)}: no extension.`,
+    });
+    const [w, idle] = await Promise.all([
+      workDay({ ...base, goals: mine, tasks: mine, index: buildTaskTreeIndex(mine, []), provider: liveProvider(), items: [], total: 0, before: old, unread: old, read: async (u) => web[u] ?? '' }),
+      // Only the craze went unread: nothing is left to tell, and nothing is said of it.
+      workDay({ ...base, goals: mine, tasks: mine, index: buildTaskTreeIndex(mine, []), provider: liveProvider(), items: [], total: 0, before: old.slice(0, 1), unread: old.slice(0, 1), read: async (u) => web[u] ?? '' }),
+    ]);
+    console.log(JSON.stringify([w, idle], null, 1));
+    const shown = (e: typeof w.edition) => `${e.headline}${e.overview}${e.stories.map((s) => s.title + s.text).join()}`;
+    expect(shown(w.edition)).toMatch(/签名/);
+    expect(w.edition.stories[0]!.refs[0]!.url).toContain('signing');
+    for (const x of [w, idle]) {
+      expect(shown(x.edition)).not.toMatch(/SwarmKit/);
+      expect(shown(x.edition)).not.toMatch(/没有看|没看|未看|积压|落下|补上|错过了|此前写过/);
+      expect(x.passed.map((p) => p.topic).join()).toMatch(/SwarmKit/i);
+    }
+    expect(w.passed.map((p) => p.topic).join()).not.toMatch(/签名/);
+  }, 200_000);
+
   it('what looked urgent and is not is not passed on', async () => {
     expect(await urgent({ ...base, provider: liveProvider(), items: [items[6]!] })).toEqual([]);
   }, 200_000);

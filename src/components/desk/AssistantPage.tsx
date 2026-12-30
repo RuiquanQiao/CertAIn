@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Check, Circle, CircleCheck, ExternalLink, FileUp, ImageUp, ListPlus, Loader2, Plus, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Check, Circle, CircleCheck, ExternalLink, FileUp, ImageUp, ListPlus, Loader2, Plus, Trash2, Undo2, X } from 'lucide-react';
 import clsx from 'clsx';
 import { store } from '@/db';
 import { isTerminalStatus, type Task, type TimeBlock } from '@/types/domain';
@@ -7,7 +7,7 @@ import { FACES, NAME_MAX, type AssistantLook } from '@/types/prefs';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { addNote, closeNote, dropNote, editNote, loadNotebook, reopenNote, useNotebook, type NotebookEntry } from '@/lib/agent/notebook';
 import { follow, followAll, loadSources, seeAgain, unfollow, useLess, useSources, type Source } from '@/lib/agent/sources';
-import { dropAim, loadSelf, useSelf } from '@/lib/agent/self';
+import { dropAim, loadSelf, takeUp, useSelf } from '@/lib/agent/self';
 import { FIELDS, SHELF, type Shelved } from '@/lib/agent/shelf';
 import { answerDate, answerOverrun, leaveOverrun, outlookOf, spoken, useStanding } from '@/lib/standing';
 import { moreChoices, overruns } from '@/lib/overrun';
@@ -188,7 +188,7 @@ function TaskLink({ id, tasks, onSelectTask, big }: { big?: true; id: string; ta
 const LOG_PAGE = 5;
 function Self() {
   const t = useT();
-  const { aims, log } = useSelf();
+  const { aims, log, passed } = useSelf();
   const [shown, setShown] = useState(LOG_PAGE);
   const line = 'flex items-start gap-1 py-2';
   return (
@@ -221,6 +221,24 @@ function Self() {
             ))}
           </ol>
           {log.length > shown && <button type="button" className={clsx(button, 'mt-2')} onClick={() => setShown((n) => n + 10)}>{t('self.log.more')}</button>}
+        </section>
+      )}
+      {passed.length > 0 && (
+        <section data-passed>
+          <h3 className={head}>{t('self.passed')}</h3>
+          <p className={clsx(dim, 'mt-1')}>{t('self.passed.hint')}</p>
+          <ul className="mt-3 divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
+            {passed.map((x) => (
+              <li key={x.topic} className={line}>
+                <div className="min-w-0 flex-1 py-1 [overflow-wrap:anywhere]">
+                  <p className="text-body font-medium">{x.topic}</p>
+                  <p className="text-label">{x.why}</p>
+                  {x.back && <p className="text-label text-[var(--color-fg-dim)]">{t('self.passed.back', { x: x.back })}</p>}
+                </div>
+                <button type="button" className={act} onClick={() => void takeUp(x.topic)} {...tip(t('self.passed.undo'))}><Undo2 size={ICON.md} /></button>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
     </>
