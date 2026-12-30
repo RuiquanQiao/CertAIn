@@ -49,4 +49,13 @@ describe.runIf(LIVE)('its own notebook, live', () => {
     expect(some.map((x) => [x.url, x.goal])).toEqual([['https://example.org/6', 'g1']]);
     expect(none).toEqual([]);
   }, 110_000);
+
+  it('does not stretch a market round-up to fit something merely mentioned about the user', async () => {
+    const goals = [task('g1', '在新年之前调整好状态'), task('g2', '重构自己开发的桌面应用')];
+    const items: NewItem[] = [{ id: '1', title: '2026: the breakout year for AI-generated media', summary: '18 of the top 20 micro-dramas are AI-generated; a streaming giant buys an AI film studio for $587M.', url: 'https://example.org/1', at: now - DAY, source: 's', foundAt: now }];
+    const o = { provider: liveProvider(), nameOf: () => '示例来源', goals, tasks: goals, index: buildTaskTreeIndex(goals, []), memory: '计算机专业在读，曾做过一个自动剪辑短视频的个人项目。', told: [], now, read: async () => `${items[0]!.summary} Video and image models improved sharply this year; platforms are changing their content strategy.` };
+    const got = await Promise.all([sift({ ...o, items }), sift({ ...o, items }), sift({ ...o, items })]);
+    console.log(JSON.stringify(got.flat().map((x) => x.effect)));
+    expect(got.flat()).toEqual([]);
+  }, 110_000);
 });
