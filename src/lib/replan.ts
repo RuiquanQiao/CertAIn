@@ -19,7 +19,7 @@ import type { TaskTreeIndex } from '@/lib/taskTree';
 
 const DAY_MS = 86_400_000;
 /** Stand-in for a task without an estimate. */
-const UNSIZED_MIN = 60;
+export const UNSIZED_MIN = 60;
 /** With too little on record: a modest day, not an ideal one. */
 const DEFAULT_DAY_MIN = 180;
 const HORIZON_DAYS = 730;

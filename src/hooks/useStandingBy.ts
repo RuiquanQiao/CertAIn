@@ -5,7 +5,7 @@ import { store } from '@/db';
 import { DEMO } from '@/demo/demo';
 import { buildTaskTreeIndex } from '@/lib/taskTree';
 import { aiProvider, currentAi, lightAi } from '@/lib/ai';
-import { loadStanding, watchLate, watchNotebook, watchOverruns, watchSources, watchWorld, worldDue, type StandingInput } from '@/lib/standing';
+import { loadStanding, watchBlueprint, watchDates, watchLate, watchNotebook, watchOverruns, watchSources, watchWorld, worldDue, type StandingInput } from '@/lib/standing';
 import { commitDaily } from '@/lib/library/git';
 
 const TICK_MS = 60_000;
@@ -35,7 +35,13 @@ export async function searchNow(): Promise<boolean> {
   const o = await read();
   if (!worldDue(o, true).length) return false;
   await watchWorld(o, currentAi(), true);
+  await briefNow();
   return true;
+}
+
+/** From the blueprint: ask every source now, and write today's brief anew. */
+export async function briefNow(): Promise<void> {
+  if (aiProvider.isAvailable()) await watchSources(await read(), lightAi(), currentAi(), true);
 }
 
 /** Runs lib/standing.ts while the app is open. */
@@ -50,6 +56,7 @@ export function useStandingBy(o: Input): void {
     let notBefore = Date.now() + WORLD_AFTER_MS;
     let wait = RETRY_MS;
     let sourcesFrom = Date.now() + SOURCES_AFTER_MS;
+    let datesFrom = 0;
     let commitAt = Date.now() + TICK_MS;
     const tick = async () => {
       if (busy.current || stop) return;
@@ -58,11 +65,17 @@ export function useStandingBy(o: Input): void {
         const ai = aiProvider.isAvailable() ? currentAi() : null;
         if (on) {
           if (await watchOverruns(await read(), ai)) await latest!.onChange();
-          await watchLate(await read());
+          // Failing here (offline, over quota) must not keep the rest from running.
+          if (Date.now() >= datesFrom && (await watchDates(await read(), ai).catch((e: unknown) => {
+            datesFrom = Date.now() + RETRY_MS;
+            console.warn('[dates]', e);
+          }))) await latest!.onChange();
+          await watchLate(await read(), !!ai);
         }
+        await watchBlueprint(await read());
         await watchNotebook(await read(), ai);
         // Reading the sources takes a while when many are due: not waited for.
-        if (Date.now() >= sourcesFrom) void read().then((i) => watchSources(i, ai && lightAi())).catch((e: unknown) => {
+        if (Date.now() >= sourcesFrom) void read().then((i) => watchSources(i, ai && lightAi(), ai)).catch((e: unknown) => {
           sourcesFrom = Date.now() + RETRY_MS;
           console.warn('[sources]', e);
         });

@@ -1,0 +1,149 @@
+/** The blueprint (docs/ai-agent.md 2.16) with a made-up user: when each goal is
+ *  likely to be done, what changed with what came of it, and the brief of the
+ *  day; and the tabs above it, which keep their icons at any width. */
+import { expect, test, type Page } from '@playwright/test';
+import type { TaskStore } from '../src/db/store';
+import { misaligned } from './align';
+import { misfits } from './fit';
+import { open, READY } from './fakeClaude';
+
+const DAY = 86_400_000;
+const shot = (page: Page, name: string) => page.screenshot({ path: `.cache/playwright/blueprint-${name}.png` });
+const at = (page: Page) => page.locator('main [data-assistant-page]');
+const ALL = ['today', 'checklist', 'table', 'calendar', 'kanban', 'graph', 'stack', 'swimlane', 'timeline', 'timeBlocks', 'schedule', 'diary', 'analytics', 'desk', 'agent'];
+const prefs = (page: Page, p: object) => page.addInitScript((p) => localStorage.getItem('certain.appPrefs.v1') || localStorage.setItem('certain.appPrefs.v1', JSON.stringify(p)), { onboarded: true, language: 'zh', theme: 'light', autoFill: false, chat: { open: false }, ...p });
+
+/** Three goals, one of them late; two hours a day on record; yesterday the
+ *  course project was still expected in time. */
+async function seed(page: Page, lang: 'zh' | 'en', long = false) {
+  await page.evaluate(async ({ DAY, en, long }) => {
+    const load = (p: string) => import(/* @vite-ignore */ p as string);
+    const { store } = (await load('/src/db/index.ts')) as { store: TaskStore };
+    const now = Date.now();
+    const x = (zh: string, e: string) => (en ? e : zh) + (long ? (en ? ' with a rather long name that goes on and on'.repeat(2) : '名称很长用于检查是否撑破容器'.repeat(4)) : '');
+    const make = async (title: string, o: Record<string, unknown> = {}, parent?: string) => {
+      const t = await store.createTask({ title, status: 'todo', auto: { at: 1, title }, ...o });
+      if (parent) await store.createRelation({ fromTaskId: parent, toTaskId: t.id, type: 'contains' });
+      return t.id;
+    };
+    const course = await make(x('课程项目：图像分类', 'Course project: image classifier'), { deadline: now + 8 * DAY });
+    const old = await make(x('上学期的课程', 'Last term'), { status: 'done', completedAt: now - 40 * DAY });
+    const report = await make(x('写报告', 'Write the report'), { estimateMinutes: 900 }, course);
+    await make(x('训练模型', 'Train the model'), { estimateMinutes: 480 }, course);
+    const site = await make(x('个人网站改版', 'Redo my website'), { deadline: now + 25 * DAY });
+    await make(x('首页', 'Home page'), { estimateMinutes: 360 }, site);
+    await make(x('作品页', 'Work page'), {}, site);
+    await make(x('英语精读十篇', 'Read ten articles'), { estimateMinutes: 600 });
+    await make(x('缴纳水电费', 'Pay the bills'), { estimateMinutes: 15 });
+    await make(x('学会游泳', 'Learn to swim'));
+    await make(x('整理毕业照片', 'Sort the photos'), { estimateMinutes: 180, status: 'done', completedAt: now - 2 * DAY });
+    for (let d = 1; d <= 20; d++) {
+      const b = await store.startTimeBlock(d % 3 ? old : course);
+      await store.stopTimeBlock(b.id, b.startedAt + 1);
+      await store.updateTimeBlock(b.id, { startedAt: now - d * DAY, endedAt: now - d * DAY + (d % 3 ? 160 : 60) * 60_000 });
+    }
+    const { publish, receive, loadSources } = await load('/src/lib/agent/sources.ts');
+    const { planDayOf } = await load('/src/lib/today.ts');
+    await loadSources();
+    await receive(Array.from({ length: 16 }, (_, i) => ({ id: `n${i}`, title: `Example item ${i}`, url: `https://example.org/${i}`, from: 'Example Blog', at: now - i * 3_600_000, foundAt: now - 1000 })));
+    const day = planDayOf(now, 0);
+    const read = (n: number, zh: string, e: string, task?: string) => ({
+      id: `n${n}`, url: `https://example.org/${n}`, title: `Example item ${n}`, from: 'Example Blog', at: now - DAY, minutes: 6, headline: x(zh, e),
+      points: [x('在四十个小型数据集上，微调最后两层的准确率与全部微调相差不到 1%。', 'On forty small datasets, tuning the last two layers came within 1% of tuning all of them.'), x('训练时间由 3 小时降至 20 分钟。', 'Training time fell from 3 hours to 20 minutes.')],
+      why: x('课程项目的模型训练正在进行，时间不足。', 'The model for the course project is being trained, and time is short.'), ...(task ? { task } : {}),
+    });
+    await publish({ day: day - DAY, at: now - DAY, overview: x('昨天没有影响目标的消息。', 'Nothing yesterday bears on the goals.'), read: [], know: [], total: 7 });
+    await publish({
+      day, at: now, total: 16, overview: x('一项研究给出了更省时间的训练方法，可用于正在进行的课程项目；其余与目标无关。', 'One study describes a faster way to train that fits the course project. Nothing else bears on the goals.'),
+      read: [read(0, '小数据集只需微调最后两层', 'Small datasets need only the last two layers tuned', course), read(1, '报告中应写明数据的划分方式', 'Reports should state how the data was split')],
+      know: [{ topic: x('开发工具', 'Developer tools'), lines: [{ text: x('Node.js 26 成为长期支持版本。', 'Node.js 26 is now the long-term support release.'), refs: [{ url: 'https://example.org/5', from: 'Example Blog' }, { url: 'https://example.org/6', from: 'Another Blog' }] }] }],
+    });
+    // Yesterday's picture, from which today differs.
+    const [tasks, relations, blocks] = await Promise.all([store.listTasks(), store.listRelations(), store.listTimeBlocks()]);
+    const { outlook, snapshot } = await load('/src/lib/blueprint.ts');
+    const { buildTaskTreeIndex } = await load('/src/lib/taskTree.ts');
+    const o = outlook({ tasks: tasks.map((t) => (t.id === report ? { ...t, estimateMinutes: 700 } : t)), index: buildTaskTreeIndex(tasks, relations), blocks, now: now - DAY, startHour: 0, dailyHours: 7 });
+    await store.setKV('certain.blueprint.v1', { base: snapshot(o), now: snapshot(o), past: [] });
+  }, { DAY, en: lang === 'en', long });
+}
+async function start(page: Page, lang: 'zh' | 'en', more: object = {}, long = false) {
+  await prefs(page, { language: lang, modules: { views: ['today', 'table', 'graph', 'desk', 'agent'] }, ...more });
+  await open(page, READY, lang);
+  await seed(page, lang, long);
+  await page.reload();
+  await page.locator('[data-view=desk]').click();
+  await expect(at(page).locator('[data-goal]')).toHaveCount(3);
+}
+
+test('which goals will be late, what caused it, and what to read first', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 1300 });
+  await start(page, 'zh');
+  await expect(at(page).locator('[data-verdict]')).toHaveText('3 个目标中，1 个预计晚于期限完成');
+  await expect(at(page).locator('[data-late]')).toHaveCount(1);
+  await expect(at(page).locator('[data-unknown]')).toContainText('学会游泳');
+  await expect(at(page).locator('[data-finished]')).toContainText('整理毕业照片');
+  // The record of changes is brought up to date by the first round.
+  const change = at(page).locator('[data-change-day]');
+  await expect(change).toHaveCount(1, { timeout: 30_000 });
+  await expect(change).toContainText('「写报告」的预估由 11 小时 40 分钟 改为 15 小时');
+  await expect(change.locator('[data-effect]').first()).toContainText('课程项目：图像分类');
+  await expect(change).toContainText('晚于期限');
+  await shot(page, 'zh');
+  expect(await misfits(page)).toEqual([]);
+  expect(await misaligned(page)).toEqual([]);
+  // The brief of the day before, and back.
+  await at(page).getByRole('button', { name: '前一份' }).click();
+  await expect(at(page).locator('[data-overview]')).toHaveText('昨天没有影响目标的消息。');
+  await at(page).getByRole('button', { name: '后一份' }).click();
+  await expect(at(page).locator('[data-read]')).toHaveCount(2);
+  // Less of a kind: on record with the sources, where it is taken back.
+  await at(page).locator('[data-less]').click();
+  await at(page).locator('[data-assistant-tab=sources]').click();
+  await expect(at(page).locator('[data-less-list]')).toContainText('开发工具');
+  await at(page).getByRole('button', { name: '恢复显示' }).click();
+  await expect(at(page).locator('[data-less-list]')).toHaveCount(0);
+  // A goal leads to its task; one without an estimate, to the conversation.
+  await at(page).locator('[data-assistant-tab=overview]').click();
+  await at(page).getByRole('button', { name: '与助手一同理清' }).click();
+  await expect(page.locator('[data-chat-composer]')).toContainText('学会游泳');
+});
+
+for (const [lang, look, theme] of [['zh', 'notion', 'dark'], ['en', 'notion', 'light'], ['en', 'classic', 'dark']] as const)
+  test(`fits at any width, also with long names (${lang}, ${look}, ${theme})`, async ({ page }) => {
+    await start(page, lang, { look, theme }, look === 'classic');
+    for (const width of [1400, 1000, 760, 560]) {
+      await page.setViewportSize({ width, height: 1200 });
+      await page.waitForTimeout(250);
+      await shot(page, `${lang}-${look}-${theme}-${width}`);
+      expect(await misfits(page), `${width}`).toEqual([]);
+      expect(await misaligned(page), `${width}`).toEqual([]);
+    }
+  });
+
+test('every tab keeps its icon and name; more than fit are scrolled, by the wheel too', async ({ page }) => {
+  await prefs(page, { modules: { views: ALL } });
+  await open(page, READY);
+  await page.locator('[data-view=diary]').click();
+  const bar = page.locator('nav[data-views]');
+  for (const width of [1600, 1100, 800, 560]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.waitForTimeout(250);
+    const bare = await bar.locator('[data-view]').evaluateAll((l) => l.filter((b) => !b.querySelector('svg')?.getBoundingClientRect().width || !(b as HTMLElement).innerText.trim()).map((b) => b.getAttribute('data-view')));
+    expect(bare, `${width}`).toEqual([]);
+    // The open one is seen whole, clear of the fading ends.
+    expect(await bar.evaluate((n) => {
+      const [b, o] = [n.getBoundingClientRect(), n.querySelector('[data-on]')!.getBoundingClientRect()];
+      const cut = (n as HTMLElement).dataset.cut ?? '';
+      return o.left >= b.left + (cut.includes('left') ? 30 : -1) && o.right <= b.right - (cut.includes('right') ? 30 : -1);
+    }), `${width}`).toBe(true);
+    await shot(page, `bar-${width}`);
+  }
+  await expect(page.locator('[data-add-feature]')).toBeVisible();
+  await bar.hover();
+  for (let i = 0; i < 12; i++) await page.mouse.wheel(0, -200);
+  await expect(bar).toHaveAttribute('data-cut', 'right');
+  for (let i = 0; i < 12; i++) await page.mouse.wheel(0, 200);
+  await expect(bar).toHaveAttribute('data-cut', 'left');
+  await bar.locator('[data-view]').last().click();
+  await expect(bar.locator('[data-view]').last()).toHaveAttribute('data-on', 'true');
+});

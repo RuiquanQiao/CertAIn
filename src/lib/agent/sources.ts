@@ -7,8 +7,8 @@ import { getPage, publicAddress } from './webTools';
 /**
  * The places the assistant keeps an eye on for the user (docs/ai-agent.md 2.14):
  * the first of the two layers of news from outside. Asking them what is new is
- * plain code and costs no tokens; only what is new goes on to be judged
- * (sift.ts).
+ * plain code and costs no tokens; only what is new goes on to be judged and
+ * written up (brief.ts).
  */
 export interface Source {
   id: string;
@@ -42,11 +42,6 @@ export interface Source {
   came: number;
   told: number;
 }
-/** Something new, waiting to be judged. */
-export interface NewItem extends FeedItem {
-  source: string;
-  foundAt: number;
-}
 /** Why an item was worth telling. */
 export interface Verdict {
   what: string;
@@ -63,13 +58,29 @@ export interface Received {
   at?: number;
   foundAt: number;
   verdict?: Verdict;
-  /** Looked at and put away. */
-  away?: true;
+  summary?: string;
+  /** Worth opening, worth a line, or neither; none = not judged yet. */
+  tier?: 'read' | 'know' | 'skip';
+}
+/** The brief of one day (brief.ts). */
+export interface Edition {
+  /** Day key (calendarDays.ts). */
+  day: number;
+  at: number;
+  overview: string;
+  /** In the order to read them. */
+  read: { id: string; url: string; title: string; from: string; at: number; headline: string; points: string[]; why: string; minutes?: number; task?: string }[];
+  know: { topic: string; lines: { text: string; refs: { url: string; from: string }[] }[] }[];
+  /** How many had come in. */
+  total: number;
 }
 interface Saved {
   sources: Source[];
-  inbox: NewItem[];
   received: Received[];
+  /** The newest first. */
+  editions: Edition[];
+  /** Kinds of thing to see less of. */
+  less: string[];
   /** When the assistant last chose sources by itself, and whether it found any. */
   chosen?: { at: number; n: number };
   /** The page was last looked at. */
@@ -85,27 +96,36 @@ const TIRED = 4;
 /** What the assistant adds by itself stops here; the user may go on. */
 const MOST_BY_ASSISTANT = 40;
 const KNOWN = 400;
-const INBOX = 200;
-const RECEIVED = 300;
+const RECEIVED = 400;
+const EDITIONS = 60;
 /** So many new items at once on a page without a feed look like a new design. */
 const SUSPECT = 6;
 /** An item can wait this long to be judged; then it is no longer news. */
 const STALE = 14 * DAY;
 
-const EMPTY: Saved = { sources: [], inbox: [], received: [] };
+const EMPTY: Saved = { sources: [], received: [], editions: [], less: [] };
 let data = EMPTY;
 let ready = false;
 const listeners = new Set<() => void>();
 export const theSources = () => data.sources;
-export const inbox = () => data.inbox;
 const subscribe = (l: () => void) => (listeners.add(l), () => void listeners.delete(l));
 export const useSources = () => useSyncExternalStore(subscribe, theSources);
 export const theReceived = () => data.received;
 export const useReceived = () => useSyncExternalStore(subscribe, theReceived);
 export const chosenLast = () => data.chosen;
 export const useChosenLast = () => useSyncExternalStore(subscribe, chosenLast);
-/** Worth telling, and not looked at since. */
-export const useUnlooked = () => useSyncExternalStore(subscribe, () => data.received.filter((r) => r.verdict && !r.away && r.foundAt > (data.lookedAt ?? 0)).length);
+export const theEditions = () => data.editions;
+export const useEditions = () => useSyncExternalStore(subscribe, theEditions);
+export const theLess = () => data.less;
+export const useLess = () => useSyncExternalStore(subscribe, theLess);
+/** What the newest brief says to read, if it has not been looked at. */
+export const useUnlooked = () => useSyncExternalStore(subscribe, () => {
+  const e = data.editions[0];
+  return e && e.at > (data.lookedAt ?? 0) ? e.read.length : 0;
+});
+/** Not judged yet, the newest first. */
+export const unjudged = (now: number): Received[] =>
+  data.received.filter((r) => !r.tier && now - r.foundAt < STALE).sort((a, b) => (b.at ?? b.foundAt) - (a.at ?? a.foundAt));
 
 let loading: Promise<void> | null = null;
 export function loadSources(): Promise<void> {
@@ -113,8 +133,9 @@ export function loadSources(): Promise<void> {
     data = {
       sources: (Array.isArray(raw?.sources) ? raw.sources : []).filter((s) => s && typeof s.id === 'string' && !!publicAddress(s.url))
         .map((s) => ({ ...s, goals: s.goals ?? [], known: s.known ?? [], came: s.came ?? 0, told: s.told ?? 0 })),
-      inbox: Array.isArray(raw?.inbox) ? raw.inbox : [],
       received: Array.isArray(raw?.received) ? raw.received : [],
+      editions: Array.isArray(raw?.editions) ? raw.editions : [],
+      less: Array.isArray(raw?.less) ? raw.less : [],
       ...(raw?.chosen ? { chosen: raw.chosen } : {}),
       ...(raw?.lookedAt ? { lookedAt: raw.lookedAt } : {}),
     };
@@ -133,13 +154,14 @@ async function save(next: Partial<Saved>): Promise<void> {
 export const choseSources = (at: number, n: number) => save({ chosen: { at, n } });
 export const lookedAtNews = async (now = Date.now()): Promise<void> => {
   await loadSources();
-  if (data.received.some((r) => r.foundAt > (data.lookedAt ?? 0))) await save({ lookedAt: now });
+  if ((data.editions[0]?.at ?? 0) > (data.lookedAt ?? 0)) await save({ lookedAt: now });
 };
-export const putAway = (id: string) => save({ received: data.received.map((r) => (r.id === id ? { ...r, away: true } : r)) });
+export const seeLess = (topic: string) => save({ less: [...data.less.filter((x) => x !== topic), topic].slice(-30) });
+export const seeAgain = (topic: string) => save({ less: data.less.filter((x) => x !== topic) });
 /** Found by looking for it rather than on a source: goes with the rest. */
 export const receive = (list: Received[]): Promise<void> => {
   const had = new Set(data.received.map((r) => r.id));
-  return save({ received: [...data.received, ...list.filter((r) => !had.has(r.id))].slice(-RECEIVED) });
+  return save({ received: [...data.received, ...list.filter((r) => !had.has(r.id)).map((r) => ({ ...r, tier: 'read' as const }))].slice(-RECEIVED) });
 };
 const patch = (id: string, p: Partial<Source>) => save({ sources: data.sources.map((s) => (s.id === id ? { ...s, ...p } : s)) });
 
@@ -228,7 +250,7 @@ export async function follow(w: Wanted, now = Date.now()): Promise<Followed> {
 }
 export const unfollow = async (id: string): Promise<void> => {
   await loadSources();
-  await save({ sources: data.sources.filter((s) => s.id !== id), inbox: data.inbox.filter((i) => i.source !== id) });
+  await save({ sources: data.sources.filter((s) => s.id !== id) });
 };
 /** Follow everything in an OPML file, unless it does not answer. */
 export async function followAll(opml: string, tell?: (done: number, of: number) => void): Promise<{ added: number; already: number; failed: string[] }> {
@@ -261,14 +283,11 @@ async function withDates(items: FeedItem[], ask: boolean): Promise<FeedItem[]> {
   });
   return items.map((i) => (dated.has(i.id) ? { ...i, at: dated.get(i.id)! } : i));
 }
-/** Into the inbox, and on record. */
-const taken = (fresh: FeedItem[], s: Source, now: number): Pick<Saved, 'inbox' | 'received'> => {
-  const waiting = new Set(data.inbox.map((i) => i.id));
+/** On record, to be judged. */
+const taken = (fresh: FeedItem[], s: Source, now: number): Pick<Saved, 'received'> => {
   const had = new Set(data.received.map((r) => r.id));
   return {
-    inbox: [...data.inbox, ...fresh.filter((i) => !waiting.has(i.id)).map((i) => ({ ...i, source: s.id, foundAt: now }))]
-      .filter((i) => now - i.foundAt < STALE).slice(-INBOX),
-    received: [...data.received, ...fresh.filter((i) => !had.has(i.id)).map((i): Received => ({ id: i.id, title: i.title, url: i.url, from: s.name, foundAt: now, ...(i.at ? { at: i.at } : {}) }))].slice(-RECEIVED),
+    received: [...data.received, ...fresh.filter((i) => !had.has(i.id)).map((i): Received => ({ id: i.id, title: i.title, url: i.url, from: s.name, foundAt: now, ...(i.at ? { at: i.at } : {}), ...(i.summary ? { summary: i.summary.slice(0, 200) } : {}) }))].slice(-RECEIVED),
   };
 };
 /** A few at a time. */
@@ -281,7 +300,7 @@ async function some<T>(list: T[], work: (x: T) => Promise<unknown>, at = 4): Pro
 export const sourcesDue = (now: number): Source[] =>
   data.sources.filter((s) => now - (s.askedAt ?? 0) >= ((s.failed ?? 0) >= TIRED ? DAY : EVERY_MS));
 
-/** Ask those that are due. What is new waits in the inbox. */
+/** Ask those that are due. What is new waits to be judged. */
 export async function askSources(now: number, list = sourcesDue(now)): Promise<number> {
   let came = 0;
   await some(list, async (s) => {
@@ -314,19 +333,25 @@ export async function askSources(now: number, list = sourcesDue(now)): Promise<n
   });
   return came;
 }
-/** Judged: out of the inbox, and counted for the sources that were right. */
-export const judged = (items: NewItem[], told: { item: NewItem; verdict: Verdict }[]): Promise<void> => {
-  const gone = new Set(items.map((i) => i.id));
-  const why = new Map(told.map((x) => [x.item.id, x.verdict]));
+/** Judged from the headlines. */
+export const judged = (tiers: ReadonlyMap<string, NonNullable<Received['tier']>>): Promise<void> =>
+  save({ received: data.received.map((r) => (tiers.has(r.id) ? { ...r, tier: tiers.get(r.id)! } : r)) });
+/** A day has one brief: written again, it takes the place of the one before. */
+export const publish = (e: Edition): Promise<void> => {
+  const again = data.editions.some((x) => x.day === e.day);
+  const by = new Map<string, number>();
+  if (!again) for (const r of e.read) by.set(r.from, (by.get(r.from) ?? 0) + 1);
   return save({
-    inbox: data.inbox.filter((i) => !gone.has(i.id)),
-    received: data.received.map((r) => (why.has(r.id) ? { ...r, verdict: why.get(r.id)! } : r)),
-    sources: data.sources.map((s) => {
-      const n = told.filter((x) => x.item.source === s.id).length;
-      return n ? { ...s, told: s.told + n } : s;
-    }),
+    editions: [e, ...data.editions.filter((x) => x.day !== e.day)].slice(0, EDITIONS),
+    sources: data.sources.map((s) => (by.has(s.name) ? { ...s, told: s.told + by.get(s.name)! } : s)),
   });
 };
+/** Kept by triage since the brief before today's, and how many came in altogether. */
+export function forBrief(day: number): { items: Received[]; total: number } {
+  const since = data.editions.find((e) => e.day < day)?.at ?? 0;
+  const all = data.received.filter((r) => r.foundAt > since);
+  return { items: all.filter((r) => r.verdict || r.tier === 'read' || r.tier === 'know'), total: all.length };
+}
 
 /** For the assistant, when it looks for more: what is followed, and what came of it. */
 export const sourcesNote = (all: Source[]): string =>

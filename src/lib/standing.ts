@@ -1,19 +1,25 @@
 import { useSyncExternalStore } from 'react';
 import { store } from '@/db';
-import { STATUS_DONE, isTerminalStatus, type Task, type TaskTypeOption } from '@/types/domain';
+import { STATUS_DONE, STATUS_ONHOLD, isOutOfPlay, isTerminalStatus, type Task, type TaskTypeOption } from '@/types/domain';
 import type { AIProvider } from '@/lib/ai/provider';
 import { applyChangeSetWithUndo, undoChangeSet, type ChangeOp, type UndoStep } from '@/lib/agent/changeset';
+import { suppressDeadlineEvents } from '@/lib/deadlineEvents';
 import { loadChats, post, theMessages, wake, withdraw } from '@/lib/agent/chats';
 import { closeFinished, closeNote, dueNotes, editNote, noteLine, theNotes } from '@/lib/agent/notebook';
-import { askSources, chosenLast, follow, inbox, judged, loadSources, receive, theSources } from '@/lib/agent/sources';
+import { askSources, chosenLast, follow, forBrief, judged, loadSources, publish, receive, theEditions, theLess, theSources, unjudged } from '@/lib/agent/sources';
 import { chooseSources, shouldChoose } from '@/lib/agent/chooseSources';
-import { HEADLINES, sift } from '@/lib/agent/sift';
-import { askRemaining, type Remaining } from '@/lib/agent/reestimate';
+import { HEADLINES, compose, triage, urgent, type BriefInput } from '@/lib/agent/brief';
+import { askDates, askRemaining, type Remaining } from '@/lib/agent/reestimate';
 import { WORLD_GOALS, goalsToWatch, searchWorld, type WorldItem } from '@/lib/agent/world';
 import { linkIsDead } from '@/lib/agent/webTools';
 import { getRules } from '@/lib/agent/rules';
 import { lateFixed, replan, type CareInput } from '@/lib/care';
 import { localDateString } from '@/lib/calendarDays';
+import { dateLocked } from '@/lib/lockedDates';
+import { dueAt } from '@/lib/replan';
+import { planDayOf } from '@/lib/today';
+import { missesNow, outlook, slipDays, type Change, type Outlook } from '@/lib/blueprint';
+import { keepLedger } from '@/lib/ledger';
 import { overruns, roundUp } from '@/lib/overrun';
 
 /**
@@ -33,10 +39,12 @@ export interface StandingInput extends CareInput {
   t: T;
 }
 
-/** An estimate the assistant has corrected, and how to take it back. */
+/** An estimate or a date the assistant has changed, and how to take it back. */
 export interface Corrected {
   at: number;
   taskId: string;
+  /** Minutes unless it says otherwise. */
+  what?: 'date';
   from: number;
   to: number;
   why: string;
@@ -50,6 +58,11 @@ interface Standing {
   /** The user would rather not be asked, at this estimate. */
   quiet: Record<string, number>;
   corrected: Corrected[];
+  /** Whose dates are: set by the outside world, the user's own aim, or not
+   *  clear, each for the date it was asked about. */
+  dates: Record<string, { due: number; whose: 'outside' | 'own' | 'unsure' }>;
+  /** Goals whose expected day has moved for the worse, since when, and the day told. */
+  shifted: Record<string, { since: number; told?: number }>;
   /** Fixed dates that do not fit, the date they had, and what is missing. */
   late: Record<string, number>;
   short: Record<string, number>;
@@ -63,15 +76,16 @@ interface Standing {
     told: string[];
   };
 }
-const NOTHING: Standing = { asked: {}, quiet: {}, corrected: [], late: {}, short: {}, world: { goals: [], urls: [], told: [] } };
+const NOTHING: Standing = { asked: {}, quiet: {}, corrected: [], dates: {}, shifted: {}, late: {}, short: {}, world: { goals: [], urls: [], told: [] } };
 let state: Standing | null = null;
 let searching = false;
+let sifting = false;
 const listeners = new Set<() => void>();
 const tell = () => {
-  view = { lastAt: state?.world.lastAt, failedAt: state?.world.failedAt, searching };
+  view = { lastAt: state?.world.lastAt, failedAt: state?.world.failedAt, searching, reading: sifting };
   for (const l of listeners) l();
 };
-let view: { lastAt?: number; failedAt?: number; searching: boolean } = { searching: false };
+let view: { lastAt?: number; failedAt?: number; searching: boolean; /** The sources are being asked, or the brief written. */ reading: boolean } = { searching: false, reading: false };
 const subscribe = (l: () => void) => (listeners.add(l), () => void listeners.delete(l));
 export const useWorldState = () => useSyncExternalStore(subscribe, () => view);
 /** What the page shows as needing attention; null = not read yet. */
@@ -79,7 +93,8 @@ export const useStanding = () => useSyncExternalStore(subscribe, () => state);
 
 export async function loadStanding(): Promise<void> {
   const s = await store.getKV<Partial<Standing>>(KEY);
-  state = { ...NOTHING, ...s, world: { ...NOTHING.world, ...s?.world } };
+  // Before 2.16 it asked about almost everything: those are looked at again.
+  state = { ...NOTHING, ...s, ...(s && !s.dates ? { asked: {} } : {}), world: { ...NOTHING.world, ...s?.world } };
   tell();
 }
 async function save(patch: Partial<Standing>): Promise<void> {
@@ -95,6 +110,8 @@ export function spoken(t: T, min: number): string {
   return [h ? t('desk.hours', { n: h }) : '', r ? t('desk.minutes', { n: r }) : ''].filter(Boolean).join(' ');
 }
 
+/** Changes that can be taken back. */
+const KEPT = 100;
 // ── Work that has run over ────────────────────────────────────────────────
 /** Re-estimate what has run over where the records tell, and keep the rest as
  *  a question on the page. Says nothing. Returns whether anything changed. */
@@ -104,7 +121,7 @@ export async function watchOverruns(o: StandingInput, provider: AIProvider | nul
   await loadChats();
   // Asked in the conversation by an earlier version.
   if (theMessages().some((m) => m.choices && /^(over|world):/.test(m.key ?? ''))) await withdraw((k) => /^(over|world):/.test(k));
-  const fresh = over.filter((x) => state!.asked[x.task.id] !== x.task.estimateMinutes).slice(0, 5);
+  const fresh = over.filter((x) => state!.asked[x.task.id] !== x.task.estimateMinutes && state!.quiet[x.task.id] !== x.task.estimateMinutes).slice(0, 5);
   if (!fresh.length) return false;
 
   const spent = new Map<string, number>();
@@ -127,7 +144,7 @@ export async function watchOverruns(o: StandingInput, provider: AIProvider | nul
       const { undo } = await applyChangeSetWithUndo([{ kind: 'updateTask', taskId: task.id, estimateMinutes: to, overrun: true, why: r.why } as ChangeOp]);
       const moved = await replanAfter(o);
       changed = true;
-      await save({ corrected: [{ at: o.now, taskId: task.id, from: task.estimateMinutes!, to, why: r.why!, moved, undo }, ...state.corrected.filter((c) => c.taskId !== task.id)].slice(0, 10) });
+      await save({ corrected: [{ at: o.now, taskId: task.id, from: task.estimateMinutes!, to, why: r.why!, moved, undo }, ...state.corrected].slice(0, KEPT) });
     } else await save({ asked: { ...state.asked, [task.id]: task.estimateMinutes! } });
   }
   return changed;
@@ -143,22 +160,100 @@ export async function answerOverrun(task: Task, spentMin: number, moreMin: numbe
 export const leaveOverrun = (task: Task) => save({ quiet: { ...state!.quiet, [task.id]: task.estimateMinutes! } });
 export async function undoCorrected(c: Corrected): Promise<void> {
   await undoChangeSet(c.undo);
-  // Its question would come straight back otherwise.
-  await save({ corrected: state!.corrected.filter((x) => x !== c), asked: { ...state!.asked, [c.taskId]: c.from } });
+  // It would be changed straight back otherwise.
+  await save({
+    corrected: state!.corrected.filter((x) => x !== c),
+    ...(c.what === 'date' ? { dates: { ...state!.dates, [c.taskId]: { due: c.from, whose: 'outside' as const } } } : { asked: { ...state!.asked, [c.taskId]: c.from }, quiet: { ...state!.quiet, [c.taskId]: c.from } }),
+  });
 }
-export const forgetCorrected = (c: Corrected) => save({ corrected: state!.corrected.filter((x) => x !== c) });
 async function replanAfter(o: StandingInput): Promise<number> {
   const tasks = await store.listTasks();
   return replan({ ...o, tasks }, true);
 }
 
+// ── The blueprint ─────────────────────────────────────────────────────────
+export const outlookOf = (o: CareInput): Outlook =>
+  outlook({ tasks: o.tasks, index: o.index, blocks: o.blocks, now: o.now, startHour: o.prefs.dayStartHour, dailyHours: o.prefs.stackTuning.dailyHours });
+
+/** A date set by hand that will not hold. The user's own aim moves to the day
+ *  it is likely to be done; what the outside world set stays; where it is not
+ *  clear which, the page asks. Returns whether anything moved. */
+export async function watchDates(o: StandingInput, provider: AIProvider | null, signal?: AbortSignal): Promise<boolean> {
+  if (!state || !provider) return false;
+  const { ends, day } = outlookOf(o);
+  const wrong = o.tasks.filter((t) => {
+    if (t.deadline === undefined || t.auto?.deadline || dateLocked(t) || isOutOfPlay(t) || t.status === STATUS_ONHOLD || t.archivedAt !== undefined) return false;
+    const due = planDayOf(t.deadline, 0);
+    return due < day || (ends.get(t.id) ?? 0) > due;
+  });
+  const open = wrong.filter((t) => state!.dates[t.id]?.due !== t.deadline).slice(0, 10);
+  if (open.length) {
+    const said = await askDates({ provider, tasks: open, all: o.tasks, index: o.index, typeOptions: o.typeOptions, rules: getRules(), now: o.now, signal });
+    await save({ dates: { ...state.dates, ...Object.fromEntries(open.map((t) => [t.id, { due: t.deadline!, whose: said.get(t.id) ?? 'unsure' }])) } });
+  }
+  let moved = false;
+  for (const t of wrong) if (state.dates[t.id]?.whose === 'own' && state.dates[t.id]!.due === t.deadline && (await moveDate(t, Math.max(day, ends.get(t.id) ?? day), o.now))) moved = true;
+  return moved;
+}
+async function moveDate(was: Task, day: number, now: number): Promise<boolean> {
+  const t = await store.getTask(was.id);
+  if (!t || t.deadline !== was.deadline || t.auto?.deadline || dateLocked(t)) return false;
+  const [from, to] = [t.deadline!, dueAt(day)];
+  if (from === to) return false;
+  // From here on it is a planned date like any other: moved without asking again.
+  await suppressDeadlineEvents(() => store.updateTask(t.id, { deadline: to, auto: { ...t.auto, deadline: true } }));
+  await save({
+    corrected: [{ at: now, taskId: t.id, what: 'date' as const, from, to, why: '', moved: 0, undo: [{ kind: 'restoreTask' as const, id: t.id, fields: { deadline: from, auto: t.auto ?? null } }] }, ...state!.corrected].slice(0, KEPT),
+  });
+  return true;
+}
+/** The user says whose the date is. */
+export async function answerDate(t: Task, whose: 'outside' | 'own'): Promise<void> {
+  await save({ dates: { ...state!.dates, [t.id]: { due: t.deadline!, whose } } });
+}
+
+/** So long a change has to last before it is told: the user may be in the middle of planning. */
+const LASTS_MS = 10 * 60_000;
+const SLIP_DAYS = 3;
+/** Keep the record of the blueprint, and tell of a change that matters: a goal
+ *  that now misses its date, or is expected days later than before. */
+export async function watchBlueprint(o: StandingInput): Promise<void> {
+  if (!state) return;
+  const change = await keepLedger(outlookOf(o), o.blocks, o.prefs.dayStartHour, o.now);
+  const bad = (change?.effects ?? []).filter((e) => missesNow(e) || slipDays(e) >= SLIP_DAYS);
+  const shifted = Object.fromEntries(bad.map((e) => [e.goalId, state!.shifted[e.goalId] ?? { since: o.now }]));
+  // One whose missed fixed date is told already (watchLate) is not told twice.
+  const tell = bad.filter((e) => o.now - shifted[e.goalId]!.since >= LASTS_MS && shifted[e.goalId]!.told !== change!.day && !(e.goalId in state!.short));
+  for (const e of tell) shifted[e.goalId] = { ...shifted[e.goalId]!, told: change!.day };
+  if (JSON.stringify(shifted) !== JSON.stringify(state.shifted)) await save({ shifted });
+  if (tell.length) await post({ key: 'blueprint', content: blueprintNote(o, { ...change!, effects: tell }) });
+}
+const dayText = (day: number) => localDateString(dueAt(day));
+const TOLD_CAUSES = 3;
+export function blueprintNote(o: Pick<StandingInput, 't' | 'tasks'>, c: Change): string {
+  const name = (id: string) => plain(o.tasks.find((x) => x.id === id)?.title ?? '');
+  return [
+    `### ${o.t('blueprint.told.title')}`,
+    c.effects.map((e) => `- ${o.t(e.due !== undefined && e.to > e.due ? 'blueprint.told.misses' : 'blueprint.told.later', { goal: plain(e.title), from: dayText(e.from), to: dayText(e.to), due: e.due !== undefined ? dayText(e.due) : '' })}`).join('\n'),
+    c.causes.length ? `${o.t('blueprint.told.because')}\n${c.causes.slice(0, TOLD_CAUSES).map((x) => `- ${causeText(o.t, x, name)}`).join('\n')}` : '',
+    o.t('blueprint.told.end'),
+  ].filter(Boolean).join('\n\n');
+}
+export function causeText(t: T, c: Change['causes'][number], name: (id: string) => string): string {
+  if (c.kind === 'estimate') return t('blueprint.cause.estimate', { task: name(c.taskId), from: spoken(t, c.from), to: spoken(t, c.to) });
+  if (c.kind === 'idle') return t('blueprint.cause.idle', { n: c.days, min: c.min < 1 ? t('desk.minutes', { n: 0 }) : spoken(t, c.min), expected: spoken(t, c.expected) });
+  if (c.kind === 'pace') return t(c.to < c.from ? 'blueprint.cause.slower' : 'blueprint.cause.faster', { from: spoken(t, c.from), to: spoken(t, c.to) });
+  return t(`blueprint.cause.${c.kind}`, { goal: name(c.goalId), n: c.n, d: spoken(t, c.min) });
+}
+
 // ── Fixed dates that no longer fit ────────────────────────────────────────
 const LATE_DAYS = 21;
 const LATE_MIN = 60;
-export async function watchLate(o: StandingInput): Promise<void> {
+/** `judged`: whether a service has said whose the dates are. */
+export async function watchLate(o: StandingInput, judged = false): Promise<void> {
   if (!state) return;
   const byId = new Map(o.tasks.map((t) => [t.id, t] as const));
-  const late = lateFixed(o).filter((l) => l.due >= o.now && l.due < o.now + LATE_DAYS * DAY && l.shortMin >= LATE_MIN && byId.has(l.taskId)).slice(0, 5);
+  const late = lateFixed(o).filter((l) => l.due >= o.now && l.due < o.now + LATE_DAYS * DAY && l.shortMin >= LATE_MIN && byId.has(l.taskId) && (!judged || dateLocked(byId.get(l.taskId)!) || state!.dates[l.taskId]?.whose === 'outside')).slice(0, 5);
   if (!late.length) {
     if (!Object.keys(state.late).length) return;
     await save({ late: {}, short: {} });
@@ -247,40 +342,50 @@ export const worldNote = (t: T, items: WorldItem[]): string =>
   ].join('\n\n');
 
 // ── What the sources bring in ─────────────────────────────────────────────
-let sifting = false;
-/** Ask the sources that are due, and judge what came. `provider` = null: what
- *  is new waits until there is a service. */
-export async function watchSources(o: StandingInput, provider: AIProvider | null, signal?: AbortSignal): Promise<void> {
+/** Ask the sources that are due, judge what came, and write the brief of the
+ *  day. `provider` = null: what is new waits until there is a service.
+ *  `editor`: the model that writes; `again`: write today's anew. */
+export async function watchSources(o: StandingInput, provider: AIProvider | null, editor = provider, again = false, signal?: AbortSignal): Promise<void> {
   if (!state || sifting) return;
   sifting = true;
+  tell();
   let notChosen: unknown;
   try {
     await loadSources();
+    if (!o.prefs.worldWatch) return;
     // Choosing them must not hold up the ones there are, nor pass unnoticed.
-    if (o.prefs.worldWatch && provider && shouldChoose(o.now, chosenLast()))
+    if (provider && shouldChoose(o.now, chosenLast()))
       await chooseSources({
         provider, goals: goalsToWatch(o.tasks, o.index).slice(0, 12), tasks: o.tasks.filter((x) => !isTerminalStatus(x.status)), index: o.index, memory: o.memory,
-        rules: getRules(), language: o.prefs.language === 'en' ? 'en' : 'zh', now: o.now, signal,
+        rules: getRules(), language: languageOf(o), now: o.now, signal,
       }).catch((e: unknown) => void (notChosen = e));
-    if (o.prefs.worldWatch) await askSources(o.now);
-    const items = [...inbox()].sort((a, b) => (b.at ?? b.foundAt) - (a.at ?? a.foundAt)).slice(0, HEADLINES);
-    if (!items.length || !provider || !o.prefs.worldWatch) return;
-    const w = state.world;
-    const goals = goalsToWatch(o.tasks, o.index).slice(0, 12);
-    const known = new Set(w.urls);
-    const told = (await sift({
-      provider, items, goals, tasks: o.tasks, index: o.index, memory: o.memory, told: w.told.slice(-30), rules: getRules(), now: o.now, signal,
-      nameOf: (id) => theSources().find((s) => s.id === id)?.name ?? '',
-    })).filter((x) => !known.has(x.url));
-    await judged(items, told.map((x) => ({ item: x.item, verdict: { what: x.what, effect: x.effect, ...(x.goal ? { goal: x.goal } : {}) } })));
-    if (!told.length) return;
-    await save({ world: { ...state.world, urls: [...state.world.urls, ...told.map((x) => x.url)].slice(-300), told: [...state.world.told, ...told.map((x) => x.what)].slice(-60) } });
-    await sayNow(o, told);
+    await askSources(o.now, again ? theSources() : undefined);
+    if (!provider || !editor) return;
+    const base: Omit<BriefInput, 'items'> = {
+      provider, goals: goalsToWatch(o.tasks, o.index).slice(0, 12), tasks: o.tasks, index: o.index, memory: o.memory, less: theLess(), rules: getRules(), language: languageOf(o), now: o.now, signal,
+    };
+    const items = unjudged(o.now).slice(0, HEADLINES);
+    if (items.length) {
+      const { tiers, now } = await triage({ ...base, items });
+      await judged(tiers);
+      const known = new Set(state.world.urls);
+      const first = now.filter((i) => !known.has(i.url));
+      const told = first.length ? await urgent({ ...base, items: first }) : [];
+      if (told.length) {
+        await save({ world: { ...state.world, urls: [...state.world.urls, ...told.map((x) => x.url)].slice(-300), told: [...state.world.told, ...told.map((x) => x.what)].slice(-60) } });
+        await sayNow(o, told);
+      }
+    }
+    const day = planDayOf(o.now, o.prefs.dayStartHour);
+    const { items: kept, total } = forBrief(day);
+    if (total && (again || theEditions()[0]?.day !== day)) await publish(kept.length ? { ...(await compose({ ...base, provider: editor, items: kept, total })), day } : { day, at: o.now, overview: '', read: [], know: [], total });
   } finally {
     sifting = false;
+    tell();
     if (notChosen) throw notChosen;
   }
 }
+const languageOf = (o: StandingInput) => (o.prefs.language === 'en' ? ('en' as const) : ('zh' as const));
 
 // ── The assistant's own notebook ──────────────────────────────────────────
 /** Entries a wake-up deals with at once. */

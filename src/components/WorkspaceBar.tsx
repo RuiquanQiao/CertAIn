@@ -15,15 +15,11 @@ import { AppMark } from './AppMark';
 import { FEATURE_ICONS } from './featureIcons';
 import { ICON } from '@/lib/iconSize';
 
-/** How much of a tab there is room for: icon and name, the name, or the icon
- *  (the open tab keeps its name). Every view stays in reach at any width. */
-const DENSITIES = ['full', 'name', 'icon'] as const;
-type Density = (typeof DENSITIES)[number];
-
 /**
  * The strip along the top of the window: the conversation's switch, a tab for
  * each view that is on, and the way to the rest (docs/ui-chrome.md U10).
- * Tabs are dragged to reorder. In the desktop app it is also the title bar
+ * Tabs keep their icon and name at any width; more than fit are scrolled
+ * sideways. They are dragged to reorder. In the desktop app it is also the title bar
  * (U12): its empty parts move the window, and its right end is left to
  * WindowControls.
  */
@@ -54,25 +50,43 @@ export function WorkspaceBar({
   };
 
   const box = useRef<HTMLElement | null>(null);
-  const rulers = useRef<HTMLDivElement | null>(null);
-  const [density, setDensity] = useState<Density>('full');
+  /** Tabs are hidden past this end. */
+  const [cut, setCut] = useState({ left: false, right: false });
   useLayoutEffect(() => {
-    const fit = () => {
-      const room = box.current?.clientWidth ?? 0;
-      const rows = [...(rulers.current?.children ?? [])] as HTMLElement[];
-      setDensity(DENSITIES.find((_, i) => (rows[i]?.offsetWidth ?? 0) <= room) ?? 'icon');
+    const el = box.current!;
+    const look = () => {
+      const left = el.scrollLeft > 1;
+      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+      setCut((c) => (c.left === left && c.right === right ? c : { left, right }));
     };
-    fit();
-    const watch = new ResizeObserver(fit);
-    if (box.current) watch.observe(box.current);
-    if (rulers.current) for (const row of rulers.current.children) watch.observe(row);
-    return () => watch.disconnect();
+    // The wheel turns up and down; there is only sideways to go here.
+    const wheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || el.scrollWidth <= el.clientWidth) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaMode ? e.deltaY * 32 : e.deltaY;
+    };
+    look();
+    let width = el.clientWidth;
+    const watch = new ResizeObserver(() => {
+      if (el.clientWidth !== width) showOpen(el);
+      width = el.clientWidth;
+      look();
+    });
+    watch.observe(el);
+    for (const tab of el.children) watch.observe(tab);
+    el.addEventListener('scroll', look, { passive: true });
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => {
+      watch.disconnect();
+      el.removeEventListener('scroll', look);
+      el.removeEventListener('wheel', wheel);
+    };
   }, [listed.length]);
 
   // In a window too small for every tab, the open one is brought into sight.
   useLayoutEffect(() => {
-    box.current?.querySelector('[data-view][data-on]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [active, density]);
+    if (box.current) showOpen(box.current);
+  }, [active, listed.length]);
 
   const chat = (
     <button
@@ -104,30 +118,26 @@ export function WorkspaceBar({
           <span className="mx-1 h-4 w-px shrink-0 bg-[var(--color-border)]" />
         </>
       )}
-      <nav ref={box} data-views data-layout-viewport data-tauri-drag-region className="flex h-full min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
+      <nav
+        ref={box}
+        data-views
+        data-layout-viewport
+        data-tauri-drag-region
+        data-cut={[cut.left && 'left', cut.right && 'right'].filter(Boolean).join(' ') || undefined}
+        className="ws-tabs flex h-full min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]"
+      >
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
           <SortableContext items={listed} strategy={horizontalListSortingStrategy}>
             {listed.map((key) => (
-              <Tab key={key} id={key} on={key === active} density={density} onSelect={onSelect} />
+              <Tab key={key} id={key} on={key === active} onSelect={onSelect} />
             ))}
           </SortableContext>
         </DndContext>
-        <button type="button" data-add-feature className={small} onClick={onAddFeature} {...tip(t('features.add'))}>
-          <Plus size={ICON.lg} />
-        </button>
       </nav>
-      {/* The same tabs at each density, never seen: what the choice is made from. */}
-      <div ref={rulers} aria-hidden className="pointer-events-none invisible absolute left-0 top-0 h-0 overflow-hidden">
-        {DENSITIES.map((d) => (
-          <div key={d} className="flex w-max gap-1 pr-9">
-            {listed.map((key) => (
-              <span key={key} className="ws-tab shrink-0" data-on={key === active || undefined}>
-                <TabFace id={key} density={d} on={key === active} />
-              </span>
-            ))}
-          </div>
-        ))}
-      </div>
+      <button type="button" data-add-feature className={small} onClick={onAddFeature} {...tip(t('features.add'))}>
+        <Plus size={ICON.lg} />
+      </button>
+      <div data-tauri-drag-region className="h-full min-w-0 flex-1" />
       <button type="button" className={small} onClick={onOpenProfile} {...tip(t('sidebar.profile'))}>
         <UserCircle2 size={ICON.lg} />
       </button>
@@ -144,21 +154,14 @@ export function WorkspaceBar({
   );
 }
 
-function TabFace({ id, density, on }: { id: ViewKey; density: Density; on: boolean }) {
-  const t = useT();
-  const Icon = FEATURE_ICONS[id];
-  return (
-    <>
-      {density !== 'name' && <Icon size={ICON.lg} />}
-      {(density !== 'icon' || on) && <span>{t(featureInfo(id).labelKey)}</span>}
-    </>
-  );
-}
+const showOpen = (el: HTMLElement): void => {
+  el.querySelector('[data-view][data-on]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+};
 
-function Tab({ id, on, density, onSelect }: { id: ViewKey; on: boolean; density: Density; onSelect: (v: ViewKey) => void }) {
+function Tab({ id, on, onSelect }: { id: ViewKey; on: boolean; onSelect: (v: ViewKey) => void }) {
   const t = useT();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
-  const name = t(featureInfo(id).labelKey);
+  const Icon = FEATURE_ICONS[id];
   return (
     <button
       ref={setNodeRef}
@@ -168,8 +171,6 @@ function Tab({ id, on, density, onSelect }: { id: ViewKey; on: boolean; density:
       data-view={id}
       data-on={on || undefined}
       aria-current={on ? 'page' : undefined}
-      aria-label={name}
-      {...(density === 'icon' && !on ? tip(name) : {})}
       onClick={() => onSelect(id)}
       style={{
         transform: transform ? `translate3d(${transform.x}px, 0, 0)` : undefined,
@@ -179,7 +180,8 @@ function Tab({ id, on, density, onSelect }: { id: ViewKey; on: boolean; density:
       }}
       className={clsx('ws-tab relative shrink-0 touch-none', isDragging && 'cursor-grabbing shadow-md')}
     >
-      <TabFace id={id} density={density} on={on} />
+      <Icon size={ICON.lg} />
+      <span>{t(featureInfo(id).labelKey)}</span>
       {id === 'desk' && !on && <DeskCount />}
     </button>
   );

@@ -175,6 +175,10 @@
   letter-spacing: var(--look-title-spacing);
 }
 .ws-bar { border-bottom: 1px solid var(--color-border); background: var(--color-bg-elev); }
+/* The tabs, fading out at an end with more past it. */
+.ws-tabs { scroll-padding-inline: 2rem; --cut-l: 0px; --cut-r: 0px; mask-image: linear-gradient(to right, transparent, #000 var(--cut-l), #000 calc(100% - var(--cut-r)), transparent); }
+.ws-tabs[data-cut~='left'] { --cut-l: 2rem; }
+.ws-tabs[data-cut~='right'] { --cut-r: 2rem; }
 .ws-tab {
   display: inline-flex;
   height: 1.875rem;

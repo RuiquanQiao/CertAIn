@@ -1,56 +1,66 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Check, Circle, CircleCheck, ExternalLink, FileUp, ImageUp, ListPlus, Loader2, MessageSquareText, Plus, Trash2, X } from 'lucide-react';
-import { format, isSameYear } from 'date-fns';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Check, Circle, CircleCheck, ExternalLink, FileUp, ImageUp, ListPlus, Loader2, Plus, Trash2, X } from 'lucide-react';
 import clsx from 'clsx';
 import { store } from '@/db';
 import { isTerminalStatus, type Task, type TimeBlock } from '@/types/domain';
 import { FACES, NAME_MAX, type AssistantLook } from '@/types/prefs';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { addNote, closeNote, dropNote, editNote, loadNotebook, reopenNote, useNotebook, type NotebookEntry } from '@/lib/agent/notebook';
-import { follow, followAll, loadSources, lookedAtNews, putAway, unfollow, useReceived, useSources, type Source } from '@/lib/agent/sources';
+import { follow, followAll, loadSources, seeAgain, unfollow, useLess, useSources, type Source } from '@/lib/agent/sources';
 import { FIELDS, SHELF, type Shelved } from '@/lib/agent/shelf';
-import { answerOverrun, forgetCorrected, leaveOverrun, spoken, undoCorrected, useStanding } from '@/lib/standing';
+import { answerDate, answerOverrun, leaveOverrun, outlookOf, spoken, useStanding } from '@/lib/standing';
 import { moreChoices, overruns } from '@/lib/overrun';
 import { localDateString } from '@/lib/calendarDays';
+import type { TaskTreeIndex } from '@/lib/taskTree';
+import { planDayOf } from '@/lib/today';
 import { DateTimePicker } from '@/components/ui/DateTimePicker';
 import { openExternal } from '@/lib/openExternal';
 import { tip } from '@/components/ui/tip';
-import { translate, useDateFmt, useT } from '@/lib/i18n';
+import { translate, useT } from '@/lib/i18n';
 import { ICON } from '@/lib/iconSize';
 import { FaceOf, useAssistantName } from '../chat/Avatar';
+import { Blueprint, Changes } from './Blueprint';
+import { Brief } from './Brief';
+import { Day, act, button, dim, head } from './parts';
 
-const TABS = ['notes', 'sources', 'look'] as const;
+const TABS = ['overview', 'notes', 'sources', 'look'] as const;
 type Tab = (typeof TABS)[number];
-const act =
-  'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]';
 const field =
   'field-sizing-content block w-full min-w-0 resize-none bg-transparent text-body outline-none placeholder:text-[var(--color-fg-dim)]';
-const button =
-  'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--color-border)] px-3 text-label transition-colors hover:bg-[var(--color-bg-hover)] disabled:opacity-40';
-const dim = 'text-label text-[var(--color-fg-dim)]';
-const head = 'look-title text-heading';
-
 /**
- * The assistant's page (docs/ai-agent.md 2.15): what it thinks deserves the
- * user's attention, news from outside, its own notebook, its sources and its
- * looks. It is a page to look at, not a second list of things to do: nothing
- * here can be ticked off except the assistant's own notes. A tab of the
- * workspace; `onBack` = shown in place of the conversation, for whoever has
- * that tab switched off.
+ * The blueprint, and what the assistant looks after beside it (docs/ai-agent.md
+ * 2.15, 2.16): where every goal is heading, the one question it cannot settle
+ * itself, the brief of the day, and what changed with what came of it; on
+ * further tabs its notebook, its sources and its looks. Nothing here is a
+ * second list of things to do. A tab of the workspace; `onBack` = shown in
+ * place of the conversation, for whoever has that tab switched off.
  */
-export function AssistantPage({ tasks, blocks, onBack, onSelectTask, onChange, onDiscuss }: {
+export function AssistantPage({ tasks, index, blocks, onBack, onSelectTask, onChange, onDiscuss, onAsk }: {
   tasks: Task[];
+  index: TaskTreeIndex;
   blocks: TimeBlock[];
   onBack?: () => void;
   onSelectTask?: (id: string) => void;
   onChange: () => Promise<void> | void;
   /** Hand a piece of news to the conversation, as a quotation. */
   onDiscuss: (quote: string) => void;
+  /** Put words into the conversation's box, for the user to send. */
+  onAsk: (text: string) => void;
 }) {
   const t = useT();
   const { prefs } = useAppPrefs();
   const name = useAssistantName();
-  const [tab, setTab] = useState<Tab>('notes');
+  const [tab, setTab] = useState<Tab>('overview');
+  const [today, setToday] = useState(() => planDayOf(Date.now(), prefs.dayStartHour));
+  useEffect(() => {
+    const id = setInterval(() => setToday(planDayOf(Date.now(), prefs.dayStartHour)), 60_000);
+    return () => clearInterval(id);
+  }, [prefs.dayStartHour]);
+  const plan = useMemo(
+    () => outlookOf({ tasks, index, blocks, now: Date.now(), prefs, memory: '' }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `today`: another day, another outlook
+    [tasks, index, blocks, prefs, today],
+  );
   useEffect(() => {
     void loadNotebook();
     void loadSources();
@@ -72,14 +82,14 @@ export function AssistantPage({ tasks, blocks, onBack, onSelectTask, onChange, o
               <ArrowLeft size={ICON.lg} />
             </button>
           )}
-          <div className={clsx('flex items-center gap-4', onBack ? 'mt-1' : 'mt-3')}>
-            <FaceOf look={prefs.assistant} size="4rem" />
+          <div className={clsx('flex items-center gap-3', onBack ? 'mt-1' : 'mt-2')}>
+            <FaceOf look={prefs.assistant} size="2.5rem" />
             <div className="min-w-0">
-              <h2 className="look-title truncate text-title">{name}</h2>
+              <h2 className="truncate text-heading font-medium">{name}</h2>
               <p className={dim}>{t('assistant.about')}</p>
             </div>
           </div>
-          <div role="tablist" className="mt-5 flex flex-wrap gap-1 border-b border-[var(--color-border)] pb-2">
+          <div role="tablist" className="mt-3 flex flex-wrap gap-1 border-b border-[var(--color-border)] pb-2">
             {TABS.map((k) => (
               <button key={k} type="button" role="tab" data-assistant-tab={k} aria-selected={tab === k} data-on={tab === k || undefined} className="ws-tab" onClick={() => setTab(k)}>
                 {t(`assistant.tab.${k}`)}
@@ -87,18 +97,16 @@ export function AssistantPage({ tasks, blocks, onBack, onSelectTask, onChange, o
             ))}
           </div>
           <div role="tabpanel" className="mt-5">
-            {tab === 'notes' ? (
-              <div className="grid grid-cols-1 gap-x-10 gap-y-8 @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-                <div className="min-w-0 space-y-8">
-                  <Attention tasks={tasks} blocks={blocks} onSelectTask={onSelectTask} onChange={onChange} />
-                  <News tasks={tasks} onSelectTask={onSelectTask} onDiscuss={onDiscuss} onSources={() => setTab('sources')} />
+            {tab === 'overview' ? (
+              <div className="space-y-9">
+                <Blueprint plan={plan} onSelectTask={onSelectTask} onAsk={onAsk} />
+                <Attention tasks={tasks} blocks={blocks} onSelectTask={onSelectTask} onChange={onChange} />
+                <div className="grid grid-cols-1 gap-x-12 gap-y-9 @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                  <div className="min-w-0"><Brief tasks={tasks} onSelectTask={onSelectTask} onDiscuss={onDiscuss} onSources={() => setTab('sources')} /></div>
+                  <div className="min-w-0"><Changes tasks={tasks} onSelectTask={onSelectTask} onChange={onChange} /></div>
                 </div>
-                <section className="min-w-0">
-                  <h3 className={head}>{t('assistant.notes.title')}</h3>
-                  <Notes tasks={tasks} onSelectTask={onSelectTask} onChange={onChange} />
-                </section>
               </div>
-            ) : <div className="max-w-[46rem]">{tab === 'sources' ? <Sources tasks={tasks} onSelectTask={onSelectTask} /> : <Looks />}</div>}
+            ) : <div className="max-w-[46rem]">{tab === 'notes' ? <Notes tasks={tasks} onSelectTask={onSelectTask} onChange={onChange} /> : tab === 'sources' ? <Sources tasks={tasks} onSelectTask={onSelectTask} /> : <Looks />}</div>}
           </div>
         </div>
       </div>
@@ -106,129 +114,57 @@ export function AssistantPage({ tasks, blocks, onBack, onSelectTask, onChange, o
   );
 }
 
-// ── What deserves attention ───────────────────────────────────────────────
-/** Read off the tasks: settled there, or here through the same tasks. */
+// ── What only the user can say ────────────────────────────────────────────
+/** Fixed dates that do not fit, and one question at a time: whatever the
+ *  assistant can settle itself never gets here. */
 function Attention({ tasks, blocks, onSelectTask, onChange }: { tasks: Task[]; blocks: TimeBlock[]; onSelectTask?: (id: string) => void; onChange: () => Promise<void> | void }) {
   const t = useT();
   const s = useStanding();
-  const byId = new Map(tasks.map((x) => [x.id, x] as const));
-  const over = !s ? [] : overruns(tasks, blocks, Date.now()).filter(({ task: x }) => s.asked[x.id] === x.estimateMinutes && s.quiet[x.id] !== x.estimateMinutes);
-  const late = !s ? [] : Object.entries(s.short).flatMap(([id, min]) => {
-    const task = byId.get(id);
-    return task?.deadline && task.deadline === s.late[id] && !isTerminalStatus(task.status) ? [{ task, min }] : [];
-  });
-  const corrected = !s ? [] : s.corrected.filter((c) => byId.get(c.taskId)?.estimateMinutes === c.to && !isTerminalStatus(byId.get(c.taskId)!.status));
-  const row = 'py-3 [overflow-wrap:anywhere]';
+  if (!s) return null;
+  const over = overruns(tasks, blocks, Date.now()).filter(({ task: x }) => s.asked[x.id] === x.estimateMinutes && s.quiet[x.id] !== x.estimateMinutes);
+  const unsure = tasks.filter((x) => x.deadline !== undefined && !x.auto?.deadline && !isTerminalStatus(x.status) && x.archivedAt === undefined && s.dates[x.id]?.whose === 'unsure' && s.dates[x.id]!.due === x.deadline);
+  const late = tasks.filter((x) => x.deadline !== undefined && s.short[x.id] !== undefined && x.deadline === s.late[x.id] && !isTerminalStatus(x.status));
+  const asking = over.length + unsure.length;
+  if (!asking && !late.length) return null;
   const then = (work: Promise<unknown>) => void work.then(() => onChange());
+  const row = 'py-3 [overflow-wrap:anywhere]';
+  const first = over[0];
+  const date = first ? undefined : unsure[0];
   return (
     <section data-attention>
-      <h3 className={head}>{t('assistant.attention.title')}</h3>
-      <p className={dim}>{t(over.length + late.length + corrected.length ? 'assistant.attention.hint' : 'assistant.attention.none')}</p>
-      {over.length + late.length + corrected.length > 0 && (
-        <ul className="mt-3 divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
-          {late.map(({ task, min }) => (
-            <li key={task.id} data-matter="late" className={row}>
-              <TaskLink big id={task.id} tasks={tasks} onSelectTask={onSelectTask} />
-              <p className="text-label">{t('assistant.attention.late', { date: localDateString(task.deadline!), short: spoken(t, min) })}</p>
-            </li>
-          ))}
-          {over.map(({ task, spentMin }) => (
-            <li key={task.id} data-matter="over" className={row}>
-              <TaskLink big id={task.id} tasks={tasks} onSelectTask={onSelectTask} />
-              <p className="text-label">{t('assistant.attention.over', { spent: spoken(t, spentMin), est: spoken(t, task.estimateMinutes!) })}</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {moreChoices(task.estimateMinutes!).map((m) => (
-                  <button key={m} type="button" className={button} onClick={() => then(answerOverrun(task, spentMin, m))}>{t('desk.over.more', { d: spoken(t, m) })}</button>
-                ))}
-                <button type="button" className={button} onClick={() => then(answerOverrun(task, spentMin, null))}>{t('desk.over.done')}</button>
-                <button type="button" className={button} onClick={() => void leaveOverrun(task)}>{t('assistant.attention.leave')}</button>
-              </div>
-            </li>
-          ))}
-          {corrected.map((c) => (
-            <li key={c.at + c.taskId} data-matter="corrected" className={row}>
-              <TaskLink big id={c.taskId} tasks={tasks} onSelectTask={onSelectTask} />
-              <p className="text-label">
-                {t('assistant.attention.corrected', { from: spoken(t, c.from), to: spoken(t, c.to), why: c.why.replace(/[。.]+$/, '') })}
-                {c.moved > 0 && t('assistant.attention.moved', { n: c.moved })}
-              </p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <button type="button" className={button} onClick={() => then(undoCorrected(c))}>{t('assistant.attention.undo')}</button>
-                <button type="button" className={button} onClick={() => void forgetCorrected(c)}>{t('assistant.attention.fine')}</button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-// ── News from outside ─────────────────────────────────────────────────────
-const PAGE = 30;
-function News({ tasks, onSelectTask, onDiscuss, onSources }: { tasks: Task[]; onSelectTask?: (id: string) => void; onDiscuss: (quote: string) => void; onSources: () => void }) {
-  const t = useT();
-  const { prefs } = useAppPrefs();
-  const all = useReceived();
-  const sources = useSources();
-  const [shown, setShown] = useState(0);
-  // Seen by being on the screen: this only runs while the page is.
-  useEffect(() => void lookedAtNews(), [all]);
-  const newest = [...all].sort((a, b) => b.foundAt - a.foundAt || (b.at ?? 0) - (a.at ?? 0));
-  const told = newest.filter((r) => r.verdict && !r.away);
-  const asked = Math.max(0, ...sources.map((s) => s.okAt ?? 0));
-  return (
-    <section data-news>
-      <h3 className={head}>{t('assistant.news.title')}</h3>
-      <p className={dim}>
-        {!prefs.worldWatch ? t('assistant.sources.off') : !sources.length ? t('assistant.news.choosing') : (
-          <>
-            {t(told.length ? 'assistant.news.some' : 'assistant.news.none')}{' '}
-            <button type="button" className="text-[var(--color-accent)] hover:underline" onClick={onSources}>{t('assistant.news.sources', { n: sources.length })}</button>
-            {asked > 0 && <>{t('assistant.news.asked')}<Day at={asked} time /></>}
-          </>
+      <h3 className={head}>{t(asking ? 'attention.ask' : 'attention.late.title')}</h3>
+      <ul className="mt-2 divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
+        {first && (
+          <li data-matter="over" className={row}>
+            <TaskLink big id={first.task.id} tasks={tasks} onSelectTask={onSelectTask} />
+            <p className="text-label">{t('attention.over', { spent: spoken(t, first.spentMin), est: spoken(t, first.task.estimateMinutes!) })}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {moreChoices(first.task.estimateMinutes!).map((m) => (
+                <button key={m} type="button" className={button} onClick={() => then(answerOverrun(first.task, first.spentMin, m))}>{t('desk.over.more', { d: spoken(t, m) })}</button>
+              ))}
+              <button type="button" className={button} onClick={() => then(answerOverrun(first.task, first.spentMin, null))}>{t('desk.over.done')}</button>
+              <button type="button" className={button} onClick={() => void leaveOverrun(first.task)}>{t('attention.leave')}</button>
+            </div>
+          </li>
         )}
-      </p>
-      {told.length > 0 && (
-        <ul className="mt-3 divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
-          {told.map((r) => (
-            <li key={r.id} data-told className="flex items-start gap-1 py-3">
-              <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                <button type="button" onClick={() => void openExternal(r.url)} className="text-left text-body font-medium hover:underline">{r.verdict!.what}</button>
-                <p className="mt-0.5 text-label">{r.verdict!.effect}</p>
-                <div className={clsx(dim, 'mt-1 flex min-w-0 flex-wrap gap-x-3')}>
-                  <span>{r.from}</span><Day at={r.at ?? r.foundAt} />
-                  {r.verdict!.goal && <TaskLink id={r.verdict!.goal} tasks={tasks} onSelectTask={onSelectTask} />}
-                </div>
-              </div>
-              <button type="button" className={act} onClick={() => onDiscuss(`${r.verdict!.what}（${r.from}，${localDateString(r.at ?? r.foundAt)}，${r.url}）`)} {...tip(t('assistant.news.discuss'))}>
-                <MessageSquareText size={ICON.md} />
-              </button>
-              <button type="button" className={act} onClick={() => void putAway(r.id)} {...tip(t('assistant.news.away'))}>
-                <X size={ICON.md} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {all.length > 0 && (
-        <button type="button" data-all-news aria-expanded={shown > 0} className={clsx(button, 'mt-4')} onClick={() => setShown((n) => (n ? 0 : PAGE))}>
-          {t(shown ? 'assistant.news.hideAll' : 'assistant.news.showAll', { n: all.length })}
-        </button>
-      )}
-      {shown > 0 && (
-        <>
-          <ul className="mt-3 divide-y divide-[var(--color-border)]">
-            {newest.slice(0, shown).map((r) => (
-              <li key={r.id} data-received className="py-2 [overflow-wrap:anywhere]">
-                <button type="button" onClick={() => void openExternal(r.url)} className="text-left text-body hover:underline">{r.title}</button>
-                <div className={clsx(dim, 'flex flex-wrap gap-x-3')}><span>{r.from}</span><Day at={r.at ?? r.foundAt} /></div>
-              </li>
-            ))}
-          </ul>
-          {newest.length > shown && <button type="button" className={clsx(button, 'mt-2')} onClick={() => setShown((n) => n + PAGE)}>{t('assistant.news.more')}</button>}
-        </>
-      )}
+        {date && (
+          <li data-matter="date" className={row}>
+            <TaskLink big id={date.id} tasks={tasks} onSelectTask={onSelectTask} />
+            <p className="text-label">{t('attention.date', { date: localDateString(date.deadline!) })}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button type="button" className={button} onClick={() => then(answerDate(date, 'own'))}>{t('attention.date.own')}</button>
+              <button type="button" className={button} onClick={() => then(answerDate(date, 'outside'))}>{t('attention.date.outside')}</button>
+            </div>
+          </li>
+        )}
+        {late.map((x) => (
+          <li key={x.id} data-matter="late" className={row}>
+            <TaskLink big id={x.id} tasks={tasks} onSelectTask={onSelectTask} />
+            <p className="text-label">{t('attention.late', { date: localDateString(x.deadline!), short: spoken(t, s.short[x.id]!) })}</p>
+          </li>
+        ))}
+      </ul>
+      {asking > 1 && <p className={clsx(dim, 'mt-1')}>{t('attention.more', { n: asking - 1 })}</p>}
     </section>
   );
 }
@@ -345,16 +281,11 @@ function Notes({ tasks, onSelectTask, onChange }: { tasks: Task[]; onSelectTask?
   );
 }
 
-function Day({ at, time }: { at: number; time?: true }) {
-  const t = useT();
-  const { locale } = useDateFmt();
-  return <span className="tabular-nums">{format(at, t(isSameYear(at, Date.now()) ? 'chat.fmt.day' : 'chat.fmt.year'), { locale })}{time && ` ${format(at, 'HH:mm')}`}</span>;
-}
-
 // ── What it keeps an eye on ───────────────────────────────────────────────
 function Sources({ tasks, onSelectTask }: { tasks: Task[]; onSelectTask?: (id: string) => void }) {
   const t = useT();
   const all = useSources();
+  const less = useLess();
   const { prefs } = useAppPrefs();
   const file = useRef<HTMLInputElement | null>(null);
   const [url, setUrl] = useState('');
@@ -429,6 +360,18 @@ function Sources({ tasks, onSelectTask }: { tasks: Task[]; onSelectTask?: (id: s
             {[...all].sort((a, b) => b.told - a.told || (b.newestAt ?? b.addedAt) - (a.newestAt ?? a.addedAt)).map((s) => <SourceRow key={s.id} s={s} tasks={tasks} onSelectTask={onSelectTask} />)}
           </ul>
         )}
+      {less.length > 0 && (
+        <section data-less-list className="mt-8">
+          <h3 className={head}>{t('brief.less.title')}</h3>
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {less.map((x) => (
+              <li key={x} className="flex min-w-0 items-center rounded-lg border border-[var(--color-border)] pl-3 text-label [overflow-wrap:anywhere]">
+                {x}<button type="button" className={act} onClick={() => void seeAgain(x)} {...tip(t('brief.less.undo'))}><X size={ICON.md} /></button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {shelf.length > 0 && (
         <section data-shelf className="mt-8">
           <h3 className={head}>{t('assistant.shelf.title')}</h3>

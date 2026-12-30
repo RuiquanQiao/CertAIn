@@ -1,0 +1,245 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowRight, Check, ChevronDown, CircleHelp, Clock3, Undo2 } from 'lucide-react';
+import clsx from 'clsx';
+import type { Task } from '@/types/domain';
+import { daysLate, slipDays, type Change, type GoalOutlook, type Outlook } from '@/lib/blueprint';
+import { loadLedger, useLedger } from '@/lib/ledger';
+import { causeText, spoken, undoCorrected, useStanding } from '@/lib/standing';
+import { undoPlan, useCare } from '@/lib/care';
+import { planDayOf } from '@/lib/today';
+import { tip } from '@/components/ui/tip';
+import { useT } from '@/lib/i18n';
+import { ICON } from '@/lib/iconSize';
+import { act, button, dim, head, useDayText } from './parts';
+
+const DAY_MS = 86_400_000;
+/** The axis stops here; what lies further off is shown at its edge. */
+const AHEAD = 240;
+const BEHIND = 14;
+/** Steps between two dates on the axis, in days. */
+const STEPS = [1, 2, 7, 14, 30, 60];
+
+/**
+ * Where everything is heading (docs/ai-agent.md 2.16): one line per goal, from
+ * when it was begun to the day it is likely to be done, with its date beside
+ * it. Read off the tasks; nothing here is a plan of its own.
+ */
+export function Blueprint({ plan, onSelectTask, onAsk }: { plan: Outlook; onSelectTask?: (id: string) => void; onAsk: (text: string) => void }) {
+  const t = useT();
+  const text = useDayText();
+  const ledger = useLedger();
+  const was = new Map(ledger?.today?.effects.map((e) => [e.goalId, e.from] as const));
+  const { goals, unknown, small, finished } = plan;
+  const dated = goals.filter((g) => g.due !== undefined);
+  const late = dated.filter((g) => daysLate(g)! > 0);
+  const last = goals.length ? Math.max(...goals.map((g) => g.end)) : plan.day;
+  const verdict = !goals.length ? t('blueprint.verdict.none')
+    : late.length ? t('blueprint.verdict.late', { n: late.length, of: goals.length })
+      : dated.length ? t('blueprint.verdict.ok', { n: dated.length }) : t('blueprint.verdict.undated', { n: goals.length, date: text(last) });
+
+  const span = useMemo(() => {
+    const from = Math.max(plan.day - BEHIND * DAY_MS, Math.min(plan.day - 2 * DAY_MS, ...goals.map((g) => g.since)));
+    const to = Math.min(plan.day + AHEAD * DAY_MS, Math.max(plan.day + 6 * DAY_MS, ...goals.flatMap((g) => [g.end, g.due ?? 0])));
+    const days = (to - from) / DAY_MS + 1;
+    const step = STEPS.find((s) => days / s <= 6) ?? 60;
+    const ticks: number[] = [];
+    for (let d = plan.day + step * DAY_MS; d <= to; d += step * DAY_MS) ticks.push(d);
+    return { from, to, days, ticks };
+  }, [plan, goals]);
+  /** The middle of a day, across the axis. */
+  const x = (day: number) => ((Math.min(Math.max(day, span.from), span.to) - span.from) / DAY_MS + 0.5) / span.days * 100;
+
+  return (
+    <section data-blueprint>
+      <h3 data-verdict className="look-title text-title [overflow-wrap:anywhere]">{verdict}</h3>
+      <p className={dim}>
+        {t(plan.measured ? 'blueprint.basis' : 'blueprint.basis.few', { d: spoken(t, plan.perDayMin) })}
+        {small.n > 0 && t('blueprint.small', { n: small.n, d: spoken(t, small.leftMin) })}
+      </p>
+      {goals.length > 0 && (
+        <div className="mt-5">
+          <div className="grid gap-x-5 @3xl:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_10rem]">
+            <div aria-hidden className="relative h-5 text-caption @3xl:col-start-2 text-[var(--color-fg-dim)]">
+              <span className="absolute -translate-x-1/2 whitespace-nowrap font-medium text-[var(--color-fg)]" style={{ left: `${x(plan.day)}%` }}>{t('blueprint.today')}</span>
+              {span.ticks.filter((d) => x(d) - x(plan.day) > 9 && x(d) < 96).map((d) => (
+                <span key={d} className="absolute -translate-x-1/2 whitespace-nowrap tabular-nums" style={{ left: `${x(d)}%` }}>{text(d)}</span>
+              ))}
+            </div>
+          </div>
+          <ul className="border-t border-[var(--color-border)]">
+            {goals.map((g) => <Row key={g.id} g={g} plan={plan} x={x} was={was.get(g.id)} ticks={span.ticks} beyond={g.end > span.to} onSelectTask={onSelectTask} />)}
+          </ul>
+          <div aria-hidden className={clsx(dim, 'mt-2 flex flex-wrap items-center gap-x-5 gap-y-1')}>
+            <span className="flex items-center gap-1.5"><i className="h-1.5 w-5 rounded-full bg-[var(--color-accent-fill)]" />{t('blueprint.key.done')}</span>
+            <span className="flex items-center gap-1.5"><i className="h-1.5 w-5 rounded-full bg-[color-mix(in_srgb,var(--color-accent)_35%,var(--color-bg))]" />{t('blueprint.key.left')}</span>
+            {dated.length > 0 && <span className="flex items-center gap-1.5"><Diamond />{t('blueprint.key.due')}</span>}
+            {was.size > 0 && <span className="flex items-center gap-1.5"><i className="h-3 w-0 border-l-2 border-dotted border-[var(--color-fg-dim)]" />{t('blueprint.key.was')}</span>}
+          </div>
+        </div>
+      )}
+      {unknown.length > 0 && (
+        <div data-unknown className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <p className="min-w-0 text-label [overflow-wrap:anywhere]">
+            <span className="text-[var(--color-fg-dim)]">{t('blueprint.unknown')}</span>
+            {unknown.slice(0, 8).map((u, i) => (
+              <span key={u.id}>{i > 0 && t('desk.comma')}<button type="button" className="text-left hover:underline" onClick={() => onSelectTask?.(u.id)}>{u.title}</button></span>
+            ))}
+            {unknown.length > 8 && ` ${t('blueprint.andMore', { n: unknown.length - 8 })}`}
+          </p>
+          <button type="button" className={button} onClick={() => onAsk(t('blueprint.unknown.say', { x: unknown.slice(0, 8).map((u) => `「${u.title}」`).join('') }))}>
+            <CircleHelp size={ICON.md} />{t('blueprint.unknown.ask')}
+          </button>
+        </div>
+      )}
+      {finished.length > 0 && (
+        <p data-finished className="mt-3 flex items-start gap-1.5 text-label [overflow-wrap:anywhere]">
+          <Check size={ICON.md} className="mt-0.5 shrink-0 text-[var(--color-done)]" />
+          <span><span className="text-[var(--color-fg-dim)]">{t('blueprint.finished')}</span>{finished.map((f) => f.title).join(t('desk.comma'))}</span>
+        </p>
+      )}
+    </section>
+  );
+}
+
+const Diamond = () => <i className="h-2.5 w-2.5 rotate-45 border-2 border-[var(--color-fg)] bg-[var(--color-bg)]" />;
+
+function Row({ g, plan, x, was, ticks, beyond, onSelectTask }: {
+  g: GoalOutlook; plan: Outlook; x: (day: number) => number; was?: number; ticks: number[]; beyond: boolean; onSelectTask?: (id: string) => void;
+}) {
+  const t = useT();
+  const text = useDayText();
+  const off = daysLate(g);
+  const state = off === undefined ? '' : off > 0 ? t('blueprint.late', { n: off }) : off < 0 ? t('blueprint.early', { n: -off }) : t('blueprint.onTime');
+  const notes = [
+    t('blueprint.row.left', { d: spoken(t, g.leftMin) }),
+    g.over ? t('blueprint.row.over') : '',
+    g.unsized ? t('blueprint.row.unsized', { n: g.unsized }) : '',
+  ].filter(Boolean).join(t('blueprint.sep'));
+  const [a, now, b] = [x(Math.min(g.since, plan.day)), x(plan.day), x(g.end)];
+  return (
+    <li data-goal={g.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-2 border-b border-[var(--color-border)] py-3 @3xl:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_10rem]">
+      <div className="min-w-0">
+        <button type="button" onClick={() => onSelectTask?.(g.id)} className="block max-w-full truncate text-left text-body font-medium hover:underline">{g.title}</button>
+        <p className={clsx(dim, '[overflow-wrap:anywhere]')}>{notes}</p>
+      </div>
+      <div
+        role="img"
+        aria-label={`${g.title}: ${t('blueprint.row.end', { date: text(g.end) })}${state ? `, ${state}` : ''}`}
+        data-tip={[t('blueprint.row.spent', { d: g.spentMin >= 1 ? spoken(t, g.spentMin) : t('desk.minutes', { n: 0 }) }), t('blueprint.row.left', { d: spoken(t, g.leftMin) }), g.due !== undefined ? t('blueprint.row.due', { date: text(g.due) }) : ''].filter(Boolean).join('\n')}
+        className="relative order-last col-span-2 h-7 @3xl:order-none @3xl:col-span-1"
+      >
+        {ticks.map((d) => <i key={d} className="absolute inset-y-0 w-px bg-[var(--color-border)]" style={{ left: `${x(d)}%` }} />)}
+        <i className="absolute inset-y-0 w-px bg-[var(--color-fg-dim)]" style={{ left: `${now}%` }} />
+        <i className="absolute top-1/2 h-2 -translate-y-1/2 rounded-l-full bg-[var(--color-accent-fill)]" style={{ left: `${a}%`, width: `${now - a}%` }} />
+        <i data-ahead className={clsx('absolute top-1/2 h-2 min-w-1 -translate-y-1/2 bg-[color-mix(in_srgb,var(--color-accent)_35%,var(--color-bg))]', !beyond && 'rounded-r-full')} style={{ left: `calc(${now}% + 2px)`, width: `calc(${b - now}% - 2px)` }} />
+        {was !== undefined && was !== g.end && <i className="absolute inset-y-1 border-l-2 border-dotted border-[var(--color-fg-dim)]" style={{ left: `${x(was)}%` }} />}
+        {g.due !== undefined && <span className="absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2" style={{ left: `${x(g.due)}%` }}><Diamond /></span>}
+      </div>
+      <div className="text-right">
+        <div className="text-body tabular-nums">{g.over && '≥ '}{text(g.end)}</div>
+        {state && (
+          <div data-late={off! > 0 || undefined} className={clsx('flex items-center justify-end gap-1 text-label', off! > 0 ? 'text-[var(--color-blocked-text)]' : 'text-[var(--color-fg-dim)]')}>
+            {off! > 0 ? <Clock3 size={ICON.sm} className="shrink-0" /> : <Check size={ICON.sm} className="shrink-0" />}{state}
+          </div>
+        )}
+      </div>
+    </li>
+  );
+}
+
+// ── What changed, and what came of it ─────────────────────────────────────
+const DAYS_SHOWN = 3;
+export function Changes({ tasks, onSelectTask, onChange }: { tasks: Task[]; onSelectTask?: (id: string) => void; onChange: () => Promise<void> | void }) {
+  const t = useT();
+  const ledger = useLedger();
+  const s = useStanding();
+  const { plan } = useCare();
+  const [days, setDays] = useState(DAYS_SHOWN);
+  const [open, setOpen] = useState(false);
+  useEffect(() => void loadLedger(), []);
+  const byId = new Map(tasks.map((x) => [x.id, x] as const));
+  const all = [...(ledger?.today ? [ledger.today] : []), ...(ledger?.past ?? [])];
+  // Only what still stands can be put back.
+  const mine = (s?.corrected ?? []).filter((c) => (c.what === 'date' ? byId.get(c.taskId)?.deadline === c.to : byId.get(c.taskId)?.estimateMinutes === c.to));
+  const moves = (plan?.moves ?? []).filter((m) => byId.get(m.taskId)?.deadline === m.to);
+  const text = useDayText();
+  const date = (ms: number) => text(planDayOf(ms, 0));
+  const then = (work: Promise<unknown>) => void work.then(() => onChange());
+  return (
+    <section data-changes>
+      <h3 className={clsx(head, 'flex h-8 items-center')}>{t('blueprint.changes')}</h3>
+      {!all.length && <p className={dim}>{t('blueprint.changes.none')}</p>}
+      {all.length > 0 && (
+        <ul className="mt-2 divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
+          {all.slice(0, days).map((c) => <ChangeRow key={c.day} c={c} name={(id) => byId.get(id)?.title ?? t('blueprint.gone')} onSelectTask={onSelectTask} />)}
+        </ul>
+      )}
+      {all.length > days && <button type="button" className={clsx(button, 'mt-2')} onClick={() => setDays((n) => n + 7)}>{t('blueprint.changes.more')}</button>}
+      {mine.length + moves.length > 0 && (
+        <div data-adjusted className="mt-3">
+          <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className={clsx(dim, 'flex items-center gap-1 text-left hover:text-[var(--color-fg)]')}>
+            {t('blueprint.adjusted', { n: mine.length + moves.length })}
+            <ChevronDown size={ICON.md} className={clsx('shrink-0 transition-transform', open && 'rotate-180')} />
+          </button>
+          {open && (
+            <ul className="mt-1 divide-y divide-[var(--color-border)]">
+              {mine.map((c) => (
+                <li key={c.at + c.taskId + (c.what ?? '')} className="flex items-start gap-2 py-2">
+                  <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                    <button type="button" className="text-left text-body hover:underline" onClick={() => onSelectTask?.(c.taskId)}>{byId.get(c.taskId)!.title}</button>
+                    <p className={dim}>
+                      {c.what === 'date' ? t('blueprint.adjusted.date', { from: date(c.from), to: date(c.to) }) : t('blueprint.adjusted.estimate', { from: spoken(t, c.from), to: spoken(t, c.to), why: c.why.replace(/[。.]+$/, '') })}
+                    </p>
+                  </div>
+                  <button type="button" className={act} onClick={() => then(undoCorrected(c))} {...tip(t('blueprint.adjusted.undo'))}><Undo2 size={ICON.md} /></button>
+                </li>
+              ))}
+              {moves.length > 0 && (
+                <li className="flex items-start gap-2 py-2">
+                  <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                    <p className="text-body">{t('blueprint.adjusted.moves', { n: moves.length })}</p>
+                    {moves.map((m) => (
+                      <p key={m.taskId} className={dim}>
+                        <button type="button" className="text-left hover:underline" onClick={() => onSelectTask?.(m.taskId)}>{byId.get(m.taskId)!.title}</button>{t('blueprint.sep')}{m.from !== undefined && `${date(m.from)} → `}{date(m.to)}
+                      </p>
+                    ))}
+                  </div>
+                  <button type="button" className={act} onClick={() => then(undoPlan())} {...tip(t('replan.undoTip'))} aria-label={t('replan.undo')}><Undo2 size={ICON.md} /></button>
+                </li>
+              )}
+            </ul>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+const CAUSES = 3;
+function ChangeRow({ c, name, onSelectTask }: { c: Change; name: (id: string) => string; onSelectTask?: (id: string) => void }) {
+  const t = useT();
+  const text = useDayText();
+  const [every, setEvery] = useState(false);
+  const causes = every ? c.causes : c.causes.slice(0, CAUSES);
+  return (
+    <li data-change-day={c.day} className="py-3 text-label [overflow-wrap:anywhere]">
+      <p className="text-[var(--color-fg-dim)]">{text(c.day)}</p>
+      {causes.map((x, i) => <p key={i} className="mt-1">{causeText(t, x, name)}</p>)}
+      {c.causes.length > CAUSES && !every && <button type="button" className="mt-1 text-[var(--color-accent)] hover:underline" onClick={() => setEvery(true)}>{t('blueprint.causes.more', { n: c.causes.length - CAUSES })}</button>}
+      {c.effects.map((e) => {
+        const n = slipDays(e);
+        const misses = e.due !== undefined && e.to > e.due;
+        return (
+          <div key={e.goalId} data-effect className="mt-2 flex items-start gap-1.5">
+            <ArrowRight size={ICON.md} className="mt-0.5 shrink-0 text-[var(--color-fg-dim)]" />
+            <div className="min-w-0">
+              <button type="button" className="block text-left font-medium hover:underline" onClick={() => onSelectTask?.(e.goalId)}>{e.title}</button>
+              <p>{t(n > 0 ? 'blueprint.effect.later' : 'blueprint.effect.earlier', { n: Math.abs(n), from: text(e.from), to: text(e.to) })}</p>
+              {e.due !== undefined && <p className={misses ? 'text-[var(--color-blocked-text)]' : 'text-[var(--color-fg-dim)]'}>{t(misses ? 'blueprint.effect.misses' : 'blueprint.effect.holds', { date: text(e.due) })}</p>}
+            </div>
+          </div>
+        );
+      })}
+    </li>
+  );
+}

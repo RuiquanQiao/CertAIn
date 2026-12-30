@@ -44,17 +44,20 @@ const desk = (page: Page) => page.locator('main [data-assistant-page]');
 const DESK = { onboarded: true, language: 'zh', theme: 'light', chat: { open: false }, modules: { views: ['table', 'desk', 'agent'] } };
 const withDesk = (page: Page, more = {}) => page.addInitScript((p) => localStorage.getItem('certain.appPrefs.v1') || localStorage.setItem('certain.appPrefs.v1', JSON.stringify(p)), { ...DESK, ...more });
 
-test('work that ran over: no message, a question on the assistant’s page, and the answer changes the estimate', async ({ page }) => {
+test('work that ran over: no message, one question at a time on the blueprint, and the answer changes the estimate', async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await withDesk(page);
   await start(page, [{ title: '调试登录', est: 60, spent: 95 }, { title: LONG, est: 30, spent: 80 }]);
   await page.locator('[data-view=desk]').click();
   const rows = desk(page).locator('[data-matter=over]');
-  await expect(rows).toHaveCount(2, { timeout: 60_000 });
+  await expect(rows).toHaveCount(1, { timeout: 60_000 });
+  await expect(desk(page).locator('[data-attention]')).toContainText('此后另有 1 项');
   // Nothing was said, nothing opened, nothing counts.
   await expect(page.locator('[data-chat-column]')).toHaveCount(0);
   await expect(chat(page).locator('[data-chat-news]')).toHaveCount(0);
   const row = rows.filter({ hasText: '调试登录' });
+  // Whichever of the two comes first, this one is dealt with first here.
+  if (!(await row.count())) await rows.getByRole('button', { name: '不再询问' }).click();
   await expect(row).toContainText('已投入 1 小时 35 分钟，预估为 1 小时');
   await shot(page, 'over');
   for (const [width, height] of [[1400, 900], [900, 620], [700, 900]] as const) {
@@ -64,27 +67,32 @@ test('work that ran over: no message, a question on the assistant’s page, and 
   }
   await page.setViewportSize({ width: 1400, height: 900 });
   await row.getByRole('button', { name: '还需约 30 分钟' }).click();
-  await expect(rows).toHaveCount(1);
-  expect(await task(page, '调试登录')).toMatchObject({ estimateMinutes: 135, estimateWas: 60 });
-  await rows.getByRole('button', { name: '不再提示' }).click();
-  await expect(rows).toHaveCount(0);
+  await expect.poll(async () => (await task(page, '调试登录')).estimateMinutes).toBe(135);
+  expect(await task(page, '调试登录')).toMatchObject({ estimateWas: 60 });
+  await expect(row).toHaveCount(0);
+  if (await rows.count()) await rows.getByRole('button', { name: '不再询问' }).click();
+  await expect(desk(page).locator('[data-attention]')).toHaveCount(0);
   await page.reload();
   await page.locator('[data-view=desk]').click();
-  await expect(desk(page)).toContainText('暂无需要留意的事项');
+  await expect(desk(page).locator('[data-blueprint]')).toBeVisible();
+  await expect(desk(page).locator('[data-attention]')).toHaveCount(0);
 });
 
-test('a corrected estimate is shown with its reason and can be taken back; the first one stays visible', async ({ page }) => {
+test('a corrected estimate is not reported, only listed with its reason, and can be taken back; the first one stays visible', async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await withDesk(page);
   await start(page, [{ title: '写报告', est: 60, spent: 90 }], JSON.stringify({ tasks: [{ id: '$id', moreMin: 40, why: '三节中还有一节' }] }));
   await page.locator('[data-view=desk]').click();
-  const row = desk(page).locator('[data-matter=corrected]');
-  await expect(row).toContainText('预估已由 1 小时 改为 2 小时 15 分钟。依据：三节中还有一节。', { timeout: 80_000 });
+  const row = desk(page).locator('[data-adjusted]');
+  await expect(row).toContainText('助手已直接调整 1 处', { timeout: 80_000 });
+  await row.locator('[aria-expanded]').click();
+  await expect(row).toContainText('预估由 1 小时 改为 2 小时 15 分钟。依据：三节中还有一节。');
+  await expect(page.locator('[data-chat-column]')).toHaveCount(0);
   await row.getByRole('button', { name: '写报告' }).click();
   await expect(page.locator('[data-estimate-was]')).toHaveText('原为 1h');
   await shot(page, 'detail');
   await page.keyboard.press('Escape');
-  await row.getByRole('button', { name: '恢复原预估' }).click();
+  await row.getByRole('button', { name: '恢复原值' }).click();
   await expect.poll(async () => (await task(page, '写报告')).estimateMinutes).toBe(60);
   await expect(row).toHaveCount(0);
 });
@@ -99,6 +107,7 @@ test('news from outside: on the page, only what cannot wait in the conversation,
     (window as any).pages = { 'https://example.org/1': '好', 'https://example.org/2': '好', 'https://example.org/blog': `<rss><channel><title>博客</title>${entry(1)}${entry(2)}</channel></rss>` };
     (window as any).script = (asked: string) => {
       const id = (t: string) => new RegExp(`id=(\\S+) 「${t}」`).exec(asked)?.[1];
+      if (/整理成一份今日简报/.test(asked)) return { text: JSON.stringify({ overview: '同类应用开始免费提供自动记账。', read: [1, 2].map((n) => ({ n, headline: `同类应用已免费提供自动记账（${n}）`, points: ['三家应用同日开放', '均不限次数'], why: '与「开发记账应用」首个版本的卖点相同', id: id('开发记账应用') })), know: [] }) };
       return id('开发记账应用')
         ? { search: ['记账 应用 自动记账'], text: JSON.stringify({ goals: [{ id: id('开发记账应用'), items: [item('1'), item('gone'), item('2', { now: true })], sources: [{ url: 'https://example.org/blog', name: '示例博客' }] }, { id: id('通过语言考试'), items: [] }] }) }
         : { text: '好的' };
@@ -112,15 +121,16 @@ test('news from outside: on the page, only what cannot wait in the conversation,
   await expect(page.getByText(/上次查找：/)).toBeVisible(FIRST_REPLY);
   await page.keyboard.press('Escape');
   // A dot on the tab until it is looked at.
-  await expect(page.locator('[data-desk-news="2"]')).toBeVisible();
+  await expect(page.locator('[data-desk-news="2"]')).toBeVisible(FIRST_REPLY);
   await expect(notes(page)).toHaveCount(1);
   await expect(notes(page).getByRole('heading')).toHaveText('外界动态');
   await expect(notes(page)).toContainText('第 2 条');
   await expect(notes(page).locator('[data-note-choices]')).toHaveCount(0);
   await shot(page, 'world');
   await page.locator('[data-view=desk]').click();
-  const told = desk(page).locator('[data-told]');
-  await expect(told).toHaveCount(2);
+  const read = desk(page).locator('[data-read]');
+  await expect(read).toHaveCount(2);
+  await expect(desk(page).locator('[data-overview]')).toHaveText('同类应用开始免费提供自动记账。');
   await expect(desk(page)).toContainText('关注 1 个来源');
   await shot(page, 'desk');
   expect(await misfits(page)).toEqual([]);
@@ -128,10 +138,8 @@ test('news from outside: on the page, only what cannot wait in the conversation,
   await expect(page.locator('[data-desk-news]')).toHaveCount(0);
   await page.locator('[data-view=desk]').click();
   // Taken to the conversation as a quotation, for the user to say what he likes about it.
-  await told.filter({ hasText: '第 1 条' }).getByRole('button', { name: '在对话中讨论' }).click();
-  await expect(page.locator('[data-chat-composer]')).toContainText('第 1 条');
-  await told.filter({ hasText: '第 1 条' }).getByRole('button', { name: '收起此条' }).click();
-  await expect(told).toHaveCount(1);
+  await read.first().getByRole('button', { name: '在对话中讨论' }).click();
+  await expect(page.locator('[data-chat-composer]')).toContainText('同类应用已免费提供自动记账');
   await desk(page).locator('[data-all-news]').click();
   await expect(desk(page).locator('[data-received]')).toHaveCount(2);
 });

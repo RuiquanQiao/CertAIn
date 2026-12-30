@@ -151,10 +151,10 @@ export const MODULES: ModuleInfo[] = [
     key: 'desk',
     labelKey: 'view.desk',
     pitch: {
-      zh: '助手负责留意的事项：期限冲突、与目标有关的外界动态、助手自己的记事，以及所关注的消息源。',
-      en: 'What the assistant keeps an eye on: dates that do not fit, news that bears on the goals, its own notes, and the sources it watches.',
+      zh: '各目标预计何时完成，哪些变化使日期提前或推迟；以及助手每天整理的外界简报。',
+      en: 'When each goal is likely to be done, what moved those days, and a daily brief of the outside world written by the assistant.',
     },
-    forWhom: '没有时间关注外界、怕漏掉要紧变化、又不想被消息打扰的人。',
+    forWhom: '想知道照现在的进度各目标哪天能完成、延期会影响什么的人；没有时间关注外界、又怕漏掉要紧变化的人。',
   },
   {
     key: 'agent',

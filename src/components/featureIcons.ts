@@ -1,6 +1,6 @@
 import {
-  Activity, BarChart3, BellRing, BookOpen, Calendar, CalendarCheck, CalendarClock, Columns3, Gauge, GanttChart, GitBranch, Layers,
-  LayoutList, ListChecks, NotebookPen, MessageSquareText, Scale, Swords, TableProperties, Target, Timer, type LucideIcon,
+  Activity, BarChart3, BookOpen, Calendar, CalendarCheck, CalendarClock, Columns3, Gauge, GanttChart, GitBranch, Layers,
+  LayoutList, ListChecks, Map, NotebookPen, MessageSquareText, Scale, Swords, TableProperties, Target, Timer, type LucideIcon,
 } from 'lucide-react';
 import type { FeatureKey } from '@/lib/modules';
 
@@ -19,7 +19,7 @@ export const FEATURE_ICONS: Record<FeatureKey, LucideIcon> = {
   schedule: TableProperties,
   diary: NotebookPen,
   analytics: BarChart3,
-  desk: BellRing,
+  desk: Map,
   agent: MessageSquareText,
   timer: Timer,
   estimate: Scale,

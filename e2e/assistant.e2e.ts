@@ -26,6 +26,7 @@ async function start(page: Page, lang: 'zh' | 'en' = 'zh') {
   await toAgent(page, /AI/);
   await page.locator('[data-assistant-open]').click();
   await expect(about(page)).toBeVisible();
+  await about(page).locator('[data-assistant-tab=notes]').click();
 }
 
 test('a tab of its own: the picture opens it beside the conversation', async ({ page }) => {
@@ -124,7 +125,7 @@ for (const lang of ['zh', 'en'] as const)
     await start(page, lang);
     for (const [width, height] of [[1400, 900], [900, 620], [700, 900]] as const) {
       await page.setViewportSize({ width, height });
-      for (const tab of ['notes', 'sources', 'look']) {
+      for (const tab of ['overview', 'notes', 'sources', 'look']) {
         await about(page).locator(`[data-assistant-tab=${tab}]`).click();
         await page.waitForTimeout(150);
         expect(await misfits(page), `${width} ${tab}`).toEqual([]);

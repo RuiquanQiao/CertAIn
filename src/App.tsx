@@ -555,7 +555,7 @@ export function App() {
               {visitedViews.has('desk') && (
                 <Activity mode={view === 'desk' ? 'visible' : 'hidden'}>
                   <ErrorBoundary name={t('view.desk')}>
-                    <AssistantPage tasks={tasks} blocks={allTimeBlocks} onChange={refresh} onSelectTask={setSelectedId} onDiscuss={(q) => {
+                    <AssistantPage tasks={tasks} index={index} blocks={allTimeBlocks} onChange={refresh} onSelectTask={setSelectedId} onAsk={askAgent} onDiscuss={(q) => {
                       showChat(true);
                       setDraft({ quotes: [...theDraft().quotes, q] });
                     }} />

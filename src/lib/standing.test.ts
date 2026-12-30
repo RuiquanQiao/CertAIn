@@ -41,16 +41,17 @@ const provider = {
 vi.mock('@/lib/ai', () => ({ currentAi: () => provider, aiProvider: provider }));
 
 const { newCount, theMessages, post, resetChatsForTest, setChatEnvironment, withdraw, watchChat } = await import('@/lib/agent/chats');
-const { answerOverrun, loadStanding, undoCorrected, resetStandingForTest, watchLate, watchNotebook, watchOverruns, watchSources, watchWorld, worldDue, worldNote } = await import('./standing');
+const { answerDate, answerOverrun, loadStanding, undoCorrected, resetStandingForTest, watchBlueprint, watchDates, watchLate, watchNotebook, watchOverruns, watchSources, watchWorld, worldDue, worldNote } = await import('./standing');
 const { buildTaskTreeIndex } = await import('@/lib/taskTree');
 const { DEFAULT_APP_PREFS } = await import('@/types/prefs');
 const { translate } = await import('@/lib/i18n');
 const { buildEstimationProfile } = await import('@/lib/estimateStats');
 const { addNote, resetNotebookForTest, theNotes } = await import('@/lib/agent/notebook');
-const { askSources, choseSources, follow, inbox, loadSources, resetSourcesForTest, theReceived, theSources } = await import('@/lib/agent/sources');
+const { askSources, choseSources, follow, loadSources, resetSourcesForTest, seeLess, theEditions, theReceived, theSources, unjudged } = await import('@/lib/agent/sources');
 const { moreChoices } = await import('./overrun');
 const { localDateString } = await import('./calendarDays');
 const { SHELF } = await import('@/lib/agent/shelf');
+const { resetLedgerForTest } = await import('./ledger');
 
 const NOW = new Date(2026, 5, 10, 15, 0).getTime();
 const MIN = 60_000;
@@ -89,6 +90,7 @@ beforeEach(async () => {
   resetStandingForTest();
   resetNotebookForTest();
   resetSourcesForTest();
+  resetLedgerForTest();
   pages.clear();
   answers.length = 0;
   const i = input();
@@ -190,6 +192,68 @@ it('reports a fixed date that no longer fits once, without moving it', async () 
   expect(notes()).toEqual([]);
 });
 
+describe('dates that will not hold', () => {
+  const st = () => kv.get('certain.standing.v1') as { corrected: Corrected[]; dates: Record<string, { whose: string }> };
+  it('moves the user’s own aim at once, keeps what others set, asks where it is not clear', async () => {
+    const past = NOW - 3 * DAY;
+    task('读完一本书', { estimateMinutes: 60, deadline: past });
+    task('提交申请表', { estimateMinutes: 60, deadline: past });
+    task('发给对方', { estimateMinutes: 60, deadline: past });
+    task('期末考试', { type: 'mission', estimateMinutes: 60, deadline: past });
+    task('来得及', { estimateMinutes: 60, deadline: NOW + 20 * DAY });
+    answer = '{"tasks":[{"id":"读完一本书","whose":"own"},{"id":"提交申请表","whose":"outside"}]}';
+    const spy = vi.spyOn(provider, 'chat');
+    expect(await watchDates(input(), provider as never)).toBe(true);
+    expect(asked).not.toMatch(/期末考试|来得及/);
+    expect(tasks.get('读完一本书')!.deadline).toBeGreaterThan(NOW - DAY);
+    expect(tasks.get('读完一本书')!.auto?.deadline).toBe(true);
+    expect(tasks.get('提交申请表')!.deadline).toBe(past);
+    expect(tasks.get('期末考试')!.deadline).toBe(past);
+    expect(st().dates['发给对方']!.whose).toBe('unsure');
+    expect(await watchDates(input(), provider as never)).toBe(false);
+    expect(spy).toHaveBeenCalledTimes(1);
+    // Answered on the page: seen to without asking the model.
+    await answerDate(tasks.get('发给对方')!, 'own');
+    expect(await watchDates(input(), provider as never)).toBe(true);
+    expect(tasks.get('发给对方')!.deadline).toBeGreaterThan(NOW - DAY);
+    // Put back stays put back. Nothing of this is said.
+    await undoCorrected(st().corrected.find((c) => c.taskId === '读完一本书')!);
+    expect(tasks.get('读完一本书')!.deadline).toBe(past);
+    expect(await watchDates(input(), provider as never)).toBe(false);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(notes()).toEqual([]);
+    spy.mockRestore();
+  });
+  it('without a service nothing is moved', async () => {
+    task('读完一本书', { estimateMinutes: 60, deadline: NOW - 3 * DAY });
+    expect(await watchDates(input(), null)).toBe(false);
+  });
+});
+
+describe('the blueprint in the conversation', () => {
+  const at = (min: number) => watchBlueprint(input([], [], NOW + min * MIN));
+  it('tells once when a goal comes to miss its date, with the cause, after it has lasted', async () => {
+    const due = new Date(2026, 5, 13, 23, 59).getTime();
+    task('写论文', { estimateMinutes: 300, deadline: due });
+    await at(0);
+    task('写论文', { estimateMinutes: 1500, deadline: due });
+    await at(1);
+    expect(notes()).toEqual([]); // the user may still be typing
+    await at(12);
+    await at(13);
+    expect(notes()).toHaveLength(1);
+    expect(notes()[0]!.content).toMatch(/^### 蓝图有变\n\n- 「写论文」预计完成日由 2026-06-\d\d 变为 2026-06-\d\d，晚于期限 2026-06-13。\n\n原因：\n- 「写论文」的预估由 5 小时 改为 25 小时/);
+  });
+  it('says nothing of a day more or less', async () => {
+    task('写论文', { estimateMinutes: 300, deadline: NOW + 30 * DAY });
+    await at(0);
+    task('写论文', { estimateMinutes: 480, deadline: NOW + 30 * DAY });
+    await at(1);
+    await at(30);
+    expect(notes()).toEqual([]);
+  });
+});
+
 describe('news from outside', () => {
   const item = { what: '新版规则生效', date: '2026-06-01', url: 'https://example.org/a_(b)', source: 'Example', effect: '报名提前' };
   const goals = () => {
@@ -269,14 +333,33 @@ describe('sources', () => {
 
     pages.set(FEED, feed(['旧文章', NOW - DAY], ['发布自动记账', NOW + 5 * 3_600_000], ['团队合影', NOW + 5 * 3_600_000]));
     const n = notes().length;
-    answers.push('{"open":[1]}', JSON.stringify({ tell: [{ n: 1, goal: '开发记账应用', what: '同类应用免费提供自动记账', effect: '首个版本的卖点不再成立', now: true, url: 'https://evil.example/' }] }));
+    const brief = (why: string) => JSON.stringify({
+      overview: '同类应用开始免费提供自动记账。',
+      read: [{ n: 1, headline: '自动记账已成为免费功能', points: ['三家应用同日开放'], why, id: '开发记账应用', url: 'https://evil.example/' }, { n: 1, headline: '重复', points: ['重复'] }, { n: 9, headline: '不存在', points: ['x'] }],
+      know: [{ topic: '行业', lines: [{ text: '没有依据的一行', refs: [42] }] }],
+    });
+    // Judged, the one that cannot wait read and passed on, then the brief of the day.
+    answers.push('{"read":[1],"know":[],"now":[1]}', JSON.stringify({ tell: [{ n: 1, what: '同类应用免费提供自动记账', effect: '首个版本的卖点不再成立', url: 'https://evil.example/' }] }), brief('与首个版本的卖点有关'));
     await watchSources({ ...o, now: NOW + 8 * 3_600_000 }, provider as never);
-    expect(spy).toHaveBeenCalledTimes(2);
+    expect(spy).toHaveBeenCalledTimes(3);
+    expect(theEditions()).toHaveLength(1);
+    expect(theEditions()[0]).toMatchObject({ overview: '同类应用开始免费提供自动记账。', read: [{ headline: '自动记账已成为免费功能', task: '开发记账应用', from: '示例博客' }], know: [], total: 2 });
+    expect(JSON.stringify(theEditions())).not.toContain('evil');
+    // One a day: the same evening nothing is written again, unless asked for.
+    await watchSources({ ...o, now: NOW + 8.5 * 3_600_000 }, provider as never);
+    expect(spy).toHaveBeenCalledTimes(3);
+    await seeLess('行业');
+    answers.push(brief('重新整理'));
+    await watchSources({ ...o, now: NOW + 8.6 * 3_600_000 }, provider as never, provider as never, true);
+    expect(asked).toContain('「行业」');
+    expect(theEditions()).toHaveLength(1);
+    expect(theEditions()[0]!.read[0]!.why).toBe('重新整理');
     expect(notes()).toHaveLength(n + 1);
     expect(notes().at(-1)!.content).toContain('同类应用免费提供自动记账');
     expect(notes().at(-1)!.content).toContain('https://blog.example.org/');
     expect(notes().at(-1)!.content).not.toContain('evil');
-    expect(inbox()).toEqual([]);
+    expect(unjudged(NOW)).toEqual([]);
+    expect(theReceived().map((r) => r.tier)).toEqual(['read', 'skip']);
     expect(theSources()[0]).toMatchObject({ came: 2, told: 1 });
     spy.mockRestore();
   });
@@ -292,12 +375,20 @@ describe('sources', () => {
     pages.set(FEED, feed(['旧文章', NOW - DAY], ['新文章', NOW]));
     const later = { ...o, now: NOW + 4 * 3_600_000 };
     await watchSources({ ...later, prefs: { ...later.prefs, worldWatch: 0 } }, provider as never);
-    expect(inbox()).toEqual([]);
+    expect(unjudged(NOW)).toEqual([]);
     await watchSources(later, null);
-    expect(inbox()).toHaveLength(1);
+    expect(unjudged(NOW)).toHaveLength(1);
     answer = '不是 JSON';
     await expect(watchSources(later, provider as never)).rejects.toThrow();
-    expect(inbox()).toHaveLength(1);
+    expect(unjudged(NOW)).toHaveLength(1);
+    // Judged but the brief failed: only the brief is tried again.
+    answers.push('{"read":[1],"know":[]}', '不是 JSON');
+    await expect(watchSources(later, provider as never)).rejects.toThrow();
+    expect(unjudged(NOW)).toEqual([]);
+    expect(theEditions()).toEqual([]);
+    answers.push('{"overview":"无","read":[],"know":[]}');
+    await watchSources(later, provider as never);
+    expect(theEditions()).toHaveLength(1);
   });
 
   it('chooses sources by itself: from the shelf and beyond, only those that answer; again later if none fitted', async () => {
@@ -312,12 +403,14 @@ describe('sources', () => {
     pages.set(SHELF[0]!.url, feed(['发布', NOW + 2 * DAY], ['旧发布', NOW - 30 * DAY]));
     pages.set('https://blog.example.org/', '<link rel="alternate" type="application/rss+xml" href="/feed">');
     pages.set(FEED, feed(['旧文章', NOW]));
-    answers.push('{"pick":[1,2,999],"more":[{"name":"示例博客","url":"https://blog.example.org/","why":"同类应用"},{"url":"https://made-up.example.org/"}]}', '{"open":[]}');
+    answers.push('{"pick":[1,2,999],"more":[{"name":"示例博客","url":"https://blog.example.org/","why":"同类应用"},{"url":"https://made-up.example.org/"}]}', '{"read":[],"know":[]}');
     await watchSources({ ...o, now: NOW + 4 * DAY }, provider as never);
     expect(theSources().map((s) => [s.name, s.url]).sort()).toEqual([[SHELF[0]!.name, SHELF[0]!.home], ['示例博客', 'https://blog.example.org/']].sort());
     // The last days are taken in at once, what is older is not, and all of it is judged.
     expect(theReceived().map((r) => r.title).sort()).toEqual(['发布', '旧文章'].sort());
-    expect(inbox()).toEqual([]);
+    expect(unjudged(NOW)).toEqual([]);
+    // Nothing worth a line: a brief that says so, written without the model.
+    expect(theEditions()[0]).toMatchObject({ overview: '', read: [], know: [], total: 2 });
     // From then on only the sources are asked.
     await watchSources({ ...o, now: NOW + 9 * DAY }, provider as never);
     expect(spy).toHaveBeenCalledTimes(3);

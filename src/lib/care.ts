@@ -5,11 +5,13 @@ import { isOutOfPlay } from '@/types/domain';
 import type { TaskTreeIndex } from '@/lib/taskTree';
 import { dateLocked } from '@/lib/lockedDates';
 import type { AIProvider } from '@/lib/ai/provider';
+import { outlook } from '@/lib/blueprint';
+import { localDateString } from '@/lib/calendarDays';
 import type { AppPrefs } from '@/types/prefs';
 import { featuresOf } from '@/lib/modules';
 import { fillPatch, fillTasks, toFill } from '@/lib/agent/autofill';
 import { getRules } from '@/lib/agent/rules';
-import { dayCapacity, planBroken, planDates, type PlanMove } from '@/lib/replan';
+import { dayCapacity, dueAt, planBroken, planDates, type PlanMove } from '@/lib/replan';
 import { NO_CHECK_IN, answered, shown, type CheckInState } from '@/lib/checkIn';
 import { NO_CHANGE, findHabits, habitNote, type Habit, type ChangeState, type HabitInput, type HabitKey } from '@/lib/habits';
 
@@ -65,7 +67,6 @@ async function savePlan(plan: PlanNotice | undefined): Promise<void> {
   set({ plan });
   await store.setKV(PLAN_KEY, plan);
 }
-export const dismissPlan = () => savePlan(undefined);
 
 /** Put the dates back where they were. They stay there: fixed from now on. */
 export async function undoPlan(): Promise<void> {
@@ -159,10 +160,15 @@ export async function careNote(o: CareInput): Promise<string> {
   set({ delays: await store.listAllDelays() });
   const byId = new Map(o.tasks.map((t) => [t.id, t] as const));
   const late = planFor(o).late.slice(0, 5);
+  const plan = outlook({ tasks: o.tasks, index: o.index, blocks: o.blocks, now: o.now, startHour: o.prefs.dayStartHour, dailyHours: o.prefs.stackTuning.dailyHours });
+  const on = (day: number) => localDateString(dueAt(day));
   return [
     habitNote(habitInput(o), state.change),
     late.length
       ? `=== 固定期限排不下（app 按他最近每天的实际用时计算）===\n${late.map((l) => `- 「${byId.get(l.taskId)?.title}」：还差约 ${Math.round(l.shortMin / 6) / 10} 小时`).join('\n')}\n他问起安排时说明，并给出减少内容、与对方商量期限、或挪开其他事三种办法。`
+      : '',
+    plan.goals.length
+      ? `=== 蓝图（app 按每天约 ${Math.round(plan.perDayMin / 6) / 10} 小时推算，他在「蓝图」页看到的也是这些） ===\n${plan.goals.slice(0, 15).map((g) => `- 「${g.title}」：预计 ${on(g.end)} 完成${g.due !== undefined ? `，期限 ${on(g.due)}` : ''}，还需约 ${Math.round(g.leftMin / 6) / 10} 小时${g.unsized ? `，${g.unsized} 项未估时` : ''}`).join('\n')}${plan.unknown.length ? `\n尚无法预计（未估时）：${plan.unknown.slice(0, 10).map((x) => `「${x.title}」`).join('、')}` : ''}`
       : '',
   ].filter(Boolean).join('\n\n');
 }

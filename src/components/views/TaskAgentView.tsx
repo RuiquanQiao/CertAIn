@@ -14,7 +14,7 @@ import type { TaskTreeIndex } from '@/lib/taskTree';
 import { aiProvider } from '@/lib/ai';
 import { claudeSignIn, claudeState, useAiSource } from '@/lib/ai/source';
 import {
-  chatsReady, choose, clearChat, emptyDraft, firstNew, patchMessage, resend, retry, send, setDraft, stopReply, theDraft, theMessages, theRun, useChats,
+  chatsReady, choose, clearChat, emptyDraft, firstNew, patchMessage, resend, retry, send, setDraft, suggestDraft, stopReply, theDraft, theMessages, theRun, useChats,
   watchChat, withReferences,
 } from '@/lib/agent/chats';
 import { prettyBytes, readPickedFile } from '@/lib/agent/attachments';
@@ -425,7 +425,10 @@ export function TaskAgentView({
       </header>
 
       {about ? (
-        <AssistantPage tasks={tasks} blocks={blocks} onDiscuss={(q) => {
+        <AssistantPage tasks={tasks} index={index} blocks={blocks} onAsk={(x) => {
+          suggestDraft(x);
+          setAbout(false);
+        }} onDiscuss={(q) => {
           setDraft({ quotes: [...theDraft().quotes, q] });
           setAbout(false);
         }} onBack={() => setAbout(false)} onSelectTask={onSelectTask} onChange={onChange} />

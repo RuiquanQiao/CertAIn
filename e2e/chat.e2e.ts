@@ -144,7 +144,7 @@ test('one conversation: those of before are joined in it, and what was said is f
   await page.reload();
   await toAgent(page, /AI/);
   await expect(page.locator('[data-message=user]').last()).toContainText('整理房间');
-  await expect(page.locator('[data-chat] [data-speaker]').last()).toContainText('安之');
+  await expect(page.locator('[data-chat] [data-speaker]').last()).toContainText('Verity');
   await page.locator('[data-chat-search]').click();
   await page.keyboard.type('统计学');
   await expect(page.locator('[data-chat-found]')).toHaveCount(1);

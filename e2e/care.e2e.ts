@@ -74,7 +74,8 @@ for (const lang of ['zh', 'en']) test(`a missed day: the rest moves along, fixed
   await open(page, [{ title: 'a', planned: -1, est: 180 }, { title: LONG, planned: 0, est: 180 }, { title: 'exam', fixed: 1, est: 180 }, { title: 'late', fixed: -4, est: 30 }], lang, {
     'certain.change.v1': { current: { habit: 'tooMany', action: '只留两件在进行，做完一件才开下一件', startedAt: Date.now() - 8 * DAY, days: 7 }, past: [], declined: {} },
   });
-  const note = page.locator('[data-replanned]');
+  await page.locator('[data-assistant-open]').or(page.locator('[data-view=desk]')).first().click();
+  const note = page.locator('[data-adjusted]');
   await expect(note).toContainText('2');
   // The notice is saved first, then the dates, one task at a time.
   await expect.poll(async () => (await tasks(page))[LONG]!.in).toBe(2);

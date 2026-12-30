@@ -153,7 +153,7 @@ export function TaskTodayView({
           </>
         )}
 
-        <CareLines tasks={tasks} index={index} blocks={blocks} startHour={dayStartHour} date={date} onChange={onChange} onSelect={onSelect} onAskAgent={onAskAgent} />
+        <CareLines tasks={tasks} index={index} blocks={blocks} startHour={dayStartHour} onChange={onChange} onSelect={onSelect} onAskAgent={onAskAgent} />
 
         <Week
           tasks={tasks}
