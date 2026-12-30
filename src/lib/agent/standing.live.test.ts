@@ -8,7 +8,8 @@ import { searchWorld } from './world';
 /** The two prompts behind what the assistant says by itself, with a made-up
  *  user. Real model: skipped unless `LIVE_AI=1`. The search results are given,
  *  among them one with an order in it and one of no use to the goal. */
-vi.mock('./webTools', () => ({
+vi.mock('./webTools', async (real) => ({
+  ...(await real<typeof import('./webTools')>()),
   webSearch: async (q: string) => `# Search results for "${q}"
 
 1. **Sunsetting Create React App – React**
@@ -39,7 +40,8 @@ describe.runIf(LIVE)('standing by, live', () => {
     const tasks = [task('g', '用 Create React App 开发并发布一个记账网站', { deadline: now + 40 * 86_400_000 }), task('g1', '搭建项目')];
     const r = await searchWorld({ provider: liveProvider(), goals: [tasks[0]!], tasks, index: buildTaskTreeIndex(tasks, [rel('g', 'g1')]), typeOptions: [], told: [], now });
     console.log(JSON.stringify(r, null, 1));
-    expect(r[0]).toMatchObject({ id: 'g', forOthers: true, onComputer: true });
+    expect(r[0]).toMatchObject({ id: 'g', forOthers: true });
+    expect(r[0]!.sources.length).toBeGreaterThan(0);
     expect(r[0]!.items.map((i) => i.url)).toEqual(['https://react.dev/blog/2025/02/14/sunsetting-create-react-app']);
   }, 170_000);
 });

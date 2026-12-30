@@ -1,4 +1,5 @@
 import type { AIProvider, ChatMessage } from '@/lib/ai/provider';
+import { localDateString } from '@/lib/calendarDays';
 
 /**
  * Maintain a rolling summary of a long conversation. Given the summary so far
@@ -15,11 +16,14 @@ export async function summarizeConversation(
   messages: ChatMessage[],
   signal?: AbortSignal,
 ): Promise<string> {
+  // The newest of a very long stretch: the rest can still be looked up.
   const transcript = messages
+    .slice(-80)
     .map((m) => {
       const who = m.role === 'user' ? '用户' : '助手';
       const img = m.images?.length ? `（含${m.images.length}张图片）` : '';
-      return `${who}${img}：${m.content}`;
+      const day = m.at ? `[${localDateString(m.at)}] ` : '';
+      return `${day}${who}${img}：${m.content.slice(0, 1500)}`;
     })
     .join('\n');
 
@@ -31,7 +35,8 @@ export async function summarizeConversation(
         content: [
           '你在为一段长对话维护「滚动摘要」。',
           '基于「已有摘要」和「新增对话」，输出更新后的摘要：保留对后续仍有用的信息——用户的目标 / 决定 / 需求、已完成或提议过的改动、尚未解决的话题；丢弃寒暄和一次性细节。',
-          '用简洁中文要点，控制在 200 字以内。只输出摘要正文，不要解释或代码块围栏。',
+          '- 与用户的来往是长期、连续的：记住他在意什么、你们商定过什么、你答应过什么、哪件事停在哪里，重要的事注明日期。过时或已了结的从旧摘要中删去。',
+          '用简洁中文要点，控制在 500 字以内。只输出摘要正文，不要解释或代码块围栏。',
         ].join('\n'),
       },
       {

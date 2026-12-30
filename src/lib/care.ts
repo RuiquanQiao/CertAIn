@@ -5,7 +5,6 @@ import { isOutOfPlay } from '@/types/domain';
 import type { TaskTreeIndex } from '@/lib/taskTree';
 import { dateLocked } from '@/lib/lockedDates';
 import type { AIProvider } from '@/lib/ai/provider';
-import { folderOf } from '@/lib/goalFolders';
 import type { AppPrefs } from '@/types/prefs';
 import { featuresOf } from '@/lib/modules';
 import { fillPatch, fillTasks, toFill } from '@/lib/agent/autofill';
@@ -160,9 +159,7 @@ export async function careNote(o: CareInput): Promise<string> {
   set({ delays: await store.listAllDelays() });
   const byId = new Map(o.tasks.map((t) => [t.id, t] as const));
   const late = planFor(o).late.slice(0, 5);
-  const linked = o.tasks.filter((t) => folderOf(t.id) && !isOutOfPlay(t));
   return [
-    linked.length ? `=== 已关联文件夹 ===\n以下目标的实际进展可用 look_at_folder 查看：${linked.map((t) => `「${t.title}」id=${t.id}`).join('、')}` : '',
     habitNote(habitInput(o), state.change),
     late.length
       ? `=== 固定期限排不下（app 按他最近每天的实际用时计算）===\n${late.map((l) => `- 「${byId.get(l.taskId)?.title}」：还差约 ${Math.round(l.shortMin / 6) / 10} 小时`).join('\n')}\n他问起安排时说明，并给出减少内容、与对方商量期限、或挪开其他事三种办法。`

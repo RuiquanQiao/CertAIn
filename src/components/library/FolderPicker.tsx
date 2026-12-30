@@ -18,7 +18,7 @@ export function FolderPicker({
   onPick,
   onClose,
 }: {
-  mode: 'library' | 'place' | 'work';
+  mode: 'library' | 'place';
   start: string;
   onPick: (dir: string) => void;
   onClose: () => void;
@@ -58,7 +58,7 @@ export function FolderPicker({
 
   const ok = !!list?.path && (mode !== 'library' || list.library);
   return (
-    <Modal open title={t(mode === 'library' ? 'library.pick.open' : mode === 'work' ? 'folder.pick' : 'library.pick.place')} onClose={onClose} widthClass="w-[520px]">
+    <Modal open title={t(mode === 'library' ? 'library.pick.open' : 'library.pick.place')} onClose={onClose} widthClass="w-[520px]">
       <div className="flex flex-col gap-2 p-4" data-folder-picker>
         <div className="flex gap-1.5">
           <button

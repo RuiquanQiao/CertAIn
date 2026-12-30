@@ -215,6 +215,9 @@
 .ws-icon:hover { background: var(--color-bg-hover); color: var(--color-fg); }
 :is(.ws-tab, .ws-icon):focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
 .chat-column { background: var(--color-bg-elev); }
+/* A message gone to from the search: marked long enough to be found. */
+.chat-sought { border-radius: var(--radius-md); animation: chat-sought 2.4s ease-out; }
+@keyframes chat-sought { 0%, 50% { background: color-mix(in srgb, var(--color-accent) 16%, transparent); box-shadow: 0 0 0 0.5rem color-mix(in srgb, var(--color-accent) 16%, transparent); } }
 
 .look-switch {
   position: relative;

@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import type { ChatMessage } from '@/lib/ai/provider';
 import { applyChangeSetWithUndo, opRefs, topLevelCreated, type ChangeOp } from './changeset';
-import { activeChat, messagesOf, onChatsChanged, patchMessage } from './chats';
+import { onChatsChanged, patchMessage, theMessages } from './chats';
 
 /**
- * The agent's proposal that is still waiting for the user, in the open
+ * The agent's proposal that is still waiting for the user, in the
  * conversation — shared between the chat (where it was made) and the relation
  * graph (where it is reviewed in place, as ghost nodes; docs/ai-agent.md
  * 4.3.1). Read from the conversation itself (chats.ts), so deciding in one
@@ -34,7 +34,7 @@ export function findPending(messages: ChatMessage[]): PendingProposal | null {
 let current: PendingProposal | null = null;
 /** The same object for as long as it is the same proposal. */
 function snapshot(): PendingProposal | null {
-  const next = findPending(messagesOf(activeChat().id));
+  const next = findPending(theMessages());
   if (next?.at !== current?.at || next?.ops !== current?.ops) current = next;
   return current;
 }
@@ -47,10 +47,9 @@ export function usePendingProposal(): PendingProposal | null {
 export async function decidePending(status: 'accepted' | 'rejected', chosen?: ChangeOp[]): Promise<string[]> {
   const p = snapshot();
   if (!p) return [];
-  const chat = activeChat().id;
   const mark = (patch: Partial<ChatMessage>) => {
-    const idx = messagesOf(chat).findIndex((m) => m.role === 'assistant' && m.at === p.at);
-    if (idx >= 0) patchMessage(chat, idx, patch);
+    const idx = theMessages().findIndex((m) => m.role === 'assistant' && m.at === p.at);
+    if (idx >= 0) patchMessage(idx, patch);
   };
   if (status === 'rejected') {
     mark({ opsStatus: status });

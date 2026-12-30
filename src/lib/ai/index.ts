@@ -1,7 +1,7 @@
 import { apiEffort, apiPick, providerKey } from './api';
 import { OpenAICompatProvider, type ApiOptions } from './openaiProvider';
 import { ClaudeCodeProvider } from './claudeCode';
-import { aiSource, claudeEffort, claudeModel, claudeState } from './source';
+import { aiSource, claudeEffort, claudeModel, claudeModels, claudeState } from './source';
 import type { AIProvider, ChatMessage, ChatResult, TokenUsage, ToolDef, ToolRun, ToolRunResult } from './provider';
 import { store } from '@/db';
 
@@ -99,6 +99,14 @@ export function currentAi(): AIProvider {
   if (aiSource() === 'claude') return claudeProvider;
   const now = apiOptions();
   return new LoggingProvider(new OpenAICompatProvider(() => now));
+}
+/** For looking many short things over, where the smallest model does as well:
+ *  Haiku in Claude Code. The user's own service has no such list to go by, so
+ *  there it is the model they picked. */
+export function lightAi(): AIProvider {
+  if (aiSource() !== 'claude') return currentAi();
+  const haiku = claudeModels().find((m) => /haiku/i.test(m.value));
+  return haiku ? new LoggingProvider(new ClaudeCodeProvider(() => ({ model: haiku.value, effort: '' }))) : claudeProvider;
 }
 function active(): AIProvider {
   return aiSource() === 'claude' ? claudeProvider : apiProvider;

@@ -154,7 +154,7 @@ test('library · each one is a whole user: features, look, memory and conversati
   await page.reload();
   await ready(page);
   const views = await page.locator('nav[data-views]').innerText();
-  await act(page, `await store.setKV('certain.agentChats.v1',{active:'x',list:[{id:'x',title:'旧对话',createdAt:1,updatedAt:1}]})`);
+  await act(page, `await store.setKV('certain.agentChat.v1',[{role:'user',content:'旧对话',at:1}])`);
   await settings(page);
   await expect(section(page).locator('[data-library-list] > li')).toHaveCount(1);
   // Another person: everything as on a first start.

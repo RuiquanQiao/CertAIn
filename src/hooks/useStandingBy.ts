@@ -4,13 +4,14 @@ import type { TaskTypeOption } from '@/types/domain';
 import { store } from '@/db';
 import { DEMO } from '@/demo/demo';
 import { buildTaskTreeIndex } from '@/lib/taskTree';
-import { aiProvider, currentAi } from '@/lib/ai';
-import { loadStanding, watchLate, watchOverruns, watchWorld, worldDue, type StandingInput } from '@/lib/standing';
+import { aiProvider, currentAi, lightAi } from '@/lib/ai';
+import { loadStanding, watchLate, watchNotebook, watchOverruns, watchSources, watchWorld, worldDue, type StandingInput } from '@/lib/standing';
 import { commitDaily } from '@/lib/library/git';
 
 const TICK_MS = 60_000;
 /** Searching waits until the app has settled after its start. */
 const WORLD_AFTER_MS = 3 * 60_000;
+const SOURCES_AFTER_MS = 60_000;
 /** After a failure: doubled each time, up to a day. */
 const RETRY_MS = 60 * 60_000;
 const COMMIT_MS = 30 * 60_000;
@@ -48,6 +49,7 @@ export function useStandingBy(o: Input): void {
     let stop = false;
     let notBefore = Date.now() + WORLD_AFTER_MS;
     let wait = RETRY_MS;
+    let sourcesFrom = Date.now() + SOURCES_AFTER_MS;
     let commitAt = Date.now() + TICK_MS;
     const tick = async () => {
       if (busy.current || stop) return;
@@ -58,6 +60,12 @@ export function useStandingBy(o: Input): void {
           if (await watchOverruns(await read(), ai)) await latest!.onChange();
           await watchLate(await read());
         }
+        await watchNotebook(await read(), ai);
+        // Reading the sources takes a while when many are due: not waited for.
+        if (Date.now() >= sourcesFrom) void read().then((i) => watchSources(i, ai && lightAi())).catch((e: unknown) => {
+          sourcesFrom = Date.now() + RETRY_MS;
+          console.warn('[sources]', e);
+        });
         if (Date.now() >= commitAt) {
           commitAt = Date.now() + COMMIT_MS;
           await commitDaily();

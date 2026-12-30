@@ -520,6 +520,25 @@ export interface AppPrefs {
   look: Look;
   /** The conversation beside the workspace. */
   chat: ChatPanelPrefs;
+  /** How the assistant appears: its name and its face (lib/assistant.ts). */
+  assistant: AssistantLook;
+}
+
+export const FACES = ['bun', 'bob', 'short', 'glasses'] as const;
+export type Face = (typeof FACES)[number];
+export interface AssistantLook {
+  /** Empty = the name it comes with, in the language of the interface. */
+  name: string;
+  /** One of the drawn faces, or a picture of the user's own as a data URL. */
+  face: Face | `data:image/${string}`;
+}
+export const NAME_MAX = 16;
+export function normaliseAssistant(p: Partial<AssistantLook> | undefined): AssistantLook {
+  const face = p?.face as string | undefined;
+  return {
+    name: typeof p?.name === 'string' ? p.name.trim().slice(0, NAME_MAX) : '',
+    face: (FACES as readonly string[]).includes(face ?? '') || (face ?? '').startsWith('data:image/') ? (face as AssistantLook['face']) : FACES[0],
+  };
 }
 
 /** `certain` is the app as it was before looks existed. The others follow the
@@ -551,6 +570,7 @@ export const DEFAULT_APP_PREFS: AppPrefs = {
   theme: 'system',
   look: 'pi',
   chat: DEFAULT_CHAT_PANEL,
+  assistant: { name: '', face: 'bun' },
   typeface: 'look',
   fontSize: 'md',
   cursors: 'app',

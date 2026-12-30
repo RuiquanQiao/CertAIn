@@ -72,9 +72,11 @@ Tauri 2 + React + Vite + Dexie(IndexedDB)桌面应用。各视图 / Agent / UI �
 
 - 自带的提示词是**默认做法**,用户自己的要求(`src/lib/agent/rules.ts`,随资料库保存)优先于它。改默认做法时同步设置页「AI 规则」里的说明;新增会提议或写入内容的提示词时带上 `rulesNote(getRules())`。细则 `docs/ai-agent.md` 2.11。
 
-## 应用主动告知的内容只进「助手」对话(2026-12-30 定)
+## 只有一段对话,应用主动告知的内容也写在其中(2026-12-30 定)
 
-- 后台发现的事(超出预估、期限排不下、外界动态)一律用 `chats.ts` 的 `post()` 写进固定的「助手」对话,不弹窗;事情解决后用 `withdraw()` 收回。细则 `docs/ai-agent.md` 2.14。
+- 后台发现的事(超出预估、期限排不下、外界动态)一律用 `chats.ts` 的 `post()` 写进唯一的对话,不弹窗;事情解决后用 `withdraw()` 收回。不再增加会话、新建对话一类的功能。细则 `docs/ai-agent.md` 2.14、4.4。
+- 助手自己要做、要回头问的事进它的记事本(`notebook.ts`),不进用户的任务库。细则 2.15。
+- 应用访问网页或订阅源一律经过 `webTools.ts` 的 `publicAddress()`,只访问公开地址。
 - 锁定的截止日期(默认 Mission)只有用户能改,由 `src/lib/lockedDates.ts` 在代码中阻止。新增任何会改 `deadline` 的路径都要先经过 `dateLocked()`。
 
 ## 官网和在线演示(2026-12-02 建)

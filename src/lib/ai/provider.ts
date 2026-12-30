@@ -185,14 +185,11 @@ export interface ChatMessage {
   stopped?: boolean;
 }
 
-/** One answer to a note: a change to make, words to send, or something the
- *  page does (`folder`: pick a folder for `taskId`; `no`: nothing). */
+/** One answer to a note: a change to make, or words to send. */
 export interface NoteChoice {
   label: string;
   ops?: import('@/lib/agent/changeset').ChangeOp[];
   say?: string;
-  act?: 'folder' | 'no';
-  taskId?: string;
 }
 
 /** A function the model may call. `parameters` is a JSON Schema object. */

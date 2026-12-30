@@ -27,7 +27,9 @@ export function Popover({
   children: React.ReactNode;
 } & React.HTMLAttributes<HTMLDivElement>) {
   const ref = useRef<HTMLDivElement | null>(null);
-  const [place, setPlace] = useState<React.CSSProperties>({ visibility: 'hidden', left: 0, top: 0 });
+  // Unseen until it has its place, but not `hidden`: a field in it could not
+  // take the focus then, and what is typed would go elsewhere.
+  const [place, setPlace] = useState<React.CSSProperties>({ opacity: 0, left: 0, top: 0 });
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || !anchor) return;

@@ -3,21 +3,19 @@ import { openSettings } from '@/lib/openSettings';
 import { DEMO } from '@/demo/demo';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AppWindow, ArrowDown, Check, Copy, Maximize2, Minimize2, MoreHorizontal, PanelLeft, PanelRight, Quote, SquarePen, Trash2, Volume2, ChevronDown, Inbox, PanelRightClose, PanelLeftClose } from 'lucide-react';
+import { AppWindow, ArrowDown, Check, Copy, Maximize2, Minimize2, MoreHorizontal, PanelLeft, PanelRight, Quote, Trash2, Volume2, ChevronDown, PanelRightClose, PanelLeftClose } from 'lucide-react';
 import type { ChatPanelPrefs } from '@/types/prefs';
 import { isSameDay } from 'date-fns';
 import clsx from 'clsx';
 import type { NoteChoice } from '@/lib/ai/provider';
-import { linkFolder } from '@/lib/goalFolders';
-import { FolderPicker } from '../library/FolderPicker';
 import { NoteAnswers } from '../chat/NoteAnswers';
 import type { Task, TaskRelation, ViewKey } from '@/types/domain';
 import type { TaskTreeIndex } from '@/lib/taskTree';
 import { aiProvider } from '@/lib/ai';
 import { claudeSignIn, claudeState, useAiSource } from '@/lib/ai/source';
 import {
-  DESK, activeChat, chatsReady, choose, deleteChat, deskInfo, openChat, draftOf, emptyDraft, forkChat, messagesOf, newChat, patchMessage, resend,
-  retry, runOf, send, setDraft, stopReply, useChats, watchChat, withReferences, type ChatInfo,
+  chatsReady, choose, clearChat, emptyDraft, firstNew, patchMessage, resend, retry, send, setDraft, stopReply, theDraft, theMessages, theRun, useChats,
+  watchChat, withReferences,
 } from '@/lib/agent/chats';
 import { prettyBytes, readPickedFile } from '@/lib/agent/attachments';
 import { applyChangeSetWithUndo, topLevelCreated, undoChangeSet, type ChangeOp } from '@/lib/agent/changeset';
@@ -29,10 +27,12 @@ import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { useT } from '@/lib/i18n';
 import { ClaudeAccess } from '../ClaudeAccess';
 import { ChangeSetReview } from '../agent/ChangeSetReview';
-import { ChatHistory, NewsCount, useChatTitle } from '../chat/ChatHistory';
+import { ChatSearch } from '../chat/ChatSearch';
+import { AssistantPage } from '../chat/AssistantPage';
+import { Avatar, useAssistantName } from '../chat/Avatar';
 import { CHAT_COMMANDS } from '../chat/commands';
 import { Composer } from '../chat/Composer';
-import { DayLine, LiveReply, Message, type MessageActions } from '../chat/Message';
+import { DayLine, LiveReply, Message, NewLine, Speaker, type MessageActions } from '../chat/Message';
 import { Lightbox } from '../chat/Attached';
 import { ContextMenu } from '@/components/ui/ContextMenu';
 import { useConfirm } from '@/components/ui/ConfirmProvider';
@@ -44,6 +44,7 @@ const STARTERS = ['tooMuch', 'putOff', 'behind', 'tired'] as const;
 const startRow =
   'flex items-start gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-[var(--color-bg-hover)]';
 const PAGE = 40;
+const FACE_AGAIN = 10 * 60_000;
 /** This close to the end counts as reading along. */
 const NEAR_END = 60;
 
@@ -93,31 +94,26 @@ export function TaskAgentView({
   const { prefs } = useAppPrefs();
   const aiSource = useAiSource();
   const available = aiProvider.isAvailable();
-  const titleOf = useChatTitle();
+  const name = useAssistantName();
   const speaking = useSpeaksReplies();
   useChats();
   useEffect(watchChat, []);
 
-  const chat = activeChat();
-  const id = chat.id;
-  const desk = deskInfo();
-  const messages = messagesOf(id);
-  const run = runOf(id);
+  const messages = theMessages();
+  const run = theRun();
   const ready = chatsReady();
   const onboarding = !prefs.onboarded;
   const [notice, setNotice] = useState<string | null>(null);
   const [applying, setApplying] = useState(false);
-  const [folderFor, setFolderFor] = useState<{ at: number; choice: NoteChoice } | null>(null);
+  /** The assistant's own page, in place of the conversation. */
+  const [about, setAbout] = useState(false);
+  /** A message gone to from the search. */
+  const [sought, setSought] = useState<number | null>(null);
   const [image, setImage] = useState<string | null>(null);
   const [more, setMore] = useState<{ x: number; y: number } | null>(null);
   const [count, setCount] = useState(PAGE);
   const [dragOver, setDragOver] = useState(false);
   const closeImage = useCallback(() => setImage(null), []);
-  useEffect(() => {
-    setCount(PAGE);
-    setNotice(null);
-  }, [id]);
-
   const empty = ready && !messages.length && !run;
 
   // ── Scrolling ───────────────────────────────────────────────────────────
@@ -141,7 +137,7 @@ export function TaskAgentView({
     if (!empty) return toEnd();
     follow.current = false;
     if (scroller.current) scroller.current.scrollTop = 0;
-  }, [id, ready, empty, toEnd]);
+  }, [ready, empty, about, toEnd]);
   useEffect(() => {
     const el = scroller.current;
     const box = content.current;
@@ -153,7 +149,7 @@ export function TaskAgentView({
     watch.observe(box);
     watch.observe(el);
     return () => watch.disconnect();
-  }, []);
+  }, [about]);
   const first = Math.max(0, messages.length - count);
   const keep = useRef<number | null>(null);
   const lastTop = useRef(0);
@@ -177,6 +173,22 @@ export function TaskAgentView({
     scroller.current.scrollTop = scroller.current.scrollHeight - keep.current;
     keep.current = null;
   }, [count]);
+
+  const seek = (at: number) => {
+    setAbout(false);
+    const idx = messages.findIndex((m) => m.at === at);
+    if (idx < 0) return;
+    follow.current = false;
+    setCount((n) => Math.max(n, messages.length - idx + 5));
+    setSought(at);
+  };
+  useEffect(() => {
+    if (sought === null) return;
+    follow.current = false;
+    content.current?.querySelector(`[data-at="${sought}"]`)?.scrollIntoView({ block: 'center' });
+    const timer = setTimeout(() => setSought(null), 2400);
+    return () => clearTimeout(timer);
+  }, [sought]);
 
   // ── Selected text ───────────────────────────────────────────────────────
   const [picked, setPicked] = useState<{ text: string; x: number; y: number } | null>(null);
@@ -220,8 +232,8 @@ export function TaskAgentView({
     if (!files.length || !available) return;
     setNotice(null);
     const read = await Promise.all(files.map(readPickedFile));
-    const d = draftOf(id);
-    setDraft(id, {
+    const d = theDraft();
+    setDraft({
       images: [...d.images, ...read.flatMap((r) => (r.kind === 'image' ? [r.dataUrl] : []))],
       attachments: [...d.attachments, ...read.flatMap((r) => (r.kind === 'attachment' ? [r.attachment] : []))],
     });
@@ -248,9 +260,9 @@ export function TaskAgentView({
     }
   };
   // By identity, not position: the conversation may have moved on meanwhile.
-  const mark = (at: number | undefined, patch: Parameters<typeof patchMessage>[2]) => {
-    const i = messagesOf(id).findIndex((m) => m.role === 'assistant' && m.at === at);
-    if (i >= 0) patchMessage(id, i, patch);
+  const mark = (at: number | undefined, patch: Parameters<typeof patchMessage>[1]) => {
+    const i = theMessages().findIndex((m) => m.role === 'assistant' && m.at === at);
+    if (i >= 0) patchMessage(i, patch);
   };
   const accept = (at: number | undefined, ops: ChangeOp[]) =>
     guarded(async () => {
@@ -264,10 +276,7 @@ export function TaskAgentView({
       mark(at, { opsStatus: 'accepted', ...(createdIds.length ? { createdIds } : {}), ...(undo.length ? { undo } : {}) });
       await onChange();
     });
-  const answer = async (at: number, c: NoteChoice) => {
-    if (c.act === 'folder') return setFolderFor({ at, choice: c });
-    await guarded(() => choose(at, c));
-  };
+  const answer = (at: number, c: NoteChoice) => guarded(() => choose(at, c));
   const takeBack = (at: number | undefined, undo: NonNullable<(typeof messages)[number]['undo']>) =>
     guarded(async () => {
       await undoChangeSet(undo);
@@ -278,7 +287,7 @@ export function TaskAgentView({
   // ── What a message can do ───────────────────────────────────────────────
   /** Going back drops messages: ask when it is more than the one reply. */
   const mayDrop = async (from: number) => {
-    const gone = messagesOf(id).slice(from);
+    const gone = theMessages().slice(from);
     const applied = gone.some((m) => m.undo?.length);
     if (gone.length <= 1 && !applied) return true;
     return confirm({
@@ -293,14 +302,13 @@ export function TaskAgentView({
     edit: async (idx, text) => {
       if (!(await mayDrop(idx + 1))) return false;
       toEnd();
-      resend(id, idx, text.trim());
+      resend(idx, text.trim());
       return true;
     },
     retry: () => {
-      const from = messagesOf(id).map((m) => m.role).lastIndexOf('user') + 1;
-      void mayDrop(from).then((ok) => ok && retry(id));
+      const from = theMessages().map((m) => m.role).lastIndexOf('user') + 1;
+      void mayDrop(from).then((ok) => ok && retry());
     },
-    branch: (idx) => forkChat(id, idx),
     openImage: setImage,
     openTask: (taskId) => onSelectTask?.(taskId),
   };
@@ -308,31 +316,29 @@ export function TaskAgentView({
   const [act] = useState<MessageActions>(() => ({
     edit: (i, x) => live.current.edit(i, x),
     retry: () => live.current.retry(),
-    branch: (i) => live.current.branch(i),
     openImage: (s) => live.current.openImage(s),
     openTask: (x) => live.current.openTask(x),
   }));
 
-  const remove = async (c: ChatInfo) => {
-    if (messagesOf(c.id).length && !(await confirm({ title: t(c.id === DESK ? 'chat.desk.clear' : 'chat.delete'), message: t('chat.delete.body', { t: titleOf(c) }), confirmLabel: t('chat.delete.ok'), danger: true }))) return;
-    await deleteChat(c.id);
+  const clear = async () => {
+    if (await confirm({ title: t('chat.clear'), message: t('chat.clear.body'), confirmLabel: t('chat.clear.ok'), danger: true })) await clearChat();
   };
   const copyAll = () =>
     navigator.clipboard.writeText(
       messages
         .filter((m) => m.content || m.quotes?.length)
-        .map((m) => `**${t(m.role === 'user' ? 'chat.you' : 'agent.title')}**\n\n${m.role === 'user' ? withReferences({ ...m, mentions: undefined }).content : m.content}`)
+        .map((m) => `**${m.role === 'user' ? t('chat.you') : name}**\n\n${m.role === 'user' ? withReferences({ ...m, mentions: undefined }).content : m.content}`)
         .join('\n\n---\n\n'),
     );
   const say = (text: string) => {
     toEnd();
-    send(id, { ...emptyDraft(), text });
+    send({ ...emptyDraft(), text });
   };
 
   /** Without a service there is nobody to send it to: it waits in the box. */
   const start = (text: string) => {
     if (available) return say(text);
-    setDraft(id, { text });
+    setDraft({ text });
     focusInput();
   };
 
@@ -351,7 +357,7 @@ export function TaskAgentView({
       onKeyDown={(e) => {
         if (e.key !== 'Escape' || e.defaultPrevented || !run) return;
         e.preventDefault();
-        stopReply(id);
+        stopReply();
       }}
       onDragOver={(e) => {
         if (!available || !e.dataTransfer.types.includes('Files')) return;
@@ -369,22 +375,20 @@ export function TaskAgentView({
       }}
     >
       <header className="flex h-12 shrink-0 items-center gap-1 border-b border-[var(--color-border)] px-2.5">
-        <div className="flex min-w-0 flex-1"><ChatHistory onDelete={(c) => void remove(c)} /></div>
-        {id !== DESK && (
+        <div className="flex min-w-0 flex-1">
           <button
             type="button"
-            data-chat-desk
-            className={clsx(bar, 'relative')}
-            {...tip(t(desk.news ? 'chat.desk.open.news' : 'chat.desk.open', { n: desk.news ?? 0 }))}
-            onClick={() => void openChat(DESK)}
+            data-assistant-open
+            aria-expanded={about}
+            onClick={() => setAbout((v) => !v)}
+            {...tip(t('assistant.open'))}
+            className={clsx('flex h-9 min-w-0 items-center gap-2 rounded-lg pl-1 pr-2 transition-colors hover:bg-[var(--color-bg-hover)]', about && 'bg-[var(--color-bg-hover)]')}
           >
-            <Inbox size={ICON.lg} />
-            {!!desk.news && <span className="absolute -right-0.5 -top-0.5 flex"><NewsCount n={desk.news} /></span>}
+            <Avatar size="1.75rem" />
+            <span className="min-w-0 truncate text-body font-medium">{name}</span>
           </button>
-        )}
-        <button type="button" className={bar} {...tip(t('chat.new'))} onClick={() => { newChat(); focusInput(); }}>
-          <SquarePen size={ICON.lg} />
-        </button>
+        </div>
+        <ChatSearch className={bar} onPick={seek} />
         <button
           type="button"
           className={bar}
@@ -415,15 +419,19 @@ export function TaskAgentView({
         )}
       </header>
 
+      {about ? (
+        <AssistantPage tasks={tasks} onBack={() => setAbout(false)} onSelectTask={onSelectTask} onChange={onChange} />
+      ) : (<>
       <div className="relative min-h-0 flex-1">
         <div ref={scroller} onScroll={onScroll} className="h-full overflow-y-auto [overflow-anchor:none]">
           <div ref={content} className="mx-auto flex min-h-full w-full max-w-[46rem] flex-col gap-5 px-4 pb-6 pt-6 @2xl:px-6">
             {empty && (
               // An invitation to talk, not a question to answer (docs/users.md §3).
               <div className="my-auto" data-chat-welcome>
-                <h1 className="look-title text-title">{t(id === DESK ? 'chat.desk' : 'agent.welcome.title')}</h1>
-                <p className="mt-2 text-body leading-relaxed text-[var(--color-fg-dim)]">{t(id === DESK ? 'chat.desk.empty' : 'agent.welcome.body')}</p>
-                {id !== DESK && (available || !DEMO) && (
+                <Avatar size="3.5rem" />
+                <h1 className="look-title mt-4 text-title">{t('agent.welcome.title')}</h1>
+                <p className="mt-2 text-body leading-relaxed text-[var(--color-fg-dim)]">{t('agent.welcome.body')}</p>
+                {(available || !DEMO) && (
                   <>
                     <div className="mt-6 text-label text-[var(--color-fg-dim)]">{t(onboarding ? 'agent.welcome.starters' : 'agent.welcome.commands')}</div>
                     <div className="-mx-2.5 mt-1 grid grid-cols-1 gap-x-3 @lg:grid-cols-2">
@@ -440,7 +448,7 @@ export function TaskAgentView({
                               className={startRow}
                               onClick={() => {
                                 if (c.ask) return start(t(c.ask));
-                                setDraft(id, c.global ? { global: true } : { text: t(c.fill!) });
+                                setDraft(c.global ? { global: true } : { text: t(c.fill!) });
                                 focusInput();
                               }}
                             >
@@ -460,10 +468,15 @@ export function TaskAgentView({
             {shown.map((m, i) => {
               const idx = first + i;
               const prev = shown[i - 1];
+              const day = m.at !== undefined && (!prev?.at || !isSameDay(prev.at, m.at));
+              const isNew = m.at !== undefined && m.at === firstNew();
+              // Its face again after a while, not over every message in a row.
+              const face = m.role === 'assistant' && (prev?.role !== 'assistant' || day || isNew || (m.at ?? 0) - (prev.at ?? 0) > FACE_AGAIN);
               return (
-                <div key={`${id}-${m.at ?? idx}`} className="flex flex-col gap-5">
-                  {m.at !== undefined && (!prev?.at || !isSameDay(prev.at, m.at)) && <DayLine at={m.at} />}
-                  <Message m={m} idx={idx} last={idx === lastIdx} running={!!run} act={act}>
+                <div key={m.at ?? `i${idx}`} data-at={m.at} className={clsx('flex flex-col gap-5', m.at !== undefined && m.at === sought && 'chat-sought')}>
+                  {day && <DayLine at={m.at!} />}
+                  {isNew && <NewLine />}
+                  <Message m={m} idx={idx} last={idx === lastIdx} running={!!run} face={face} act={act}>
                     {!!m.ops?.length && (
                       <ChangeSetReview
                         ops={m.ops}
@@ -502,7 +515,7 @@ export function TaskAgentView({
               );
             })}
 
-            {run && <LiveReply run={run} />}
+            {run && <div className="flex flex-col gap-2"><Speaker /><LiveReply run={run} /></div>}
           </div>
         </div>
         {away && (
@@ -521,7 +534,6 @@ export function TaskAgentView({
         {/* Outside the part that scrolls: always whole, whatever is above it. */}
         {!available && <Unavailable source={aiSource} />}
         <Composer
-          chatId={id}
           available={available && ready}
           onUnavailable={!available && !DEMO ? toService : undefined}
           blockedText={aiSource === 'api' && providers().length ? 'ai.model.noneShort' : undefined}
@@ -533,6 +545,7 @@ export function TaskAgentView({
           onSent={toEnd}
         />
       </div>
+      </>)}
 
       {dragOver && (
         <div className="pointer-events-none absolute inset-2 z-30 flex items-center justify-center rounded-2xl border-2 border-dashed border-[var(--color-accent)] bg-[var(--color-bg)]/85 text-heading font-medium">
@@ -552,7 +565,7 @@ export function TaskAgentView({
               type="button"
               className="flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 hover:bg-[var(--color-bg-hover)]"
               onClick={() => {
-                setDraft(id, { quotes: [...draftOf(id).quotes, picked.text] });
+                setDraft({ quotes: [...theDraft().quotes, picked.text] });
                 endSelection();
                 focusInput();
               }}
@@ -584,20 +597,8 @@ export function TaskAgentView({
               })),
             ]),
             { key: 's', separator: true as const },
-            { key: 'delete', label: t(id === DESK ? 'chat.desk.clear' : 'chat.delete'), icon: Trash2, danger: true, disabled: !messages.length, onSelect: () => void remove(chat) },
+            { key: 'clear', label: t('chat.clear'), icon: Trash2, danger: true, disabled: !messages.length, onSelect: () => void clear() },
           ]}
-        />
-      )}
-      {folderFor && (
-        <FolderPicker
-          mode="work"
-          start=""
-          onClose={() => setFolderFor(null)}
-          onPick={(dir) => {
-            linkFolder(folderFor.choice.taskId!, dir);
-            void choose(folderFor.at, { ...folderFor.choice, label: dir });
-            setFolderFor(null);
-          }}
         />
       )}
       {image && <Lightbox src={image} onClose={closeImage} />}

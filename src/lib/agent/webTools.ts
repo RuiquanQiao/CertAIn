@@ -80,6 +80,61 @@ export async function linkIsDead(url: string): Promise<boolean> {
   }
 }
 
+/** `url` as an address on the open internet, or null. Addresses come from pages
+ *  and models as well as from the user; none of them may point into the user's
+ *  own computer or network. */
+export function publicAddress(url: unknown): string | null {
+  try {
+    const u = new URL(String(url));
+    const h = u.hostname.toLowerCase().replace(/\.$/, '');
+    if (!/^https?:$/.test(u.protocol) || u.username || u.password) return null;
+    // Without a dot (`localhost`, a router's name) or as a bare number.
+    if (!h.includes('.') || h.startsWith('[') || /\.(local|localhost|internal|lan|home|corp|test)$/.test(h)) return null;
+    if (/^\d+\.\d+\.\d+\.\d+$/.test(h)) {
+      const [a, b] = h.split('.').map(Number) as [number, number];
+      if (a === 0 || a === 10 || a === 127 || a >= 224 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b < 128)) return null;
+    }
+    return u.href;
+  } catch {
+    return null;
+  }
+}
+
+export interface Page {
+  status: number;
+  /** Where it ended up after redirects. */
+  url: string;
+  text: string;
+  etag?: string;
+  modified?: string;
+}
+const PAGE_CAP = 12_000_000; // some feeds carry every article whole
+/** A page as it is, or null when it does not answer. With what the server said
+ *  last time, it may answer 304: nothing new. */
+export async function getPage(address: string, since: { etag?: string; modified?: string } = {}): Promise<Page | null> {
+  const url = publicAddress(address);
+  if (!url) return null;
+  try {
+    const res = await httpFetch(url, {
+      headers: {
+        'User-Agent': 'CertAIn-Agent/1.0',
+        Accept: 'application/rss+xml,application/atom+xml,application/xml;q=0.9,text/html;q=0.8,*/*;q=0.5',
+        ...(since.etag ? { 'If-None-Match': since.etag } : {}),
+        ...(since.modified ? { 'If-Modified-Since': since.modified } : {}),
+      },
+      signal: AbortSignal.timeout(20_000),
+    });
+    const at = publicAddress(res.url || url);
+    if (res.status === 304) return { status: 304, url, text: '' };
+    if (!res.ok || !at) return null;
+    const text = await res.text();
+    if (text.length > PAGE_CAP) return null;
+    return { status: res.status, url: at, text, etag: res.headers.get('etag') ?? undefined, modified: res.headers.get('last-modified') ?? undefined };
+  } catch {
+    return null;
+  }
+}
+
 /** Fetch a URL and return its readable text (or raw body for non-HTML). The
  *  Markdown header announces the source so the model can cite it. */
 export async function fetchUrl(url: string, maxChars: number = FETCH_CHAR_CAP): Promise<string> {
@@ -92,6 +147,7 @@ export async function fetchUrl(url: string, maxChars: number = FETCH_CHAR_CAP): 
   if (!/^https?:$/.test(parsed.protocol)) {
     return `[fetch_url] unsupported scheme: ${parsed.protocol} (only http/https)`;
   }
+  if (!publicAddress(parsed.href)) return `[fetch_url] not a public address: ${url}`;
   let res: Response;
   try {
     res = await httpFetch(parsed.toString(), {

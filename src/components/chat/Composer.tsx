@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUp, Globe2, Mic, MicOff, Paperclip, Pencil, Square, SquareSlash, X } from 'lucide-react';
 import clsx from 'clsx';
 import {
-  draftIsEmpty, draftOf, emptyDraft, messagesOf, queueOf, runOf, send, setDraft, stopReply, unqueue,
+  draftIsEmpty, emptyDraft, send, setDraft, stopReply, theDraft, theMessages, theQueue, theRun, unqueue,
 } from '@/lib/agent/chats';
 import { apiPick, shortName } from '@/lib/ai/api';
 import { useAiSource } from '@/lib/ai/source';
@@ -26,7 +26,6 @@ export function completing(text: string, caret: number): { kind: '/' | '@'; from
 const MAX_TASKS = 8;
 
 export function Composer({
-  chatId,
   available,
   onUnavailable,
   blockedText,
@@ -37,7 +36,6 @@ export function Composer({
   onImage,
   onSent,
 }: {
-  chatId: string;
   available: boolean;
   /** Set while nothing can answer: words are still taken, and sending them
    *  leads here (to choosing a service) with the words kept. */
@@ -53,9 +51,9 @@ export function Composer({
   onSent: () => void;
 }) {
   const t = useT();
-  const draft = draftOf(chatId);
-  const run = runOf(chatId);
-  const queue = queueOf(chatId);
+  const draft = theDraft();
+  const run = theRun();
+  const queue = theQueue();
   const ta = useRef<HTMLTextAreaElement | null>(null);
   const file = useRef<HTMLInputElement | null>(null);
   const [caret, setCaret] = useState(0);
@@ -66,7 +64,7 @@ export function Composer({
   const [showAll, setShowAll] = useState(false);
 
   const writable = available || !!onUnavailable;
-  const setText = (text: string) => setDraft(chatId, { text });
+  const setText = (text: string) => setDraft({ text });
   const focusEnd = () =>
     requestAnimationFrame(() => {
       const el = ta.current;
@@ -79,7 +77,7 @@ export function Composer({
   useEffect(() => {
     if (document.activeElement && document.activeElement !== document.body) return;
     focusEnd();
-  }, [chatId]);
+  }, []);
 
   // Just signed in: back to what was being written.
   const could = useRef(available);
@@ -101,8 +99,8 @@ export function Composer({
     if (draftIsEmpty(draft)) return;
     if (!available) return onUnavailable?.();
     if (mic.listening) mic.stop();
-    send(chatId, draft);
-    setDraft(chatId, emptyDraft());
+    send(draft);
+    setDraft(emptyDraft());
     onSent();
   };
   const runCommand = (c: ChatCommand) => {
@@ -113,11 +111,11 @@ export function Composer({
       setText([kept, t(c.ask)].filter(Boolean).join('\n\n'));
       onUnavailable?.();
     } else if (c.ask) {
-      send(chatId, { ...emptyDraft(), text: t(c.ask) });
+      send({ ...emptyDraft(), text: t(c.ask) });
       setText(kept);
       onSent();
     } else {
-      setDraft(chatId, { text: [kept, c.fill ? t(c.fill) : ''].filter(Boolean).join('\n\n'), ...(c.global ? { global: !draft.global } : {}) });
+      setDraft({ text: [kept, c.fill ? t(c.fill) : ''].filter(Boolean).join('\n\n'), ...(c.global ? { global: !draft.global } : {}) });
     }
     focusEnd();
   };
@@ -143,7 +141,7 @@ export function Composer({
       note: tasks.find((p) => p.id === index.parentOf.get(x.id))?.title ?? '',
       pick: () => {
         const text = `${draft.text.slice(0, now.from)}@${x.title} ${draft.text.slice(caret)}`;
-        setDraft(chatId, { text, mentions: [...draft.mentions.filter((m) => m.id !== x.id), { id: x.id, title: x.title }] });
+        setDraft({ text, mentions: [...draft.mentions.filter((m) => m.id !== x.id), { id: x.id, title: x.title }] });
         const end = now.from + x.title.length + 2;
         requestAnimationFrame(() => {
           ta.current?.focus();
@@ -183,7 +181,7 @@ export function Composer({
       e.preventDefault();
       submit();
     } else if (e.key === 'ArrowUp' && !draft.text) {
-      const mine = messagesOf(chatId).filter((m) => m.role === 'user' && m.content).at(-1);
+      const mine = theMessages().filter((m) => m.role === 'user' && m.content).at(-1);
       if (!mine) return;
       e.preventDefault();
       setText(mine.content);
@@ -237,9 +235,9 @@ export function Composer({
                 className="rounded-md p-1.5 text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
                 {...tip(t('chat.queued.edit'))}
                 onClick={() => {
-                  const d = unqueue(chatId, i);
+                  const d = unqueue(i);
                   if (!d) return;
-                  setDraft(chatId, {
+                  setDraft({
                     ...d,
                     text: [d.text, draft.text].filter((x) => x.trim()).join('\n\n'),
                     images: [...d.images, ...draft.images],
@@ -256,7 +254,7 @@ export function Composer({
                 type="button"
                 className="rounded-md p-1.5 text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
                 {...tip(t('chat.queued.remove'))}
-                onClick={() => unqueue(chatId, i)}
+                onClick={() => unqueue(i)}
               >
                 <X size={ICON.md} />
               </button>
@@ -285,7 +283,7 @@ export function Composer({
                   type="button"
                   className="shrink-0 rounded p-1.5 hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
                   {...tip(t('chat.quote.remove'))}
-                  onClick={() => setDraft(chatId, { quotes: draft.quotes.filter((_, j) => j !== i) })}
+                  onClick={() => setDraft({ quotes: draft.quotes.filter((_, j) => j !== i) })}
                 >
                   <X size={ICON.sm} />
                 </button>
@@ -293,8 +291,8 @@ export function Composer({
             ))}
             {(draft.images.length > 0 || draft.attachments.length > 0) && (
               <div className="flex flex-wrap items-center gap-2">
-                <Pictures images={draft.images} onOpen={onImage} onRemove={(i) => setDraft(chatId, { images: draft.images.filter((_, j) => j !== i) })} />
-                <FileChips files={draft.attachments} onRemove={(i) => setDraft(chatId, { attachments: draft.attachments.filter((_, j) => j !== i) })} />
+                <Pictures images={draft.images} onOpen={onImage} onRemove={(i) => setDraft({ images: draft.images.filter((_, j) => j !== i) })} />
+                <FileChips files={draft.attachments} onRemove={(i) => setDraft({ attachments: draft.attachments.filter((_, j) => j !== i) })} />
               </div>
             )}
           </div>
@@ -306,7 +304,7 @@ export function Composer({
           value={draft.text}
           disabled={!writable}
           aria-label={t('chat.placeholder')}
-          placeholder={t(writable ? (messagesOf(chatId).length ? 'chat.placeholder' : 'chat.placeholder.first') : blockedText ?? 'agent.placeholderDisabled')}
+          placeholder={t(writable ? (theMessages().length ? 'chat.placeholder' : 'chat.placeholder.first') : blockedText ?? 'agent.placeholderDisabled')}
           onChange={(e) => {
             setText(e.target.value);
             setCaret(e.target.selectionStart);
@@ -369,7 +367,7 @@ export function Composer({
           {draft.global && (
             <button
               type="button"
-              onClick={() => setDraft(chatId, { global: undefined })}
+              onClick={() => setDraft({ global: undefined })}
               className="ml-1 flex h-7 min-w-0 items-center gap-1.5 rounded-full bg-[var(--color-accent)]/15 px-2.5 text-label text-[var(--color-accent)]"
               {...tip(t('chat.global.off'))}
             >
@@ -383,7 +381,7 @@ export function Composer({
           {run && draftIsEmpty(draft) ? (
             <button
               type="button"
-              onClick={() => stopReply(chatId)}
+              onClick={() => stopReply()}
               className="ml-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--color-fg)] text-[var(--color-bg)] hover:opacity-85"
               {...tip(t('chat.stop.tip'))}
             >

@@ -183,18 +183,33 @@ function Tab({ id, on, density, onSelect }: { id: ViewKey; on: boolean; density:
   );
 }
 
+/** How many messages are waiting to be read. */
+function NewsCount({ n }: { n: number }) {
+  const t = useT();
+  return (
+    <span
+      data-chat-news={n}
+      aria-label={t('chat.news', { n })}
+      className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent-fill)] px-1 text-micro font-medium leading-none tabular-nums text-[var(--color-on-accent)]"
+    >
+      {n > 99 ? '99+' : n}
+    </span>
+  );
+}
+
 /** A reply is being written, or is there to read. */
 function ChatMark() {
   const t = useT();
   const state = useChatActivity();
   if (!state) return null;
+  if (state !== 'running') return <NewsCount n={state} />;
   return (
     <span
       data-chat-mark={state}
-      {...tip(t(state === 'running' ? 'chat.running' : 'chat.unread'))}
+      {...tip(t('chat.running'))}
       className="flex shrink-0"
     >
-      <Dot color={state === 'running' ? 'transparent' : 'var(--color-accent)'} ring="var(--color-accent)" size="0.375rem" />
+      <Dot color="transparent" ring="var(--color-accent)" size="0.375rem" />
     </span>
   );
 }

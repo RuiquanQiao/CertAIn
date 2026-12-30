@@ -8,6 +8,7 @@ vi.mock('@/db', () => ({
   store: {
     getKV: async (k: string) => structuredClone(kv.get(k)),
     setKV: async (k: string, v: unknown) => void (v === undefined ? kv.delete(k) : kv.set(k, structuredClone(v))),
+    listKV: async (p: string) => [...kv].filter(([k]) => k.startsWith(p)).map(([key, value]) => ({ key, value: structuredClone(value) })),
   },
 }));
 vi.mock('@/lib/ai', () => ({
@@ -19,15 +20,17 @@ vi.mock('@/lib/ai', () => ({
   }),
 }));
 const {
-  activeChat, ask, chatList, deleteChat, draftOf, emptyDraft, forkChat, loadChats, messagesOf, newChat, openChat, queueOf,
-  readTranscript, resend, resetChatsForTest, retry, runOf, send, setChatEnvironment, setDraft, stopReply, withReferences,
+  STATE_KEY, ask, clearChat, emptyDraft, findSaid, firstNew, joined, loadChats, newCount, post, readTranscript, resend, resetChatsForTest,
+  retry, send, setChatEnvironment, setDraft, stopReply, theDraft, theMessages, theQueue, theRun, wake, withReferences,
 } = await import('./chats');
+const { resetNotebookForTest } = await import('./notebook');
 const { DEFAULT_APP_PREFS } = await import('@/types/prefs');
 const { buildTaskTreeIndex } = await import('@/lib/taskTree');
 
 const text = (x: string) => ({ ...emptyDraft(), text: x });
-const said = (id = activeChat().id) => messagesOf(id).map((m) => m.content || m.error || (m.stopped ? '(stopped)' : ''));
-const idle = (id = activeChat().id) => vi.waitFor(() => expect(runOf(id)).toBeUndefined());
+const said = () => theMessages().map((m) => m.content || m.error || (m.stopped ? '(stopped)' : ''));
+const idle = () => vi.waitFor(() => expect(theRun()).toBeUndefined());
+const month = (at: number) => `certain.talk.v1:${new Date(at).getFullYear()}-${String(new Date(at).getMonth() + 1).padStart(2, '0')}`;
 /** An answer the test lets go of when it wants to. */
 const held = () => {
   const go: Array<(t: string) => void> = [];
@@ -47,6 +50,7 @@ beforeEach(async () => {
   kv.clear();
   asked.length = 0;
   resetChatsForTest();
+  resetNotebookForTest();
   answer = async (o) => ({ text: `答：${o.messages.at(-1)!.content.split('\n').at(-1)}` });
   setChatEnvironment({
     tasks: [], index: buildTaskTreeIndex([], []), blocks: [], typeOptions: [], memory: '',
@@ -54,81 +58,125 @@ beforeEach(async () => {
   });
 });
 
-describe('conversations', () => {
-  it('keeps the conversation from when there was only one, and names it by its first words', async () => {
-    kv.set('certain.agentChat.v1', [{ role: 'user', content: '帮我复习\n第二行', at: 5 }, { role: 'assistant', content: '好', at: 6 }]);
+describe('one conversation', () => {
+  const q = (content: string, at: number) => ({ role: 'user' as const, content, at });
+  const a = (content: string, at: number, more = {}) => ({ role: 'assistant' as const, content, at, ...more });
+  const JAN = new Date(2026, 0, 20, 12).getTime();
+  const FEB = new Date(2026, 1, 3, 12).getTime();
+
+  it('joins those of before in the order they took place, answers beside their questions', async () => {
+    const before = {
+      'certain.agentChats.v1': { active: 'b', list: [{ id: 'b' }, { id: 'main' }, { id: 'assistant', news: 1 }] },
+      'certain.agentChat.v1': [q('一', JAN), a('答一', JAN + 9), q('三', FEB), a('答三', FEB + 1)],
+      'certain.agentChat.v1:b': [q('二', JAN + 5), a('答二', JAN + 6)],
+      'certain.agentChat.v1:assistant': [a('旧事', JAN + 7, { key: 'x' }), a('新事', FEB + 5, { key: 'y' })],
+      'certain.agentSummary.v1': { summary: '早先', count: 2 },
+      'certain.agentDrafts.v1': { b: '写了一半' },
+    };
+    for (const [k, v] of Object.entries(before)) kv.set(k, v);
     await loadChats();
-    expect(said()).toEqual(['帮我复习\n第二行', '好']);
-    expect(activeChat().lead).toBe('帮我复习');
+    expect(said()).toEqual(['一', '答一', '二', '答二', '旧事', '三', '答三', '新事']);
+    expect(theDraft().text).toBe('写了一半');
+    expect(newCount()).toBe(1);
+    expect(kv.get(month(JAN))).toHaveLength(5);
+    expect(kv.get(month(FEB))).toHaveLength(3);
+    // What was there before stays as it was.
+    for (const [k, v] of Object.entries(before)) expect(kv.get(k)).toEqual(v);
+    // Read a second time, it comes from the new place, and nothing is doubled.
+    resetChatsForTest();
+    await loadChats();
+    expect(said()).toHaveLength(8);
+    expect(newCount()).toBe(1);
+  });
+
+  it('keeps messages without a time in front, and proposals with their state', () => {
+    expect(joined([[q('一', 5)], [{ role: 'user', content: '零' }, { role: 'assistant', content: '答零' }]]).map((m) => m.content)).toEqual(['零', '答零', '一']);
   });
 
   it('writes nothing before the stored conversation has been read', async () => {
-    kv.set('certain.agentChat.v1', [{ role: 'user', content: '旧', at: 5 }]);
-    send(activeChat().id, text('新'));
-    expect(kv.get('certain.agentChat.v1')).toHaveLength(1);
+    kv.set('certain.agentChat.v1', [q('旧', 5)]);
+    send(text('新'));
+    expect([...kv.keys()]).toEqual(['certain.agentChat.v1']);
     await ask('新');
     await idle();
     expect(said()).toEqual(['旧', '新', expect.stringContaining('新')]);
   });
 
-  it('goes on writing a reply while another conversation is open, and marks it unread', async () => {
+  it('writes only the month a message is in', async () => {
+    kv.set('certain.agentChat.v1', [q('一', JAN), a('答一', JAN + 1)]);
     await loadChats();
-    const go = held();
-    const a = activeChat().id;
-    send(a, text('一'));
-    await vi.waitFor(() => expect(go).toHaveLength(1));
-    const b = newChat();
-    send(b, text('二'));
-    await vi.waitFor(() => expect(go).toHaveLength(2));
-    go[0]!('答一');
-    await idle(a);
-    expect(said(a)).toEqual(['一', '答一']);
-    expect(chatList().find((c) => c.id === a)!.unread).toBe(true);
-    expect(runOf(b)).toBeDefined();
-    await openChat(a);
-    expect(activeChat().unread).toBeUndefined();
-    stopReply(b);
-    await idle(b);
+    kv.set(month(JAN), 'untouched');
+    send(text('二'));
+    await idle();
+    expect(kv.get(month(JAN))).toBe('untouched');
+    expect(kv.get(month(Date.now()))).toHaveLength(2);
   });
 
-  it('deleting takes the stored messages too, and always leaves a conversation', async () => {
+  it('comes back after a restart, the draft included', async () => {
     await loadChats();
-    const id = activeChat().id;
-    send(id, text('一'));
+    send(text('一'));
     await idle();
-    await deleteChat(id);
-    expect(chatList()).toHaveLength(2);
-    expect(said()).toEqual([]);
-    expect(kv.has('certain.agentChat.v1')).toBe(false);
-  });
-
-  it('comes back after a restart, drafts included', async () => {
-    await loadChats();
-    send(activeChat().id, text('一'));
-    await idle();
-    const b = newChat();
-    setDraft(b, { text: '写了一半' });
-    await vi.waitFor(() => expect(kv.get('certain.agentDrafts.v1')).toEqual({ [b]: '写了一半' }));
+    setDraft({ text: '写了一半' });
+    await vi.waitFor(() => expect(kv.get(STATE_KEY)).toMatchObject({ draft: '写了一半' }));
     resetChatsForTest();
     await loadChats();
-    expect(chatList()).toHaveLength(3);
-    expect(activeChat().id).toBe(b);
-    expect(draftOf(b).text).toBe('写了一半');
+    expect(said()).toHaveLength(2);
+    expect(theDraft().text).toBe('写了一半');
   });
 
-  it('a branch holds the messages up to there, and no proposal that could be accepted twice', async () => {
-    kv.set('certain.agentChat.v1', [
-      { role: 'user', content: '一', at: 1 },
-      { role: 'assistant', content: '提议', at: 2, ops: [{ kind: 'remember', text: 'x' }], opsStatus: null },
-      { role: 'user', content: '二', at: 3 },
-    ]);
+  it('clearing takes everything, that of before included', async () => {
+    kv.set('certain.agentChats.v1', { list: [{ id: 'b' }] });
+    kv.set('certain.agentChat.v1:b', [q('一', JAN)]);
     await loadChats();
-    const from = activeChat().id;
-    forkChat(from, 1);
-    expect(activeChat().id).not.toBe(from);
-    expect(said()).toEqual(['一', '提议']);
-    expect(messagesOf(activeChat().id)[1]!.opsStatus).toBe('rejected');
-    expect(said(from)).toHaveLength(3);
+    await clearChat();
+    expect(said()).toEqual([]);
+    resetChatsForTest();
+    await loadChats();
+    expect(said()).toEqual([]);
+    expect([...kv.keys()].filter((k) => k !== STATE_KEY)).toEqual([]);
+  });
+
+  it('finds what was said, newest first', async () => {
+    kv.set('certain.agentChat.v1', [q('统计学考试', JAN), a('先看第三章', JAN + 1), q('统计学的作业', FEB)]);
+    await loadChats();
+    expect(findSaid('统计学').map((x) => x.m.at)).toEqual([FEB, JAN]);
+    expect(findSaid('  ')).toEqual([]);
+  });
+
+  it('knows from where on messages are new', async () => {
+    kv.set('certain.agentChat.v1', [q('一', JAN)]);
+    await loadChats();
+    await post({ key: 'a', content: '甲' });
+    await post({ key: 'b', content: '乙' });
+    expect(newCount()).toBe(2);
+    expect(firstNew()).toBeUndefined(); // nobody has looked yet
+  });
+});
+
+describe('waking up for its own notes', () => {
+  it('says what there is to say, without the matter showing', async () => {
+    await loadChats();
+    answer = async () => ({ text: '报名明天截止。' });
+    expect(await wake('（到时提醒）报名', 'own:1')).toBe(true);
+    expect(theMessages()).toMatchObject([{ role: 'assistant', content: '报名明天截止。', key: 'own:1' }]);
+    expect(asked[0]!.at(-1)!.content).toContain('（到时提醒）报名');
+  });
+  it('stays silent when there is nothing, and leaves no error behind when it fails', async () => {
+    await loadChats();
+    answer = async () => ({ text: 'SILENT' });
+    expect(await wake('x', 'own:1')).toBe(true);
+    answer = async () => {
+      throw new Error('402');
+    };
+    expect(await wake('x', 'own:2')).toBe(false);
+    expect(theMessages()).toEqual([]);
+  });
+  it('has its notebook in front of it in every reply', async () => {
+    kv.set('certain.notebook.v1', [{ id: 'n1', text: '周五问进展', createdAt: 1 }]);
+    await loadChats();
+    send(text('一'));
+    await idle();
+    expect(asked[0]![0]!.content).toContain('[n1] 周五问进展');
   });
 });
 
@@ -136,10 +184,9 @@ describe('replies', () => {
   it('sends what was queued once the reply is done', async () => {
     await loadChats();
     const go = held();
-    const id = activeChat().id;
-    send(id, text('一'));
-    send(id, text('二'));
-    expect(queueOf(id)).toHaveLength(1);
+    send(text('一'));
+    send(text('二'));
+    expect(theQueue()).toHaveLength(1);
     await vi.waitFor(() => expect(go).toHaveLength(1));
     go[0]!('答一');
     await vi.waitFor(() => expect(go).toHaveLength(2));
@@ -150,15 +197,14 @@ describe('replies', () => {
   it('stopping gives what was queued back to the composer', async () => {
     await loadChats();
     const go = held();
-    const id = activeChat().id;
-    setDraft(id, { text: '正在写' });
-    send(id, text('一'));
-    send(id, text('二'));
+    setDraft({ text: '正在写' });
+    send(text('一'));
+    send(text('二'));
     await vi.waitFor(() => expect(go).toHaveLength(1));
-    stopReply(id);
+    stopReply();
     await idle();
     expect(said()).toEqual(['一', '(stopped)']);
-    expect(draftOf(id).text).toBe('正在写\n\n二');
+    expect(theDraft().text).toBe('正在写\n\n二');
   });
 
   it('shows a failure, never sends it to the model, and can try again', async () => {
@@ -166,12 +212,11 @@ describe('replies', () => {
     answer = async () => {
       throw new Error('402');
     };
-    const id = activeChat().id;
-    send(id, text('一'));
+    send(text('一'));
     await idle();
-    expect(messagesOf(id)[1]!.error).toBeTruthy();
+    expect(theMessages()[1]!.error).toBeTruthy();
     answer = async () => ({ text: '好了' });
-    retry(id);
+    retry();
     await idle();
     expect(said()).toEqual(['一', '好了']);
     expect(asked.at(-1)!.filter((m) => m.role !== 'system')).toHaveLength(1);
@@ -179,12 +224,11 @@ describe('replies', () => {
 
   it('editing a message answers from there', async () => {
     await loadChats();
-    const id = activeChat().id;
     for (const x of ['一', '二']) {
-      send(id, text(x));
+      send(text(x));
       await idle();
     }
-    resend(id, 0, '改');
+    resend(0, '改');
     await idle();
     expect(said()).toEqual(['改', expect.stringContaining('改')]);
   });
@@ -193,7 +237,7 @@ describe('replies', () => {
     kv.set('certain.agentChat.v1', Array.from({ length: 10 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: `m${i}`, at: i + 1 })));
     kv.set('certain.agentSummary.v1', { summary: '早先的内容', count: 6 });
     await loadChats();
-    resend(activeChat().id, 2, '改');
+    resend(2, '改');
     await idle();
     expect(asked[0]![0]!.content).not.toContain('早先的内容');
     expect(asked[0]!.filter((m) => m.role !== 'system')).toHaveLength(3);
@@ -209,9 +253,9 @@ describe('replies', () => {
       o.onStreamDelta?.('已提议。');
       return { text: '已提议。', model: 'claude-opus' };
     };
-    send(activeChat().id, text('建任务'));
+    send(text('建任务'));
     await idle();
-    const m = messagesOf(activeChat().id)[1]!;
+    const m = theMessages()[1]!;
     expect(m.steps).toEqual([{ say: '先看一看。' }, { tool: 'create_task', about: '写周报' }]);
     expect(m).toMatchObject({ content: '已提议。', model: 'claude-opus', opsStatus: null });
   });
@@ -225,8 +269,8 @@ describe('what is sent and stored', () => {
 
   it('a mention taken out of the text again is not sent', async () => {
     await loadChats();
-    send(activeChat().id, { ...text('没有提到'), mentions: [{ id: 't1', title: '周报' }] });
-    expect(messagesOf(activeChat().id)[0]!.mentions).toBeUndefined();
+    send({ ...text('没有提到'), mentions: [{ id: 't1', title: '周报' }] });
+    expect(theMessages()[0]!.mentions).toBeUndefined();
     await idle();
   });
 

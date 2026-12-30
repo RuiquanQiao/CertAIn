@@ -3,6 +3,7 @@ import { store } from '@/db';
 import { currentAi } from '@/lib/ai';
 import { aiErrorText } from '@/lib/ai/errors';
 import type { ChatAttachment, ChatMessage, ChatMention, ChatStep, NoteChoice, TokenUsage } from '@/lib/ai/provider';
+import { localDateString } from '@/lib/calendarDays';
 import { slotLabelOf } from '@/lib/schedule';
 import { speak, speaksReplies } from '@/lib/speech';
 import type { TaskTreeIndex } from '@/lib/taskTree';
@@ -12,32 +13,38 @@ import { careNote, declineChange } from '@/lib/care';
 import { applyChangeSetWithUndo } from './changeset';
 import { featureNote, featuresOf } from '@/lib/modules';
 import { getRules } from './rules';
+import { loadNotebook, notebookNote, theNotes } from './notebook';
+import { assistantName } from '@/lib/assistant';
 import { buildOnboardingPrompt, buildSystemPrompt, runAgent, stampMessageTimes } from './loop';
 import { summarizeConversation } from './summarize';
 import { createToolContext } from './tools';
 
 /**
- * The conversations, and the replies being written in them (docs/ai-agent.md 4.4).
+ * The one conversation with the assistant, and the reply being written in it
+ * (docs/ai-agent.md 4.4).
+ *
+ * There is a single conversation and it never starts over: the assistant is one
+ * person the user goes on talking to, and what it says of its own accord is said
+ * in the same place. What keeps it affordable is that only the last part of it
+ * is sent word for word; the rest is a summary, its notebook (notebook.ts) and
+ * the user's long-term memory, and it can look older words up.
  *
  * A module, not component state: the chat page is unmounted whenever the user
- * looks at another view, and a reply must go on being written then. Several
- * conversations can have a reply under way at once. The page only draws what
- * is here and calls the actions below.
+ * looks at another view, and a reply must go on being written then.
  *
- * Stored in the library's key-value table: the list under `LIST_KEY`, each
- * conversation's messages and rolling summary under keys of their own. The
- * first conversation keeps the keys there were when there was only one.
+ * Stored in the library's key-value table, one key for each month, so that a
+ * message does not rewrite years of them; the summary, what has been read and
+ * the unsent words are under `STATE_KEY`.
  */
 
-export const CHAT_KEY = 'certain.agentChat.v1';
-export const SUMMARY_KEY = 'certain.agentSummary.v1';
-const LIST_KEY = 'certain.agentChats.v1';
-const DRAFTS_KEY = 'certain.agentDrafts.v1';
-const FIRST = 'main';
-/** The assistant's own conversation: always there, on top of the list. What the
- *  app has to say by itself is written here (docs/ai-agent.md 2.14). */
-export const DESK = 'assistant';
-const keyOf = (base: string, id: string) => (id === FIRST ? base : `${base}:${id}`);
+const MONTH_KEY = 'certain.talk.v1:';
+export const STATE_KEY = 'certain.talkState.v1';
+/** From when there were several conversations. They are read once, joined in the
+ *  order they took place, and left as they were. */
+const OLD_LIST = 'certain.agentChats.v1';
+const OLD_CHAT = 'certain.agentChat.v1';
+const OLD_SUMMARY = 'certain.agentSummary.v1';
+const OLD_DRAFTS = 'certain.agentDrafts.v1';
 
 /** Messages sent word for word at most, on top of the summary. */
 const SEND_WINDOW = 24;
@@ -45,21 +52,13 @@ const SEND_WINDOW = 24;
  *  `SUMMARY_KEEP` recent ones stay verbatim. */
 const SUMMARY_TRIGGER = 28;
 const SUMMARY_KEEP = 16;
+/** After a break this long, most of what was said before it is only sent as the
+ *  summary: another day is usually another matter. */
+const BREAK_MS = 6 * 3_600_000;
+const BREAK_KEEP = 6;
 /** How often a reply being written is redrawn. */
 const STREAM_MS = 60;
 
-export interface ChatInfo {
-  id: string;
-  /** The user's own name for it; without one it goes by its first message. */
-  title?: string;
-  /** First words of the conversation, kept here so the list needs no messages. */
-  lead?: string;
-  updatedAt: number;
-  /** A reply arrived while the user was elsewhere. */
-  unread?: boolean;
-  /** How many, in the assistant's own conversation. */
-  news?: number;
-}
 export interface Draft {
   text: string;
   images: string[];
@@ -79,11 +78,12 @@ export interface Run {
   steps: ChatStep[];
   abort: AbortController;
 }
-interface Body {
-  messages: ChatMessage[];
+interface State {
   summary: string;
   /** How many leading messages `summary` covers (only those `forModel`). */
   summarized: number;
+  /** Everything up to here has been on screen. */
+  seenAt: number;
 }
 
 /** What a reply needs from the rest of the app, kept current by <ChatEnv/>. */
@@ -104,16 +104,16 @@ export const setChatEnvironment = (e: ChatEnvironment): void => {
   env = e;
 };
 
-const startList = (): ChatInfo[] => [{ id: FIRST, updatedAt: 0 }, { id: DESK, updatedAt: 0 }];
-let list: ChatInfo[] = startList();
-let activeId = FIRST;
+let messages: ChatMessage[] = [];
+let state: State = { summary: '', summarized: 0, seenAt: 0 };
 let ready = false;
-const bodies = new Map<string, Body>();
-const runs = new Map<string, Run>();
-const queues = new Map<string, Draft[]>();
-const drafts = new Map<string, Draft>();
-/** Conversations on screen right now (the page or the floating window). */
+let run: Run | undefined;
+let queue: Draft[] = [];
+let draft: Draft = emptyDraft();
+/** Pages showing the conversation right now (the column or the window). */
 let watching = 0;
+/** Where the messages that were new when the page was opened begin. */
+let newFrom: number | undefined;
 
 // ── Change notification ───────────────────────────────────────────────────
 let version = 0;
@@ -136,43 +136,66 @@ function streamed() {
 }
 
 // ── Reading ───────────────────────────────────────────────────────────────
-const NO_BODY: Body = { messages: [], summary: '', summarized: 0 };
-const NO_QUEUE: Draft[] = [];
-export const chatList = () => list;
-export const activeChat = (): ChatInfo => list.find((c) => c.id === activeId) ?? list[0]!;
-export const deskInfo = (): ChatInfo => list.find((c) => c.id === DESK)!;
-export const messagesOf = (id: string): ChatMessage[] => (bodies.get(id) ?? NO_BODY).messages;
-export const runOf = (id: string) => runs.get(id);
-export const queueOf = (id: string) => queues.get(id) ?? NO_QUEUE;
+export const theMessages = (): ChatMessage[] => messages;
+export const theRun = () => run;
+export const theQueue = () => queue;
+export const theDraft = () => draft;
 export const chatsReady = () => ready;
-const EMPTY_DRAFT = emptyDraft();
-export const draftOf = (id: string) => drafts.get(id) ?? EMPTY_DRAFT;
+export const firstNew = () => newFrom;
+const isNew = (m: ChatMessage) => m.role === 'assistant' && (m.at ?? 0) > state.seenAt;
+/** How many messages have come in since the user last looked. */
+export function newCount(): number {
+  let n = 0;
+  for (let i = messages.length - 1; i >= 0 && (messages[i]!.at ?? 0) > state.seenAt; i--) if (isNew(messages[i]!)) n++;
+  return n;
+}
 
 /** Re-render on any change here; read with the functions above. */
 export function useChats(): void {
   useSyncExternalStore(subscribe, () => version);
 }
-/** For the sidebar: is a reply being written, or waiting to be read? */
-export function useChatActivity(): 'running' | 'unread' | null {
-  return useSyncExternalStore(subscribe, () =>
-    runs.size ? 'running' : list.some((c) => c.unread) ? 'unread' : null,
-  );
+/** For the workspace bar: a reply is being written, or this many are new. */
+export function useChatActivity(): 'running' | number {
+  return useSyncExternalStore(subscribe, () => (run ? 'running' : newCount()));
 }
 
 // ── Storage ───────────────────────────────────────────────────────────────
-const saveList = () => void store.setKV(LIST_KEY, { active: activeId, list });
-function setBody(id: string, patch: Partial<Body>) {
-  const next = { ...(bodies.get(id) ?? NO_BODY), ...patch };
-  bodies.set(id, next);
-  if (patch.messages) void store.setKV(keyOf(CHAT_KEY, id), next.messages);
-  if (patch.summary !== undefined || patch.summarized !== undefined)
-    void store.setKV(keyOf(SUMMARY_KEY, id), { summary: next.summary, count: next.summarized });
+const monthOf = (m: ChatMessage) => (m.at === undefined ? '0000-00' : localDateString(m.at).slice(0, 7));
+function byMonth(all: ChatMessage[]): Map<string, ChatMessage[]> {
+  const out = new Map<string, ChatMessage[]>();
+  for (const m of all) {
+    const k = monthOf(m);
+    const l = out.get(k);
+    if (l) l.push(m);
+    else out.set(k, [m]);
+  }
+  return out;
+}
+/** Only the months that differ are written. */
+function setMessages(next: ChatMessage[]) {
+  const [was, now] = [byMonth(messages), byMonth(next)];
+  messages = next;
+  for (const k of new Set([...was.keys(), ...now.keys()])) {
+    const [a, b] = [was.get(k), now.get(k)];
+    if (a && b && a.length === b.length && a.every((m, i) => m === b[i])) continue;
+    void store.setKV(MONTH_KEY + k, b);
+  }
   changed();
 }
-function setInfo(id: string, patch: Partial<ChatInfo>) {
-  list = list.map((c) => (c.id === id ? { ...c, ...patch } : c));
-  saveList();
+const saveState = () => store.setKV(STATE_KEY, { ...state, draft: draft.text });
+function setState(patch: Partial<State>) {
+  state = { ...state, ...patch };
+  void saveState();
   changed();
+}
+/** The end of the conversation is in front of the user. */
+const looking = () => watching > 0 && (typeof document === 'undefined' || document.visibilityState !== 'hidden');
+/** `live`: it came in while the user was reading, so no line is drawn above it. */
+function seen(live = false) {
+  const last = messages.at(-1)?.at ?? 0;
+  if (!ready || last <= state.seenAt) return;
+  if (!live) newFrom = messages.find(isNew)?.at;
+  setState({ seenAt: last });
 }
 
 function readTokens(t: unknown): TokenUsage | undefined {
@@ -208,160 +231,135 @@ export function readTranscript(raw: unknown): ChatMessage[] {
   });
 }
 
-async function loadBody(id: string): Promise<void> {
-  if (bodies.has(id)) return;
-  let messages = await store.getKV<unknown>(keyOf(CHAT_KEY, id));
-  let sum = await store.getKV<{ summary?: unknown; count?: unknown }>(keyOf(SUMMARY_KEY, id));
-  // The very first version kept the conversation in localStorage.
-  if (id === FIRST && !messages && typeof window !== 'undefined') {
-    const raw = window.localStorage.getItem(CHAT_KEY);
-    const rawSum = window.localStorage.getItem(SUMMARY_KEY);
-    if (raw) {
-      messages = readTranscript(JSON.parse(raw));
-      await store.setKV(CHAT_KEY, messages);
-      window.localStorage.removeItem(CHAT_KEY);
-    }
-    if (rawSum) {
-      sum = JSON.parse(rawSum) as typeof sum;
-      await store.setKV(SUMMARY_KEY, sum);
-      window.localStorage.removeItem(SUMMARY_KEY);
+/** The conversations of before, as one: turn by turn, in the order they were
+ *  had. A question and its answer stay together. */
+export function joined(chats: ChatMessage[][]): ChatMessage[] {
+  const turns: { at: number; all: ChatMessage[] }[] = [];
+  for (const chat of chats) {
+    let last: (typeof turns)[number] | undefined;
+    for (const m of chat) {
+      if (!last || m.role === 'user' || m.key) turns.push((last = { at: m.at ?? last?.at ?? 0, all: [] }));
+      last.all.push(m);
     }
   }
-  if (bodies.has(id)) return; // written to while this was reading
-  const msgs = readTranscript(messages);
-  bodies.set(id, {
-    messages: msgs,
-    summary: typeof sum?.summary === 'string' ? sum.summary : '',
-    summarized: typeof sum?.count === 'number' ? Math.min(Math.max(0, sum.count), msgs.length) : 0,
-  });
+  return turns.sort((a, b) => a.at - b.at).flatMap((x) => x.all);
+}
+async function readOld(): Promise<void> {
+  const saved = await store.getKV<{ active?: string; list?: { id: string; news?: number; unread?: boolean }[] }>(OLD_LIST);
+  const list = Array.isArray(saved?.list) ? saved.list : [];
+  const ids = [...new Set(['main', ...list.map((c) => c.id)])];
+  const keyOf = (base: string, id: string) => (id === 'main' ? base : `${base}:${id}`);
+  const chats = await Promise.all(ids.map(async (id) => readTranscript(await store.getKV(keyOf(OLD_CHAT, id)))));
+  const sums = await Promise.all(ids.map(async (id) => (await store.getKV<{ summary?: unknown }>(keyOf(OLD_SUMMARY, id)))?.summary));
+  const texts = Object.values((await store.getKV<Record<string, string>>(OLD_DRAFTS)) ?? {});
+  const all = joined(chats);
+  // What had not been read in the assistant's own conversation is still new.
+  const fresh = list.reduce((n, c) => n + (c.news ?? 0), 0);
+  const notes = all.filter((m) => m.key);
+  setMessages(all);
+  state = {
+    summary: sums.filter((x): x is string => typeof x === 'string' && !!x.trim()).join('\n\n'),
+    summarized: 0,
+    seenAt: fresh && notes.length ? (notes[Math.max(0, notes.length - fresh)]!.at ?? 1) - 1 : (all.at(-1)?.at ?? 0),
+  };
+  if (!draft.text) draft = { ...draft, text: texts.filter((x) => typeof x === 'string' && x.trim()).join('\n\n') };
+  await saveState();
 }
 
 let loading: Promise<void> | null = null;
-/** Read the list and the open conversation. The app calls it once at start. */
+/** Read the conversation. The app calls it once at start. */
 export function loadChats(): Promise<void> {
   loading ??= (async () => {
-    const saved = await store.getKV<{ active?: string; list?: ChatInfo[] }>(LIST_KEY);
-    if (Array.isArray(saved?.list) && saved.list.length) {
-      list = saved.list;
-      if (!list.some((c) => c.id === DESK)) list = [...list, { id: DESK, updatedAt: 0 }];
-      activeId = list.some((c) => c.id === saved.active) ? saved.active! : list[0]!.id;
+    const saved = await store.getKV<Partial<State> & { draft?: string }>(STATE_KEY);
+    if (!saved) await readOld();
+    else {
+      const months = await store.listKV(MONTH_KEY);
+      messages = months.sort((a, b) => (a.key < b.key ? -1 : 1)).flatMap((r) => readTranscript(r.value));
+      state = {
+        summary: typeof saved.summary === 'string' ? saved.summary : '',
+        summarized: typeof saved.summarized === 'number' ? Math.min(Math.max(0, saved.summarized), messages.length) : 0,
+        seenAt: typeof saved.seenAt === 'number' ? saved.seenAt : 0,
+      };
+      if (typeof saved.draft === 'string' && !draft.text) draft = { ...draft, text: saved.draft };
     }
-    const texts = (await store.getKV<Record<string, string>>(DRAFTS_KEY)) ?? {};
-    for (const [id, text] of Object.entries(texts))
-      if (typeof text === 'string' && !drafts.has(id) && list.some((c) => c.id === id)) drafts.set(id, { ...emptyDraft(), text });
-    await loadBody(activeId);
-    const first = messagesOf(FIRST);
-    if (activeId === FIRST && first.length && !activeChat().lead) {
-      list = list.map((c) => (c.id === FIRST ? { ...c, lead: leadOf(first), updatedAt: first.at(-1)?.at ?? 0 } : c));
-    }
+    lastAt = messages.at(-1)?.at ?? 0;
     ready = true;
+    if (looking()) seen();
     changed();
   })();
   // A failed read leaves `ready` false, so nothing is ever saved over it.
   loading.catch(() => (loading = null));
   return loading;
 }
-/** For searching: every conversation's messages. */
-export async function loadAllChats(): Promise<void> {
-  await Promise.all(list.map((c) => loadBody(c.id)));
-  changed();
+
+/** Everything said so far goes, from before there was one conversation too. */
+export async function clearChat(): Promise<void> {
+  stopReply();
+  queue = [];
+  newFrom = undefined;
+  setMessages([]);
+  setState({ summary: '', summarized: 0, seenAt: Date.now() });
+  for (const base of [OLD_CHAT, OLD_SUMMARY, OLD_LIST])
+    for (const { key } of await store.listKV(base)) await store.setKV(key, undefined);
 }
 
-// ── Conversations ─────────────────────────────────────────────────────────
-const leadOf = (messages: ChatMessage[]) => {
-  const m = messages.find((x) => x.role === 'user');
-  return m ? (m.content || m.quotes?.[0] || m.attachments?.[0]?.name || '').trim().split('\n')[0]!.slice(0, 80) : undefined;
-};
-
-const READ = { unread: undefined, news: undefined };
-export async function openChat(id: string): Promise<void> {
-  await loadBody(id);
-  activeId = id;
-  setInfo(id, READ);
-}
-export function newChat(): string {
-  // One empty conversation is enough.
-  const blank = list.find((c) => c.id !== DESK && bodies.has(c.id) && !messagesOf(c.id).length && !runs.has(c.id) && !c.title);
-  const id = blank?.id ?? crypto.randomUUID().slice(0, 8);
-  if (!blank) {
-    bodies.set(id, NO_BODY);
-    list = [{ id, updatedAt: Date.now() }, ...list];
-  }
-  activeId = id;
-  saveList();
-  changed();
-  return id;
-}
-export const renameChat = (id: string, title: string) => setInfo(id, { title: title.trim() || undefined });
-/** The assistant's own conversation is emptied, never removed. */
-export async function deleteChat(id: string): Promise<void> {
-  stopReply(id);
-  queues.delete(id);
-  drafts.delete(id);
-  saveDrafts();
-  bodies.delete(id);
-  list = id === DESK ? list.map((c) => (c.id === DESK ? { id: DESK, updatedAt: 0 } : c)) : list.filter((c) => c.id !== id);
-  if (list.every((c) => c.id === DESK)) list = [{ id: crypto.randomUUID().slice(0, 8), updatedAt: Date.now() }, ...list];
-  if (activeId === id && id !== DESK) activeId = list.filter((c) => c.id !== DESK).sort((a, b) => b.updatedAt - a.updatedAt)[0]!.id;
-  await loadBody(activeId);
-  saveList();
-  await store.setKV(keyOf(CHAT_KEY, id), undefined);
-  await store.setKV(keyOf(SUMMARY_KEY, id), undefined);
-  changed();
-}
-/** A new conversation holding this one up to and including message `idx`. */
-export function forkChat(id: string, idx: number): void {
-  // Proposals stay with the original: accepted twice, they would do it twice.
-  const messages = messagesOf(id)
-    .slice(0, idx + 1)
-    .map(({ undo: _undo, replies: _replies, choices: _choices, key: _key, ...m }) => (m.ops && !m.opsStatus ? { ...m, opsStatus: 'rejected' as const } : m));
-  const from = list.find((c) => c.id === id);
-  const next = crypto.randomUUID().slice(0, 8);
-  list = [{ id: next, title: from?.title, lead: leadOf(messages), updatedAt: Date.now() }, ...list];
-  activeId = next;
-  setBody(next, { messages });
-  saveList();
+/** Where `q` was said, newest first. */
+export function findSaid(q: string, limit = 50): { m: ChatMessage; hit: string }[] {
+  const needle = q.trim().toLowerCase();
+  const out: { m: ChatMessage; hit: string }[] = [];
+  if (needle)
+    for (let i = messages.length - 1; i >= 0 && out.length < limit; i--) {
+      const m = messages[i]!;
+      const at = m.content.toLowerCase().indexOf(needle);
+      if (at < 0) continue;
+      const from = Math.max(0, at - 16);
+      out.push({ m, hit: `${from ? '…' : ''}${m.content.slice(from, at + needle.length + 60).replace(/\s+/g, ' ')}` });
+    }
+  return out;
 }
 
-export function setDraft(id: string, patch: Partial<Draft>): void {
-  drafts.set(id, { ...draftOf(id), ...patch });
-  saveDrafts();
+export function setDraft(patch: Partial<Draft>): void {
+  draft = { ...draft, ...patch };
+  saveDraft();
   changed();
 }
 /** What has been typed survives closing the app; attached files do not. */
 let draftTimer: ReturnType<typeof setTimeout> | null = null;
-function saveDrafts() {
+function saveDraft() {
   if (!ready) return;
   if (draftTimer) clearTimeout(draftTimer);
   draftTimer = setTimeout(() => {
     draftTimer = null;
-    const texts = Object.fromEntries([...drafts].flatMap(([id, d]) => (d.text.trim() ? [[id, d.text]] : [])));
-    void store.setKV(DRAFTS_KEY, texts);
+    void saveState();
   }, 400);
 }
-/** Text for the composer of the open conversation, from elsewhere in the app. */
-export const suggestDraft = (text: string) => {
-  const had = draftOf(activeId).text.trim();
-  setDraft(activeId, { text: had ? `${had}\n\n${text}` : text });
-};
+/** Text for the composer, from elsewhere in the app. */
+export const suggestDraft = (text: string) => setDraft({ text: draft.text.trim() ? `${draft.text.trim()}\n\n${text}` : text });
 /** Send a one-tap question from elsewhere in the app. */
-export const ask = (text: string) => loadChats().then(() => send(activeId, { ...emptyDraft(), text }));
+export const ask = (text: string) => loadChats().then(() => send({ ...emptyDraft(), text }));
 
-export function patchMessage(id: string, idx: number, patch: Partial<ChatMessage>): void {
+export function patchMessage(idx: number, patch: Partial<ChatMessage>): void {
   if (patch.opsStatus === 'rejected')
-    for (const o of messagesOf(id)[idx]?.ops ?? []) if (o.kind === 'startChange') void declineChange(o.habit); // not raised again soon
-  setBody(id, { messages: messagesOf(id).map((m, i) => (i === idx ? { ...m, ...patch } : m)) });
+    for (const o of messages[idx]?.ops ?? []) if (o.kind === 'startChange') void declineChange(o.habit); // not raised again soon
+  setMessages(messages.map((m, i) => (i === idx ? { ...m, ...patch } : m)));
 }
-/** The page is on screen: replies to the open conversation count as read. */
+/** The page is on screen: what comes in counts as read. */
 export function watchChat(): () => void {
+  const look = () => looking() && seen();
   watching++;
-  if (activeChat().unread) setInfo(activeId, READ);
-  return () => void watching--;
+  look();
+  document.addEventListener('visibilitychange', look);
+  return () => {
+    watching--;
+    document.removeEventListener('visibilitychange', look);
+    // Not when it is only drawn anew.
+    setTimeout(() => !watching && (newFrom = undefined));
+  };
 }
 
-// ── Notes the app writes by itself ────────────────────────────────────────
+// ── What the assistant says of its own accord ─────────────────────────────
 export interface Note {
-  /** What it is about; a later note on the same matter replaces this one. */
+  /** What it is about; a later one on the same matter replaces it. */
   key: string;
   content: string;
   choices?: NoteChoice[];
@@ -373,70 +371,67 @@ const open = (m: ChatMessage) => !!m.key && !m.chosen && !m.settled;
 /** Take the unanswered notes on `keys` back: gone if the user has not seen
  *  them, otherwise marked as settled. Notes that report a change stay. */
 function retract(keys: (key: string) => boolean): void {
-  const messages = messagesOf(DESK);
-  const covered = bodies.get(DESK)?.summarized ?? 0;
-  const unseen = messages.length - (deskInfo().news ?? 0);
-  let gone = 0;
-  const next = messages.flatMap((m, i) => {
+  // What the model has been told of in the summary stays, so that the count of
+  // summarised messages goes on fitting.
+  const covered = messages.filter(forModel)[state.summarized - 1]?.at ?? 0;
+  const next = messages.flatMap((m) => {
     if (!open(m) || m.undo || !keys(m.key!)) return [m];
-    if (i >= unseen && i >= covered) return gone++, [];
-    return [{ ...m, settled: true, choices: undefined }];
+    return isNew(m) && m.at! > covered ? [] : [{ ...m, settled: true, choices: undefined }];
   });
-  if (next.every((m, i) => m === messages[i]) && !gone) return;
-  setBody(DESK, { messages: next });
-  const news = (deskInfo().news ?? 0) - gone;
-  if (gone) setInfo(DESK, news > 0 ? { news } : READ);
+  if (next.length !== messages.length || next.some((m, i) => m !== messages[i])) setMessages(next);
 }
-const deskFree = () =>
+const free = () =>
   new Promise<void>((done) => {
-    if (!runs.has(DESK)) return done();
-    const off = subscribe(() => !runs.has(DESK) && (off(), done()));
+    if (!run) return done();
+    const off = subscribe(() => !run && (off(), done()));
   });
 let notes: Promise<void> = Promise.resolve();
-const inTurn = (work: () => void): Promise<void> =>
-  (notes = notes.catch(() => {}).then(async () => {
+const inTurn = <T>(work: () => T | Promise<T>): Promise<T> => {
+  const next = notes.catch(() => {}).then(async () => {
     await loadChats();
-    await loadBody(DESK);
-    await deskFree(); // not into the middle of a reply
-    work();
-  }));
+    await free(); // not into the middle of a reply
+    return work();
+  });
+  notes = next.then(() => {}, () => {});
+  return next;
+};
 
-/** Say something in the assistant's own conversation. Opens nothing. */
+/** Say something without having been asked. Opens nothing. */
 export const post = (note: Note): Promise<void> =>
   inTurn(() => {
-    if (messagesOf(DESK).some((m) => open(m) && m.key === note.key && m.content === note.content)) return;
+    if (messages.some((m) => open(m) && m.key === note.key && m.content === note.content)) return;
     retract((k) => k === note.key);
-    const at = nextAt();
-    setBody(DESK, {
-      messages: [
-        ...messagesOf(DESK),
-        {
-          role: 'assistant', content: note.content, at, key: note.key,
-          ...(note.choices?.length ? { choices: note.choices } : {}),
-          ...(note.ops?.length ? { ops: note.ops, opsStatus: 'accepted' as const, autoApplied: true } : {}),
-          ...(note.undo?.length ? { undo: note.undo } : {}),
-        },
-      ],
-    });
-    const seen = watching && activeId === DESK;
-    setInfo(DESK, { updatedAt: at, ...(seen ? {} : { unread: true, news: (deskInfo().news ?? 0) + 1 }) });
+    setMessages([
+      ...messages,
+      {
+        role: 'assistant', content: note.content, at: nextAt(), key: note.key,
+        ...(note.choices?.length ? { choices: note.choices } : {}),
+        ...(note.ops?.length ? { ops: note.ops, opsStatus: 'accepted' as const, autoApplied: true } : {}),
+        ...(note.undo?.length ? { undo: note.undo } : {}),
+      },
+    ]);
+    if (looking()) seen(true);
   });
 /** The matter is no longer open: its unanswered note goes. */
 export const withdraw = (keys: (key: string) => boolean): Promise<void> => inTurn(() => retract(keys));
 
+/** Something of its own has come due (notebook.ts): it deals with `matter`, and
+ *  speaks only if there is something to say. False when no reply came. */
+export const wake = (matter: string, key: string): Promise<boolean> => inTurn(() => reply(false, { matter, key }));
+
 /** The user picked an answer to the note written at `at`. */
 export async function choose(at: number, c: NoteChoice): Promise<void> {
-  const idx = messagesOf(DESK).findIndex((m) => m.at === at && open(m));
-  const m = messagesOf(DESK)[idx];
+  const idx = messages.findIndex((m) => m.at === at && open(m));
+  const m = messages[idx];
   if (!m) return;
   if (c.ops) {
     const { undo } = await applyChangeSetWithUndo(c.ops);
-    patchMessage(DESK, idx, { choices: undefined, chosen: c.label, ops: c.ops, opsStatus: 'accepted', undo });
+    patchMessage(idx, { choices: undefined, chosen: c.label, ops: c.ops, opsStatus: 'accepted', undo });
     await env!.onChange();
     return;
   }
-  patchMessage(DESK, idx, { choices: undefined, chosen: c.label });
-  if (c.say) send(DESK, { ...emptyDraft(), text: c.say, quotes: [m.content.split('\n').find((l) => l.trim())!.replace(/^#+\s*/, '').slice(0, 200)] });
+  patchMessage(idx, { choices: undefined, chosen: c.label });
+  if (c.say) send({ ...emptyDraft(), text: c.say, quotes: [m.content.split('\n').find((l) => l.trim())!.replace(/^#+\s*/, '').slice(0, 200)] });
 }
 
 // ── Replies ───────────────────────────────────────────────────────────────
@@ -444,63 +439,66 @@ let lastAt = 0;
 /** `at` identifies a message (proposals are looked up by it), so no two alike. */
 const nextAt = () => (lastAt = Math.max(Date.now(), lastAt + 1));
 
-/** Send what is in `draft`, or queue it behind the reply being written. */
-export function send(id: string, draft: Draft): void {
+/** Send `next`, or queue it behind the reply being written. */
+export function send(next: Draft): void {
   // Not read from the library yet: writing now would replace what is there.
-  if (draftIsEmpty(draft) || !ready || !bodies.has(id)) return;
-  if (runs.has(id)) {
-    queues.set(id, [...queueOf(id), draft]);
+  if (draftIsEmpty(next) || !ready) return;
+  if (run) {
+    queue = [...queue, next];
     changed();
     return;
   }
-  const { text, images, attachments, quotes, global } = draft;
-  const mentions = draft.mentions.filter((m) => text.includes(`@${m.title}`));
+  const { text, images, attachments, quotes, global } = next;
+  const mentions = next.mentions.filter((m) => text.includes(`@${m.title}`));
   const content = global ? `${env!.t('agent.reflect.global')}\n\n${text.trim()}` : text.trim();
   const m: ChatMessage = {
     role: 'user', content, at: nextAt(),
     ...(images.length ? { images } : {}), ...(attachments.length ? { attachments } : {}),
     ...(quotes.length ? { quotes } : {}), ...(mentions.length ? { mentions } : {}),
   };
-  const messages = [...messagesOf(id), m];
-  setBody(id, { messages });
-  setInfo(id, { updatedAt: m.at!, lead: leadOf(messages) });
-  void reply(id, !!global);
+  setMessages([...messages, m]);
+  newFrom = undefined;
+  if (looking()) seen(true);
+  void reply(!!global);
 }
-export const unqueue = (id: string, i: number): Draft | undefined => {
-  const q = [...queueOf(id)];
-  const [d] = q.splice(i, 1);
-  queues.set(id, q);
+export const unqueue = (i: number): Draft | undefined => {
+  const d = queue[i];
+  queue = queue.filter((_, j) => j !== i);
   changed();
   return d;
 };
-export const stopReply = (id: string) => runs.get(id)?.abort.abort();
+export const stopReply = () => run?.abort.abort();
 
 /** What the model gets to read: not failed replies, nor stopped empty ones. */
 const forModel = (m: ChatMessage) => !m.error && (m.role === 'user' || !!m.content || !!m.ops);
 
-/** Drop everything after message `idx` (it included when `inclusive`). */
-function rewind(id: string, idx: number, inclusive: boolean) {
-  const b = bodies.get(id) ?? NO_BODY;
-  const messages = b.messages.slice(0, inclusive ? idx : idx + 1);
+/** Drop everything after message `idx` (it included when `inclusive`), except
+ *  what the assistant said of its own accord: that was no answer to it. */
+function rewind(idx: number, inclusive: boolean) {
+  const from = inclusive ? idx : idx + 1;
+  const covered = messages.slice(0, from).filter(forModel).length;
+  const notes = messages.slice(from).filter((m) => m.key);
+  // In front of the message that is answered again, so that it stays the last.
+  const next = inclusive ? [...messages.slice(0, from), ...notes] : [...messages.slice(0, idx), ...notes, messages[idx]!];
+  setMessages(next);
   // A summary that covers dropped messages would bring them back.
-  setBody(id, b.summarized > messages.filter(forModel).length ? { messages, summary: '', summarized: 0 } : { messages });
+  // One taken over from before (it counts none) may well cover them.
+  if (state.summarized > covered || (state.summary && !state.summarized)) setState({ summary: '', summarized: 0 });
 }
 /** Answer the last user message again. */
-export function retry(id: string): void {
-  if (runs.has(id)) return;
-  const idx = messagesOf(id).map((m) => m.role).lastIndexOf('user');
+export function retry(): void {
+  if (run) return;
+  const idx = messages.map((m) => m.role).lastIndexOf('user');
   if (idx < 0) return;
-  rewind(id, idx, false);
-  void reply(id, false);
+  rewind(idx, false);
+  void reply(false);
 }
 /** Replace user message `idx` and answer from there. */
-export function resend(id: string, idx: number, text: string): void {
-  const m = messagesOf(id)[idx];
-  if (runs.has(id) || !m) return;
-  rewind(id, idx, true);
-  send(id, {
-    text, images: m.images ?? [], attachments: m.attachments ?? [], quotes: m.quotes ?? [], mentions: m.mentions ?? [],
-  });
+export function resend(idx: number, text: string): void {
+  const m = messages[idx];
+  if (run || !m) return;
+  rewind(idx, true);
+  send({ text, images: m.images ?? [], attachments: m.attachments ?? [], quotes: m.quotes ?? [], mentions: m.mentions ?? [] });
 }
 
 /** Quoted passages and the tasks meant by name, as the model reads them. */
@@ -508,44 +506,46 @@ export function withReferences(m: ChatMessage): ChatMessage {
   const parts: string[] = [];
   for (const q of m.quotes ?? []) parts.push(q.split('\n').map((l) => `> ${l}`).join('\n'));
   if (m.content) parts.push(m.content);
+  if (m.chosen) parts.push(`（用户选择了：${m.chosen}）`);
   if (m.mentions?.length) parts.push(`（提到的任务：${m.mentions.map((x) => `「${x.title}」id=${x.id}`).join('；')}）`);
   return { ...m, content: parts.join('\n\n') };
 }
 
-const DESK_NOTE =
-  '\n\n=== 当前对话 ===\n这是「助手」对话。其中不对应用户提问的消息，是 app 根据任务变化或定期查找的外界动态主动写下的；用户引用某条时，针对那一条处理。';
+/** What it answers with when there is nothing to tell the user. */
+const SILENT = 'SILENT';
 
-async function reply(id: string, global: boolean): Promise<void> {
+async function reply(global: boolean, own?: { matter: string; key: string }): Promise<boolean> {
   const e = env!;
   const { t, prefs } = e;
   // The service this reply started on finishes it, whatever is picked meanwhile.
   const ai = currentAi();
   const named = ai.run ? undefined : ai.describe();
-  const run: Run = { startedAt: Date.now(), text: '', steps: [], abort: new AbortController() };
-  runs.set(id, run);
+  const mine: Run = { startedAt: Date.now(), text: '', steps: [], abort: new AbortController() };
+  run = mine;
   changed();
   const step = (s: ChatStep) => {
-    run.steps = [...run.steps, s];
+    mine.steps = [...mine.steps, s];
     changed();
   };
   const finish = (m: Partial<ChatMessage>) => {
-    // The conversation may have been deleted meanwhile.
-    if (!list.some((c) => c.id === id)) return;
+    // The conversation may have been cleared meanwhile.
+    if (!messages.length && !own) return;
     const at = nextAt();
-    setBody(id, {
-      messages: [
-        ...messagesOf(id),
-        { role: 'assistant', content: '', at, ms: at - run.startedAt, ...(run.steps.length ? { steps: run.steps } : {}), ...m },
-      ],
-    });
-    setInfo(id, { updatedAt: at, ...(watching && activeId === id ? {} : { unread: true }) });
+    setMessages([
+      ...messages,
+      {
+        role: 'assistant', content: '', at, ms: at - mine.startedAt,
+        ...(own ? { key: own.key } : {}), ...(mine.steps.length ? { steps: mine.steps } : {}), ...m,
+      },
+    ]);
+    if (looking()) seen(true);
   };
   let clean = false;
   try {
     const rules = getRules();
     const ctx = createToolContext({
       rules,
-      said: messagesOf(id).flatMap((m) => (m.role === 'user' ? [m.content] : [])),
+      said: messages.flatMap((m) => (m.role === 'user' ? [m.content] : [])),
       tasks: e.tasks, index: e.index, typeOptions: e.typeOptions, statusOptions: e.statusOptions, blocks: e.blocks,
       modules: [...featuresOf(prefs)], moduleLabel: (k) => t(k), stackEvents: e.stackEvents,
       tuning: {
@@ -558,51 +558,56 @@ async function reply(id: string, global: boolean): Promise<void> {
       },
       scheduleSlots: prefs.scheduleView.slots, slotLabel: (s) => slotLabelOf(s, t),
     });
-    const history = messagesOf(id).filter(forModel);
-    let { summary, summarized } = bodies.get(id) ?? NO_BODY;
-    if (history.length - summarized > SUMMARY_TRIGGER) {
+    const history = messages.filter(forModel);
+    let { summary, summarized } = state;
+    const pending = history.length - summarized;
+    const rested = (history.at(-1)?.at ?? 0) - (history.at(-2)?.at ?? 0) > BREAK_MS;
+    if (pending > SUMMARY_TRIGGER || (rested && pending > 2 * BREAK_KEEP)) {
       try {
-        const upTo = history.length - SUMMARY_KEEP;
-        summary = await summarizeConversation(ai, summary, history.slice(summarized, upTo).map(withReferences), run.abort.signal);
+        const upTo = history.length - (rested ? BREAK_KEEP : SUMMARY_KEEP);
+        summary = await summarizeConversation(ai, summary, history.slice(summarized, upTo).map(withReferences), mine.abort.signal);
         summarized = upTo;
-        setBody(id, { summary, summarized });
+        setState({ summary, summarized });
       } catch {
-        if (run.abort.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        if (mine.abort.signal.aborted) throw new DOMException('Aborted', 'AbortError');
         /* no summary this time: the window below still applies */
       }
     }
+    await loadNotebook().catch(() => {}); // unread, it can neither be shown nor written to
     const care = await careNote({ tasks: e.tasks, index: e.index, blocks: e.blocks, prefs, memory: e.memory, now: Date.now() }).catch(() => '');
     const system =
-      buildSystemPrompt(e.typeOptions, e.memory, rules) +
+      buildSystemPrompt(e.typeOptions, e.memory, rules, assistantName(prefs)) +
       `\n\n${featureNote(featuresOf(prefs), (k) => t(k))}` +
       (prefs.onboarded ? '' : `\n\n${buildOnboardingPrompt()}`) +
       (care && `\n\n${care}`) +
-      (id === DESK ? DESK_NOTE : '') +
-      (summary.trim() ? `\n\n=== 这段对话更早部分的摘要 ===\n${summary.trim()}` : '');
+      `\n\n${notebookNote(theNotes(), Date.now(), (id) => ctx.byId.get(id)?.title)}` +
+      (summary.trim() ? `\n\n=== 你们更早谈过的（摘要；原话用 recall 查） ===\n${summary.trim()}` : '');
     const result = await runAgent({
       provider: ai,
       messages: stampMessageTimes([
         { role: 'system', content: system },
         ...history.slice(summarized).slice(-SEND_WINDOW).map(withReferences),
+        ...(own ? [{ role: 'user' as const, content: own.matter, at: Date.now() }] : []),
       ]),
       ctx,
-      signal: run.abort.signal,
+      signal: mine.abort.signal,
       // A new model call: what it said before calling tools becomes a step.
       onStreamReset: () => {
-        if (run.text.trim()) step({ say: run.text.trim() });
-        run.text = '';
+        if (mine.text.trim()) step({ say: mine.text.trim() });
+        mine.text = '';
       },
       onStreamDelta: (d) => {
-        run.text += d;
+        mine.text += d;
         streamed();
       },
       onTool: (name, args) => {
-        if (run.text.trim()) step({ say: run.text.trim() });
-        run.text = '';
+        if (mine.text.trim()) step({ say: mine.text.trim() });
+        mine.text = '';
         step({ tool: name, ...stepDetail(args, e.tasks) });
       },
     });
-    const text = result.text.trim();
+    const said = result.text.trim();
+    const text = own && new RegExp(`^\\W*${SILENT}\\W*$`).test(said) ? '' : said;
     const { ops } = result;
     const extra = {
       ...(result.usage ? { tokens: result.usage } : {}),
@@ -618,24 +623,26 @@ async function reply(id: string, global: boolean): Promise<void> {
       finish({ ...extra, content: text ? `${text}\n\n${done}` : done, ops, opsStatus: 'accepted', autoApplied: true, ...(undo.length ? { undo } : {}) });
     } else if (text || ops.length) {
       finish({ ...extra, content: text, ...(ops.length ? { ops, opsStatus: null } : {}) });
-    } else {
+    } else if (!own) {
       finish({ ...extra, error: t('agent.emptyReply') });
     }
-    clean = !!(text || ops.length);
-    if (speaksReplies()) speak(text);
+    clean = !!(own || text || ops.length);
+    if (text && speaksReplies()) speak(text);
   } catch (err) {
-    finish(run.abort.signal.aborted ? { content: run.text.trim(), stopped: true } : { content: run.text.trim(), error: aiErrorText(t, err) });
+    // Nobody asked: nothing to report to anyone. It is tried again later.
+    if (own) return false;
+    finish(mine.abort.signal.aborted ? { content: mine.text.trim(), stopped: true } : { content: mine.text.trim(), error: aiErrorText(t, err) });
   } finally {
-    runs.delete(id);
-    const [next, ...rest] = queueOf(id);
-    if (next && clean) {
-      queues.set(id, rest);
-      send(id, next);
+    run = undefined;
+    const [next, ...rest] = queue;
+    if (next && (clean || own)) {
+      queue = rest;
+      send(next);
     } else if (next) {
       // Stopped or failed: what was waiting goes back to the composer.
-      queues.delete(id);
-      const all = [draftOf(id), next, ...rest];
-      setDraft(id, {
+      queue = [];
+      const all = [draft, next, ...rest];
+      setDraft({
         text: all.map((d) => d.text.trim()).filter(Boolean).join('\n\n'),
         images: all.flatMap((d) => d.images), attachments: all.flatMap((d) => d.attachments),
         quotes: all.flatMap((d) => d.quotes), mentions: all.flatMap((d) => d.mentions),
@@ -643,21 +650,26 @@ async function reply(id: string, global: boolean): Promise<void> {
     }
     changed();
   }
+  return clean;
 }
 
 /** What a tool call was about: a task's title, or the words it was given. */
 function stepDetail(args: Record<string, unknown>, tasks: Task[]): { about?: string } {
   const ref = args.taskId ?? args.childRef ?? args.fromRef;
-  const own = [args.title, args.query, args.url].find((v) => typeof v === 'string' && v.trim()) as string | undefined;
+  const own = [args.title, args.query, args.text, args.name, args.url].find((v) => typeof v === 'string' && v.trim()) as string | undefined;
   const about = own ?? tasks.find((x) => x.id === ref)?.title;
   return about ? { about: about.trim().slice(0, 120) } : {};
 }
 
 /** Only for tests: start from nothing. */
 export function resetChatsForTest(): void {
-  list = startList();
-  activeId = FIRST;
+  messages = [];
+  state = { summary: '', summarized: 0, seenAt: 0 };
   ready = false;
   loading = null;
-  for (const m of [bodies, runs, queues, drafts]) m.clear();
+  run = undefined;
+  queue = [];
+  draft = emptyDraft();
+  newFrom = undefined;
+  notes = Promise.resolve();
 }

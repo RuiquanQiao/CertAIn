@@ -1,9 +1,7 @@
-import { GoalFolder } from './GoalFolder';
-import { canLinkFolders } from '@/lib/goalFolders';
 import { dateLocked } from '@/lib/lockedDates';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { format, formatDistanceToNow } from 'date-fns';
-import { FolderOpen,
+import {
   CalendarSync,
   Lock,
   WandSparkles,
@@ -19,9 +17,11 @@ import { FolderOpen,
   ListTree,
   Loader2,
   MoreHorizontal,
+  NotebookPen,
   Sparkles,
 } from 'lucide-react';
 import clsx from 'clsx';
+import { useNotebook } from '@/lib/agent/notebook';
 import ReactMarkdown from 'react-markdown';
 import type { TodayControl } from '@/hooks/useToday';
 import { AddToCalendar } from './AddToCalendar';
@@ -859,9 +859,7 @@ export function TaskDetailPanel({
               {format(task.createdAt, 'yyyy-MM-dd HH:mm')}
             </span>
           </Prop>
-          {canLinkFolders() && !parent && (
-            <Prop icon={FolderOpen} label={t('folder.label')}><GoalFolder key={task.id} taskId={task.id} /></Prop>
-          )}
+          <OwnNotes taskId={task.id} />
           <Prop icon={CornerLeftUp} label={t(F.parent.labelKey)}>
             <RelationCell
               linked={parent ? [parent] : []}
@@ -1049,6 +1047,25 @@ function CompletionNote({ task, onSaved }: { task: Task; onSaved: () => Promise<
 
 /** A property's value that is plain text. */
 const VALUE = 'flex min-h-[1.875rem] items-center rounded border border-transparent px-2 text-body';
+
+/** What the assistant has written down about this task (lib/agent/notebook.ts). */
+function OwnNotes({ taskId }: { taskId: string }) {
+  const t = useT();
+  const mine = useNotebook().filter((e) => e.taskId === taskId && !e.doneAt);
+  if (!mine.length) return null;
+  return (
+    <Prop icon={NotebookPen} label={t('assistant.notes.onTask')}>
+      <ul data-own-notes className="min-w-0 space-y-1 px-2 py-1 text-body [overflow-wrap:anywhere]">
+        {mine.map((e) => (
+          <li key={e.id}>
+            {e.text}
+            {e.due && <span className="ml-1.5 whitespace-nowrap text-label tabular-nums text-[var(--color-fg-dim)]">{format(e.due, 'yyyy-MM-dd HH:mm')}</span>}
+          </li>
+        ))}
+      </ul>
+    </Prop>
+  );
+}
 
 /** Beside a value the app filled in by itself. */
 function FilledMark() {

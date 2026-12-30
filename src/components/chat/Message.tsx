@@ -1,5 +1,5 @@
 import { memo, useEffect, useState } from 'react';
-import { AlertCircle, ChevronRight, GitBranch, Loader2, Pencil, RotateCcw, Volume2 } from 'lucide-react';
+import { AlertCircle, ChevronRight, Loader2, Pencil, RotateCcw, Volume2 } from 'lucide-react';
 import clsx from 'clsx';
 import { format, isSameDay } from 'date-fns';
 import { tokensBreakdown, type ChatMessage, type ChatStep } from '@/lib/ai/provider';
@@ -9,6 +9,7 @@ import { tip } from '@/components/ui/tip';
 import { useDateFmt, useT } from '@/lib/i18n';
 import { ChatMarkdown, CopyButton } from './ChatMarkdown';
 import { FileChips, Pictures } from './Attached';
+import { Avatar, useAssistantName } from './Avatar';
 import { ICON } from '@/lib/iconSize';
 
 /** "38 秒" / "2 分 5 秒". */
@@ -52,7 +53,6 @@ const tool =
 export interface MessageActions {
   edit: (idx: number, text: string) => Promise<boolean>;
   retry: () => void;
-  branch: (idx: number) => void;
   openImage: (src: string) => void;
   openTask: (id: string) => void;
 }
@@ -85,6 +85,7 @@ export const Message = memo(function Message({
   idx,
   last,
   running,
+  face,
   act,
   children,
 }: {
@@ -93,6 +94,8 @@ export const Message = memo(function Message({
   last: boolean;
   /** A reply is being written here: the conversation cannot be rewound. */
   running: boolean;
+  /** Headed by who is speaking, and when. */
+  face?: boolean;
   act: MessageActions;
   children?: React.ReactNode;
 }) {
@@ -113,11 +116,6 @@ export const Message = memo(function Message({
     <span tabIndex={0} className="px-1.5 text-caption tabular-nums text-[var(--color-fg-dim)]" {...tip(details)}>
       {format(m.at, 'HH:mm')}
     </span>
-  );
-  const branch = (
-    <button type="button" className={tool} {...tip(t('chat.branch'))} onClick={() => act.branch(idx)}>
-      <GitBranch size={ICON.md} />
-    </button>
   );
   const bar = clsx(
     'flex h-7 items-center transition-opacity',
@@ -187,7 +185,6 @@ export const Message = memo(function Message({
                   <Pencil size={ICON.md} />
                 </button>
               )}
-              {branch}
             </div>
           </>
         )}
@@ -196,6 +193,7 @@ export const Message = memo(function Message({
 
   return (
     <div data-message="assistant" className="group flex min-w-0 flex-col gap-2">
+      {face && <Speaker>{time}</Speaker>}
       {!!m.steps?.length && (
         <div>
           <button
@@ -237,8 +235,7 @@ export const Message = memo(function Message({
             <RotateCcw size={ICON.md} />
           </button>
         )}
-        {branch}
-        {time}
+        {!face && time}
       </div>
     </div>
   );
@@ -264,6 +261,30 @@ export function LiveReply({ run }: { run: Run }) {
           {t(run.steps.length ? 'chat.working' : 'chat.thinking', { d: spent(now - run.startedAt) })}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Who is speaking, and since when. */
+export function Speaker({ children }: { children?: React.ReactNode }) {
+  const name = useAssistantName();
+  return (
+    <div data-speaker className="flex items-center gap-2">
+      <Avatar size="1.75rem" />
+      <span className="min-w-0 truncate text-label font-medium">{name}</span>
+      {children && <span className="-ml-1.5 flex shrink-0">{children}</span>}
+    </div>
+  );
+}
+
+/** Above the first message that came in while the user was away. */
+export function NewLine() {
+  const t = useT();
+  return (
+    <div data-new-line className="flex items-center gap-3 text-caption text-[var(--color-accent)]">
+      <span className="h-px flex-1 bg-[var(--color-accent)]/40" />
+      <span className="whitespace-nowrap">{t('chat.newFrom')}</span>
+      <span className="h-px flex-1 bg-[var(--color-accent)]/40" />
     </div>
   );
 }

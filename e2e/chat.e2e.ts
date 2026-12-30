@@ -1,5 +1,5 @@
 /** The assistant's page as a user meets it: writing, reading, going back,
- *  several conversations, and nothing cut off at any width. */
+ *  finding what was said, and nothing cut off at any width. */
 import { expect, test, type Page } from '@playwright/test';
 import { FIRST_REPLY, open, READY, toAgent, toFloat } from './fakeClaude';
 
@@ -89,10 +89,10 @@ test('a reply goes on while the conversation is hidden; its button says so', asy
   await expect(page.locator('[data-chat-column]')).toHaveCount(0);
   await expect(page.locator('[data-chat-mark=running]')).toBeVisible();
   await finish(page);
-  await expect(page.locator('[data-chat-mark=unread]')).toBeVisible();
+  await expect(page.locator('[data-chat-news]')).toHaveText('1');
   await page.locator('[data-chat-toggle]').click();
   await expect(page.locator('[data-message=assistant]')).toContainText('写完了');
-  await expect(page.locator('[data-chat-mark]')).toHaveCount(0);
+  await expect(page.locator('[data-chat-mark], [data-chat-news]')).toHaveCount(0);
 });
 
 test('messages queue behind a reply; Esc stops and hands them back', async ({ page }) => {
@@ -129,34 +129,38 @@ test('editing an earlier message asks first, then answers from there', async ({ 
   await expect(page.locator('[data-message=assistant]')).toContainText('回复 4');
 });
 
-test('several conversations: new, search, rename, delete, all kept after a restart', async ({ page }) => {
-  await start(page);
-  await say(page, '准备统计学考试');
-  await expect(page.locator('[data-message=assistant]')).toHaveCount(1, FIRST_REPLY);
-  await page.getByRole('button', { name: '新建对话' }).click();
-  await expect(page.locator('[data-message]')).toHaveCount(0);
-  await say(page, '整理房间');
-  await expect(page.locator('[data-message=assistant]')).toHaveCount(1);
+test('one conversation: those of before are joined in it, and what was said is found again', async ({ page }) => {
+  await open(page, READY);
+  await toAgent(page, /AI/);
+  await page.evaluate(async () => {
+    const { store } = (await import(/* @vite-ignore */ '/src/db/index.ts' as string)) as { store: { setKV: (k: string, v: unknown) => Promise<void> } };
+    for (const { key } of await (store as any).listKV('certain.talk')) await store.setKV(key, undefined);
+    const day = (n: number) => Date.now() - n * 86_400_000;
+    const long = Array.from({ length: 40 }, (_, i) => [{ role: 'user', content: `第 ${i} 问`, at: day(20) + i * 1000 }, { role: 'assistant', content: `第 ${i} 答`, at: day(20) + i * 1000 + 1 }]).flat();
+    await store.setKV('certain.agentChats.v1', { active: 'b', list: [{ id: 'b' }, { id: 'main' }] });
+    await store.setKV('certain.agentChat.v1', [{ role: 'user', content: '准备统计学考试', at: day(30) }, { role: 'assistant', content: '先看第三章', at: day(30) + 5 }, ...long]);
+    await store.setKV('certain.agentChat.v1:b', [{ role: 'user', content: '整理房间', at: day(1) }, { role: 'assistant', content: '从书桌开始', at: day(1) + 5 }]);
+  });
   await page.reload();
   await toAgent(page, /AI/);
-  await expect(page.locator('[data-chat-title]')).toHaveText('整理房间');
-  await page.locator('[data-chat-title]').click();
-  await expect(page.locator('[data-chat-row]')).toHaveCount(3); // with the assistant's own, always on top
-  await page.getByPlaceholder('搜索对话').fill('统计学');
-  await expect(page.locator('[data-chat-row]')).toHaveCount(1);
-  await page.screenshot({ path: '.cache/playwright/chat-history.png' });
-  await page.locator('[data-chat-row]').hover();
-  await page.getByRole('button', { name: '重命名' }).click();
-  await page.locator('[data-chat-row] input').fill('考试');
+  await expect(page.locator('[data-message=user]').last()).toContainText('整理房间');
+  await expect(page.locator('[data-chat] [data-speaker]').last()).toContainText('安之');
+  await page.locator('[data-chat-search]').click();
+  await page.keyboard.type('统计学');
+  await expect(page.locator('[data-chat-found]')).toHaveCount(1);
+  await page.screenshot({ path: '.cache/playwright/chat-search.png' });
   await page.keyboard.press('Enter');
-  await page.getByPlaceholder('搜索对话').fill('考试');
-  await page.getByPlaceholder('搜索对话').press('Enter');
-  await expect(page.locator('[data-chat-title]')).toHaveText('考试');
-  await expect(page.locator('[data-message=user]')).toContainText('准备统计学考试');
+  await expect(page.getByText('准备统计学考试')).toBeInViewport();
+  await page.screenshot({ path: '.cache/playwright/chat-found.png' });
+  // Cleared for good, after asking.
   await page.getByRole('button', { name: '更多' }).click();
-  await page.getByRole('menuitem', { name: '删除对话' }).click();
-  await page.getByRole('button', { name: '删除', exact: true }).click();
-  await expect(page.locator('[data-chat-title]')).toHaveText('整理房间');
+  await page.getByRole('menuitem', { name: '清空对话' }).click();
+  await page.getByRole('button', { name: '清空', exact: true }).click();
+  await expect(page.locator('[data-message]')).toHaveCount(0);
+  await page.reload();
+  await toAgent(page, /AI/);
+  await expect(page.locator('[data-chat-input]')).toBeVisible();
+  await expect(page.locator('[data-message]')).toHaveCount(0);
 });
 
 test('"/" lists the commands, "@" the tasks', async ({ page }) => {

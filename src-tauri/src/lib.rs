@@ -1,5 +1,5 @@
 mod claude;
-mod folders;
+mod library_git;
 mod library;
 mod pointers;
 mod presence;
@@ -24,9 +24,8 @@ pub fn run() {
       library::library_write,
       library::library_browse,
       library::library_home,
-      folders::folder_look,
-      folders::library_repo,
-      folders::library_commit,
+      library_git::library_repo,
+      library_git::library_commit,
       presence::presence_kind,
       presence::presence_key,
       secrets::secret_get,

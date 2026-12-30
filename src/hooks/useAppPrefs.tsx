@@ -28,6 +28,7 @@ import {
   DEFAULT_SCHEDULE_VIEW_PREFS,
   LOOKS,
   TYPEFACES,
+  normaliseAssistant,
   normaliseChatPanel,
   type AppPrefs,
   type Look,
@@ -194,6 +195,7 @@ export function migrateAppPrefs(stored: unknown): AppPrefs {
     cursors: parsed.cursors === 'system' ? 'system' : 'app',
     worldWatch: WORLD_WATCH_DAYS.includes(parsed.worldWatch as number) ? (parsed.worldWatch as number) : DEFAULT_APP_PREFS.worldWatch,
     chat: normaliseChatPanel(parsed.chat),
+    assistant: normaliseAssistant(parsed.assistant),
     sidebarOrder: normaliseOrder([...(beforeToday ? ['today'] : []), ...(Array.isArray(parsed.sidebarOrder) ? parsed.sidebarOrder : [])]),
     onboarded: replayed ? true : typeof parsed.onboarded === 'boolean' ? parsed.onboarded : true,
   };

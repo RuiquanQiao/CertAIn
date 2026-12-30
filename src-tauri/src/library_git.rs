@@ -1,16 +1,9 @@
-//! What the app does with git and with folders the user linked to a goal
-//! (docs/ai-agent.md 2.14): looks at a folder without changing it, and commits
-//! the library where its folder is kept in a git repository of its own.
+//! Commits the library where its folder is kept in a git repository
+//! (docs/library.md).
 use regex::Regex;
 use serde::Serialize;
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::UNIX_EPOCH;
-
-const README_CHARS: usize = 4000;
-/// Folders full of files nobody wrote by hand.
-const SKIP: [&str; 9] = ["node_modules", "target", "dist", "build", "out", "venv", "__pycache__", "vendor", "coverage"];
 
 fn git(dir: &Path, args: &[&str]) -> Option<String> {
   let mut c = Command::new("git");
@@ -30,56 +23,6 @@ fn git(dir: &Path, args: &[&str]) -> Option<String> {
 fn folder(dir: &str) -> Result<PathBuf, String> {
   let p = PathBuf::from(dir);
   if p.is_absolute() && p.is_dir() { Ok(p) } else { Err("notFolder".into()) }
-}
-
-#[derive(Serialize)]
-pub struct FolderLook {
-  readme: Option<String>,
-  log: Vec<String>,
-  files: Vec<(String, u64)>,
-}
-
-/// Names only, except for the readme: file contents stay where they are.
-#[tauri::command(async)]
-pub fn folder_look(dir: String) -> Result<FolderLook, String> {
-  let root = folder(&dir)?;
-  let readme = fs::read_dir(&root).map_err(|e| e.to_string())?.flatten().find_map(|e| {
-    let name = e.file_name().to_string_lossy().to_lowercase();
-    let is = matches!(name.as_str(), "readme.md" | "readme.txt" | "readme" | "readme.markdown") && e.path().is_file();
-    is.then(|| fs::read(e.path()).ok()).flatten().map(|b| String::from_utf8_lossy(&b).chars().take(README_CHARS).collect())
-  });
-  let log = git(&root, &["log", "-20", "--date=short", "--pretty=format:%ad %s", "--", "."])
-    .map(|s| s.lines().map(str::to_string).collect())
-    .unwrap_or_default();
-  let mut files = Vec::new();
-  let mut left = 20_000;
-  walk(&root, &root, 0, &mut left, &mut files);
-  files.sort_by(|a: &(String, u64), b| b.1.cmp(&a.1));
-  files.truncate(25);
-  Ok(FolderLook { readme, log, files })
-}
-
-fn walk(root: &Path, at: &Path, depth: u8, left: &mut u32, out: &mut Vec<(String, u64)>) {
-  let Ok(entries) = fs::read_dir(at) else { return };
-  for e in entries.flatten() {
-    if *left == 0 {
-      return;
-    }
-    *left -= 1;
-    let name = e.file_name().to_string_lossy().to_string();
-    let Ok(kind) = e.file_type() else { continue };
-    if name.starts_with('.') || kind.is_symlink() {
-      continue;
-    }
-    if kind.is_dir() {
-      if depth < 5 && !SKIP.contains(&name.as_str()) {
-        walk(root, &e.path(), depth + 1, left, out);
-      }
-    } else if let Some(t) = e.metadata().ok().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(UNIX_EPOCH).ok()) {
-      let rel = e.path().strip_prefix(root).map(|p| p.to_string_lossy().replace('\\', "/")).unwrap_or(name);
-      out.push((rel, t.as_millis() as u64));
-    }
-  }
 }
 
 #[derive(Serialize)]
@@ -169,9 +112,10 @@ pub fn library_commit(dir: String, message: String) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
   use super::*;
+  use std::fs;
 
   fn scratch(name: &str) -> PathBuf {
-    let d = Path::new(env!("CARGO_MANIFEST_DIR")).join("target").join("folders-test").join(name);
+    let d = Path::new(env!("CARGO_MANIFEST_DIR")).join("target").join("library-git-test").join(name);
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(&d).unwrap();
     d
@@ -219,26 +163,5 @@ mod tests {
     assert!(library_repo(lib.clone()).unwrap().unwrap().only_libraries);
     git(&home, &["add", "src"]).unwrap();
     assert!(!library_repo(lib).unwrap().unwrap().only_libraries);
-  }
-
-  #[test]
-  fn looks_at_a_folder_without_reading_other_files() {
-    let d = scratch("look");
-    fs::write(d.join("README.md"), "# 项目\n").unwrap();
-    fs::write(d.join(".env"), "SECRET=1").unwrap();
-    fs::create_dir_all(d.join("node_modules")).unwrap();
-    fs::write(d.join("node_modules/x.js"), "").unwrap();
-    fs::create_dir_all(d.join("src")).unwrap();
-    fs::write(d.join("src/main.rs"), "secret text").unwrap();
-    set_up(&d);
-    git(&d, &["add", "README.md"]).unwrap();
-    git(&d, &["commit", "-q", "-m", "first step"]).unwrap();
-    let l = folder_look(d.to_string_lossy().to_string()).unwrap();
-    assert_eq!(l.readme.as_deref(), Some("# 项目\n"));
-    assert!(l.log.len() == 1 && l.log[0].ends_with("first step"));
-    let mut names: Vec<_> = l.files.iter().map(|f| f.0.as_str()).collect();
-    names.sort();
-    assert_eq!(names, ["README.md", "src/main.rs"]);
-    assert!(folder_look("relative".into()).is_err());
   }
 }

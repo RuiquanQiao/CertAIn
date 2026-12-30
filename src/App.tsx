@@ -40,7 +40,8 @@ import { UserProfileModal } from '@/components/UserProfileModal';
 import { useT } from '@/lib/i18n';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import type { ViewKey } from '@/types/domain';
-import { ask, loadChats, newChat, setChatEnvironment, suggestDraft } from '@/lib/agent/chats';
+import { ask, loadChats, post, setChatEnvironment, suggestDraft } from '@/lib/agent/chats';
+import { loadNotebook } from '@/lib/agent/notebook';
 import { PROPOSAL_FOCUS_ID } from '@/lib/agent/pendingProposal';
 import { useAgentMemory } from '@/hooks/useAgentMemory';
 import { useToday } from '@/hooks/useToday';
@@ -314,7 +315,10 @@ export function App() {
   // undecided proposal is reviewable on the graph, and questions can be sent
   // from anywhere. Replies are written outside the chat page (lib/agent/chats),
   // so what they need of the app is handed over here.
-  useEffect(() => void loadChats(), []);
+  useEffect(() => {
+    void loadChats();
+    void loadNotebook();
+  }, []);
   const { memory } = useAgentMemory();
   useTaskCare({ tasks, index, prefs: appPrefs, memory, loading, day: today.day, onChange: refresh });
   const { options: chatTypes } = useTaskTypes();
@@ -804,7 +808,11 @@ export function App() {
           onClose={() => setSettingsPage(null)}
           onAskAgent={askAgent}
           onReplayOnboarding={() => {
-            newChat();
+            void post({
+              key: 'welcome',
+              content: `**${t('agent.welcome.title')}**\n\n${t('agent.welcome.body')}`,
+              choices: (['tooMuch', 'putOff', 'behind', 'tired'] as const).map((k) => ({ label: t(`agent.welcome.starter.${k}`), say: t(`agent.welcome.starter.${k}`) })),
+            });
             updateAppPrefs({ onboarded: false });
             setSettingsPage(null);
             if (view !== 'agent') showChat(true);

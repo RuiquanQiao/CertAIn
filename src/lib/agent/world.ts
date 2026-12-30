@@ -6,6 +6,8 @@ import { localDateString } from '@/lib/calendarDays';
 import { runAgent } from './loop';
 import { TOOL_DEFS, createToolContext } from './tools';
 import { rulesNote, type Rule } from './rules';
+import { sourcesNote, type Source } from './sources';
+import { publicAddress } from './webTools';
 
 /**
  * What has changed in the world for the user's goals (docs/ai-agent.md 2.14).
@@ -29,8 +31,14 @@ export interface GoalNews {
   items: WorldItem[];
   /** The goal makes something for other people to use. */
   forOthers: boolean;
-  /** Its work leaves files on the computer. */
-  onComputer: boolean;
+  /** Places to keep an eye on for it from now on. */
+  sources: { name: string; url: string; why: string }[];
+}
+
+/** A goal as the model is told of it: no notes, nothing about the user. */
+export function describeGoal(t: Task, tasks: Task[], index: TaskTreeIndex): string {
+  const steps = tasks.filter((c) => index.childrenOf.get(t.id)?.includes(c.id) && !isOutOfPlay(c)).slice(0, 12);
+  return `id=${t.id} 「${t.title}」${t.doneWhen ? `；完成标准「${t.doneWhen}」` : ''}${t.deadline ? `；截止 ${localDateString(t.deadline)}` : ''}${steps.length ? `\n  后续步骤：${steps.map((c) => `「${c.title}」`).join('、')}` : ''}`;
 }
 
 export const WORLD_GOALS = 6;
@@ -50,15 +58,12 @@ export async function searchWorld(o: {
   typeOptions: TaskTypeOption[];
   /** Told before: not to be told again. */
   told: string[];
+  /** Watched already (sources.ts). */
+  sources?: Source[];
   rules?: Rule[];
   now: number;
   signal?: AbortSignal;
 }): Promise<GoalNews[]> {
-  const byId = new Map(o.tasks.map((t) => [t.id, t] as const));
-  const goal = (t: Task) => {
-    const steps = (o.index.childrenOf.get(t.id) ?? []).flatMap((id) => byId.get(id) ?? []).filter((c) => !isOutOfPlay(c)).slice(0, 12);
-    return `id=${t.id} 「${t.title}」${t.doneWhen ? `；完成标准「${t.doneWhen}」` : ''}${t.deadline ? `；截止 ${localDateString(t.deadline)}` : ''}${steps.length ? `\n  后续步骤：${steps.map((c) => `「${c.title}」`).join('、')}` : ''}`;
-  };
   // "Nothing found" may only be said after a search that worked.
   let searches = 0;
   const ctx = createToolContext({ tasks: o.tasks, index: o.index, typeOptions: o.typeOptions, now: () => o.now });
@@ -86,45 +91,49 @@ export async function searchWorld(o: {
           '- 每条必须来自你实际打开或检索到的网页：url 是该网页的真实地址，date 是该消息或该网页的日期。查不到日期就不收。优先官方与一手来源。',
           '- 检索词只写目标的主题，不得包含任何人名、联系方式或个人处境。',
           '- effect 写明影响目标的哪一部分、为什么；suggest 写一项具体的调整，不需要调整时为 null。',
-          '- forOthers：该目标是否在制作供他人使用的东西（软件、网站、内容、服务）。onComputer：该目标的成果是否主要是电脑中的文件（代码、文稿、设计）。',
+          '- forOthers：该目标是否在制作供他人使用的东西（软件、网站、内容、服务）。',
+          '- sources：值得今后持续关注的网页，每个目标最多 3 个，app 会定期检查其更新。只收你实际打开过、会持续更新的一手来源：主办方或官方的公告页与更新日志、代码仓库的发布页、亲自做这件事的人的个人网站或播客、独立评测与研究机构；至少考虑一个会提出不同意见的来源。不收转述他人消息的媒体、营销账号、需要登录才能查看的页面和一次性的文章。没有合适的就给空列表。',
           '所有文字用目标标题的语言，正式、简洁，每个字段不超过 80 字。',
-          '查完后只输出 JSON，不要解释：{"goals":[{"id":"…","forOthers":false,"onComputer":false,"items":[{"what":"…","date":"YYYY-MM-DD","url":"https://…","source":"网站或机构名","effect":"…","suggest":"…"}]}]}',
+          '查完后只输出 JSON，不要解释：{"goals":[{"id":"…","forOthers":false,"sources":[{"name":"…","url":"https://…","why":"能从中获知什么"}],"items":[{"what":"…","date":"YYYY-MM-DD","url":"https://…","source":"网站或机构名","effect":"…","suggest":"…"}]}]}',
           `今天是 ${localDateString(o.now)}。`,
           ...(o.told.length ? ['', '=== 已经告知过，不要重复 ===', ...o.told.map((x) => `- ${x}`)] : []),
+          ...(o.sources?.length ? ['', '=== 已在关注的来源，不要重复 ===', sourcesNote(o.sources)] : []),
           ...(o.rules?.length ? ['', rulesNote(o.rules), '（输出格式仍为上面规定的 JSON；以上要求不得写进检索词。）'] : []),
         ].join('\n'),
       },
-      { role: 'user', content: `目标：\n${o.goals.map(goal).join('\n')}` },
+      { role: 'user', content: `目标：\n${o.goals.map((g) => describeGoal(g, o.tasks, o.index)).join('\n')}` },
     ],
   });
   if (!searches) throw new Error('no web search came back with results');
   return readWorld(text, o.goals.map((g) => g.id), o.now);
 }
 
+const str = (v: unknown, n = 160) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
+/** One piece of news, or null without a page and a day to it. */
+export function readItem(x: Record<string, unknown>, now: number): WorldItem | null {
+  const [what, effect, date, suggest] = [str(x?.what), str(x?.effect), str(x?.date, 10), str(x?.suggest)];
+  const url = publicAddress(x?.url);
+  const at = /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(date) : NaN;
+  if (!what || !effect || !url || !(at <= now + 86_400_000)) return null;
+  return { what, date, url, source: str(x?.source, 40) || new URL(url).hostname, effect, ...(suggest ? { suggest } : {}) };
+}
 /** Kept: only what has a page and a day to it. */
 export function readWorld(text: string, ids: string[], now: number): GoalNews[] {
   const raw = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)) as { goals?: unknown };
   if (!Array.isArray(raw.goals)) throw new Error('no goals in the answer');
-  const str = (v: unknown, n = 160) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
   return ids.map((id) => {
     const g = (raw.goals as Record<string, unknown>[]).find((x) => x?.id === id) ?? {};
     const seen = new Set<string>();
     const items = (Array.isArray(g.items) ? (g.items as Record<string, unknown>[]) : []).flatMap((x): WorldItem[] => {
-      const [what, effect, date, suggest] = [str(x?.what), str(x?.effect), str(x?.date, 10), str(x?.suggest)];
-      const url = webAddress(x?.url);
-      const at = /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(date) : NaN;
-      if (!what || !effect || !url || seen.has(url) || !(at <= now + 86_400_000)) return [];
-      seen.add(url);
-      return [{ what, date, url, source: str(x?.source, 40) || new URL(url).hostname, effect, ...(suggest ? { suggest } : {}) }];
+      const item = readItem(x, now);
+      if (!item || seen.has(item.url)) return [];
+      seen.add(item.url);
+      return [item];
     });
-    return { id, items: items.slice(0, 3), forOthers: g.forOthers === true, onComputer: g.onComputer === true };
+    const sources = (Array.isArray(g.sources) ? (g.sources as Record<string, unknown>[]) : []).flatMap((x) => {
+      const url = publicAddress(x?.url);
+      return url ? [{ url, name: str(x?.name, 60) || new URL(url).hostname, why: str(x?.why) }] : [];
+    }).slice(0, 3);
+    return { id, items: items.slice(0, 3), forOthers: g.forOthers === true, sources };
   });
-}
-function webAddress(v: unknown): string | null {
-  try {
-    const u = new URL(String(v));
-    return /^https?:$/.test(u.protocol) && !u.username && u.hostname.includes('.') ? u.href : null;
-  } catch {
-    return null;
-  }
 }
