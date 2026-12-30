@@ -77,7 +77,7 @@ async function look(page: Page, scope: string) {
 
 test('first open: ready for work, with an invitation to talk beside it', async ({ page }) => {
   const errors = await open(page, null);
-  await expect(page.locator('nav[data-views] [data-view]')).toHaveCount(3);
+  await expect(page.locator('nav[data-views] [data-view]')).toHaveCount(4);
   await expect(page.locator('[data-view=today]')).toHaveAttribute('aria-current', 'page');
   await expect(column(page)).toHaveAttribute('data-chat-column', 'left');
   const talk = column(page).locator('[data-chat-welcome]');
