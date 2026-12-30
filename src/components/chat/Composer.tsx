@@ -65,24 +65,23 @@ export function Composer({
 
   const writable = available || !!onUnavailable;
   const setText = (text: string) => setDraft({ text });
-  const focusEnd = () =>
+  const focusEnd = (ifFree = false) =>
     requestAnimationFrame(() => {
       const el = ta.current;
-      if (!el) return;
+      // Looked at now, not a frame earlier: a view opening beside the chat may
+      // have put the focus in a field of its own in between.
+      if (!el || (ifFree && document.activeElement && document.activeElement !== document.body)) return;
       el.focus();
       el.setSelectionRange(el.value.length, el.value.length);
       setCaret(el.value.length);
     });
   // Ready to type in on opening, unless the user is busy somewhere else.
-  useEffect(() => {
-    if (document.activeElement && document.activeElement !== document.body) return;
-    focusEnd();
-  }, []);
+  useEffect(() => void focusEnd(true), []);
 
   // Just signed in: back to what was being written.
   const could = useRef(available);
   useEffect(() => {
-    if (available && !could.current && (!document.activeElement || document.activeElement === document.body)) focusEnd();
+    if (available && !could.current) focusEnd(true);
     could.current = available;
   }, [available]);
 
