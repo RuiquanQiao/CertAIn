@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { FIRST_REPLY, open, type Status } from './fakeClaude';
+import { FIRST_REPLY, open, toAgent, type Status } from './fakeClaude';
 import { misfits } from './fit';
 
 /** Signing in to Claude from inside the app. The browser's part is stood in
@@ -85,6 +85,7 @@ test('no AI set up at all: signing in is offered first, and chosen by doing it',
     await r.fulfill({ response: res, body: (await res.text()).replace(/test-key/g, '') });
   });
   await open(page, { ...OUT });
+  await toAgent(page);
   const notice = page.locator('[data-chat-unavailable]');
   await notice.getByRole('button', { name: '登录 Claude' }).click();
   await w(page, 'loginEnds()');
@@ -107,6 +108,7 @@ test('a sign-in that stopped working: the reply says so and the button is there'
       return real(cmd, a);
     };
   });
+  await toAgent(page);
   await page.locator('textarea').last().fill('你好');
   await page.locator('textarea').last().press('Enter');
   await expect(page.getByText(/Claude 登录已失效/)).toBeVisible(FIRST_REPLY);

@@ -29,13 +29,14 @@ async function start(page: Page, lang: 'zh' | 'en' = 'zh') {
   await about(page).locator('[data-assistant-tab=notes]').click();
 }
 
-test('a tab of its own: the picture opens it beside the conversation', async ({ page }) => {
+test('a tab of its own: the picture in the conversation opens it', async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.addInitScript(() => localStorage.getItem('certain.appPrefs.v1') || localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded: true, language: 'zh', theme: 'dark', modules: { views: ['table', 'desk', 'agent'] } })));
   await open(page, READY);
+  await toAgent(page);
   await page.locator('[data-assistant-open]').click();
   await expect(page.locator('main [data-assistant-page]')).toBeVisible();
-  await expect(page.locator('[data-chat-composer]')).toBeVisible();
+  await expect(page.locator('[data-chat-composer]')).toHaveCount(0);
   await shot(page, 'tab-dark');
   expect(await misfits(page)).toEqual([]);
 });

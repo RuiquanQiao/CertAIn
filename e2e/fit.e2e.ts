@@ -194,7 +194,7 @@ for (const look of ['certain', 'pi', 'notion', 'linear', 'things']) {
     await openDesktop(page, READY, 'en');
     await page.evaluate((look) => {
       const key = 'certain.appPrefs.v1';
-      localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), look, typeface: 'mono' }));
+      localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), look, typeface: 'mono', chat: { open: true, place: 'left', paged: true } }));
     }, look);
     await page.reload();
     await page.evaluate((text) => ((window as any).script = () => ({ text })), ANSWER);
@@ -243,6 +243,8 @@ test('an empty table says so where it can be read', async ({ page }) => {
 test('ranked climb in a half-width column: a game is one line, activity and types share a row', async ({ page }) => {
   // The user's own window: maximised, conversation open, two columns.
   await page.setViewportSize({ width: 1707, height: 900 });
+  // Early in the morning there is nothing of today's to show yet.
+  await page.clock.install({ time: new Date().setHours(18, 30, 0, 0) });
   await start(page, { language: 'en', typeface: 'mono', fontSize: 'md', look: 'notion', chat: { open: true, place: 'left', paged: true }, modules: { views: ['analytics', 'agent'], extras: ['game'] } }, {
     'certain.analyticsBlocks.v3': [['rankClimb', 'typeBreakdown'].map((kind) => ({ id: `c-${kind}`, weight: 1, blocks: [{ id: kind, kind }] }))],
   });

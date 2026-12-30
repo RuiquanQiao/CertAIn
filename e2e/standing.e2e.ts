@@ -99,7 +99,7 @@ test('a corrected estimate is not reported, only listed with its reason, and can
 
 test('news from outside: on the page, only what cannot wait in the conversation, dead links left out', async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 1000 });
-  await withDesk(page, { chat: { open: true } });
+  await withDesk(page, { chat: { open: true, place: 'left', paged: true } });
   await start(page, [{ title: '开发记账应用', due: 40 }, { title: '完成第一个版本', under: '开发记账应用' }, { title: '通过语言考试', due: 60 }, { title: '报名', under: '通过语言考试' }]);
   await page.evaluate(() => {
     const item = (n: string, more = {}) => ({ what: `第 ${n} 条：同类应用已免费提供自动记账`, date: '2026-01-02', url: `https://example.org/${n}`, source: '示例新闻', effect: '自动记账不再是与众不同之处', ...more });

@@ -151,10 +151,15 @@ export async function open(page: Page, status: Status, lang: 'zh' | 'en' = 'zh')
 /** The conversation, in the floating window. */
 export async function toFloat(page: Page) {
   await page.locator('[data-chat-menu]').click();
-  await page.getByRole('menuitem', { name: /^(独立浮窗|Floating window)$/ }).click();
+  await page.getByRole('menuitem', { name: /^(独立浮窗|Floating)$/ }).click();
 }
 /** The conversation, over the whole window. */
-export const toAgent = (page: Page, _name?: RegExp) => page.locator('[data-chat-toggle]').click();
+export async function toAgent(page: Page, _name?: RegExp) {
+  // From beside a view or from its window; otherwise by its tab.
+  const fill = page.getByRole('button', { name: /^(铺满窗口|Fill the window)$/ });
+  await page.locator('[data-chat-toggle]').waitFor();
+  await ((await fill.count()) ? fill : page.locator('[data-chat-toggle]')).click();
+}
 // The dev server compiles the tool library on its first use, which is slow on a
 // busy machine; the packaged app has it ready.
 export const FIRST_REPLY = { timeout: 40_000 };
