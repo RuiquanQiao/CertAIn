@@ -27,11 +27,30 @@ const write = async (page: Page, text: string) => {
 const field = (page: Page, name: string) => page.getByLabel(name, { exact: true });
 const sound = async (page: Page) => expect([...(await misfits(page)), ...(await misaligned(page))]).toEqual([]);
 
-test('a password, asked for again at every start, and nothing readable underneath', async ({ page }) => {
+const readableRows = async (page: Page) => (await rows(page)).replaceAll(/"iv":"[^"]*","data":"[^"]*"/g, '');
+/** Fills in the dialog that sets the password. */
+async function protect(page: Page, whole: boolean) {
+  const dialog = page.locator('[data-diary-protect]');
+  await field(page, '密码').fill(PASSWORD);
+  await field(page, '再次输入密码').fill(PASSWORD);
+  await dialog.getByRole('radio', { name: whole ? '整本日记' : '仅选定的日记' }).click();
+  await dialog.getByRole('button', { name: '设置密码' }).click();
+  await expect(dialog).toHaveCount(0);
+}
+const box = (page: Page) => page.getByLabel('写下此刻所想，不必有条理');
+
+test('writing needs no password; one entry is encrypted with a right-click', async ({ page }) => {
   await open(page);
+  await write(page, '平常的一天');
+  await write(page, '今天又停在登录那一步');
+  const secret = page.locator('[data-diary-entry]').filter({ hasText: '登录' });
+  await secret.click({ button: 'right' });
+  await page.screenshot({ path: '.cache/people/diary-menu.png' });
+  await page.getByText('加密此条').click();
   await sound(page);
-  await page.screenshot({ path: '.cache/people/diary-new.png' });
-  const set = page.getByRole('button', { name: '设置密码' });
+  await page.screenshot({ path: '.cache/people/diary-protect.png' });
+  // Checked before anything is done.
+  const set = page.locator('[data-diary-protect]').getByRole('button', { name: '设置密码' });
   await field(page, '密码').fill('short');
   await set.click();
   await expect(page.getByRole('alert')).toContainText('至少 8 个字符');
@@ -39,60 +58,138 @@ test('a password, asked for again at every start, and nothing readable underneat
   await field(page, '再次输入密码').fill(`${PASSWORD}!`);
   await set.click();
   await expect(page.getByRole('alert')).toContainText('不一致');
-  await field(page, '再次输入密码').fill(PASSWORD);
-  await set.click();
-  await write(page, '今天又停在登录那一步');
-  await page.getByLabel('写下此刻所想，不必有条理').fill('写到一半的内容');
-  await expect.poll(() => rows(page)).toContain('diary:draft');
-  expect(await rows(page)).not.toMatch(/登录|一半/);
+  expect(await rows(page)).toContain('登录');
+  await protect(page, false);
+  await expect(secret).toContainText('已加密');
+  expect(await readableRows(page)).not.toContain('登录');
+  expect(await rows(page)).toContain('平常的一天');
 
   await page.reload();
   await page.locator('[data-view=diary]').click();
-  await expect(page.locator('[data-diary=locked]')).toBeVisible();
-  await expect(page.getByText('今天又停在登录那一步')).toHaveCount(0);
+  await expect(page.getByText('平常的一天')).toBeVisible();
+  await expect(page.locator('[data-diary-closed]')).toHaveCount(1);
+  await expect(page.getByText('停在登录')).toHaveCount(0);
+  await sound(page);
+  await page.screenshot({ path: '.cache/people/diary-closed.png' });
+  await page.locator('[data-diary-closed]').getByRole('button', { name: '解锁' }).click();
   await field(page, '密码').fill('another password');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('alert')).toContainText('密码不正确');
   await field(page, '密码').fill(PASSWORD);
   await page.keyboard.press('Enter');
-  await expect(page.getByText('今天又停在登录那一步')).toBeVisible();
-  await expect(page.getByLabel('写下此刻所想，不必有条理')).toHaveValue('写到一半的内容');
+  await expect(secret).toBeVisible();
+  await expect(page.locator('[data-diary-closed]')).toHaveCount(0);
 
-  // Changed in place, then deleted, which asks first.
-  const entry = page.locator('[data-diary-entry]');
-  await entry.hover();
-  await entry.getByLabel('编辑').click();
+  // One written to be sealed: not even its draft is readable, and it goes with the lock.
+  await page.getByLabel('加密保存').click();
+  await box(page).fill('写到一半的内容');
+  await expect.poll(() => rows(page)).toContain('diary:draft:sealed');
+  expect(await rows(page)).not.toContain('一半');
+  await page.getByLabel('立即锁定').click();
+  await expect(box(page)).toHaveValue('');
+  await page.getByLabel('加密保存').click();
+  await field(page, '密码').fill(PASSWORD);
+  await page.keyboard.press('Enter');
+  await expect(box(page)).toHaveValue('写到一半的内容');
+  await page.keyboard.press('Control+Enter');
+  await expect(page.locator('[data-diary-entry]').filter({ hasText: '写到一半的内容' })).toContainText('已加密');
+  expect(await rows(page)).not.toContain('一半');
+
+  // Changed in place; decrypted again; deleted, which asks first.
+  await secret.hover();
+  await secret.getByLabel('取消加密').click();
+  await expect.poll(() => rows(page)).toContain('停在登录');
+  await secret.hover();
+  await secret.getByLabel('编辑').click();
+  const entry = page.locator('[data-diary-entry]').nth(1);
   await entry.getByRole('textbox').fill('改过的内容');
   await entry.getByRole('button', { name: '保存' }).click();
   await expect(entry).toContainText('改过的内容');
   await expect(entry).toContainText('修改于');
-  await entry.hover();
-  await entry.getByLabel('删除').click();
-  await page.getByRole('button', { name: '取消' }).click();
-  await expect(entry).toHaveCount(1);
-  await entry.hover();
-  await entry.getByLabel('删除').click();
+  await entry.click({ button: 'right' });
+  await page.getByText('删除', { exact: true }).click();
+  await page.getByRole('button', { name: '取消', exact: true }).click();
+  await expect(page.getByText('改过的内容')).toBeVisible();
+  await entry.click({ button: 'right' });
+  await page.getByText('删除', { exact: true }).click();
   await page.getByRole('button', { name: '删除', exact: true }).last().click();
-  await expect(entry).toHaveCount(0);
-
-  await page.getByLabel('立即锁定').click();
-  await expect(page.locator('[data-diary=locked]')).toBeVisible();
+  await expect(page.getByText('改过的内容')).toHaveCount(0);
 });
 
-test('without a password first, then with one: what was there is sealed too', async ({ page }) => {
+test('the whole diary, from its settings, and back', async ({ page }) => {
   await open(page);
-  await page.getByRole('button', { name: '不使用密码' }).click();
   await write(page, '未加密的内容');
-  expect(await rows(page)).toContain('未加密的内容');
   await page.getByLabel('日记设置').click();
   await sound(page);
-  await page.screenshot({ path: '.cache/people/diary-settings.png' });
-  await page.getByRole('button', { name: '设置密码' }).click();
-  await field(page, '新密码').fill(PASSWORD);
-  await field(page, '再次输入密码').fill(PASSWORD);
-  await page.getByRole('button', { name: '保存' }).last().click();
-  await expect(page.getByText('日记已加密。')).toBeVisible();
+  await page.getByRole('radio', { name: '整本日记' }).click();
+  await protect(page, true);
   expect(await rows(page)).not.toContain('未加密的内容');
+  await page.reload();
+  await page.locator('[data-view=diary]').click();
+  await expect(page.locator('[data-diary=locked]')).toBeVisible();
+  await expect(page.getByText('未加密的内容')).toHaveCount(0);
+  await sound(page);
+  await page.screenshot({ path: '.cache/people/diary-locked.png' });
+  await field(page, '密码').fill(PASSWORD);
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('未加密的内容')).toBeVisible();
+  await page.getByLabel('日记设置').click();
+  await page.getByRole('button', { name: '更改密码' }).click();
+  await sound(page);
+  await page.getByRole('button', { name: '取消' }).click();
+  await page.screenshot({ path: '.cache/people/diary-settings.png' });
+  await page.getByRole('radio', { name: '仅选定的日记' }).click();
+  await expect.poll(() => rows(page)).toContain('未加密的内容');
+});
+
+test('Windows Hello: offered first, one press to open, the password beside it', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded: true, language: 'zh', theme: 'light', modules: { views: ['diary', 'agent'] } }));
+    const w = window as unknown as Record<string, any>;
+    w.isTauri = true;
+    w.asked = 0;
+    w.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
+    w.__TAURI_INTERNALS__ = {
+      metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main', windowLabel: 'main' } },
+      transformCallback: () => 1,
+      unregisterCallback: () => {},
+      invoke: async (cmd: string, a: any) => {
+        if (cmd === 'presence_kind') return 'hello';
+        if (cmd !== 'presence_key') return null;
+        w.asked++;
+        if (w.refuse) throw w.refuse;
+        return a.challenge;
+      },
+    };
+  });
+  await page.goto('/');
+  await page.locator('[data-view=diary]').click();
+  await write(page, '只给自己看的话');
+  await page.getByLabel('日记设置').click();
+  await page.getByRole('radio', { name: '整本日记' }).click();
+  await expect(page.getByRole('radio', { name: 'Windows Hello' })).toHaveAttribute('aria-checked', 'true');
+  await sound(page);
+  await page.screenshot({ path: '.cache/people/diary-hello-setup.png' });
+  await protect(page, true);
+  await page.reload(); // starts in the diary
+  const press = page.getByRole('button', { name: '使用 Windows Hello 解锁' });
+  await expect(press).toBeFocused();
+  expect(await page.evaluate(() => (window as any).asked)).toBe(0); // nothing pops up by itself
+  await page.screenshot({ path: '.cache/people/diary-hello.png' });
+  await page.evaluate(() => ((window as any).refuse = 'cancelled'));
+  await press.click();
+  await expect(page.getByRole('alert')).toContainText('验证未完成');
+  await expect(field(page, '密码')).toHaveCount(0);
+  await page.evaluate(() => ((window as any).refuse = undefined));
+  await press.click();
+  await expect(page.getByText('只给自己看的话')).toBeVisible();
+  await page.getByLabel('立即锁定').click();
+  await page.evaluate(() => ((window as any).refuse = 'broken'));
+  await press.click();
+  await expect(page.getByRole('alert')).toContainText('系统验证不可用');
+  await field(page, '密码').fill(PASSWORD);
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('只给自己看的话')).toBeVisible();
 });
 
 const ANSWER = {
@@ -113,7 +210,6 @@ test('the chronicle and the patterns, with their sources, and a step that become
     return r.fulfill(reply());
   });
   await open(page);
-  await page.getByRole('button', { name: '不使用密码' }).click();
   await write(page, '初中的时候开始上网课。');
   await write(page, `去年七月一日到了堪培拉。${LONG}`);
   await page.getByRole('tab', { name: '编年史' }).click();
@@ -155,57 +251,9 @@ test('the chronicle and the patterns, with their sources, and a step that become
 for (const theme of ['dark', 'light'] as const)
   test(`in English and ${theme}: nothing is cut off`, async ({ page }) => {
     await open(page, { language: 'en', theme, typeface: 'mono', fontSize: 'lg', look: 'notion' });
-    await sound(page);
-    await page.getByRole('button', { name: 'Continue without a password' }).click();
     await page.getByLabel('Diary settings').click();
+    await sound(page);
+    await page.getByRole('radio', { name: 'The whole diary' }).click();
     await sound(page);
     await page.screenshot({ path: `.cache/people/diary-en-${theme}.png` });
   });
-
-test('what the phone saved comes in by itself; the choice of folder is kept', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded: true, language: 'zh', theme: 'light', modules: { views: ['diary', 'agent'] } }));
-    const w = window as unknown as Record<string, any>;
-    w.isTauri = true;
-    w.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
-    w.files = [{ name: '1.txt', modified: new Date(2026, 0, 5, 9, 30).getTime(), text: '路上想到的事' }];
-    w.__TAURI_INTERNALS__ = {
-      metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main', windowLabel: 'main' } },
-      transformCallback: () => 1,
-      unregisterCallback: () => {},
-      invoke: async (cmd: string, a: any) => {
-        if (cmd === 'library_home') return 'C:\\Docs';
-        if (cmd === 'library_browse') return { path: 'D:\\iCloudDrive\\日记', parent: 'D:\\iCloudDrive', library: false, empty: false, folders: [] };
-        if (cmd === 'diary_inbox') return w.gone ? Promise.reject('gone') : a.dir === 'D:\\iCloudDrive\\日记' ? w.files : [];
-        return null;
-      },
-    };
-  });
-  await page.goto('/');
-  await page.locator('[data-view=diary]').click();
-  await page.getByRole('button', { name: '不使用密码' }).click();
-  await page.getByLabel('日记设置').click();
-  await page.getByRole('button', { name: '选择文件夹' }).click();
-  await page.getByRole('button', { name: '使用此文件夹' }).or(page.getByRole('button', { name: '选择此文件夹' })).click();
-  await expect(page.locator('[data-diary-settings]')).toContainText('D:\\iCloudDrive\\日记');
-  await sound(page);
-  await page.screenshot({ path: '.cache/people/diary-inbox.png' });
-  await page.keyboard.press('Escape');
-  const entry = page.locator('[data-diary-entry]');
-  await expect(entry).toHaveCount(1);
-  await expect(entry).toContainText('来自手机');
-  await expect(entry).toContainText('09:30');
-  // Another one, noticed when the window is returned to; the first not twice.
-  await page.evaluate(() => {
-    const w = window as unknown as Record<string, any>;
-    w.files = [...w.files, { name: '2.txt', modified: Date.now(), text: '又说了一段' }];
-    window.dispatchEvent(new Event('focus'));
-  });
-  await expect(entry).toHaveCount(2);
-  await page.evaluate(() => {
-    (window as unknown as Record<string, any>).gone = true;
-    window.dispatchEvent(new Event('focus'));
-  });
-  await page.getByLabel('日记设置').click();
-  await expect(page.getByRole('alert')).toContainText('无法读取此文件夹');
-});

@@ -96,9 +96,11 @@ export async function seed(page: Page) {
       await store.createManualGame({ title, mode: 'ranked', playedAt });
     }
 
-    await store.setKV('diary:lock', { open: true });
+    // One of them sealed, by a password nobody here has.
+    await store.setKV('diary:lock', { v: 1, salt: '', N: 2, r: 1, p: 1, key: { iv: '', data: '' }, all: false });
+    await store.setKV('diary:e:0', { c: { iv: '', data: '' }, at: now });
     for (const [n, text] of [['1', 'Got stuck on signing in again.'], ['2', '今天整理了三份资料，第四份需要登录网站，就停下来了。'.repeat(6)], ['3', 'https://example.com/' + 'a-very-long-address/'.repeat(12)]] as const) {
-      await store.setKV(`diary:e:${n}`, { p: { id: n, at: now - Number(n) * 0.6 * DAY, text, ...(n === '2' ? { editedAt: now, from: 'phone' } : {}) } });
+      await store.setKV(`diary:e:${n}`, { p: { id: n, at: now - Number(n) * 0.6 * DAY, text, ...(n === '2' ? { editedAt: now } : {}) } });
     }
   });
 }

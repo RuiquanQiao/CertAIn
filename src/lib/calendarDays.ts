@@ -44,6 +44,21 @@ export function dayIndexIn(ms: number, firstDayMs: number): number {
   return differenceInCalendarDays(ms, firstDayMs);
 }
 
+/** A stretch of time cut where the day turns over, `startHour` past midnight:
+ *  work that ran past it belongs to both days. Never file a whole stretch
+ *  under the day it began (docs/relation-graph.md V4). */
+export function daySlices(from: number, to: number, startHour = 0): { from: number; ms: number }[] {
+  const out: { from: number; ms: number }[] = [];
+  for (let s = from; s < to; ) {
+    let turn = atLocalMinute(s, startHour * 60);
+    if (turn <= s) turn = atLocalMinute(s, (startHour + 24) * 60);
+    const e = Math.min(to, turn);
+    out.push({ from: s, ms: e - s });
+    s = e;
+  }
+  return out;
+}
+
 /** Whole calendar weeks from the week starting at `fromWeekStartMs` to the one
  *  starting at `toWeekStartMs` (both already week starts). */
 export function weeksBetween(fromWeekStartMs: number, toWeekStartMs: number): number {

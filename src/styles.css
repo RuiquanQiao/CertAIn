@@ -63,6 +63,9 @@
   cursor: var(--cursor-nesw-resize);
 }
 @layer base {
+  /* The keyboard's place, in the app's own colour rather than the browser's.
+     In this layer, so a control with a ring of its own keeps it. */
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
   html {
     cursor: var(--cursor-base);
   }

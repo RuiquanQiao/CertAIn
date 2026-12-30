@@ -115,7 +115,7 @@ Every view looks at the same tasks from a different angle.
 | 🏫 **Schedule** | A class timetable with notes pinned to its time slots |
 | 🧗 **Stack** | Long campaigns: progress per version of a goal's scope |
 | 📈 **Analytics** | Pace, time per goal and type, estimate accuracy, AI token usage, daily reviews |
-| 📓 **Diary** | Encrypted under your password; the AI makes a chronicle of it and names the problems that keep coming back |
+| 📓 **Diary** | Encrypt single entries or all of it, and unlock with Windows Hello; the AI makes a chronicle of it and names the problems that keep coming back |
 
 #### Table — estimates and actual time roll up the tree
 

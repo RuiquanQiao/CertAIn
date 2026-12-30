@@ -1,6 +1,6 @@
 import type { Task, TimeBlock } from '@/types/domain';
 import { STATUS_ONHOLD, isOutOfPlay } from '@/types/domain';
-import { fromDayKey } from '@/lib/calendarDays';
+import { daySlices, fromDayKey } from '@/lib/calendarDays';
 import { planDayOf } from '@/lib/today';
 import type { TaskTreeIndex } from '@/lib/taskTree';
 
@@ -35,8 +35,10 @@ export function dayCapacity(blocks: TimeBlock[], now: number, dailyHours: number
   const perDay = new Map<number, number>();
   for (const b of blocks) {
     if (b.endedAt === undefined || b.endedAt <= b.startedAt) continue;
-    const d = planDayOf(b.startedAt, startHour);
-    if (d < today && d >= today - 28 * DAY_MS) perDay.set(d, (perDay.get(d) ?? 0) + (b.endedAt - b.startedAt) / 60_000);
+    for (const { from, ms } of daySlices(b.startedAt, b.endedAt, startHour)) {
+      const d = planDayOf(from, startHour);
+      if (d < today && d >= today - 28 * DAY_MS) perDay.set(d, (perDay.get(d) ?? 0) + ms / 60_000);
+    }
   }
   if (perDay.size < 5) return Math.min(ceiling, DEFAULT_DAY_MIN);
   const span = (today - Math.min(...perDay.keys())) / DAY_MS;

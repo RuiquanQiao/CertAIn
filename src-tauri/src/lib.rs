@@ -1,6 +1,7 @@
 mod claude;
 mod library;
 mod pointers;
+mod presence;
 mod secrets;
 mod titlebar;
 
@@ -22,7 +23,8 @@ pub fn run() {
       library::library_write,
       library::library_browse,
       library::library_home,
-      library::diary_inbox,
+      presence::presence_kind,
+      presence::presence_key,
       secrets::secret_get,
       secrets::secret_set,
       secrets::secret_delete,

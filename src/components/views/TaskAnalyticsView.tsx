@@ -12,7 +12,7 @@ import {
   subDays,
   subWeeks,
 } from 'date-fns';
-import { dayIndexIn, fromDayKey, localMinuteOfDay, weeksBetween } from '@/lib/calendarDays';
+import { dayIndexIn, daySlices, fromDayKey, localMinuteOfDay, weeksBetween } from '@/lib/calendarDays';
 import { CalendarClock, ChevronDown, ChevronLeft, ChevronRight, GripVertical, Loader2, Plus, Settings2, Sparkles, Trash2 } from 'lucide-react';
 import clsx from 'clsx';
 import { nanoid } from 'nanoid';
@@ -2513,10 +2513,6 @@ function TimeHistoryBlock({
     const totals = new Map<string, number>();
     for (const b of blocks) {
       if (!tasksById.has(b.taskId)) continue;
-      const bucket = dayIndexIn(b.startedAt, firstDay);
-      if (bucket < 0 || bucket >= windowDays) continue;
-      const ms = Math.max(0, (b.endedAt ?? now) - b.startedAt);
-      if (ms === 0) continue;
       // Series key: type mode → the task's type id (semantic colour); goal
       // mode → root goal; task mode → the leaf task itself.
       const sid =
@@ -2525,8 +2521,12 @@ function TimeHistoryBlock({
           : group === 'type'
             ? (tasksById.get(b.taskId)?.type ?? '__untyped__')
             : b.taskId;
-      perDay[bucket]!.set(sid, (perDay[bucket]!.get(sid) ?? 0) + ms);
-      totals.set(sid, (totals.get(sid) ?? 0) + ms);
+      for (const { from, ms } of daySlices(b.startedAt, b.endedAt ?? now)) {
+        const bucket = dayIndexIn(from, firstDay);
+        if (bucket < 0 || bucket >= windowDays) continue;
+        perDay[bucket]!.set(sid, (perDay[bucket]!.get(sid) ?? 0) + ms);
+        totals.set(sid, (totals.get(sid) ?? 0) + ms);
+      }
     }
 
     // Fallback hues for the mono/no-type case. Goals keep a stable slot (their

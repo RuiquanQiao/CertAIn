@@ -7,6 +7,7 @@ import { addDays, addWeeks, startOfDay, startOfWeek, subDays, subWeeks } from 'd
 import {
   atLocalMinute,
   dayIndexIn,
+  daySlices,
   fromDayKey,
   localDateString,
   localMinuteOfDay,
@@ -210,5 +211,21 @@ describe('weeksBetween', () => {
     expect(weeksBetween(a, b)).toBe(Math.round((b - a) / (7 * DAY_MS)));
     expect(weeksBetween(b, c)).toBe(26);
     expect(addWeeks(b, weeksBetween(b, c)).getTime()).toBe(c);
+  });
+});
+
+describe('daySlices: work past midnight belongs to both days', () => {
+  const at = (m: number, d: number, h: number, min = 0) => new Date(2026, m, d, h, min).getTime();
+  const MIN = 60_000;
+  it('cuts at midnight, and only there', () => {
+    expect(daySlices(at(11, 29, 23, 47), at(11, 30, 0, 23))).toEqual([{ from: at(11, 29, 23, 47), ms: 13 * MIN }, { from: at(11, 30, 0), ms: 23 * MIN }]);
+    expect(daySlices(at(11, 30, 9), at(11, 30, 10))).toHaveLength(1);
+    expect(daySlices(at(11, 30, 23), at(11, 31, 0))).toHaveLength(1);
+    expect(daySlices(at(11, 28, 22), at(11, 31, 1)).map((s) => s.ms / MIN)).toEqual([120, 1440, 1440, 60]);
+    expect(daySlices(5, 5)).toEqual([]);
+  });
+  it('a day may turn over later than midnight, and be 23 hours long', () => {
+    expect(daySlices(at(11, 30, 2), at(11, 30, 6), 4).map((s) => s.ms / MIN)).toEqual([120, 120]);
+    expect(daySlices(at(9, 4, 0), at(9, 5, 0)).map((s) => s.ms / MIN)).toEqual([23 * 60]);
   });
 });

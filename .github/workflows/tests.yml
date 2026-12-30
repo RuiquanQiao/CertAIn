@@ -52,6 +52,15 @@ jobs:
         if: failure()
         with: { name: "interface-${{ matrix.part }}", path: .cache/playwright/, include-hidden-files: true, retention-days: 7 }
 
+  mac:
+    name: The native part compiles on macOS
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p ../dist && cargo check --lib
+        working-directory: src-tauri
+
   speed:
     name: Speed on a heavy library
     runs-on: windows-latest
