@@ -7,7 +7,7 @@ import { localDateString } from '@/lib/calendarDays';
 import { ICON } from '@/lib/iconSize';
 import { tip } from './ui/tip';
 
-const DEFAULTS = ['finish', 'dates', 'results', 'fill', 'three', 'count', 'habit'] as const;
+const DEFAULTS = ['finish', 'dates', 'results', 'blocks', 'fill', 'three', 'count', 'elsewhere', 'habit'] as const;
 const field =
   'field-sizing-content block w-full min-w-0 flex-1 resize-none bg-transparent text-body outline-none placeholder:text-[var(--color-fg-dim)]';
 

@@ -139,3 +139,62 @@ test('switched off in Settings, nothing is touched', async ({ page }) => {
   await expect(page.getByText('自动补全与排期', { exact: true })).toBeVisible();
   await page.screenshot({ path: '.cache/people/care-settings.png' });
 });
+
+for (const lang of ['zh', 'en']) test(`one small question after something is finished, and a date on the user's own calendar (${lang})`, async ({ page }) => {
+  await page.route('https://api.deepseek.com/**', (r) => r.abort());
+  await open(page, [{ title: '写第二章', fixed: 0 }], lang, {}, false);
+  await page.evaluate(async (title) => {
+    const { store } = (await import(/* @vite-ignore */ '/src/db/index.ts' as string)) as { store: TaskStore };
+    const t = await store.createTask({ title, status: 'onhold' });
+    // Left alone for five days: written past the store, which stamps every change.
+    const db = await new Promise<IDBDatabase>((res) => { const o = indexedDB.open('certain'); o.onsuccess = () => res(o.result); });
+    await new Promise((res) => { const tx = db.transaction('tasks', 'readwrite'); tx.objectStore('tasks').put({ ...t, graphX: 0, graphY: 0, updatedAt: Date.now() - 5 * 86_400_000 }); tx.oncomplete = res; });
+    db.close();
+  }, LONG);
+  await page.reload();
+  await page.locator('[data-today-view]').waitFor();
+  const ask = page.locator('[data-check-in]');
+  await page.waitForTimeout(800);
+  await expect(ask).toHaveCount(0); // not for opening the app
+  await page.evaluate(async () => {
+    const { store } = (await import(/* @vite-ignore */ '/src/db/index.ts' as string)) as { store: TaskStore };
+    const t = (await store.listTasks()).find((x) => x.title === '写第二章')!;
+    await store.updateTask(t.id, { status: 'done', completedAt: Date.now() });
+  });
+  await page.reload();
+  await expect(ask).toContainText(LONG);
+  await expect(ask).toContainText('写第二章');
+  for (const width of [1440, 800]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.waitForTimeout(300);
+    expect(await misfits(page)).toEqual([]);
+  }
+  await page.screenshot({ path: `.cache/people/check-in-${lang}.png` });
+  await ask.getByRole('button', { name: /暂无变化|No change/ }).click();
+  await expect(ask).toHaveCount(0);
+  await page.reload();
+  await page.locator('[data-today-view]').waitFor();
+  await page.waitForTimeout(800);
+  await expect(ask).toHaveCount(0); // once a day
+
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await page.evaluate(async () => {
+    const { store } = (await import(/* @vite-ignore */ '/src/db/index.ts' as string)) as { store: TaskStore };
+    await store.createTask({ title: 'visa', status: 'todo', deadline: new Date(2027, 0, 5, 23, 59).getTime() });
+  });
+  await page.addInitScript(() => { window.open = ((u: string) => { (window as unknown as { opened: string }).opened = u; return null; }) as typeof window.open; });
+  await page.reload();
+  await page.locator('[data-view=checklist]').click();
+  await page.getByRole('button', { name: 'visa', exact: true }).click();
+  const add = page.getByRole('button', { name: /加入日历|Add to calendar/ });
+  await add.click();
+  const menu = page.getByRole('menu', { name: /加入日历|Add to calendar/ });
+  expect(await misfits(page)).toEqual([]);
+  await page.screenshot({ path: `.cache/people/calendar-${lang}.png` });
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await add.click();
+  await menu.getByRole('menuitem').first().click();
+  await expect(menu).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { opened: string }).opened)).toMatch(/^https:\/\/outlook\.live\.com\/.*subject=visa/);
+});

@@ -8,10 +8,11 @@
 #   1. build the NSIS installer          (fail -> installed app untouched)
 #   2. close the running app gracefully   (won't close -> abort, never force-kill:
 #                                          an in-flight IndexedDB write could be lost)
-#   3. back up the installed app's data outside the project and verify hashes
+#   3. save the libraries to their private git repository (scripts/save-libraries.ps1);
+#      if the remote does not hold everything, copy the raw database and verify hashes
 #   4. silent per-user install over the old version (data folder is untouched by it)
 #   5. reopen the app if it was open before
-#   6. keep the newest 5 data backups, delete older ones (scripts/prune-backups.ps1)
+#   6. keep the newest 5 raw copies, delete older ones (scripts/prune-backups.ps1)
 #
 # The installed app's data lives in the WebView2 origin http://tauri.localhost,
 # i.e. %LOCALAPPDATA%\ai.certain.app\EBWebView\Default\IndexedDB\http_tauri.localhost_0...
@@ -88,6 +89,8 @@ while ($true) {
   if ((Get-Date) -gt $until) { throw 'CertAIn is in use - nothing installed; run again later' }
   Start-Sleep -Seconds 2
 }
+# A change reaches the library folder within 15 s (src/lib/library/sync.ts).
+if ($running) { Start-Sleep -Seconds 16; Assert-NoGame }
 foreach ($p in $running) {
   Step "closing CertAIn (pid $($p.Id))..."
   [void]$p.CloseMainWindow()
@@ -110,6 +113,17 @@ while (Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where
 }
 
 # ── 3. backup ───────────────────────────────────────────────────────────────
+# The history of the libraries is the backup. A raw copy is taken only when that
+# history is not safely on the remote, or the folder is behind the database (its
+# saving had failed: the database was written to long after the folder was).
+$libraries = Join-Path (Split-Path -Parent $root) 'certain-data'
+$history = & (Join-Path $PSScriptRoot 'save-libraries.ps1') -Dir $libraries | Select-Object -Last 1
+$folderAt = (Get-ChildItem "$libraries\*\library.json" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1).LastWriteTime
+$dbAt = (Get-ChildItem (Join-Path $profile_ 'IndexedDB\http_tauri.localhost_0.indexeddb.leveldb') -Filter '*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1).LastWriteTime
+if ($history -eq 'saved' -and (-not $folderAt -or $dbAt -gt $folderAt.AddMinutes(2))) { $history = "folder last saved $folderAt, database $dbAt" }
+$raw = $history -ne 'saved'
+Step "libraries: $history"
+if ($raw) {
 # A user's data never lives in the source folder. CERTAIN_BACKUP_DIR, or beside it.
 $backups = $env:CERTAIN_BACKUP_DIR
 if (-not $backups) { $backups = Join-Path (Split-Path -Parent $root) 'certain-data\backups' }
@@ -129,7 +143,8 @@ foreach ($it in $items) {
     if ((Get-FileHash $f.FullName).Hash -ne (Get-FileHash (Join-Path $copied $f.Name)).Hash) { throw "backup hash mismatch on $($f.Name) - aborting" }
   }
 }
-Step "backup verified: $dest"
+Step "raw copy verified: $dest"
+}
 
 # ── 4. install ──────────────────────────────────────────────────────────────
 # A silent install skips a file that is in use and reports nothing (2026-12-29:
@@ -162,6 +177,6 @@ if ($wasRunning) { [void](Start-Unpackaged "`"$installed`""); Step 'reopened Cer
 # ── 6. prune old backups ────────────────────────────────────────────────────
 # Last, so it only ever runs once the new version is in and its backup verified.
 # A failure here is not a failed update.
-try { & (Join-Path $PSScriptRoot 'prune-backups.ps1') -Dir $backups -Keep 5 }
+try { if ($raw) { & (Join-Path $PSScriptRoot 'prune-backups.ps1') -Dir $backups -Keep 5 } }
 catch { Write-Warning "old backups not pruned: $_" }
 Step "done - installed $($setup.Name)"

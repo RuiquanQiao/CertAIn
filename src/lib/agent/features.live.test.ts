@@ -3,9 +3,8 @@ import { featureNote, type FeatureKey } from '@/lib/modules';
 import { translate } from '@/lib/i18n';
 import { buildTaskTreeIndex } from '@/lib/taskTree';
 import type { SetupOp } from './changeset';
-import { runAgentGraph } from './graph';
 import { liveProvider } from './liveProvider.testdata';
-import { buildOnboardingPrompt, buildSystemPrompt, stampMessageTimes } from './loop';
+import { buildOnboardingPrompt, buildSystemPrompt, stampMessageTimes, runAgent } from './loop';
 import { createToolContext } from './tools';
 
 /**
@@ -24,7 +23,7 @@ async function ask(text: string, first = false, on: FeatureKey[] = BASIC) {
     loadJournals: async () => [], loadScheduleLogs: async () => [],
   });
   const system = buildSystemPrompt([], '') + `\n\n${featureNote(on, (k) => translate(k, 'zh'))}` + (first ? `\n\n${buildOnboardingPrompt()}` : '');
-  const r = await runAgentGraph({
+  const r = await runAgent({
     provider: liveProvider(),
     messages: stampMessageTimes([{ role: 'system', content: system }, { role: 'user', content: text, at: Date.now() }]),
     ctx,
@@ -51,7 +50,7 @@ describe.runIf(LIVE)('feature picks, live', () => {
   for (const c of PICKS)
     it.concurrent(c.say, async () => {
       const r = await ask(c.say);
-      console.log(`${c.say}\n   → +[${r.add}] -[${r.remove}] ${r.text.replace(/\s+/g, ' ').slice(0, 160)}`);
+      console.log(`${c.say}\n   → +[${r.add}] -[${r.remove}] ${r.text.replace(/\s+/g, ' ').slice(0, 600)}`);
       expect(r.add.some((k) => c.want.includes(k)), `offered ${r.add}`).toBe(true);
       expect(r.add.length).toBeLessThanOrEqual(3);
       expect(r.remove).toEqual([]);

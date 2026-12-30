@@ -9,6 +9,7 @@ import { featuresOf } from '@/lib/modules';
 import { fillPatch, fillTasks, toFill } from '@/lib/agent/autofill';
 import { getRules } from '@/lib/agent/rules';
 import { dayCapacity, planBroken, planDates, type PlanMove } from '@/lib/replan';
+import { NO_CHECK_IN, answered, shown, type CheckInState } from '@/lib/checkIn';
 import { NO_CHANGE, habitNote, type ChangeState, type HabitInput, type HabitKey } from '@/lib/habits';
 
 /**
@@ -20,6 +21,7 @@ import { NO_CHANGE, habitNote, type ChangeState, type HabitInput, type HabitKey 
 
 const CHANGE_KEY = 'certain.change.v1';
 const PLAN_KEY = 'certain.replan.v1';
+const CHECK_IN_KEY = 'certain.checkIn.v1';
 
 export interface PlanNotice {
   at: number;
@@ -28,6 +30,8 @@ export interface PlanNotice {
 interface CareState {
   change: ChangeState;
   plan?: PlanNotice;
+  /** Undefined until read: nothing is asked before it is known what was asked. */
+  checkIn?: CheckInState;
   delays: DelayRecord[];
 }
 let state: CareState = { change: NO_CHANGE, delays: [] };
@@ -41,8 +45,8 @@ export const useCare = (): CareState =>
   useSyncExternalStore((l) => (listeners.add(l), () => void listeners.delete(l)), careState);
 
 export async function loadCare(): Promise<void> {
-  const [change, plan, delays] = await Promise.all([store.getKV<ChangeState>(CHANGE_KEY), store.getKV<PlanNotice>(PLAN_KEY), store.listAllDelays()]);
-  set({ change: change && Array.isArray(change.past) ? { ...NO_CHANGE, ...change } : NO_CHANGE, plan: plan ?? undefined, delays });
+  const [change, plan, delays, asked] = await Promise.all([store.getKV<ChangeState>(CHANGE_KEY), store.getKV<PlanNotice>(PLAN_KEY), store.listAllDelays(), store.getKV<CheckInState>(CHECK_IN_KEY)]);
+  set({ change: change && Array.isArray(change.past) ? { ...NO_CHANGE, ...change } : NO_CHANGE, plan: plan ?? undefined, delays, checkIn: asked?.asked ? asked : NO_CHECK_IN });
 }
 export async function saveChange(change: ChangeState): Promise<void> {
   set({ change });
@@ -50,6 +54,12 @@ export async function saveChange(change: ChangeState): Promise<void> {
 }
 export const declineChange = (habit: HabitKey): Promise<void> =>
   saveChange({ ...state.change, declined: { ...state.change.declined, [habit]: Date.now() } });
+async function saveCheckIn(checkIn: CheckInState): Promise<void> {
+  set({ checkIn });
+  await store.setKV(CHECK_IN_KEY, checkIn);
+}
+export const checkInShown = (taskId: string) => saveCheckIn(shown(state.checkIn ?? NO_CHECK_IN, taskId, Date.now()));
+export const checkInAnswered = () => saveCheckIn(answered(state.checkIn ?? NO_CHECK_IN));
 async function savePlan(plan: PlanNotice | undefined): Promise<void> {
   set({ plan });
   await store.setKV(PLAN_KEY, plan);

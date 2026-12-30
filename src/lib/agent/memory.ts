@@ -16,6 +16,10 @@ import { mirrorPref } from '@/lib/prefsVault';
 export const MEMORY_KEY = 'certain.agentMemory.v1';
 export const MEMORY_EVENT = 'certain:memory';
 
+/** The headings the assistant files facts under: what is needed to treat this
+ *  one person well, not a questionnaire. Others the user wrote stay as they are. */
+export const MEMORY_SECTIONS = ['处境', '目标', '能力与基础', '作息与节奏', '脾性与相处方式', '在办的事', '其他应用里管理的事'] as const;
+
 export function getMemory(): string {
   if (typeof window === 'undefined') return '';
   try {
@@ -77,7 +81,7 @@ export async function consolidateMemory(provider: AIProvider, memory: string): P
         role: 'system',
         content: [
           '你在整理一份「关于用户的长期记忆」（markdown）。',
-          '要求：合并重复条目；消解矛盾（保留更近/更具体的说法）；删掉过时或一次性的琐碎信息；按 `## 小标题` 归类（目标 / 在学课程 / 作息 / 偏好 等）；保持简洁。',
+          `要求：合并重复条目；消解矛盾（保留更近/更具体的说法）；删掉过时或一次性的琐碎信息；按「## 小标题」归类，优先用这几节：${MEMORY_SECTIONS.join(' / ')}；保持简洁。`,
           '不要臆造记忆里没有的信息。只输出整理后的 markdown 本身，不要任何解释、前后缀或代码块围栏。',
         ].join('\n'),
       },

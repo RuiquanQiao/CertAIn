@@ -21,6 +21,7 @@ import {
 import clsx from 'clsx';
 import ReactMarkdown from 'react-markdown';
 import type { TodayControl } from '@/hooks/useToday';
+import { AddToCalendar } from './AddToCalendar';
 import { DoneWhenInput } from './views/TaskTodayView';
 import { MarkdownLink } from './MarkdownLink';
 import remarkGfm from 'remark-gfm';
@@ -818,6 +819,7 @@ export function TaskDetailPanel({
                 {t(task.auto?.deadline ? 'deadline.planned' : 'deadline.fixed')}
               </button>
             )}
+            {task.deadline !== undefined && !isOutOfPlay(task) && <AddToCalendar task={task} />}
           </Prop>
           <Prop field={F.startedAt}>
             <span className={clsx(VALUE, 'tabular-nums')}>

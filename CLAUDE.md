@@ -6,7 +6,7 @@ Tauri 2 + React + Vite + Dexie(IndexedDB)桌面应用。各视图 / Agent / UI �
 
 用户日常用的是**安装版**(桌面图标 `CertAIn`,装在 `%LOCALAPPDATA%\CertAIn\app.exe`),不是 `npm run tauri:dev`,也不是浏览器预览。安装版是打包时的快照,不会自己更新。
 
-- **每次改完代码、测试/类型检查通过后,不用问,直接跑 `npm run app:update`**(`scripts/update-app.ps1`):打包 → 优雅关闭正在运行的 App → 把数据库备份到 `E:\Forge\certain-data\backups\<时间戳>\` 并校验哈希 → 静默安装 → 原来开着就重新打开 → 只留最近 5 份数据备份(`scripts/prune-backups.ps1`,用户 2026-12-28 定;只认时间戳命名的文件夹)。任何一步失败都会中止,已安装的版本不受影响。有游戏在运行时不更新;用户正在使用 CertAIn 窗口时先等待(最多 8 分钟)。
+- **每次改完代码、测试/类型检查通过后,不用问,直接跑 `npm run app:update`**(`scripts/update-app.ps1`):打包 → 优雅关闭正在运行的 App → 提交并推送资料库(`scripts/save-libraries.ps1`);远端未存全时才把数据库原样备份到 `E:\Forge\certain-data\backups\<时间戳>\` 并校验哈希,只留最近 5 份 → 静默安装 → 原来开着就重新打开。任何一步失败都会中止,已安装的版本不受影响。有游戏在运行时不更新;用户正在使用 CertAIn 窗口时先等待(最多 8 分钟)。
 - 这条授权覆盖脚本的写入位置:`%LOCALAPPDATA%\CertAIn\`(程序本体)和 `E:\Forge\certain-data\backups\`(数据备份)。**其他工作目录外的写入仍然要先在对话里问。**
 - **例外,必须先停下来跟用户说清楚、等他说"好":**
   - 改了 `src/db/dexie-store.ts` 的 schema(新增 `this.version(n)` / upgrade 函数),因为装上去就会迁移他的真实数据;
@@ -15,7 +15,8 @@ Tauri 2 + React + Vite + Dexie(IndexedDB)桌面应用。各视图 / Agent / UI �
 
 ## 用户数据不放进项目文件夹(用户 2026-12-29 定)
 
-- 任何因人而异的内容(资料库、备份、真实数据的导出和测试副本、对真实数据的分析)都放在 `E:\Forge\certain-data\`,不放在本项目里,被 gitignore 也不行。新的测试一律用虚构数据。
+- **`E:\Forge\certain-data\` 只放资料库**(用户 2026-12-30):它是 git 仓库(远端为私有仓库,未连接时只有本地历史),一个文件夹一个资料库。分析脚本、测试副本、规划文档都不准放进去;真实数据也不放进本项目,被 gitignore 也不行。确需分析真实数据时用会话的临时目录,用完即删。
+- 测试一律用虚构数据。个人规划写进用户自己的资料库,不另建文档文件夹。
 - 资料库 = 一位用户的整个应用,见 `docs/library.md`。
 
 ## 桌面版 = 用户的真实数据;origin 就是数据库
@@ -37,9 +38,9 @@ Tauri 2 + React + Vite + Dexie(IndexedDB)桌面应用。各视图 / Agent / UI �
 ## 性能 / 交互测试只在测试副本上做(2026-10-22 用户定)
 
 - **绝不在装机版(用户真实数据)上跑任何自动化测试**,哪怕拦了写库也不行——app 自己的逻辑(如进 graph 时的结算)照样会写库。
-- 测试副本在 `.cache/bench-app/`:同一份前端用另一个 identifier `ai.certain.bench` 打包(`rebuild.sh`),WebView 数据目录在 `E:\Forge\certain-data\test-copy\webview-data`,调试端口 9444;`launch.ps1 old|new` 切新旧包,`ab.sh` 交替对比。脚本拒绝连 9222(装机版)。
+- 测试副本在 `.cache/bench-app/`:同一份前端用另一个 identifier `ai.certain.bench` 打包(`rebuild.sh`),WebView 数据目录在 `.cache/bench-app/data/webview-data`,调试端口 9444;`launch.ps1 old|new` 切新旧包,`ab.sh` 交替对比。脚本拒绝连 9222(装机版)。
 - **测试副本只在独立的不可见桌面 `CertAInBench` 里运行**(2026-12-29 用户:「不跟我抢桌面」):启动、关闭、截图、反复开关一律用 `python .cache/bench-app/desk.py launch|close|shot|cycle`,其他脚本用 `desk.py on <命令>` 放进同一桌面;`launch.ps1` 已转到这里。不准在用户的桌面上弹测试窗口。
-- 数据来自用户同意的一次**只读导出**(`certain-data\test-copy\real-export.json`,一个 readonly 事务);每轮测前 `import.mjs` 重新导入到副本。要更新这份导出,先问用户。细节见 `docs/relation-graph.md` P4 第六轮。
+- 数据全部虚构(2026-12-30 起,不再使用真实导出):`make-data.mjs` 按重度用户的规模生成 `data/export.json`,每轮测前 `import.mjs` 重新导入到副本。细节见 `docs/relation-graph.md` P4 第六轮。
 
 ## 全套测试在 GitHub 上跑(2026-12-30 用户定)
 

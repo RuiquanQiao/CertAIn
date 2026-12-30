@@ -1,3 +1,4 @@
+import { MEMORY_SECTIONS } from './memory';
 import { PRINCIPLES, type Principle, type Rule } from './rules';
 import { addDays, startOfDay } from 'date-fns';
 import { fromDayKey, localDateString, toDayKey } from '@/lib/calendarDays';
@@ -583,14 +584,14 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: 'remember',
     description:
-      '当用户透露**持久的**个人信息（长期目标、在学课程/项目、作息、重要约束）时，提议把它记进长期记忆——长期记忆每轮都会带给你。他对你做法的要求不记在这里，用 update_rule。只记真正持久、跨任务长期有用的事实；一次性琐事不要记。',
+      '当用户透露**持久的**个人信息（长期目标、在学课程/项目、作息、重要约束）时，提议把它记进长期记忆——长期记忆每轮都会带给你。他的脾性、怎样相处他才舒服，也记在这里。他对你做法的要求不记在这里，用 update_rule。只记真正持久、跨任务长期有用的事实；一次性琐事不要记。',
     parameters: {
       type: 'object',
       properties: {
         text: { type: 'string', description: '要记住的事实，凝练成一句中文' },
         section: {
           type: 'string',
-          description: '归类小标题，如「目标」「在学课程」「作息」「偏好」，可空',
+          description: `归类小标题，从这几节里选：${MEMORY_SECTIONS.join('、')}`,
         },
         why: WHY,
       },
