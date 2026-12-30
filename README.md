@@ -114,7 +114,8 @@ Every view looks at the same tasks from a different angle.
 | ⏱️ **Time blocks** | Where the hours actually went, recorded by the built-in timer |
 | 🏫 **Schedule** | A class timetable with notes pinned to its time slots |
 | 🧗 **Stack** | Long campaigns: progress per version of a goal's scope |
-| 📈 **Analytics** | Pace, time per goal and type, estimate accuracy, AI token usage, journal |
+| 📈 **Analytics** | Pace, time per goal and type, estimate accuracy, AI token usage, daily reviews |
+| 📓 **Diary** | Encrypted under your password; the AI makes a chronicle of it and names the problems that keep coming back |
 
 #### Table — estimates and actual time roll up the tree
 
@@ -134,7 +135,7 @@ Every view looks at the same tasks from a different angle.
 - **Breaks a goal down** into a parent task with ordered subtasks, estimates each one, and links them with "must finish before" dependencies.
 - **Shows you what it built.** The review card draws the new tasks as a numbered tree; the graph previews where they will sit (dashed ghosts, spaced the way you space your own); after you accept, one click opens your favourite view with the new tasks unfolded and highlighted.
 - **Checks deadlines honestly.** It judges whether a goal can land in time, and proposes moving the deadline when it can't.
-- **Runs an evening review.** It reads today's time blocks, matches them against what you say you did, and proposes estimate updates and a journal entry.
+- **Runs an evening review.** It reads today's time blocks, matches them against what you say you did, and proposes estimate updates and a daily review entry.
 - **Searches the web** when you ask about something outside your task library.
 - **Remembers** durable facts about you in a long-term memory you can read and edit.
 

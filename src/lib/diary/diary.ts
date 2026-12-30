@@ -8,7 +8,7 @@ import { fromB64, importKey, makeLock, openLock, seal, toB64, unseal, type Lock,
 import type { Chronicle } from './chronicle';
 
 /**
- * The diary (docs/diary.md). Rows of the library's key-value table, one per
+ * The diary (docs/ai-agent.md 2.13). Rows of the library's key-value table, one per
  * entry, so no table was added and a git history shows which entries changed:
  *
  *   diary:lock        the password's lock; `{ open: true }` when there is none

@@ -25,7 +25,7 @@ import { tip } from '../ui/tip';
 import { DiarySettings } from './DiarySettings';
 import { OUTLINE, PRIMARY, PasswordField, QUIET } from './parts';
 
-/** The diary (docs/diary.md): write, and read what the AI made of it. */
+/** The diary (docs/ai-agent.md 2.13): write, and read what the AI made of it. */
 type Tab = 'write' | 'chronicle' | 'insight';
 const TABS: Tab[] = ['write', 'chronicle', 'insight'];
 const ICON_BTN = 'flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]';
@@ -70,7 +70,7 @@ export function DiaryView(records: Records) {
                   aria-selected={tab === k}
                   onClick={() => setTab(k)}
                   className={clsx(
-                    '-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-body transition-colors',
+                    '-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-body',
                     tab === k ? 'border-[var(--color-accent)] text-[var(--color-fg)]' : 'border-transparent text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
                   )}
                 >

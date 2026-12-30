@@ -1,4 +1,4 @@
-/** The diary (docs/diary.md): the password, writing, what the AI makes of it. */
+/** The diary (docs/ai-agent.md 2.13): the password, writing, what the AI makes of it. */
 import { expect, test, type Page } from '@playwright/test';
 import type { TaskStore } from '../src/db/store';
 import { misaligned } from './align';
