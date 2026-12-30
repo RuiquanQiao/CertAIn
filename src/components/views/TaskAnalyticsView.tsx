@@ -555,8 +555,8 @@ function forwardFill(rows: AnalyticsRow[]): AnalyticsRow[] {
 
 /** Block kinds that no longer exist. A saved layout may still hold one; it is
  *  dropped on load (with any column / row it leaves empty) rather than drawn
- *  as a blank slot. `idealMirror` — removed 2026-10-31 at the user's request:
- *  "当初设计的时候很不成熟，不如 WORK TIME 进度图". Its stored data
+ *  as a blank slot. `idealMirror` — removed 2026-10-31: it was an immature
+ *  design that the work-time progress chart already does better. Its stored data
  *  (`certain.idealSelf.v1`) is left on disk untouched. */
 const RETIRED_KINDS: ReadonlySet<string> = new Set(['idealMirror']);
 
@@ -777,7 +777,7 @@ export function TaskAnalyticsView({
   // + every descendant), which is what `blockDepth: 'estimate'` has to read.
   // Without it a purely organisational parent — every minute of its work
   // estimated on its children — coloured as if it were the smallest thing on
-  // the chart (`docs/relation-graph.md` S5; user, 2026-08-22).
+  // the chart (`docs/relation-graph.md` S5; 2026-08-22).
   const lifetimeEstimateOf = useMemo(() => {
     const own = new Map<string, number>();
     for (const [, task] of tasksById) {
@@ -3347,15 +3347,16 @@ function fmtPct(pct: number): string {
 
 // ── Ranked climb — a LoL ladder laid over work sessions ────────────────────
 //
-// The block the whole `lib/rank.ts` engine exists for: "让我像看自己的上分轨迹
-// 一样看". A session's DURATION picks the game mode (remake / ARAM / ranked),
+// The block the whole `lib/rank.ts` engine exists for: watching your own
+// progress the way a player watches a climb. A session's DURATION picks the
+// game mode (remake / ARAM / ranked),
 // the USER calls it a win or a loss, and the LP curve does the rest. Nothing
 // here judges the user — the app never decides an outcome, and there is no
 // decay, so the line only moves when they say it moves.
 //
 // Reading order in the block, deliberately: badge (where am I) → recent form
 // (how's it going) → the curve (how did I get here) → the queue (games waiting
-// for a verdict). The queue is the ONLY input surface — per the user's call,
+// for a verdict). The queue is the ONLY input surface — by design,
 // stopping a timer must not pop anything.
 
 /** Win / loss hues. Same family as the tier palette so the block reads as one
@@ -3636,8 +3637,8 @@ function RankClimbBlock({
   // K/D/A get decided, and it only ever shows today.
   //
   // It used to be a backlog queue of every unjudged session ever, bucketed by
-  // day/week/month with paging. The user retired that (2026-08-23): "这样就能让
-  // 过去真正地过去，如果有漏掉的，那就说明不上心，活该漏掉". A session you
+  // day/week/month with paging. That was retired (2026-08-23): a list of arrears
+  // keeps the past on your back, and the past should be allowed to be over. A session you
   // never got round to judging simply never counted — that isn't a bug in the
   // ladder, it's the ladder's whole discipline. Yesterday is closed.
   //
@@ -3668,8 +3669,8 @@ function RankClimbBlock({
   // Every sitting that started inside the shown day/week, judged or not: this
   // is where win/loss and K/D/A get decided.
   //
-  // It replaced a backlog queue of every unjudged session ever (2026-08-23):
-  // "让过去真正地过去，如果有漏掉的，那就说明不上心，活该漏掉". Paging exists
+  // It replaced a backlog queue of every unjudged session ever (2026-08-23), so
+  // that the past can be over and what was missed stays missed. Paging exists
   // to LOOK at your own record by day or by week, not to work off arrears — the
   // page always opens on today.
   //
@@ -5316,7 +5317,8 @@ function GoalsBlock({ ctx }: { ctx: RenderCtx }) {
                       {/* Shift-deadline action: only meaningful when the
                        *  Goal is overdue or the agent's last verdict
                        *  flagged it as overdue. The product's central
-                       *  promise — "后挪比沉默更让用户感到确定" — gets a
+                       *  promise — a date moved openly gives more certainty
+                       *  than silence — gets a
                        *  one-click path here. */}
                       {!closed && (overdue || feasibility?.verdict === 'overdue') && (
                         <button

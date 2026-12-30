@@ -7,8 +7,8 @@ import { atLocalMinute } from './calendarDays';
  * The day cut into MORNING / AFTERNOON / EVENING, and what each third actually
  * went into.
  *
- * WHY (user, 2026-08-17): "我是认为一天有三个部分上午下午还有晚上……我希望目前
- * 这个 time blocks 视图里面可以按照上午下午晚上三个模块来展示我都做什么。"
+ * WHY (2026-08-17): people remember a day as a morning, an afternoon and an
+ * evening, and want to see what each of them went into.
  * The Calendar already cuts the week this way, but it cuts it by DEADLINE —
  * what is due. This cuts the same week by what was actually worked, so the two
  * views answer "what did I mean to do" and "what did I do" in the same shape.
@@ -35,9 +35,9 @@ import { atLocalMinute } from './calendarDays';
  *    only decide how much empty night the grid wastes on paint. Also
  *    user-adjustable, for the same reason the inner ones are.
  *
- * 2. A "MAIN TASK" IS ONE WITH CHILDREN. The user's rule, and their reasoning
- *    is the point: "纯叶子的任务它是非常细枝末节的，而拥有子任务的任务往往是
- *    与目的相关". So a lap on a leaf is credited to its NEAREST ancestor that
+ * 2. A "MAIN TASK" IS ONE WITH CHILDREN. A bare leaf is usually a small detail,
+ *    while a task with subtasks is usually tied to a purpose. So a lap on a
+ *    leaf is credited to its NEAREST ancestor that
  *    has children — the smallest unit that still means something. A worked
  *    task that already has children is its own main task, and a childless task
  *    with no parent is too (there is nothing above it to credit).
@@ -159,7 +159,7 @@ export interface MainTaskSlice {
    * 30–50% stretch" is a fact. While it is still open there is no denominator
    * that isn't a guess — an estimate is a wish, and the time spent so far
    * makes every session look like it finished the job. So an unfinished task
-   * simply doesn't get this treatment (user's call, 2026-08-17).
+   * simply doesn't get this treatment (2026-08-17).
    *
    * The denominator is the task's TOTAL RECORDED TIME across its whole history,
    * subtree included — not its estimate.
@@ -419,8 +419,8 @@ export function summariseDayParts(opts: {
 export const DAY_PART_DOMINANCE = 0.7;
 
 /**
- * THE BAR A THIRD OF THE DAY HAS TO CLEAR: 2h (user, 2026-09-04). "一天三个 day
- * part，我觉得这三个中每个都得至少 2h 才代表这天合格" — so the day's standard is
+ * THE BAR A THIRD OF THE DAY HAS TO CLEAR: 2h (2026-09-04). A day counts only if
+ * each of its three parts got at least 2h — so the day's standard is
  * 6h of real work spread over its three thirds, and anything under 2h in a part
  * is 荒废. It used to be 1h, which passed a morning that had barely started.
  */
@@ -438,7 +438,7 @@ export const DAY_PART_TRACE_MS = 3_600_000;
  *
  *  • `met`   — cleared `DAY_PART_QUALIFY_MS`, **or** closed a task out here.
  *    Finishing something redeems a thin part however few the minutes were —
- *    that's the whole point of a third (user, 2026-08-20). A part can be `met`
+ *    that's the whole point of a third (2026-08-20). A part can be `met`
  *    while it's still running: clearing the bar is a fact, not a retrospect.
  *  • `open`  — still running and not there yet. No verdict exists: while a
  *    third is still going you can't call it wasted, so it just shows what's
@@ -446,8 +446,8 @@ export const DAY_PART_TRACE_MS = 3_600_000;
  *    unjudged.
  *  • `thin`  — ended, 1h–2h, nothing closed. Real work happened, it just didn't
  *    make the bar: the frame KEEPS its dominant-type colour, but the panel
- *    lists nothing — you click for the breakdown card (user, 2026-09-04, "投入
- *    时间不长的 day part 的卡片里的详细信息也不会长").
+ *    lists nothing — you click for the breakdown card (2026-09-04: a part with
+ *    little time in it has a short card anyway).
  *  • `dead`  — ended, under 1h (an empty past part included), nothing closed.
  *    A slept-through morning or a phone-shaped evening: grey frame, grey word.
  *
@@ -467,7 +467,7 @@ export function dayPartVerdict(
 
 /**
  * Reduce the part's worked tree to WHAT THE PANEL LISTS — "what I mainly did in
- * this third", a subtraction on the full click-through card (user, 2026-08-18):
+ * this third", a subtraction on the full click-through card (2026-08-18):
  *
  *  1. GOALS ARE NEVER THE HEADLINE. A goal — a ROOT task, no parent (the app's
  *     structural definition) — is a 10–20-day thing; its name says nothing about

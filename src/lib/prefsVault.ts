@@ -3,8 +3,8 @@ import { store } from '@/db';
 /**
  * A durable second home for the preference keys, inside the DATABASE.
  *
- * WHY (user, 2026-08-17): "这种个人的使用偏好应该是在数据库里的吧". They are
- * right, and the incident proved it. localStorage is a single unversioned
+ * WHY (2026-08-17): personal preferences belong in the database, and the incident
+ * that led here proved it. localStorage is a single unversioned
  * string per key with no transactions and no history: one bad write and the
  * value is gone for good. The tasks have never had that problem, because they
  * live in Dexie.

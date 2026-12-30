@@ -2,20 +2,20 @@
 
 Tauri 2 + React + Vite + Dexie(IndexedDB)桌面应用。各视图 / Agent / UI 的设计法则在 `docs/`,改对应部分前先读。
 
-## 改完代码 → 自动更新用户的桌面版(用户 2026-09-28 已长期授权)
+## 改完代码 → 自动更新维护者的安装版(2026-09-28 定为常规步骤)
 
-用户日常用的是**安装版**(桌面图标 `CertAIn`,装在 `%LOCALAPPDATA%\CertAIn\app.exe`),不是 `npm run tauri:dev`,也不是浏览器预览。安装版是打包时的快照,不会自己更新。
+维护者日常用的是**安装版**(桌面图标 `CertAIn`,装在 `%LOCALAPPDATA%\CertAIn\app.exe`),不是 `npm run tauri:dev`,也不是浏览器预览。安装版是打包时的快照,不会自己更新。
 
-- **每次改完代码、测试/类型检查通过后,不用问,直接跑 `npm run app:update`**(`scripts/update-app.ps1`):打包 → 优雅关闭正在运行的 App → 提交并推送资料库(`scripts/save-libraries.ps1`);远端未存全时才把数据库原样备份到 `E:\Forge\certain-data\backups\<时间戳>\` 并校验哈希,只留最近 5 份 → 静默安装 → 原来开着就重新打开。任何一步失败都会中止,已安装的版本不受影响。有游戏在运行时不更新;用户正在使用 CertAIn 窗口时先等待(最多 8 分钟)。
-- 这条授权覆盖脚本的写入位置:`%LOCALAPPDATA%\CertAIn\`(程序本体)和 `E:\Forge\certain-data\backups\`(数据备份)。**其他工作目录外的写入仍然要先在对话里问。**
-- **例外,必须先停下来跟用户说清楚、等他说"好":**
-  - 改了 `src/db/dexie-store.ts` 的 schema(新增 `this.version(n)` / upgrade 函数),因为装上去就会迁移他的真实数据;
+- **每次改完代码、测试/类型检查通过后,直接跑 `npm run app:update`**(`scripts/update-app.ps1`):打包 → 优雅关闭正在运行的 App → 提交并推送资料库(`scripts/save-libraries.ps1`);远端未存全时才把数据库原样备份到 与仓库同级的 `certain-data\backups\<时间戳>\` 并校验哈希,只留最近 5 份 → 静默安装 → 原来开着就重新打开。任何一步失败都会中止,已安装的版本不受影响。有游戏在运行时不更新;CertAIn 窗口正在使用时先等待(最多 8 分钟)。
+- 脚本只写两处:`%LOCALAPPDATA%\CertAIn\`(程序本体)和 与仓库同级的 `certain-data\backups\`(数据备份)。**除此之外,写到项目以外的任何位置都要先征得维护者同意。**
+- **例外,必须先停下来说明影响、征得维护者同意:**
+  - 改了 `src/db/dexie-store.ts` 的 schema(新增 `this.version(n)` / upgrade 函数),因为装上去就会迁移安装版里的真实数据;
   - 任何会改变 WebView origin 的改动(见下一节)。
 - 更新失败就如实报告,别留下装了一半的状态。
 
-## 用户数据不放进项目文件夹(用户 2026-12-29 定)
+## 用户数据不放进项目文件夹(2026-12-29 定)
 
-- **`E:\Forge\certain-data\` 只放资料库**(用户 2026-12-30):它是 git 仓库(远端为私有仓库,未连接时只有本地历史),一个文件夹一个资料库。分析脚本、测试副本、规划文档都不准放进去;真实数据也不放进本项目,被 gitignore 也不行。确需分析真实数据时用会话的临时目录,用完即删。
+- **与仓库同级的 `certain-data\` 只放资料库**(2026-12-30 定):它是 git 仓库(远端为私有仓库,未连接时只有本地历史),一个文件夹一个资料库。分析脚本、测试副本、规划文档都不准放进去;真实数据也不放进本项目,被 gitignore 也不行。确需分析真实数据时用会话的临时目录,用完即删。
 - 测试一律用虚构数据。个人规划写进用户自己的资料库,不另建文档文件夹。
 - 资料库 = 一位用户的整个应用,见 `docs/library.md`。
 
@@ -26,8 +26,8 @@ Tauri 2 + React + Vite + Dexie(IndexedDB)桌面应用。各视图 / Agent / UI �
   - `tauri:dev`:`http://localhost:5173` → `http_localhost_5173...` ← 停在 2026-09-24 的旧副本,只当测试数据用
   - 浏览器预览 / 其他端口 = 各自又是另一个空库
 - **绝不能**不经数据迁移就改变安装版的 origin:不许改 `identifier`、不许设 `app.windows[].useHttpsScheme`、不许让正式版改走 localhost。改开发端口也一样会换库。
-- **把文件夹改名 / 复制过去不算迁移**:LevelDB 的 key 里嵌着 origin 字符串,改名后的副本打开是空库。要迁移就走应用层(读原 origin 的 IndexedDB → 写入目标 origin → 逐表比对)。上一次的做法和脚本在 `E:\Forge\CertAIn-backup\2026-09-25\migrate.mjs`。
-- 动任何真实数据之前:先确认 `app.exe` 和带 `ai.certain.app` 的 `msedgewebview2.exe` 已全部退出,先备份,**方案讲清楚、用户说"好"再动手**。原数据只准复制,不准移动或删除。
+- **把文件夹改名 / 复制过去不算迁移**:LevelDB 的 key 里嵌着 origin 字符串,改名后的副本打开是空库。要迁移就走应用层(读原 origin 的 IndexedDB → 写入目标 origin → 逐表比对)。上一次(2026-09-25)的脚本 `migrate.mjs` 与当时的备份存放在一起,不在仓库内。
+- 动任何真实数据之前:先确认 `app.exe` 和带 `ai.certain.app` 的 `msedgewebview2.exe` 已全部退出,先备份,**先说明方案,维护者同意后再动手**。原数据只准复制,不准移动或删除。
 
 ## 项目内 skill
 
@@ -35,21 +35,21 @@ Tauri 2 + React + Vite + Dexie(IndexedDB)桌面应用。各视图 / Agent / UI �
 - **跑它的 Python 脚本之前,先把 `TEMP`/`TMP` 指到项目的 `.cache/tmp`**(`$env:TEMP="$PWD\.cache\tmp"; $env:TMP=$env:TEMP`)。它们用 `tempfile` 建临时目录,`render_png.py` 还会在里面放一个 Chrome 临时 profile;不这样设置就会写到项目外的 `AppData\Local\Temp`。本机可用的渲染后端是 `chrome`,Python 用 `python`(3.13)。
 - **CertAIn 的 logo 已定稿**(2026-09-29,三个相连的 node 组成 C,琥珀 `#b07924`):源文件、设计理由和换图标的流程都在 `design/logo/README.md`。**不要只跑 `npx tauri icon`**:它会把 .ico 的小尺寸也换成主版本缩小后的样子,之后必须再跑 `python design/logo/build_icons.py`,把 16–48 px 换回小尺寸版。
 
-## 性能 / 交互测试只在测试副本上做(2026-10-22 用户定)
+## 性能 / 交互测试只在测试副本上做(2026-10-22 定)
 
 - **绝不在装机版(用户真实数据)上跑任何自动化测试**,哪怕拦了写库也不行——app 自己的逻辑(如进 graph 时的结算)照样会写库。
 - 测试副本在 `.cache/bench-app/`:同一份前端用另一个 identifier `ai.certain.bench` 打包(`rebuild.sh`),WebView 数据目录在 `.cache/bench-app/data/webview-data`,调试端口 9444;`launch.ps1 old|new` 切新旧包,`ab.sh` 交替对比。脚本拒绝连 9222(装机版)。
-- **测试副本只在独立的不可见桌面 `CertAInBench` 里运行**(2026-12-29 用户:「不跟我抢桌面」):启动、关闭、截图、反复开关一律用 `python .cache/bench-app/desk.py launch|close|shot|cycle`,其他脚本用 `desk.py on <命令>` 放进同一桌面;`launch.ps1` 已转到这里。不准在用户的桌面上弹测试窗口。
+- **测试副本只在独立的不可见桌面 `CertAInBench` 里运行**(2026-12-29 定:测试窗口不得占用正在使用的桌面、抢走焦点):启动、关闭、截图、反复开关一律用 `python .cache/bench-app/desk.py launch|close|shot|cycle`,其他脚本用 `desk.py on <命令>` 放进同一桌面;`launch.ps1` 已转到这里。不准在用户的桌面上弹测试窗口。
 - 数据全部虚构(2026-12-30 起,不再使用真实导出):`make-data.mjs` 按重度用户的规模生成 `data/export.json`,每轮测前 `import.mjs` 重新导入到副本。细节见 `docs/relation-graph.md` P4 第六轮。
 
-## 全套测试在 GitHub 上跑(2026-12-30 用户定)
+## 全套测试在 GitHub 上跑(2026-12-30 定)
 
 - `.github/workflows/tests.yml`:推到 main 或 `ci/**` 分支时自动跑全套,全部在 GitHub 的 Windows 机器上:类型检查和单元测试;界面测试(8 份同时跑,约 3 分钟);大数据量性能;真实窗口。公开仓库不收费。
-- **本地只跑改到的那几项,不在本地跑全套**:用户的电脑上还有别的会话在跑测试,全套会占满 CPU。较大的改动先推到 `ci/<名称>` 分支,全部通过后再合入 main 并更新桌面版。看结果:`gh run list`、`gh run view <id>`。
-- **性能**(`e2e/perf/`,`npm run test:perf`):用虚构数据,各表条数、层级深度与一位重度用户五个月的数据相同(`scale.ts`)。同一次运行里先测一段固定运算的耗时,再用它去除每项操作的耗时,所以上限(`budget.json`)与机器快慢无关。改动后确实变慢且有理由时才调高上限。
+- **本地只跑改到的那几项,不在本地跑全套**:本地电脑可能同时在做别的事,全套会占满 CPU。较大的改动先推到 `ci/<名称>` 分支,全部通过后再合入 main 并更新桌面版。看结果:`gh run list`、`gh run view <id>`。
+- **性能**(`e2e/perf/`,`npm run test:perf`):用虚构数据,各表条数、层级深度按一位重度用户使用约五个月的规模设定(`scale.ts`)。同一次运行里先测一段固定运算的耗时,再用它去除每项操作的耗时,所以上限(`budget.json`)与机器快慢无关。改动后确实变慢且有理由时才调高上限。
 - **真实窗口**(`e2e/window/`,`npm run test:window`):编译测试副本(标识 `ai.certain.bench`),只发窗口消息,检查标题栏、贴靠布局按钮、最大化与还原、最小化、关闭后无残留进程。
 - 调用真实 AI 的测试(`*.live.test.ts`)不进 GitHub,平时也不跑:只在改了提示词或模型接口时跑相关的一项。
-- 界面测试在云端装的是思源黑体,没有用户电脑上的 SF Mono 等字体,因此能发现「只在这台电脑上正常」的问题。
+- 界面测试在云端装的是思源黑体,没有开发电脑上的 SF Mono 等字体,因此能发现「只在这台电脑上正常」的问题。
 
 ## 布局测试(真浏览器,2026-11-13 建)
 
@@ -57,18 +57,18 @@ Tauri 2 + React + Vite + Dexie(IndexedDB)桌面应用。各视图 / Agent / UI �
 - 规则(`e2e/layout.e2e.ts` 头注释):短的时间/日期/时长/百分比标签不准被截断、不准折行、不准互相重叠,页面不准横向滚动。覆盖统计 / 课表 / 图谱(含缩到最小)× 中英文 × 窄宽两种窗口 × 等宽字体和大字号。
 - `e2e/fit.e2e.ts`(2026-12-29):**任何文字、按钮都不准超出所在的框、被裁、被盖住**,用 `e2e/fit.ts` 逐个量;覆盖每个视图 × 四种宽度 × 三种字体设置、工具栏打开的每个面板、设置各页、任务详情、计时器、五套风格下的对话。规则见 `docs/ui-chrome.md` U13。新增视图或面板要加进去。
 - `e2e/align.e2e.ts`(2026-12-29):列表里各行同一列必须对齐,差 0.6–12 像素就算错;覆盖每个视图和设置各页。规则见 `docs/ui-chrome.md` U17。
-- `e2e/people.e2e.ts`(2026-12-29):10 类虚构用户 × 不同阶段共 31 份数据(`e2e/people/stages.ts`),逐个打开已启用的视图,查文字、对齐和报错。`npm run people` 把它们写成可打开的资料库,放在 `E:\Forge\certain-data\虚构用户\`。设计依据见 `docs/users.md` 第 5、6 节。
+- `e2e/people.e2e.ts`(2026-12-29):10 类虚构用户 × 不同阶段共 31 份数据(`e2e/people/stages.ts`),逐个打开已启用的视图,查文字、对齐和报错。`npm run people` 把它们写成可打开的资料库,放在与仓库同级的 `certain-data\虚构用户\`(可用环境变量 `CERTAIN_PEOPLE_DIR` 改)。设计依据见 `docs/users.md` 第 5、6 节。
 - 标题栏是自己画的(U12,`e2e/titlebar.e2e.ts`);真实窗口在测试副本上用 `.cache/bench-app/titlebar.ps1` 查(只发窗口消息)。
 - vitest 跑在 jsdom 里,所有宽度都是 0,这类问题单元测试看不见,只能靠这里拦。
 - **改了界面就跑一遍;每修一个"看得见"的界面 bug,就往里加一个场景,并且先确认它在修之前的代码上会失败**(用 `git worktree` 检出旧提交到 `.cache/` 下跑,`node_modules` 用 junction 链过去;删 worktree 前先 `rmdir` 掉 junction,否则会顺着链删掉真的 `node_modules`)。
 - `e2e/controls.e2e.ts`：开关、数字框、下拉框的大小与内容相称（U18）。`e2e/rules.e2e.ts`：设置里的 AI 规则。
 - 平移画布、有意裁切的容器加 `data-layout-viewport`,滚动容器自动视为视口。
 
-## 字号(2026-12-28 用户定)
+## 字号(2026-12-28 定)
 
 - 所有字号只写在 `src/styles.css` 开头的 `@theme` 表里,按用途命名(`text-micro/caption/label/body/prose/heading/title/display`)。新界面按"这段字是干什么用的"选名字,**不准写死像素,也不准用 Tailwind 的 `text-xs/sm/…`**(已关闭);`src/lib/typeScale.test.ts` 会拦。细则 `docs/ui-chrome.md` U9。
 
-## AI 规则分两层(2026-12-30 用户定)
+## AI 规则分两层(2026-12-30 定)
 
 - 自带的提示词是**默认做法**,用户自己的要求(`src/lib/agent/rules.ts`,随资料库保存)优先于它。改默认做法时同步设置页「AI 规则」里的说明;新增会提议或写入内容的提示词时带上 `rulesNote(getRules())`。细则 `docs/ai-agent.md` 2.11。
 

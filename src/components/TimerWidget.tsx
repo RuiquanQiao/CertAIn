@@ -448,7 +448,7 @@ export function TimerWidget({
  * that repeats a label you can already read in full is noise: it covers the
  * rows underneath, it fires on the way to the Stop button, and it tells you
  * nothing. But the widget is only 288px wide and real task names run long
- * ("COMP3320/COMP6464 High Performance Scientific Computing"), so when the
+ * ("CS301/CS501 High Performance Scientific Computing"), so when the
  * text IS cut off the card is the only way to read it — deleting it outright
  * would trade one annoyance for a dead end.
  *
@@ -460,7 +460,7 @@ export function TimerWidget({
  * K / D / A for this sitting — the user's own scoring, kept honest by being
  * entirely manual.
  *
- * Three rules the user set (2026-08-23), all visible in this component:
+ * Three rules (2026-08-23), all visible in this component:
  *
  *  1. **Not bound to any lap.** A kill is a judgement about the sitting, not
  *     about whichever task the clock is on — so the row lives between the match

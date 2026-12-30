@@ -120,7 +120,7 @@ async function simulate(mode: Mode) {
   const { tasks, relations } = library();
   const index = buildTaskTreeIndex(tasks, relations);
   const toolsTokens = estimateTokens(JSON.stringify(TOOL_DEFS));
-  const memory = ['- 在读 ANU Master of Computing', '- 想投 agent 岗'].join('\n');
+  const memory = ['- 在读新闻传播专业硕士', '- 想投 agent 岗'].join('\n');
   const sent: string[][] = [];
   let prompt = 0;
   let cached = 0;

@@ -30,7 +30,7 @@ const block = (id: string, taskId: string, from: number, to?: number): TimeBlock
  *  solo (no parent, no children)
  */
 const TASKS = [
-  task('goal', 'COMP3320'),
+  task('goal', 'CS301'),
   task('week2', 'week2 Measuring Performance'),
   task('lecture2.1', 'lecture2.1'),
   task('lab1', 'Lab 1'),
@@ -143,7 +143,7 @@ describe('mainTaskIdOf', () => {
 });
 
 describe('summariseDayParts display', () => {
-  // 'goal' (COMP3320) is a root → a goal by the structural "no parent" rule, so
+  // 'goal' (CS301) is a root → a goal by the structural "no parent" rule, so
   // the display must never headline it. No flag needed.
   const morningDisplay = (blocks: TimeBlock[]) => summarise(blocks)[0]!.display;
 

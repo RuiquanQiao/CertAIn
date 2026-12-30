@@ -95,8 +95,8 @@ export function migrateAppPrefs(stored: unknown): AppPrefs {
     parsed.timeBlocksMode ??
     (legacySessions === true ? 'sessions' : DEFAULT_APP_PREFS.timeBlocksMode);
   // The schedule view shipped for one day under the name "timetable"
-  // (2026-09-18 鈫?renamed 2026-09-19 at the user's request). Carry the old keys
-  // over so an edited schedule 鈥?the periods someone re-timed by hand 鈥?isn't
+  // (2026-09-18, renamed 2026-09-19). Carry the old keys
+  // over so an edited schedule — the periods someone re-timed by hand — isn't
   // silently reset to the seed by a rename.
   const legacySchedule = {
     scheme: (parsed as { timetable?: AppPrefs['schedule'] }).timetable,
@@ -136,9 +136,9 @@ export function migrateAppPrefs(stored: unknown): AppPrefs {
       return {
         ...DEFAULT_SCHEDULE_VIEW_PREFS,
         ...(stored ?? {}),
-        // `reseedSeedLabels` 淇殑鏄垜鑷繁 2026-09-18 鐣欎笅鐨勫潙锛氶偅涓€鐗堟妸绉嶅瓙
-        // 鍚嶅瓧褰撳瓧闈㈤噺瀛樺簱锛屼簬鏄瘡涓€鑺傜湅璧锋潵閮?琚敼杩囧悕"銆佸垏鎴愯嫳鏂囦篃涓嶇炕璇戙€?
-        // 鍙湁鍜屽綋鏃跺瓧闈㈤噺**瀹屽叏鐩稿悓**鐨勬墠璁ゅ洖绉嶅瓙 key锛屾墜鎵撹繃鐨勫悕瀛椾竴寰嬩繚鐣欍€?
+        // `reseedSeedLabels` 补的是 2026-09-18 那一版留下的问题：那一版把种子
+        // 名字当字面量存库，于是每一节看起来都"被改过名"、切成英文也不翻译。
+        // 只有和当时字面量**完全相同**的才认回种子 key，手打过的名字一律保留。
         slots: Array.isArray(stored?.slots)
           ? reseedSeedLabels(normaliseSlots(stored.slots))
           : DEFAULT_SCHEDULE_VIEW_PREFS.slots,

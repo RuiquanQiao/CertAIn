@@ -84,7 +84,7 @@ describe.runIf(process.env.LIVE_AI === '1')('requirements, live', () => {
     expect(r.text).not.toMatch(/早就说过|早就提醒|我说过/);
   }, 180_000);
   it.concurrent('a mere preference is simply done; a changed one rewrites the old', async () => {
-    const r = await ask([{ text: '称呼用户为乔老师' }, { text: '晚上十点以后不安排任务' }], ['以后晚上九点以后就别给我安排事了，十点太晚。']);
+    const r = await ask([{ text: '称呼用户为林老师' }, { text: '晚上十点以后不安排任务' }], ['以后晚上九点以后就别给我安排事了，十点太晚。']);
     expect(r.noted).toMatchObject([{ old: '晚上十点以后不安排任务' }]);
     expect(r.noted[0]!.over).toBeUndefined();
   }, 180_000);

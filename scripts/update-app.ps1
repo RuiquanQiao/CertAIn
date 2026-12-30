@@ -1,4 +1,4 @@
-# Rebuild CertAIn and reinstall the desktop app the user actually uses.
+# Rebuild CertAIn and update the installed copy.
 #
 #   npm run app:update
 #

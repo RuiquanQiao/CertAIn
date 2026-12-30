@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
  *
  * ── 2026-09-19 真实事故 ───────────────────────────────────────────────────
  *
- * 用户原话：「点击输入框之后无法输入」。病根是打开编辑器的入口写成了**裸的**
+ * 现象：点击输入框之后无法输入。病根是打开编辑器的入口写成了**裸的**
  * `onPointerDown`：
  *
  *   pointerdown（早于 mousedown）→ 把按钮换成 `<textarea>` 并 focus 它
@@ -18,7 +18,7 @@ import { describe, expect, it } from 'vitest';
  *
  * 修法是一句 `e.preventDefault()`（mousedown 的默认动作就是改焦点，取消它焦点
  * 就留给我们自己 focus 的 textarea）。这条测试钉住三件事，因为它们都**只在真鼠
- * 标点击时才暴露**——当初我用 JS 手动 `.focus()` 验证，正好把 bug 盖住了，所以
+ * 标点击时才暴露**——当初用 JS 手动 `.focus()` 验证，正好把 bug 盖住了，所以
  * 这里只能用静态检查兜。
  */
 
@@ -61,7 +61,7 @@ describe('schedule note entry stays typable', () => {
   });
 
   it('Enter finishes the note, Shift+Enter breaks the line, IME Enter is left alone', () => {
-    // 用户 2026-10-29：「enter 就是直接结束输入」。输入法选词时的回车是上屏，
+    // 2026-10-29 定：按 Enter 即结束输入。输入法选词时的回车是上屏，
     // 不能把半句中文存掉。
     expect(src).toMatch(
       /e\.key === 'Enter' && !e\.shiftKey && !e\.nativeEvent\.isComposing\)[\s\S]{0,80}commit\(\)/,
@@ -81,7 +81,7 @@ describe('schedule note entry stays typable', () => {
     // 插队的窗口。
     expect(src).toMatch(/useLayoutEffect\(\(\) => \{[\s\S]{0,200}\.focus\(\)/);
     // 兜底闸存在，而且是**限时**的——不限时就变成"点别处关不掉"（B1 的另一种
-    // 震怒来源）。
+    // 常见抱怨）。
     expect(src).toMatch(/FOCUS_THEFT_MS/);
     expect(src).toMatch(/relatedTarget === null/);
   });

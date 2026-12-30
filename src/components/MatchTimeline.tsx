@@ -192,8 +192,8 @@ export function MatchClockStrip({ timeline }: { timeline: MatchTimeline }) {
         </div>
 
         {/* Gap bar: how far through the stretch between the last beat and the
-         *  next one. This is the part that answers "3 分钟就这么没了" — the bar
-         *  visibly moves. It steps once a tick with NO width transition: a
+         *  next one. This is the part that keeps three minutes from
+         *  vanishing unnoticed — the bar visibly moves. It steps once a tick with NO width transition: a
          *  500 ms `transition-[width]` re-ran layout + paint every frame for half
          *  of every second for as long as the timer ran (width is a layout
          *  property, not a compositor one), for a 3 px bar moving ≤ 1%. */}
@@ -228,7 +228,7 @@ export function MatchClockStrip({ timeline }: { timeline: MatchTimeline }) {
  * The whole match timeline, as a hover card on the progress bar.
  *
  * The strip can only ever say two things — what just passed and what's next —
- * because it's one line. This is where "所以这一局都有什么" gets answered: the
+ * because it's one line. This is where the whole match is laid out: the
  * beats in order, the passed ones at full strength, a NOW rule across the
  * middle, and what's still coming dimmed below it.
  *

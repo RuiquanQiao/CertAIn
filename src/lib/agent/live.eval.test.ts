@@ -44,7 +44,7 @@ function library() {
     t('autumn', '准备 agent 岗秋招', 'doing', { deadline: NOW + 30 * DAY }),
     t('cv', '改简历', 'doing', { estimateMinutes: 120 }),
     t('lc', '刷 LeetCode 热题 100', 'todo', { estimateMinutes: 1800 }),
-    t('comp', 'COMP8715 期末项目', 'doing', { deadline: NOW + 14 * DAY }),
+    t('comp', 'CS402 期末项目', 'doing', { deadline: NOW + 14 * DAY }),
     t('rep', '写最终报告', 'todo', { estimateMinutes: 480, deadline: NOW + 5 * DAY }),
     t('demo', '录演示视频', 'todo', { estimateMinutes: 120, deadline: NOW + 7 * DAY }),
     t('loose', '买打印纸', 'todo'),

@@ -531,7 +531,7 @@ describe('buildBurndown', () => {
   });
 
   it('draws a closed leg in the estimates it was handed, not today’s', () => {
-    // The user's rule (2026-09-01): a campaign that has been called reads the
+    // The rule (2026-09-01): a campaign that has been called reads the
     // same forever. Re-estimating `a` from 120 to 600 afterwards must leave the
     // curve where it was — the caller passes the estimates as of 收兵.
     const legs = deriveLegs([ev('push', 0, 'a'), ev('close', 2 * HOUR)]);

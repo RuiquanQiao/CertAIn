@@ -86,7 +86,7 @@ describe('what a proposal counts and hands over', () => {
     { kind: 'linkPrecedes', fromRef: 'a', toRef: 'b' },
     { kind: 'updateTask', taskId: 'g', goalFeasibility: { verdict: 'ok' } },
     { kind: 'createTask', tempId: 'x', title: 'X', parentRef: 'existing' },
-    { kind: 'remember', text: '在读 ANU' },
+    { kind: 'remember', text: '在读硕士' },
   ] as ChangeOp[];
 
   it('counts tasks and lines, not the links and verdicts folded into the tree', () => {

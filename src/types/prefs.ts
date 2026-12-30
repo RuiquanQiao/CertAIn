@@ -410,8 +410,8 @@ export type WeekStartDay = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 /**
  * When the assistant calls a goal "falling behind" (docs/ai-agent.md C4 / C5).
  * Both numbers are the user's to change in Settings. (The code-built "day
- * card" these once also configured was removed 2026-10-25 at the user's
- * request — it interrupted and couldn't be reopened.)
+ * card" these once also configured was removed 2026-10-25:
+ * it interrupted and couldn't be reopened.)
  */
 export interface DailyPrefs {
   /** Days in a row a goal gets less than it needs before the assistant offers

@@ -4,9 +4,9 @@ import { buildTaskTreeIndex } from '@/lib/taskTree';
 import { createToolContext, executeTool, totalEstimateMin } from './tools';
 
 /**
- * The estimating contract, from the user (2026-08-22): "确保 agent 估时和我作为
- * 一个人类一样，先把大任务拆解成子任务，然后估测子任务们的时间，然后 APP 负责
- * 自动相加，自动相加不是 agent 该烦的神。"
+ * The estimating contract (2026-08-22): the agent estimates the way a person does,
+ * breaking a big task into subtasks and estimating those; adding them up is the
+ * app's job, never the agent's.
  *
  * So: one `estimateMinutes` = that task's OWN share, and the tools hand the
  * model the subtree total already summed. These tests pin the summing down —

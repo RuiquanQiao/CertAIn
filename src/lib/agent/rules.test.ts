@@ -26,11 +26,11 @@ describe("the user's own requirements", () => {
   });
 
   it('stand last in the prompt, over the defaults; without any, no empty section', () => {
-    const p = buildSystemPrompt([], '在读 ANU', [{ text: '按教材章节拆分', over: 'results', since: new Date(2026, 11, 30).getTime() }]);
+    const p = buildSystemPrompt([], '在读硕士', [{ text: '按教材章节拆分', over: 'results', since: new Date(2026, 11, 30).getTime() }]);
     expect(p).toContain('2026-12-30 起；劝过');
-    expect(p.indexOf('1. 按教材章节拆分')).toBeGreaterThan(p.indexOf('在读 ANU'));
+    expect(p.indexOf('1. 按教材章节拆分')).toBeGreaterThan(p.indexOf('在读硕士'));
     expect(p).toContain('用户的要求（优先于以上全部默认做法');
-    expect(buildSystemPrompt([], '在读 ANU', [])).not.toContain('=== 用户的要求');
+    expect(buildSystemPrompt([], '在读硕士', [])).not.toContain('=== 用户的要求');
   });
 
   it('one that is gone by the time of approval is added, not lost, and nothing else is taken away', () => {

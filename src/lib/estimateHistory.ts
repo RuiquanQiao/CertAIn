@@ -3,9 +3,9 @@ import type { EstimateRecord, Task } from '@/types/domain';
 /**
  * "What did I think this weighed back then?"
  *
- * A closed campaign has to read the same forever (user, 2026-09-01: "不论何时
- * 点开 stack 看到的都是当时收官时的进度"). Re-estimating a task last night must
- * not move the weight of a campaign that ended last week, and finishing a
+ * A closed campaign has to read the same forever (2026-09-01): whenever it is
+ * opened, it shows how far things stood when it was called. Re-estimating a
+ * task last night must not move the weight of a campaign that ended last week, and finishing a
  * leftover today must not make that campaign look like it finished it.
  *
  * **Nothing is snapshotted to make that true.** The estimate already has a

@@ -1,9 +1,10 @@
 /**
  * A League-of-Legends match clock laid over the current work SESSION.
  *
- * WHY this exists (user, 2026-08-15): "LOL 一局比赛替玩家决定了你不同时期都在忙
- * 什么，就很充实，每一分钟都有意义，而学习的时候经常一不留神就是 3-10 分钟过
- * 去了。" A ranked game never leaves you wondering what minute it is — the map
+ * WHY this exists (2026-08-15): a match decides for the player what each of its
+ * stretches is for, so every minute feels accounted for, while at a
+ * desk three to ten minutes slip by unnoticed. A ranked game never leaves you
+ * wondering what minute it is — the map
  * tells you. Grubs at 6:00, herald at 14:00, baron at 20:00; the clock is
  * scaffolding, and it is why 30 minutes of LoL feel accounted for while 30
  * minutes at a desk can evaporate.
@@ -27,8 +28,8 @@
  *    so "还有 1:26 到峡谷先锋" is a claim about the wall clock.
  *
  * 3. IT NEVER INTERRUPTS. No bell, no notification, no "did you take the
- *    objective?" prompt — the user vetoed in-session ritual mechanics
- *    outright. This module is a pure function; everything it produces is drawn
+ *    objective?" prompt — rituals in the middle of a session break
+ *    the focus they are meant to help, so they are ruled out. This module is a pure function; everything it produces is drawn
  *    passively in the timer widget and costs nothing to ignore.
  *
  * 4. EVERY TIME IS THE USER'S. Riot moves these constants constantly — patch
@@ -140,8 +141,8 @@ export const MATCH_PRESET_REV = 4;
  * 0:55, scuttle 3:30 ⇒ 2:55), pulled Baron back to 20:00, made turret plating
  * permanent, and deleted Atakhan.
  *
- * NO PRE-GAME BY DEFAULT (user's call, 2026-08-15): "直接从游戏开始开始算时间
- * 吧……这样的话时间完全和游戏内时间对得上，我更有感觉。" With this empty, game
+ * NO PRE-GAME BY DEFAULT (2026-08-15): the clock then matches the in-game clock
+ * exactly, which is what makes it feel familiar. With this empty, game
  * clock 0 IS the moment you started the timer, so the number on the strip is
  * the number you'd read off the scoreboard — 14:00 means fourteen minutes of
  * work, no mental offset. The earlier default (queue 1:00 → champ select 5:00

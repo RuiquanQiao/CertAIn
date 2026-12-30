@@ -195,7 +195,7 @@ test('Windows Hello: offered first, one press to open, the password beside it', 
 const ANSWER = {
   timeline: [
     { when: '2016 年 9 月', start: '2016-09', sure: false, basis: '初中三年级', title: '开始上网课', what: LONG, entries: [1] },
-    { when: '2025 年 7 月 1 日', start: '2025-07-01', sure: true, title: '抵达堪培拉', what: '第一次独自出国。', entries: [2] },
+    { when: '2025 年 3 月 15 日', start: '2025-03-15', sure: true, title: '抵达里斯本', what: '第一次独自出国。', entries: [2] },
     { when: '时间不明', title: `https://example.com/${'x'.repeat(200)}`.slice(0, 80), what: '', entries: [2] },
   ],
   insights: [{ title: '停在需要登录网站的一步', seen: `两次都停在登录：${LONG}`, records: '近 28 天完成了 3 件事，与“什么都没做成”不符。', step: '登录 Vercel 一次', entries: [1, 2] }],
@@ -211,7 +211,7 @@ test('the chronicle and the patterns, with their sources, and a step that become
   });
   await open(page);
   await write(page, '初中的时候开始上网课。');
-  await write(page, `去年七月一日到了堪培拉。${LONG}`);
+  await write(page, `去年三月十五日到了里斯本。${LONG}`);
   await page.getByRole('tab', { name: '编年史' }).click();
   await sound(page);
   await page.getByRole('button', { name: '开始整理' }).click();
@@ -220,10 +220,10 @@ test('the chronicle and the patterns, with their sources, and a step that become
   reply = () => ({ json: { choices: [{ message: { content: JSON.stringify(ANSWER) } }] } });
   await page.getByRole('button', { name: '开始整理' }).click();
   await expect(page.locator('[data-happening]')).toHaveCount(3);
-  await expect(page.locator('[data-happening]').first()).toContainText('抵达堪培拉');
+  await expect(page.locator('[data-happening]').first()).toContainText('抵达里斯本');
   expect(asked.at(-1)).toMatch(/任务记录[\s\S]*#1 [\s\S]*网课[\s\S]*#2 /);
   await page.locator('[data-happening]').last().getByText('相关日记 1 条').click();
-  await expect(page.locator('blockquote')).toContainText('堪培拉');
+  await expect(page.locator('blockquote')).toContainText('里斯本');
   await page.screenshot({ path: '.cache/people/diary-chronicle.png' });
   for (const width of [1600, 880, 420]) {
     await page.setViewportSize({ width, height: 800 });

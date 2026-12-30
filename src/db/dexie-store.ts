@@ -384,7 +384,7 @@ class CertainDb extends Dexie {
       stackEvents: 'id, at, taskId',
       kv: '&key',
     });
-    // v17: 「timetable 改名 schedule」(用户 2026-09-19). Creates `scheduleLogs`
+    // v17: 「timetable 改名 schedule」(2026-09-19). Creates `scheduleLogs`
     // and COPIES every note over, keeping ids so nothing is re-keyed. The old
     // store is still declared here on purpose: Dexie runs the upgrade callback
     // after the schema change, so a table deleted in this same version could not

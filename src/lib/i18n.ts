@@ -88,7 +88,7 @@ export const DICT: Record<string, Entry> = {
     en: 'No campaign yet. Right-click a task in any view, or hit Push on its card, to take on what you mean to clear in the next few days — the first one starts 26.1.',
   },
   // 进栈 / 出栈 — the stack's own verbs. "背上 / 放下" (pick up / put down) was
-  // the first wording and the user rejected it: the view is a STACK, so the
+  // the first wording and it was dropped: the view is a STACK, so the
   // action is a push and a pop, and the icon has to look like one.
   'stack.push': { zh: '进栈', en: 'Push' },
   'stack.pushed': { zh: '已在栈中', en: 'On the stack' },
@@ -498,10 +498,10 @@ export const DICT: Record<string, Entry> = {
 
   // 课表视图（docs/relation-graph.md 第八部分 K0–K7）。
   //
-  // 节次名分两种（K3.1，用户 2026-09-19「语言要和当前设置的匹配」）：**种子**那
+  // 节次名分两种（K3.1，2026-09-19：语言要和当前设置一致）：**种子**那
   // 17 节走下面的 `schedule.slot.*`，所以跟着界面语言变；用户**一改名**就变成他
   // 自己的字符串存在 `AppPrefs.scheduleView.slots[].label` 里，从此不再翻译
-  // （和任务标题同理 —— 我改过的名字就是我的）。
+  // （和任务标题同理 —— 改过的名字归用户所有）。
   'schedule.prev': { zh: '往前 {n} 天', en: 'Back {n} day(s)' },
   'schedule.next': { zh: '往后 {n} 天', en: 'Forward {n} day(s)' },
   'schedule.days': { zh: '一屏 {n} 天', en: '{n} day(s) at a time' },
@@ -509,7 +509,7 @@ export const DICT: Record<string, Entry> = {
     zh: '自己填几天（{min}–{max}），更长的跨度用左右翻页',
     en: 'Any number of days ({min}–{max}); longer spans are a page away',
   },
-  // 排列方式（K3，用户 2026-12-06）：今天居中是为了右侧详情面板打开时不挡住今天。
+  // 排列方式（K3，2026-12-06）：今天居中是为了右侧详情面板打开时不挡住今天。
   'schedule.dayAlign.weekTip': {
     zh: '按周排列：从每周第一天开始向右排列，调整天数时只向右延伸',
     en: 'Week order: starts on the first day of the week; changing the day count extends it to the right',
@@ -526,7 +526,7 @@ export const DICT: Record<string, Entry> = {
     zh: '按时长：行高 = 这一节多长，看这一天真实的形状',
     en: 'By duration — row height follows the period, for reading the day',
   },
-  // 小时模式（K7，用户 2026-10-10：外出自习不按铃走，「每个小时一行」）。
+  // 小时模式（K7，2026-10-10：外出自习不按铃走，每个小时一行）。
   'schedule.layout.timetable': { zh: '课表', en: 'Timetable' },
   'schedule.layout.hourly': { zh: '小时', en: 'Hourly' },
   'schedule.layout.timetableTip': {

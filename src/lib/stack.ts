@@ -5,23 +5,22 @@ import { descendantsOf, rollupSum, type TaskTreeIndex } from './taskTree';
 /**
  * The stack engine — 一次征程 (a "leg") and everything derived from it.
  *
- * Why this exists (docs/ai-agent.md 2.8, 碎碎念 7.8): the app's feedback used to
+ * Why this exists (docs/ai-agent.md 2.8): the app's feedback used to
  * come at two timescales only — one session (~30 min, the ranked ladder) and one
  * goal (~100 h, the swimlane). A day can't contain an achievement, so a daily
  * settlement can only ever hand out reassurance; a goal takes a month, so its
  * reward arrives three times a month. The missing unit is the multi-day stretch:
  * long enough to hold a real result, short enough to be felt.
  *
- * Two rules the user set, and neither is negotiable:
+ * Two rules, and neither is negotiable:
  *
  *  1. **A leg has no preset length.** Its length is an OUTCOME, read off after
  *     it ends ("that one took six days"), never a duration agreed up front. A
  *     fixed window would turn a campaign into a sentence to serve.
  *  2. **Only 收兵 ends a leg, and it empties the stack outright.** An empty
  *     stack does not close a leg — the user says when it's over. And when they
- *     do, EVERYTHING comes off the stack regardless of status (user,
- *     2026-08-24: "call it 就是不管 stack 里面的任务是什么 status，都清空
- *     stack"): finishing things to 80% can be exactly the relief worth calling
+ *     do, EVERYTHING comes off the stack regardless of status
+ *     (2026-08-24): finishing things to 80% can be exactly the relief worth calling
  *     a campaign over, and a task at 80% is neither done nor a debt to drag
  *     into the next one. Nothing is carried; the next campaign is one you pick
  *     up deliberately. **No status is ever written by 收兵** — an unfinished
@@ -63,7 +62,7 @@ export interface StackLeg {
   closedAt?: number;
   /** The leg's name. A RUNNING leg reads it off its `name` event — a campaign
    *  can be named from the start, so you know what this stretch is for while
-   *  you're in it (user, 2026-10-01; the first cut only allowed naming at 收兵).
+   *  you're in it (2026-10-01; the first cut only allowed naming at 收兵).
    *  A CLOSED leg reads it off its `close` event alone, which 收兵 stamped with
    *  the name the leg had then. Undefined when the user never gave one. */
   name?: string;
@@ -193,8 +192,8 @@ export function deriveLegs(
           // Finishing something does NOT take it off the stack. It stays a
           // member, struck through, and the stack fills up with what you got
           // done — until nothing on it is unfinished, which is the moment 收兵
-          // exists for. (User, 2026-08-23: "如果任务完成就出栈，那么栈永远没有
-          // 清空的时候，今天出一个，明天进一个，这不就是永久劳役嘛！？")
+          // exists for. (2026-08-23: if finishing took it off, one out today and one in
+          // tomorrow would mean a stack that is never clear: endless drudgery.)
           if (members.has(ev.taskId) && !cleared.includes(ev.taskId)) cleared.push(ev.taskId);
           break;
       }
@@ -243,8 +242,8 @@ export function deriveLegs(
 
 // ── Membership: a parent carries its whole subtree ─────────────────────────
 //
-// Picking a task up picks up everything under it — "不把子任务全部完成怎么能算
-// 这个任务也完成了呢". So only the task the user actually pushed carries
+// Picking a task up picks up everything under it — a task is not
+// finished while its subtasks are not. So only the task the user actually pushed carries
 // `stackedAt` (it is the MEMBER, the root of what was taken on); its
 // descendants are on the stack by inheritance, never by their own flag.
 //
@@ -432,7 +431,7 @@ export function spentUpTo(blocks: TimeBlock[], until: number, nowMs: number): Ma
  * curve with what you now believe. A leg that has been 收兵'd wants the values
  * it had at `closedAt`, replayed out of the estimate log
  * (`lib/estimateHistory`), because a finished campaign is a record and a record
- * that moves overnight is not one (user, 2026-09-01). The first cut read
+ * that moves overnight is not one (2026-09-01). The first cut read
  * current values in both cases, which is why a closed leg's weight drifted.
  *
  * Both estimate and time-spent are ROLLED UP over each member's subtree, so a

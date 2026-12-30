@@ -305,7 +305,7 @@ export interface SessionResult {
  *     make it a loss.
  *  3. **0/0/0 is a normal outcome, not an empty one.** Alone at a desk you can
  *     score yourself minutely; with other people in the room you may not want
- *     to touch it at all ("为了自己看上去不像个怪胎"). Nothing anywhere may
+ *     to touch it at all (it can look odd to them). Nothing anywhere may
  *     nag about an unscored session or treat it as incomplete.
  */
 export interface SessionKda {
@@ -322,8 +322,8 @@ export interface SessionKda {
 
 /**
  * A game the user added BY HAND to the ranked record — one that happened away
- * from the desk, so no timer ever ran for it (user, 2026-10-29: "课桌之外的时间
- * 也能明确是赢了还是输了").
+ * from the desk, so no timer ever ran for it (2026-10-29: effort away from the desk
+ * can be won or lost just as clearly).
  *
  * It is a session in every way the ladder cares about except where it came
  * from: its `id` plays the role of a session id, so its verdict and K/D/A live
@@ -366,8 +366,8 @@ export interface ManualGame {
  *             version number). Carries no task and changes nothing about scope;
  *             there is at most one per leg — renaming patches it. At 收兵 the
  *             leg's current name is copied onto the `close` event, which is where
- *             a closed leg's name lives from then on (user, 2026-10-01: "应当从
- *             一开始就能命名，这样清楚这次 stack 的意义").
+ *             a closed leg's name lives from then on (2026-10-01: nameable from the
+ *             start, so it is clear what this stack is for).
  *
  * The whole history is replayed from this stream every time, so nothing derived
  * (a leg's span, its version numbers, its cleared count) is ever stored and can
@@ -437,17 +437,17 @@ export interface ScheduleLog {
   /** 自然语言，随便写。空字符串不存——一条没有字的记录就是不存在。 */
   text: string;
   /**
-   * 这条是在哪个模式下写的，**只在那个模式里显示**（K7.1，用户 2026-10-12：
-   * 「当我的 note 记录在一个模式的时候，另一个模式就不该有 note！这样我回顾的
-   * 时候才能看出那天我采用的是什么模式」）。不建索引，不需要 Dexie 迁移。
+   * 这条是在哪个模式下写的，**只在那个模式里显示**（K7.1，2026-10-12 定：
+   * 在一个模式里写的记录不出现在另一个模式里，这样回顾时才看得出那天用的是
+   * 哪个模式）。不建索引，不需要 Dexie 迁移。
    * 2026-10-12 以前写的记录没有这个字段，由 `lib/schedule.ts` 的 `logLayoutOf`
    * 从时间窗推出来（只读推断，不回写用户数据）。
    */
   layout?: ScheduleLayout;
   /**
-   * 这一条是不是一个**勾选块**（Notion 的 to-do，K8，用户 2026-10-12：「把文本框
-   * 变成 notion 那样的 checkbox block，能拖到不同的小时上，这样我能拿课表做短时
-   * 计划」）。新写的默认是；`undefined` = 2026-10-12 以前写的纯文字记录（那时
+   * 这一条是不是一个**勾选块**（Notion 的 to-do，K8，2026-10-12 定：能勾选、
+   * 能拖到别的小时上，课表就可以用来做短时计划）。
+   * 新写的默认是；`undefined` = 2026-10-12 以前写的纯文字记录（那时
    * 它们是「我干了什么」的回顾，不是计划），读的时候照旧当纯文字，不回写。
    * 编辑器里能来回切。不建索引，不需要 Dexie 迁移。
    */
