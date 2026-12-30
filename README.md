@@ -61,10 +61,10 @@ Then it loops back to step 3. Each day's real hours feed the next estimate, so t
   <tr>
     <td width="52%" valign="middle">
       <h3>Nothing to learn</h3>
-      <p>It opens ready for work: Today, a table and a graph, with the conversation beside them. Write whatever is weighing on you, in any order. The assistant sorts it out and finds one small thing you can start on today.</p>
+      <p>You meet the assistant first. Tell it whatever is weighing on you, or what you would like to do, in any order. It sorts it out and finds one small thing you can start on today.</p>
       <p>No templates to browse, no databases to design, no tutorial. The other features stay hidden until you want one, or until something you say calls for it and you agree.</p>
     </td>
-    <td width="48%"><img src=".github/assets/onboarding.png" alt="First launch: the assistant’s portrait and a conversation headed 'Whatever is on your mind, write it here' beside an empty Today page" /></td>
+    <td width="48%"><img src=".github/assets/onboarding.png" alt="First launch: the assistant’s portrait with what it says, and a conversation headed 'Whatever is on your mind, write it here' with the three steps of using the app" /></td>
   </tr>
 </table>
 
@@ -121,7 +121,7 @@ Every view looks at the same tasks from a different angle.
 
 <img src=".github/assets/blueprint.png" alt="The Blueprint page: for each goal a bar from its start to the day it is likely to be done, with a marker at its date and an arrow showing how that day has moved" width="100%" />
 
-While the app is open, the assistant keeps watch. What it finds waits on the Blueprint page until you look; only what cannot wait goes into the conversation. Nothing pops up, nothing nags, and no tasks are added behind your back. There is one conversation, not a list of chats: it is one assistant, with a name and a face, that goes on where you left off.
+While the app is open, the assistant keeps watch. What it finds waits on the Blueprint and on its own page until you look; only what cannot wait goes into the conversation. Nothing pops up, nothing nags, and no tasks are added behind your back. There is one conversation, not a list of chats: it is one assistant, with a name and a face, that goes on where you left off.
 
 - **It keeps its own notebook**: what it promised to ask about later, it does ask. Notes about a task show with that task, and any note can become one.
 

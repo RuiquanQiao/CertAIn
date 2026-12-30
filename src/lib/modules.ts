@@ -151,16 +151,16 @@ export const MODULES: ModuleInfo[] = [
     key: 'desk',
     labelKey: 'view.desk',
     pitch: {
-      zh: '各目标预计何时完成，哪些变化使日期提前或推迟；以及助手每天整理的外界简报。',
-      en: 'When each goal is likely to be done, what moved those days, and a daily brief of the outside world written by the assistant.',
+      zh: '计划的全貌：各目标预计何时完成，哪些变化使日期提前或推迟。',
+      en: 'The plan as a whole: when each goal is likely to be done, and what moved those days.',
     },
-    forWhom: '想知道照现在的进度各目标哪天能完成、延期会影响什么的人；没有时间关注外界、又怕漏掉要紧变化的人。',
+    forWhom: '想知道照现在的进度各目标哪天能完成、延期会影响什么的人。',
   },
   {
     key: 'agent',
     labelKey: 'view.agent',
     pitch: {
-      zh: 'AI 助手：聊天拆任务、估时、排计划，所有改动经用户同意后生效。',
+      zh: 'AI 助手的页面：倾听并整理用户说的事，拆任务、估时、排计划；另有每日外界简报、工作记录、对用户的了解和消息源。',
       en: 'The AI assistant breaks tasks down, estimates them and plans in conversation; no change takes effect without approval.',
     },
     forWhom: '所有人（始终开启）。',

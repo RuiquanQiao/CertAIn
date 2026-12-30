@@ -1,3 +1,4 @@
+import { TellAssistant } from '../TellAssistant';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, ChevronDown, CircleHelp, Clock3, Undo2 } from 'lucide-react';
 import clsx from 'clsx';
@@ -57,6 +58,13 @@ export function Blueprint({ plan, onSelectTask, onAsk }: { plan: Outlook; onSele
   /** The middle of a day, across the axis. */
   const x = (day: number) => ((Math.min(Math.max(day, span.from), span.to) - span.from) / DAY_MS + 0.5) / span.days * 100;
 
+  if (!goals.length && !unknown.length && !small.n && !finished.length)
+    return (
+      <section data-blueprint className="flex flex-col items-center gap-6 pt-14 text-center text-[var(--color-fg-dim)]">
+        <TellAssistant />
+        <p className="text-label">{t('blueprint.empty')}</p>
+      </section>
+    );
   return (
     <section data-blueprint>
       <h3 data-verdict className="look-title text-title [overflow-wrap:anywhere]">{verdict}</h3>

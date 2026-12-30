@@ -1,17 +1,16 @@
-import { Dot } from '@/components/ui/Dot';
 import { useLayoutEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
-import { MessageSquareText, Plus, Settings, UserCircle2 } from 'lucide-react';
+import { Plus, Settings, UserCircle2 } from 'lucide-react';
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, horizontalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import type { ViewKey } from '@/types/domain';
 import { featureInfo, orderViews } from '@/lib/modules';
-import { useChatActivity } from '@/lib/agent/chats';
-import { useUnlooked } from '@/lib/agent/sources';
 import { useT } from '@/lib/i18n';
 import { tip } from '@/components/ui/tip';
 import { OWN_TITLE_BAR } from '@/lib/titleBar';
 import { AppMark } from './AppMark';
+import { Avatar, useAssistantName } from './chat/Avatar';
+import { ChatMark, NewsDot } from './marks';
 import { FEATURE_ICONS } from './featureIcons';
 import { ICON } from '@/lib/iconSize';
 
@@ -43,6 +42,7 @@ export function WorkspaceBar({
   onAddFeature: () => void;
 }) {
   const t = useT();
+  const name = useAssistantName();
   const listed = orderViews(views, order).filter((v) => v !== 'agent');
   // dnd-kit, not HTML5 drag and drop: Tauri swallows native drag events on
   // Windows. Under 4 px of movement it is still a click.
@@ -99,9 +99,10 @@ export function WorkspaceBar({
       className="ws-tab relative shrink-0"
       data-on={(chatPage ? active === 'agent' : chatShown) || undefined}
     >
-      <MessageSquareText size={ICON.lg} />
-      <span>{t('chat.panel')}</span>
+      <Avatar size="1.375rem" />
+      <span>{name}</span>
       <ChatMark />
+      {active !== 'agent' && <NewsDot />}
     </button>
   );
   const small = 'ws-icon';
@@ -183,46 +184,6 @@ function Tab({ id, on, onSelect }: { id: ViewKey; on: boolean; onSelect: (v: Vie
     >
       <Icon size={ICON.lg} />
       <span>{t(featureInfo(id).labelKey)}</span>
-      {id === 'desk' && !on && <DeskCount />}
     </button>
-  );
-}
-
-/** News on the assistant's page that has not been looked at: a dot, not a
- *  number to be worked off. */
-function DeskCount() {
-  const t = useT();
-  const n = useUnlooked();
-  return n ? <span data-desk-news={n} role="img" aria-label={t('assistant.news.unlooked', { n })} className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-accent-fill)]" /> : null;
-}
-
-/** How many messages are waiting to be read. */
-function NewsCount({ n }: { n: number }) {
-  const t = useT();
-  return (
-    <span
-      data-chat-news={n}
-      aria-label={t('chat.news', { n })}
-      className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent-fill)] px-1 text-micro font-medium leading-none tabular-nums text-[var(--color-on-accent)]"
-    >
-      {n > 99 ? '99+' : n}
-    </span>
-  );
-}
-
-/** A reply is being written, or is there to read. */
-function ChatMark() {
-  const t = useT();
-  const state = useChatActivity();
-  if (!state) return null;
-  if (state !== 'running') return <NewsCount n={state} />;
-  return (
-    <span
-      data-chat-mark={state}
-      {...tip(t('chat.running'))}
-      className="flex shrink-0"
-    >
-      <Dot color="transparent" ring="var(--color-accent)" size="0.375rem" />
-    </span>
   );
 }

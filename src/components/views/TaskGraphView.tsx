@@ -1,3 +1,4 @@
+import { TellAssistant } from '../TellAssistant';
 import { textPx } from '@/lib/typeScale';
 import { tip } from '@/components/ui/tip';
 import { DEMO } from '@/demo/demo';
@@ -15,7 +16,7 @@ import {
   useState,
 } from 'react';
 import clsx from 'clsx';
-import { CalendarClock, Check, Layers, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eye, GitBranch, Hand, Lock, Maximize2, Minus, MousePointer2, Palette, Plus, Search, Unlock, X } from 'lucide-react';
+import { CalendarClock, Check, Layers, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eye, Hand, Lock, Maximize2, Minus, MousePointer2, Palette, Plus, Search, Unlock, X } from 'lucide-react';
 import type { Task, TaskRelation, TimeBlock } from '@/types/domain';
 import { store } from '@/db';
 import {
@@ -3123,10 +3124,9 @@ export function TaskGraphView({
 
   if (layout.nodes.length === 0 && !hasGhosts) {
     return (
-      <div className="flex h-full items-center justify-center text-[var(--color-fg-dim)] text-body flex-col gap-1">
-        <GitBranch size={ICON.xxl} className="opacity-50" />
-        <div>{t('graph.emptyTitle')}</div>
-        <div className="text-label">{t('graph.emptyHint')}</div>
+      <div className="flex h-full items-center justify-center flex-col gap-6 px-6 text-center text-[var(--color-fg-dim)]">
+        <TellAssistant />
+        <p className="text-label">{t('graph.emptyHint')}</p>
       </div>
     );
   }

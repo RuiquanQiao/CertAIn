@@ -1,184 +1,142 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Check, Circle, CircleCheck, ImageUp, ListPlus, Plus, Trash2, Undo2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, Circle, CircleCheck, CircleHelp, ImageUp, ListPlus, MessageSquareText, Newspaper, NotebookPen, Plus, Rss, Trash2, Undo2, UserCircle2 } from 'lucide-react';
 import clsx from 'clsx';
 import { store } from '@/db';
-import { isTerminalStatus, type Task, type TimeBlock } from '@/types/domain';
+import type { Task, TimeBlock, ViewKey } from '@/types/domain';
 import { FACES, NAME_MAX, type AssistantLook } from '@/types/prefs';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { addNote, closeNote, dropNote, editNote, loadNotebook, reopenNote, useNotebook, type NotebookEntry } from '@/lib/agent/notebook';
 import { loadSources } from '@/lib/agent/sources';
 import { dropAim, loadSelf, takeUp, useSelf } from '@/lib/agent/self';
-import { answerDate, answerOverrun, leaveOverrun, outlookOf, spoken, useStanding } from '@/lib/standing';
-import { moreChoices, overruns } from '@/lib/overrun';
-import { localDateString } from '@/lib/calendarDays';
-import type { TaskTreeIndex } from '@/lib/taskTree';
 import { planDayOf } from '@/lib/today';
 import { DateTimePicker } from '@/components/ui/DateTimePicker';
 import { tip } from '@/components/ui/tip';
 import { translate, useT } from '@/lib/i18n';
 import { ICON } from '@/lib/iconSize';
-import { FaceOf, useAssistantName } from '../chat/Avatar';
-import { Blueprint, Changes } from './Blueprint';
+import { theDraft, theMessages, theRun, useChats } from '@/lib/agent/chats';
+import { orderViews } from '@/lib/modules';
+import { FaceOf, useAssistantName, type Mood } from '../chat/Avatar';
+import { HowItWorks } from '../chat/HowItWorks';
+import { ChatMark, NewsDot } from '../marks';
+import { Attention } from './BlueprintPage';
+import { Changes } from './Blueprint';
 import { Brief } from './Brief';
 import { Sources } from './Sources';
 import { Day, TaskLink, act, button, dim, head } from './parts';
 
-const TABS = ['overview', 'notes', 'you', 'sources', 'look'] as const;
-type Tab = (typeof TABS)[number];
+/** `look` is reached through its portrait, the rest are listed. */
+const LISTED = ['talk', 'brief', 'notes', 'you', 'sources', 'how'] as const;
+export type Section = (typeof LISTED)[number] | 'look';
+const ICONS = { talk: MessageSquareText, brief: Newspaper, notes: NotebookPen, you: UserCircle2, sources: Rss, how: CircleHelp };
 const field =
   'field-sizing-content block w-full min-w-0 resize-none bg-transparent text-body outline-none placeholder:text-[var(--color-fg-dim)]';
 /**
- * The blueprint, and what the assistant looks after beside it (docs/ai-agent.md
- * 2.15, 2.16): where every goal is heading, the one question it cannot settle
- * itself, the brief of the day, and what changed with what came of it; on
- * further tabs its notebook, its sources and its looks. Nothing here is a
- * second list of things to do. A tab of the workspace; `onBack` = shown in
- * place of the conversation, for whoever has that tab switched off.
+ * The assistant's own page (docs/ai-agent.md 2.22): it is there, one can see it
+ * is ready to listen, and it asks to be told; beside it everything of its own,
+ * the conversation first. What the two of them make of it is on the other tabs.
  */
-export function AssistantPage({ tasks, index, blocks, onBack, onSelectTask, onChange, onDiscuss, onAsk, go, profile }: {
+export function AssistantPage({ section, onSection, chat, profile, tasks, blocks, views, onView, onSelectTask, onChange, onDiscuss }: {
+  section: Section;
+  onSection: (s: Section) => void;
+  /** The conversation. */
+  chat: React.ReactNode;
+  /** What it knows of the user. */
+  profile: React.ReactNode;
   tasks: Task[];
-  index: TaskTreeIndex;
+  /** The user's own pages, in their order. */
+  views: readonly ViewKey[];
+  onView: (v: ViewKey) => void;
   blocks: TimeBlock[];
-  onBack?: () => void;
   onSelectTask?: (id: string) => void;
   onChange: () => Promise<void> | void;
   /** Hand a piece of news to the conversation, as a quotation. */
   onDiscuss: (quote: string) => void;
-  /** Put words into the conversation's box, for the user to send. */
-  onAsk: (text: string) => void;
-  /** Open this tab now; asked for again, another `nonce`. */
-  go?: { tab: Tab; nonce: number };
-  /** What it knows of the user. Without it there is no such tab. */
-  profile?: React.ReactNode;
 }) {
   const t = useT();
   const { prefs } = useAppPrefs();
   const name = useAssistantName();
-  const [tab, setTab] = useState<Tab>(go?.tab ?? 'overview');
-  const [gone, setGone] = useState(go);
-  if (go !== gone) {
-    setGone(go);
-    if (go) setTab(go.tab);
-  }
-  const [today, setToday] = useState(() => planDayOf(Date.now(), prefs.dayStartHour));
-  useEffect(() => {
-    const id = setInterval(() => setToday(planDayOf(Date.now(), prefs.dayStartHour)), 60_000);
-    return () => clearInterval(id);
-  }, [prefs.dayStartHour]);
-  const plan = useMemo(
-    () => outlookOf({ tasks, index, blocks, now: Date.now(), prefs, memory: '' }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `today`: another day, another outlook
-    [tasks, index, blocks, prefs, today],
-  );
   useEffect(() => {
     void loadNotebook();
     void loadSources();
     void loadSelf();
   }, []);
   return (
-    <div
-      data-assistant-page
-      className="@container flex h-full min-h-0 flex-1 flex-col"
-      onKeyDown={(e) => {
-        if (!onBack || e.key !== 'Escape' || e.defaultPrevented) return;
-        e.preventDefault();
-        onBack();
-      }}
-    >
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-[68rem] px-4 pb-10 pt-3 @2xl:px-6">
-          {/* Beside the conversation the assistant is there already. */}
-          {onBack && (
-            <>
-              <button type="button" autoFocus data-assistant-back className={clsx(act, '-ml-1.5')} onClick={onBack} {...tip(t('assistant.back'))}>
-                <ArrowLeft size={ICON.lg} />
-              </button>
-              <div className="mb-3 mt-1 flex items-center gap-3">
-                <FaceOf look={prefs.assistant} size="2.5rem" />
-                <div className="min-w-0">
-                  <h2 className="truncate text-heading font-medium">{name}</h2>
-                  <p className={dim}>{t('assistant.about')}</p>
-                </div>
+    <div data-assistant-page className="@container h-full">
+      <div className="flex h-full min-h-0 flex-col @3xl:flex-row">
+        <aside className="flex shrink-0 flex-col border-b border-[var(--color-border)] bg-[var(--color-bg-elev)] @3xl:w-64 @3xl:overflow-y-auto @3xl:border-b-0 @3xl:border-r">
+          <Presence name={name} onLook={() => onSection('look')} looking={section === 'look'} />
+          <div role="tablist" aria-label={name} data-layout-viewport className="flex gap-0.5 overflow-x-auto px-2 pb-2 [scrollbar-width:none] @3xl:flex-col @3xl:overflow-visible @3xl:px-3 @3xl:pb-4">
+            {LISTED.map((k) => {
+              const Icon = ICONS[k];
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  role="tab"
+                  data-assistant-tab={k}
+                  aria-selected={section === k}
+                  onClick={() => onSection(k)}
+                  className={clsx(
+                    'flex h-9 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-2.5 text-body transition-colors',
+                    section === k ? 'bg-[var(--color-accent)]/12 text-[var(--color-fg)]' : 'text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]',
+                    k === 'how' && '@3xl:mt-3',
+                  )}
+                >
+                  <Icon size={ICON.lg} className="shrink-0" />
+                  <span>{t(`assistant.tab.${k}`)}</span>
+                  {k === 'talk' && section !== k && <ChatMark />}
+                  {k === 'brief' && section !== k && <NewsDot />}
+                </button>
+              );
+            })}
+          </div>
+        </aside>
+        <div className="min-h-0 min-w-0 flex-1" role="tabpanel">
+          {section === 'talk' ? chat : (
+            <div className="@container h-full overflow-y-auto">
+              <div className="mx-auto w-full max-w-[46rem] px-4 pb-10 pt-6 @2xl:px-6">
+                {section === 'brief' ? <Brief tasks={tasks} onSelectTask={onSelectTask} onDiscuss={onDiscuss} onSources={() => onSection('sources')} />
+                  : section === 'notes' ? <div className="space-y-9">
+                    {/* For whoever has the blueprint switched off, this is where it is asked and told. */}
+                    {!views.includes('desk') && <><Attention tasks={tasks} blocks={blocks} onSelectTask={onSelectTask} onChange={onChange} /><Changes tasks={tasks} onSelectTask={onSelectTask} onChange={onChange} /></>}
+                    <Self /><Notes tasks={tasks} onSelectTask={onSelectTask} onChange={onChange} /></div>
+                  : section === 'you' ? profile
+                  : section === 'sources' ? <Sources tasks={tasks} onSelectTask={onSelectTask} />
+                  : section === 'how' ? <HowItWorks views={orderViews(views, prefs.sidebarOrder)} onView={onView} full />
+                  : <Looks />}
               </div>
-            </>
+            </div>
           )}
-          <div role="tablist" className="flex flex-wrap gap-1 border-b border-[var(--color-border)] pb-2">
-            {TABS.filter((k) => k !== 'you' || profile).map((k) => (
-              <button key={k} type="button" role="tab" data-assistant-tab={k} aria-selected={tab === k} data-on={tab === k || undefined} className="ws-tab" onClick={() => setTab(k)}>
-                {t(`assistant.tab.${k}`)}
-              </button>
-            ))}
-          </div>
-          <div role="tabpanel" className="mt-5">
-            {tab === 'overview' ? (
-              <div className="space-y-9">
-                <Blueprint plan={plan} onSelectTask={onSelectTask} onAsk={onAsk} />
-                <Attention tasks={tasks} blocks={blocks} onSelectTask={onSelectTask} onChange={onChange} />
-                <div className="grid grid-cols-1 gap-x-12 gap-y-9 @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-                  <div className="min-w-0"><Brief tasks={tasks} onSelectTask={onSelectTask} onDiscuss={onDiscuss} onSources={() => setTab('sources')} /></div>
-                  <div className="min-w-0"><Changes tasks={tasks} onSelectTask={onSelectTask} onChange={onChange} /></div>
-                </div>
-              </div>
-            ) : <div className="max-w-[46rem]">{tab === 'notes' ? <div className="space-y-9"><Self /><Notes tasks={tasks} onSelectTask={onSelectTask} onChange={onChange} /></div> : tab === 'you' ? profile : tab === 'sources' ? <Sources tasks={tasks} onSelectTask={onSelectTask} /> : <Looks />}</div>}
-          </div>
         </div>
       </div>
     </div>
   );
 }
 
-// ── What only the user can say ────────────────────────────────────────────
-/** Fixed dates that do not fit, and one question at a time: whatever the
- *  assistant can settle itself never gets here. */
-function Attention({ tasks, blocks, onSelectTask, onChange }: { tasks: Task[]; blocks: TimeBlock[]; onSelectTask?: (id: string) => void; onChange: () => Promise<void> | void }) {
+/** Things worth telling it, one a day; the first until it has been told a little. */
+const INVITES = 8;
+const FEW = 12;
+/** It, as one would find it: attending to whoever is speaking, thinking while
+ *  it answers, and otherwise asking to be told. */
+function Presence({ name, onLook, looking }: { name: string; onLook: () => void; looking: boolean }) {
   const t = useT();
-  const s = useStanding();
-  if (!s) return null;
-  const over = overruns(tasks, blocks, Date.now()).filter(({ task: x }) => s.asked[x.id] === x.estimateMinutes && s.quiet[x.id] !== x.estimateMinutes);
-  const unsure = tasks.filter((x) => x.deadline !== undefined && !x.auto?.deadline && !isTerminalStatus(x.status) && x.archivedAt === undefined && s.dates[x.id]?.whose === 'unsure' && s.dates[x.id]!.due === x.deadline);
-  const late = tasks.filter((x) => x.deadline !== undefined && s.short[x.id] !== undefined && x.deadline === s.late[x.id] && !isTerminalStatus(x.status));
-  const asking = over.length + unsure.length;
-  if (!asking && !late.length) return null;
-  const then = (work: Promise<unknown>) => void work.then(() => onChange());
-  const row = 'py-3 [overflow-wrap:anywhere]';
-  const first = over[0];
-  const date = first ? undefined : unsure[0];
+  const { prefs } = useAppPrefs();
+  useChats();
+  const mood: Mood = theRun() ? 'thinking' : theDraft().text.trim() ? 'listening' : 'calm';
+  const n = theMessages().length < FEW ? 0 : planDayOf(Date.now(), prefs.dayStartHour) / 86_400_000;
   return (
-    <section data-attention>
-      <h3 className={head}>{t(asking ? 'attention.ask' : 'attention.late.title')}</h3>
-      <ul className="mt-2 divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
-        {first && (
-          <li data-matter="over" className={row}>
-            <TaskLink big id={first.task.id} tasks={tasks} onSelectTask={onSelectTask} />
-            <p className="text-label">{t('attention.over', { spent: spoken(t, first.spentMin), est: spoken(t, first.task.estimateMinutes!) })}</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {moreChoices(first.task.estimateMinutes!).map((m) => (
-                <button key={m} type="button" className={button} onClick={() => then(answerOverrun(first.task, first.spentMin, m))}>{t('desk.over.more', { d: spoken(t, m) })}</button>
-              ))}
-              <button type="button" className={button} onClick={() => then(answerOverrun(first.task, first.spentMin, null))}>{t('desk.over.done')}</button>
-              <button type="button" className={button} onClick={() => void leaveOverrun(first.task)}>{t('attention.leave')}</button>
-            </div>
-          </li>
-        )}
-        {date && (
-          <li data-matter="date" className={row}>
-            <TaskLink big id={date.id} tasks={tasks} onSelectTask={onSelectTask} />
-            <p className="text-label">{t('attention.date', { date: localDateString(date.deadline!) })}</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <button type="button" className={button} onClick={() => then(answerDate(date, 'own'))}>{t('attention.date.own')}</button>
-              <button type="button" className={button} onClick={() => then(answerDate(date, 'outside'))}>{t('attention.date.outside')}</button>
-            </div>
-          </li>
-        )}
-        {late.map((x) => (
-          <li key={x.id} data-matter="late" className={row}>
-            <TaskLink big id={x.id} tasks={tasks} onSelectTask={onSelectTask} />
-            <p className="text-label">{t('attention.late', { date: localDateString(x.deadline!), short: spoken(t, s.short[x.id]!) })}</p>
-          </li>
-        ))}
-      </ul>
-      {asking > 1 && <p className={clsx(dim, 'mt-1')}>{t('attention.more', { n: asking - 1 })}</p>}
-    </section>
+    <div data-presence={mood} className="flex items-center gap-3 px-4 pb-2 pt-3 @3xl:flex-col @3xl:items-stretch @3xl:px-5 @3xl:pb-5 @3xl:pt-6 [@media(max-height:680px)]:@3xl:pt-3 [@media(max-height:680px)]:@3xl:pb-3">
+      <button type="button" data-assistant-look aria-pressed={looking} onClick={onLook} {...tip(t('assistant.tab.look'))} aria-label={t('assistant.tab.look')} className="shrink-0 rounded-full @3xl:self-center">
+        <span className="block @3xl:hidden"><FaceOf look={prefs.assistant} size="3rem" mood={mood} /></span>
+        <span className="hidden @3xl:block"><FaceOf look={prefs.assistant} size="clamp(3.5rem, 18vh - 2rem, 7.5rem)" mood={mood} /></span>
+      </button>
+      <h2 className="look-title hidden truncate text-center text-heading @3xl:block">{name}</h2>
+      <p data-invite aria-live="polite" className="relative min-w-0 flex-1 rounded-xl bg-[var(--color-bg-hover)] px-3.5 py-2.5 text-body leading-relaxed [overflow-wrap:anywhere] @3xl:grid @3xl:min-h-24 @3xl:flex-none @3xl:content-center">
+        {/* The corner that makes it something said, not something printed. */}
+        <span aria-hidden className="absolute -left-1 top-1/2 h-2.5 w-2.5 -translate-y-1/2 rotate-45 bg-[var(--color-bg-hover)] @3xl:-top-1 @3xl:left-1/2 @3xl:-translate-x-1/2 @3xl:translate-y-0" />
+        {t(mood === 'calm' ? `assistant.invite.${Math.floor(n) % INVITES}` : `assistant.mood.${mood}`)}
+      </p>
+    </div>
   );
 }
 

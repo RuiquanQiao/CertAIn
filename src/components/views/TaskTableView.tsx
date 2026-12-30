@@ -1,3 +1,4 @@
+import { TellAssistant } from '../TellAssistant';
 import { Dot } from '@/components/ui/Dot';
 import { ArchivedFilter } from '@/components/ui/ArchivedFilter';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -1142,7 +1143,8 @@ export function TaskTableView({
          *  together, and its middle lies past the window's edge. */}
         {rows.length === 0 && (
           <div data-table-empty className="sticky left-0 mx-auto max-w-xl px-6 py-12 text-center text-body text-[var(--color-fg-dim)]">
-            {t('table.empty')}
+            <TellAssistant className="mx-auto" />
+            <p className="mt-6 text-label">{t('table.empty')}</p>
           </div>
         )}
       </div>

@@ -43,7 +43,9 @@ const FACE: Record<Face, Drawn> = {
   },
 };
 
-export function DrawnFace({ face }: { face: Face }) {
+/** Listening: brows up, a wider smile. Thinking: eyes aside, the mouth at rest. */
+export type Mood = 'calm' | 'listening' | 'thinking';
+export function DrawnFace({ face, mood = 'calm' }: { face: Face; mood?: Mood }) {
   const f = FACE[face];
   return (
     <svg viewBox="0 0 64 64" aria-hidden className="block h-full w-full">
@@ -54,16 +56,16 @@ export function DrawnFace({ face }: { face: Face }) {
       <path d="M27 46.5 32 53l5-6.5 2.8 1.5L32 59.5 24.2 48Z" fill={f.shirt} />
       <path d="M20 29c0-8.5 4.8-13 12-13s12 4.5 12 13c0 8.3-5 15-12 15s-12-6.7-12-15Z" fill={SKIN} />
       <g fill={f.hair}>{f.front}</g>
-      <g fill={INK}><ellipse cx="26.5" cy="31.5" rx="1.4" ry="1.8" /><ellipse cx="37.5" cy="31.5" rx="1.4" ry="1.8" /></g>
-      <path d="M28.5 37.8c1.9 1.9 5.1 1.9 7 0" fill="none" stroke={INK} strokeWidth="1.5" strokeLinecap="round" />
+      <g fill={INK}>{[26.5, 37.5].map((x) => <ellipse key={x} cx={mood === 'thinking' ? x + 1.3 : x} cy={mood === 'thinking' ? 30.4 : 31.5} rx="1.4" ry={mood === 'listening' ? 2.1 : 1.8} />)}</g>
+      <path d={mood === 'listening' ? 'M27.6 37.2c2.3 2.9 6.5 2.9 8.8 0' : mood === 'thinking' ? 'M30 38.8c1.3.4 2.9.4 4.2-.2' : 'M28.5 37.8c1.9 1.9 5.1 1.9 7 0'} fill="none" stroke={INK} strokeWidth="1.5" strokeLinecap="round" />
     </svg>
   );
 }
 
-export function FaceOf({ look, size }: { look: AssistantLook; size: string }) {
+export function FaceOf({ look, size, mood }: { look: AssistantLook; size: string; mood?: Mood }) {
   return (
     <span data-avatar className="block shrink-0 overflow-hidden rounded-full" style={{ width: size, height: size }}>
-      {look.face.startsWith('data:') ? <img src={look.face} alt="" className="h-full w-full object-cover" /> : <DrawnFace face={look.face as Face} />}
+      {look.face.startsWith('data:') ? <img src={look.face} alt="" className="h-full w-full object-cover" /> : <DrawnFace face={look.face as Face} mood={mood} />}
     </span>
   );
 }

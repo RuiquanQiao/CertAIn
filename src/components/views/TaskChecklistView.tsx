@@ -1,3 +1,4 @@
+import { TellAssistant } from '../TellAssistant';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, ChevronRight, ListChecks, Plus } from 'lucide-react';
 import clsx from 'clsx';
@@ -240,7 +241,7 @@ export function TaskChecklistView({
         <AddRow depth={0} placeholder={t('checklist.addRootPlaceholder')} onSubmit={(title) => void addTask(title, null)} />
         {rows}
         {roots.length === 0 && (
-          <div className="mt-10 text-center text-body text-[var(--color-fg-dim)]">{t('checklist.empty')}</div>
+          <div className="mt-10 text-center text-[var(--color-fg-dim)]"><TellAssistant className="mx-auto" /><p className="mt-6 text-label">{t('checklist.empty')}</p></div>
         )}
       </div>
     </div>

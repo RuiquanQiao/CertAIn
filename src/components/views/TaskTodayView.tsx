@@ -1,3 +1,4 @@
+import { TellAssistant } from '../TellAssistant';
 import { useMemo, useRef, useState } from 'react';
 import { addDays, startOfWeek } from 'date-fns';
 import { Check, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
@@ -152,6 +153,8 @@ export function TaskTodayView({
             <Choices title={t('today.suggested')} items={suggested} goalTitle={goalTitle} estimateOf={estimateOf} onPick={today.toggle} />
           </>
         )}
+
+        {tasks.length === 0 && <TellAssistant className="mx-auto py-8 text-[var(--color-fg-dim)]" />}
 
         <CareLines tasks={tasks} index={index} blocks={blocks} startHour={dayStartHour} onChange={onChange} onSelect={onSelect} onAskAgent={onAskAgent} />
 

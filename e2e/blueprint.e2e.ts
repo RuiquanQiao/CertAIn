@@ -9,7 +9,12 @@ import { open, READY } from './fakeClaude';
 
 const DAY = 86_400_000;
 const shot = (page: Page, name: string) => page.screenshot({ path: `.cache/playwright/blueprint-${name}.png` });
-const at = (page: Page) => page.locator('main [data-assistant-page]');
+const at = (page: Page) => page.locator('main [data-blueprint-page]');
+const own = (page: Page) => page.locator('[data-assistant-page]');
+async function brief(page: Page) {
+  await page.locator('[data-chat-toggle]').click();
+  await page.locator('[data-assistant-tab=brief]').click();
+}
 const ALL = ['today', 'checklist', 'table', 'calendar', 'kanban', 'graph', 'stack', 'swimlane', 'timeline', 'timeBlocks', 'schedule', 'diary', 'analytics', 'desk', 'agent'];
 const prefs = (page: Page, p: object) => page.addInitScript((p) => localStorage.getItem('certain.appPrefs.v1') || localStorage.setItem('certain.appPrefs.v1', JSON.stringify(p)), { onboarded: true, language: 'zh', theme: 'light', autoFill: false, chat: { open: false }, ...p });
 
@@ -109,24 +114,25 @@ test('which goals will be late, what caused it, and what to read first', async (
   expect(await misfits(page)).toEqual([]);
   expect(await misaligned(page)).toEqual([]);
   // The brief of the day before, and back.
-  await at(page).getByRole('button', { name: '前一份' }).click();
-  await expect(at(page).locator('[data-overview]')).toHaveText('昨天没有影响目标的消息。');
-  await at(page).getByRole('button', { name: '后一份' }).click();
-  await expect(at(page).locator('[data-story]')).toHaveCount(2);
+  await brief(page);
+  await own(page).getByRole('button', { name: '前一份' }).click();
+  await expect(own(page).locator('[data-overview]')).toHaveText('昨天没有影响目标的消息。');
+  await own(page).getByRole('button', { name: '后一份' }).click();
+  await expect(own(page).locator('[data-story]')).toHaveCount(2);
   // What sort of thing it is stands before every title; one that says nothing of it goes by its source.
-  await expect(at(page).locator('[data-headline] [data-kind=method], [data-story=lead] [data-kind=method]')).toHaveCount(2);
-  await expect(at(page).locator('[data-story=story] [data-kind=rule]')).toBeVisible();
-  await expect(at(page).locator('[data-know] [data-kind=news]')).toBeVisible();
-  await expect(at(page).locator('[data-brief] img')).toHaveCount(0);
-  await expect(at(page).locator('[data-story=lead] p')).toHaveCount(3);
+  await expect(own(page).locator('[data-headline] [data-kind=method], [data-story=lead] [data-kind=method]')).toHaveCount(2);
+  await expect(own(page).locator('[data-story=story] [data-kind=rule]')).toBeVisible();
+  await expect(own(page).locator('[data-know] [data-kind=news]')).toBeVisible();
+  await expect(own(page).locator('[data-brief] img')).toHaveCount(0);
+  await expect(own(page).locator('[data-story=lead] p')).toHaveCount(3);
   // Less of a kind: on record with the sources, where it is taken back.
-  await at(page).locator('[data-less]').click();
-  await at(page).locator('[data-assistant-tab=sources]').click();
-  await expect(at(page).locator('[data-less-list]')).toContainText('开发工具');
-  await at(page).getByRole('button', { name: '恢复显示' }).click();
-  await expect(at(page).locator('[data-less-list]')).toHaveCount(0);
+  await own(page).locator('[data-less]').click();
+  await own(page).locator('[data-assistant-tab=sources]').click();
+  await expect(own(page).locator('[data-less-list]')).toContainText('开发工具');
+  await own(page).getByRole('button', { name: '恢复显示' }).click();
+  await expect(own(page).locator('[data-less-list]')).toHaveCount(0);
   // A goal leads to its task; one without an estimate, to the conversation.
-  await at(page).locator('[data-assistant-tab=overview]').click();
+  await page.locator('[data-view=desk]').click();
   await at(page).getByRole('button', { name: '与助手一同理清' }).click();
   await expect(page.locator('[data-chat-composer]')).toContainText('学会游泳');
 });
@@ -141,11 +147,20 @@ for (const [lang, look, theme] of [['zh', 'notion', 'dark'], ['en', 'notion', 'l
       expect(await misfits(page), `${width}`).toEqual([]);
       expect(await misaligned(page), `${width}`).toEqual([]);
     }
+    await brief(page);
+    for (const width of [1400, 1000, 760, 560]) {
+      await page.setViewportSize({ width, height: 1200 });
+      await page.waitForTimeout(250);
+      await shot(page, `brief-${lang}-${look}-${theme}-${width}`);
+      expect(await misfits(page), `brief ${width}`).toEqual([]);
+    }
   });
 
 test('a brief left unread gives way to one of today; topics let go are listed with a way back', async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 1100 });
   await start(page, 'zh');
+  await brief(page);
+  await expect(own(page).locator('[data-headline]')).toBeVisible();
   await page.evaluate(async () => {
     const load = (p: string) => import(/* @vite-ignore */ p as string);
     const { publish } = await load('/src/lib/agent/sources.ts');
@@ -156,17 +171,17 @@ test('a brief left unread gives way to one of today; topics let go are listed wi
     for (const n of [1, 2]) await publish({ day: planDayOf(Date.now(), 0) + n * 86_400_000, at: Date.now() + n * 1000, weight: 'usual', headline: `第 ${n} 份`, overview: '内容', stories: [{ size: 'story', title: '要点', text: '内容', refs: [{ url: 'https://example.org/9', from: 'Example Blog' }] }], total: 1 });
     await letGo([{ topic: '蜂群框架', why: '周下载量较峰值下降九成，多数团队已改用厂商自带的工具。', back: '成为多数同类产品共用的基础设施。', at: Date.now() }]);
   });
-  await expect(at(page).locator('[data-headline]')).toHaveText('第 2 份');
+  await expect(own(page).locator('[data-headline]')).toHaveText('第 2 份');
   // Not a row of them: the one before is the last that was looked at.
-  await at(page).getByRole('button', { name: '前一份' }).click();
-  await expect(at(page).locator('[data-headline]')).toContainText('小数据集只需微调最后两层');
-  await at(page).locator('[data-assistant-tab=notes]').click();
-  await expect(at(page).locator('[data-passed]')).toContainText('成为多数同类产品共用的基础设施');
+  await own(page).getByRole('button', { name: '前一份' }).click();
+  await expect(own(page).locator('[data-headline]')).toContainText('小数据集只需微调最后两层');
+  await own(page).locator('[data-assistant-tab=notes]').click();
+  await expect(own(page).locator('[data-passed]')).toContainText('成为多数同类产品共用的基础设施');
   await shot(page, 'passed');
   expect(await misfits(page)).toEqual([]);
   expect(await misaligned(page)).toEqual([]);
-  await at(page).getByRole('button', { name: '恢复关注' }).click();
-  await expect(at(page).locator('[data-passed]')).toHaveCount(0);
+  await own(page).getByRole('button', { name: '恢复关注' }).click();
+  await expect(own(page).locator('[data-passed]')).toHaveCount(0);
 });
 
 test('every tab keeps its icon and name; more than fit are scrolled, by the wheel too', async ({ page }) => {

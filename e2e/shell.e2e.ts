@@ -75,21 +75,26 @@ async function look(page: Page, scope: string) {
   }, scope);
 }
 
-test('first open: ready for work, with an invitation to talk beside it', async ({ page }) => {
+test('first open: the assistant, asking to be told, and the workspace one click away', async ({ page }) => {
   const errors = await open(page, null);
   await expect(page.locator('nav[data-views] [data-view]')).toHaveCount(4);
-  await expect(page.locator('[data-view=today]')).toHaveAttribute('aria-current', 'page');
-  await expect(column(page)).toHaveAttribute('data-chat-column', 'left');
+  await expect(column(page)).toHaveAttribute('data-chat-column', 'full');
   const talk = column(page).locator('[data-chat-welcome]');
   await expect(talk.locator('h1')).toHaveText('有什么烦恼，都可以写在这里');
-  // No way "past" the conversation is offered, because nothing is behind it.
+  // No way "past" the conversation is offered: the other pages are simply there.
   await expect(page.getByText(/跳过|暂不|直接进入/)).toHaveCount(0);
-  // The workspace keeps the larger part of the window.
-  expect((await column(page).boundingBox())!.width).toBeLessThan(1280 * 0.4);
-  await page.locator('[data-view=table]').click();
-  await expect(page.locator('main')).toBeVisible();
-  await expect(talk).toBeVisible();
   expect(await faults(page)).toEqual([]);
+  // A page with nothing on it says where what it shows comes from, and leads there.
+  for (const k of ['today', 'table', 'graph', 'desk']) {
+    await page.locator(`[data-view=${k}]`).click();
+    const tell = page.locator('main [data-tell-assistant]:visible');
+    await expect(tell).toHaveCount(1);
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: `.cache/playwright/empty-${k}.png` });
+    expect(await faults(page), k).toEqual([]);
+    await tell.getByRole('button').click();
+    await expect(talk).toBeVisible();
+  }
   expect(errors).toEqual([]);
 });
 

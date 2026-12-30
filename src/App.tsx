@@ -20,7 +20,8 @@ import { TaskTodayView } from './components/views/TaskTodayView';
 import { TaskChecklistView } from '@/components/views/TaskChecklistView';
 import { AgentFloatingDock } from '@/components/agent/AgentFloatingDock';
 import { TaskAgentView } from '@/components/views/TaskAgentView';
-import { AssistantPage } from '@/components/desk/AssistantPage';
+import { AssistantPage, type Section } from '@/components/desk/AssistantPage';
+import { BlueprintPage } from '@/components/desk/BlueprintPage';
 import { TimerWidget, playCompletionBell } from '@/components/TimerWidget';
 import { useTasks } from '@/hooks/useTasks';
 import { ScopeBar } from '@/components/ScopeBar';
@@ -35,9 +36,10 @@ import { useTimerPrefs } from '@/hooks/useTimerPrefs';
 import { useActiveTimer } from '@/hooks/useActiveTimer';
 import { useTimeBlocks } from '@/hooks/useTimeBlocks';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
+import { onOpenAssistant } from '@/lib/openAssistant';
 import { onOpenSettings, type SettingsPage } from '@/lib/openSettings';
 import { SettingsModal } from '@/components/SettingsModal';
-import { UserProfile, UserProfileModal } from '@/components/UserProfileModal';
+import { UserProfile } from '@/components/UserProfile';
 import { useT } from '@/lib/i18n';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import type { ViewKey } from '@/types/domain';
@@ -88,18 +90,16 @@ export function App() {
   useAiSource();
   useEffect(() => void checkClaude(), []);
   const enabledViews = appPrefs.modules.views;
-  // Opens on the user's first view, ready for work, with the conversation beside
-  // it (docs/users.md §3). The website demo opens on the graph, the view it
+  // Opens on the user's first view, ready for work; the first time of all, on the
+  // assistant, who is what the rest is for (docs/users.md §3). The website demo opens on the graph, the view it
   // exists to show. `agent` = the conversation over the whole window.
-  const [view, setView] = useState<ViewKey>(() =>
-    DEMO
-      ? 'graph'
-      : enabledViews.includes('today')
+  const firstView: ViewKey =
+    enabledViews.includes('today')
         ? 'today'
       : enabledViews.includes('table')
         ? 'table'
-        : (enabledViews.find((v) => v !== 'agent') ?? 'today'),
-  );
+        : (enabledViews.find((v) => v !== 'agent') ?? 'today');
+  const [view, setView] = useState<ViewKey>(() => (DEMO ? 'graph' : appPrefs.onboarded || appPrefs.chat.place !== 'page' ? firstView : 'agent'));
   // A module switched off while it is on screen: move to one that's still on.
   // With none on, the way to switch some on covers the workspace (below).
   useEffect(() => {
@@ -120,8 +120,8 @@ export function App() {
   const lastSettingsPage = useRef<SettingsPage>('features');
   if (settingsPage) lastSettingsPage.current = settingsPage;
   useEffect(() => onOpenSettings(setSettingsPage), []);
-  const [showProfile, setShowProfile] = useState(false);
-  const [deskTab, setDeskTab] = useState<{ tab: 'you'; nonce: number }>();
+  /** What of the assistant's page is open. */
+  const [section, setSection] = useState<Section>('talk');
   // ── The conversation ──────────────────────────────────────────────────────
   // Beside the workspace, or in a window over it; `view === 'agent'` fills the
   // app with it: its own page, unless the user keeps it beside the views for
@@ -134,8 +134,7 @@ export function App() {
   const [coverOpen, setCoverOpen] = useState(false);
   const chatFull = view === 'agent';
   const paged = chatPanel.place === 'page';
-  // The first time, the invitation to talk is beside the work (docs/users.md §3).
-  const [beside, setBeside] = useState(!appPrefs.onboarded);
+  const [beside, setBeside] = useState(false);
   const chatShown = chatFull || (narrow ? coverOpen : paged ? beside : chatPanel.open);
   const showChat = useCallback(
     (open: boolean) => {
@@ -145,7 +144,7 @@ export function App() {
     },
     [updateAppPrefs, paged],
   );
-  const lastView = useRef<ViewKey>(view);
+  const lastView = useRef<ViewKey>(firstView);
   if (view !== 'agent') lastView.current = view;
   const leaveFull = useCallback(() => setView((v) => (v === 'agent' ? lastView.current : v)), []);
   /** Any way of picking a view also uncovers it. */
@@ -153,10 +152,12 @@ export function App() {
     setCoverOpen(false);
     setView(v);
   }, []);
-  const openChatPage = useCallback(() => {
+  const openAssistant = useCallback((s: Section = 'talk') => {
     setBeside(false);
+    setSection(s);
     openView('agent');
   }, [openView]);
+  useEffect(() => onOpenAssistant(() => openAssistant()), [openAssistant]);
   const { tasks, relations, index, refresh, loading } = useTasks();
   const { prefs: timerPrefs } = useTimerPrefs();
   const { blocks: allTimeBlocks, ownElapsedByTaskId } = useTimeBlocks(timeBlocksVersion);
@@ -390,6 +391,7 @@ export function App() {
   const askAgent = useCallback((text: string) => {
     setSettingsPage(null);
     if (view !== 'agent') showChat(true);
+    setSection('talk');
     suggestDraft(text);
   }, [view, showChat]);
   // One-tap asks from elsewhere (the day card, a goal's way-out buttons): sent
@@ -397,6 +399,7 @@ export function App() {
   const askAgentNow = useCallback(
     (text: string) => {
       if (view !== 'agent') showChat(true);
+      setSection('talk');
       void ask(text);
     },
     [view, showChat],
@@ -443,14 +446,6 @@ export function App() {
       />
     </ErrorBoundary>
   );
-  // What it knows of the user is on its desk with the rest (docs/ai-agent.md
-  // 2.22); with that page switched off, in a dialog.
-  const profile = <UserProfile tasks={tasks} blocks={allTimeBlocks} index={index} ownElapsedByTaskId={ownElapsedByTaskId} />;
-  const openProfile = () => {
-    if (!enabledViews.includes('desk')) return setShowProfile(true);
-    setDeskTab((g) => ({ tab: 'you', nonce: (g?.nonce ?? 0) + 1 }));
-    openView('desk');
-  };
   const chatView = (
     <ErrorBoundary name={t('view.agent')}>
       <TaskAgentView
@@ -465,8 +460,8 @@ export function App() {
         reservedRight={chatFull && selectedTask ? detailPanelWidth : 0}
         place={narrow ? 'cover' : chatFull ? 'full' : chatPanel.place === 'page' ? 'left' : chatPanel.place}
         onPlace={(place) => {
-          if (place === 'full') return openChatPage();
-          if (place === 'page') return updateAppPrefs({ chat: { place } }), openChatPage();
+          if (place === 'full') return openAssistant();
+          if (place === 'page') return updateAppPrefs({ chat: { place } }), openAssistant();
           leaveFull();
           if (place === 'beside') return showChat(true);
           updateAppPrefs({ chat: { place, open: true } });
@@ -477,11 +472,7 @@ export function App() {
         }}
         onShowInGraph={showProposalInGraph}
         onShowTasks={showTasksIn}
-        onOpenDesk={enabledViews.includes('desk') ? () => {
-          setCoverOpen(false);
-          openView('desk');
-        } : undefined}
-        blocks={allTimeBlocks}
+        onOpenAssistant={chatFull ? undefined : () => openAssistant()}
         views={enabledViews}
       />
     </ErrorBoundary>
@@ -497,7 +488,24 @@ export function App() {
       narrow={narrow}
       onWidth={(width) => updateAppPrefs({ chat: { width } })}
     >
-      {chatView}
+      {!chatFull ? chatView : (
+        <AssistantPage
+          section={section}
+          onSection={setSection}
+          chat={chatView}
+          profile={<UserProfile tasks={tasks} blocks={allTimeBlocks} index={index} ownElapsedByTaskId={ownElapsedByTaskId} />}
+          tasks={tasks}
+          blocks={allTimeBlocks}
+          views={enabledViews}
+          onView={openView}
+          onSelectTask={setSelectedId}
+          onChange={refresh}
+          onDiscuss={(q) => {
+            setSection('talk');
+            setDraft({ quotes: [...theDraft().quotes, q] });
+          }}
+        />
+      )}
     </ChatColumn>
   );
 
@@ -516,11 +524,11 @@ export function App() {
           chatSide={chatSide}
           chatPage={paged}
           onToggleChat={() => {
-            if (paged) return openChatPage();
+            if (paged) return openAssistant();
             leaveFull();
             showChat(!chatShown);
           }}
-          onOpenProfile={openProfile}
+          onOpenProfile={() => openAssistant('you')}
           onOpenSettings={() => setSettingsPage(lastSettingsPage.current)}
           onAddFeature={() => setSettingsPage('features')}
         />
@@ -578,10 +586,7 @@ export function App() {
               {visitedViews.has('desk') && (
                 <Activity mode={view === 'desk' ? 'visible' : 'hidden'}>
                   <ErrorBoundary name={t('view.desk')}>
-                    <AssistantPage tasks={tasks} index={index} blocks={allTimeBlocks} go={deskTab} profile={profile} onChange={refresh} onSelectTask={setSelectedId} onAsk={askAgent} onDiscuss={(q) => {
-                      showChat(true);
-                      setDraft({ quotes: [...theDraft().quotes, q] });
-                    }} />
+                    <BlueprintPage tasks={tasks} index={index} blocks={allTimeBlocks} onChange={refresh} onSelectTask={setSelectedId} onAsk={askAgent} />
                   </ErrorBoundary>
                 </Activity>
               )}
@@ -854,22 +859,10 @@ export function App() {
             });
             updateAppPrefs({ onboarded: false });
             setSettingsPage(null);
-            if (view !== 'agent') showChat(true);
+            openAssistant();
           }}
           taskCount={tasks.length}
         />
-      </ErrorBoundary>
-      <ErrorBoundary
-        name={t('profile.title')}
-        resetKey={showProfile}
-        onClose={() => setShowProfile(false)}
-        className={
-          showProfile
-            ? 'fixed inset-0 z-50 m-auto h-fit w-[480px] rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] shadow-2xl'
-            : 'hidden'
-        }
-      >
-        <UserProfileModal open={showProfile} onClose={() => setShowProfile(false)}>{profile}</UserProfileModal>
       </ErrorBoundary>
     </>
   );

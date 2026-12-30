@@ -19,21 +19,10 @@ import { useAiSource } from '@/lib/ai/source';
 import { consolidateMemory, withFact } from '@/lib/agent/memory';
 import { loadLearned, unlearn, useLearned } from '@/lib/agent/learn';
 import { localDateString } from '@/lib/calendarDays';
-import { Modal } from './ui/Modal';
 import { tip } from '@/components/ui/tip';
 import { ICON } from '@/lib/iconSize';
 
-export function UserProfileModal({ open, onClose, children }: { open: boolean; onClose: () => void; children: React.ReactNode }) {
-  const t = useT();
-  return (
-    <Modal open={open} title={t('profile.title')} onClose={onClose} widthClass="w-[560px]">
-      <div className="px-5 py-4">{children}</div>
-    </Modal>
-  );
-}
-
-/** What the assistant knows of the user, and what their records show: a tab of
- *  its page, or the dialog above. */
+/** What the assistant knows of the user, and what their records show: part of its page. */
 export function UserProfile({
   tasks,
   blocks,

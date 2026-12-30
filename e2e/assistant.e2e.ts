@@ -24,19 +24,20 @@ async function start(page: Page, lang: 'zh' | 'en' = 'zh') {
   }, LONG);
   await page.reload();
   await toAgent(page, /AI/);
-  await page.locator('[data-assistant-open]').click();
   await expect(about(page)).toBeVisible();
   await about(page).locator('[data-assistant-tab=notes]').click();
 }
 
-test('a tab of its own: the picture in the conversation opens it', async ({ page }) => {
+test('beside another page, its picture leads to its own', async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.addInitScript(() => localStorage.getItem('certain.appPrefs.v1') || localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded: true, language: 'zh', theme: 'dark', modules: { views: ['table', 'desk', 'agent'] } })));
   await open(page, READY);
   await toAgent(page);
+  await page.getByRole('button', { name: '在其他视图旁显示' }).click();
+  await expect(page.locator('main')).toBeVisible();
   await page.locator('[data-assistant-open]').click();
-  await expect(page.locator('main [data-assistant-page]')).toBeVisible();
-  await expect(page.locator('[data-chat-composer]')).toHaveCount(0);
+  await expect(about(page)).toBeVisible();
+  await expect(page.locator('[data-chat-composer]')).toBeVisible();
   await shot(page, 'tab-dark');
   expect(await misfits(page)).toEqual([]);
 });
@@ -116,22 +117,22 @@ test('sources: added by address, refused with a reason, imported, removed', asyn
 test('name and face: chosen, a picture of one’s own, kept after a restart', async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await start(page);
-  await about(page).locator('[data-assistant-tab=look]').click();
+  await about(page).locator('[data-assistant-look]').click();
   await about(page).locator('[data-face=glasses]').click();
   await expect(about(page).locator('[data-face=glasses]')).toHaveAttribute('aria-checked', 'true');
   await shot(page, 'look');
   await about(page).locator('[data-assistant-name]').fill('老周');
   await page.keyboard.press('Enter');
-  await expect(page.locator('[data-assistant-open]')).toHaveText('老周');
-  const png = await page.locator('[data-assistant-open] [data-avatar]').screenshot();
+  await expect(page.locator('[data-chat-toggle]')).toHaveText('老周');
+  const png = await page.locator('[data-chat-toggle] [data-avatar]').screenshot();
   await about(page).locator('input[type=file]').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: png });
-  await expect(page.locator('[data-assistant-open] img')).toBeVisible();
+  await expect(page.locator('[data-chat-toggle] img')).toBeVisible();
   await about(page).locator('input[type=file]').setInputFiles({ name: 'b.png', mimeType: 'image/png', buffer: Buffer.from('no picture') });
   await expect(about(page).getByRole('alert')).toBeVisible();
   await page.reload();
   await toAgent(page, /老周|AI/);
-  await expect(page.locator('[data-assistant-open]')).toHaveText('老周');
-  await expect(page.locator('[data-assistant-open] img')).toBeVisible();
+  await expect(page.locator('[data-chat-toggle]')).toHaveText('老周');
+  await expect(page.locator('[data-chat-toggle] img')).toBeVisible();
 });
 
 for (const lang of ['zh', 'en'] as const)
@@ -139,7 +140,7 @@ for (const lang of ['zh', 'en'] as const)
     await start(page, lang);
     for (const [width, height] of [[1400, 900], [900, 620], [700, 900]] as const) {
       await page.setViewportSize({ width, height });
-      for (const tab of ['overview', 'notes', 'sources', 'look']) {
+      for (const tab of ['brief', 'notes', 'sources']) {
         await about(page).locator(`[data-assistant-tab=${tab}]`).click();
         await page.waitForTimeout(150);
         expect(await misfits(page), `${width} ${tab}`).toEqual([]);

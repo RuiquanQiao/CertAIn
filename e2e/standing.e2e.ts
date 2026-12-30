@@ -40,7 +40,8 @@ const task = (page: Page, title: string) =>
 const chat = (page: Page) => page.locator('[data-chat-toggle]');
 const notes = (page: Page) => page.locator('[data-chat] [data-message=assistant]');
 
-const desk = (page: Page) => page.locator('main [data-assistant-page]');
+const desk = (page: Page) => page.locator('main [data-blueprint-page]');
+const own = (page: Page) => page.locator('[data-assistant-page]');
 const DESK = { onboarded: true, language: 'zh', theme: 'light', chat: { open: false }, modules: { views: ['table', 'desk', 'agent'] } };
 const withDesk = (page: Page, more = {}) => page.addInitScript((p) => localStorage.getItem('certain.appPrefs.v1') || localStorage.setItem('certain.appPrefs.v1', JSON.stringify(p)), { ...DESK, ...more });
 
@@ -129,29 +130,32 @@ test('news from outside: on the page, only what cannot wait in the conversation,
   await expect(notes(page)).toContainText('第 2 条');
   await expect(notes(page).locator('[data-note-choices]')).toHaveCount(0);
   await shot(page, 'world');
-  await page.locator('[data-view=desk]').click();
-  const read = desk(page).locator('[data-story]');
+  await page.locator('[data-assistant-open]').click();
+  await page.locator('[data-assistant-tab=brief]').click();
+  const read = own(page).locator('[data-story]');
   await expect(read).toHaveCount(2);
-  await expect(desk(page).locator('[data-overview]')).toHaveText('同类应用开始免费提供自动记账。');
-  await expect(desk(page)).toContainText('关注 1 个来源');
+  await expect(own(page).locator('[data-overview]')).toHaveText('同类应用开始免费提供自动记账。');
+  await expect(own(page)).toContainText('关注 1 个来源');
   await shot(page, 'desk');
   expect(await misfits(page)).toEqual([]);
   await page.locator('[data-view=table]').click();
   await expect(page.locator('[data-desk-news]')).toHaveCount(0);
-  await page.locator('[data-view=desk]').click();
+  await page.locator('[data-assistant-open]').click();
+  await page.locator('[data-assistant-tab=brief]').click();
   // Taken to the conversation as a quotation, for the user to say what he likes about it.
   await read.first().getByRole('button', { name: '在对话中讨论' }).click();
   await expect(page.locator('[data-chat-composer]')).toContainText('同类应用已免费提供自动记账');
-  await desk(page).locator('[data-all-news]').click();
-  await expect(desk(page).locator('[data-received]')).toHaveCount(2);
+  await page.locator('[data-assistant-tab=brief]').click();
+  await own(page).locator('[data-all-news]').click();
+  await expect(own(page).locator('[data-received]')).toHaveCount(2);
   // What it is after and what it did are on its own page; an aim can be taken off it.
-  await desk(page).locator('[data-assistant-tab=notes]').click();
-  await expect(desk(page).locator('[data-work-log]')).toContainText('读了两篇报道');
-  await expect(desk(page).locator('[data-aims] li')).toHaveText('为记账应用找到第一批用户');
+  await own(page).locator('[data-assistant-tab=notes]').click();
+  await expect(own(page).locator('[data-work-log]')).toContainText('读了两篇报道');
+  await expect(own(page).locator('[data-aims] li')).toHaveText('为记账应用找到第一批用户');
   await shot(page, 'workspace');
   expect(await misfits(page)).toEqual([]);
-  await desk(page).locator('[data-aims] button').click();
-  await expect(desk(page).locator('[data-aims] li')).toHaveCount(0);
+  await own(page).locator('[data-aims] button').click();
+  await expect(own(page).locator('[data-aims] li')).toHaveCount(0);
 });
 
 test('Mission dates are locked, and which types are is the user’s choice', async ({ page }) => {

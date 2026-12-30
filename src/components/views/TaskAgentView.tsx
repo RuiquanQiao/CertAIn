@@ -9,12 +9,12 @@ import { isSameDay } from 'date-fns';
 import clsx from 'clsx';
 import type { NoteChoice } from '@/lib/ai/provider';
 import { NoteAnswers } from '../chat/NoteAnswers';
-import type { Task, TaskRelation, ViewKey, TimeBlock } from '@/types/domain';
+import type { Task, TaskRelation, ViewKey } from '@/types/domain';
 import type { TaskTreeIndex } from '@/lib/taskTree';
 import { aiProvider } from '@/lib/ai';
 import { claudeSignIn, claudeState, useAiSource } from '@/lib/ai/source';
 import {
-  chatsReady, choose, clearChat, emptyDraft, firstNew, patchMessage, resend, retry, send, setDraft, suggestDraft, stopReply, theDraft, theMessages, theRun, useChats,
+  chatsReady, choose, clearChat, emptyDraft, firstNew, patchMessage, resend, retry, send, setDraft, stopReply, theDraft, theMessages, theRun, useChats,
   watchChat, withReferences,
 } from '@/lib/agent/chats';
 import { prettyBytes, readPickedFile } from '@/lib/agent/attachments';
@@ -28,7 +28,7 @@ import { useT } from '@/lib/i18n';
 import { ClaudeAccess } from '../ClaudeAccess';
 import { ChangeSetReview } from '../agent/ChangeSetReview';
 import { ChatSearch } from '../chat/ChatSearch';
-import { AssistantPage } from '../desk/AssistantPage';
+import { HowItWorks } from '../chat/HowItWorks';
 import { Avatar, useAssistantName } from '../chat/Avatar';
 import { INVITED } from '../chat/commands';
 import { Composer } from '../chat/Composer';
@@ -65,8 +65,7 @@ export function TaskAgentView({
   onHide,
   onShowInGraph,
   onShowTasks,
-  onOpenDesk,
-  blocks,
+  onOpenAssistant,
   views,
   reservedRight = 0,
 }: {
@@ -86,9 +85,9 @@ export function TaskAgentView({
   onShowInGraph?: () => void;
   /** Open one of the user's views on the given tasks (docs/ai-agent.md X5). */
   onShowTasks?: (view: ViewKey, ids: string[]) => void;
-  /** Open the assistant's page beside the conversation; without it, it opens here. */
-  onOpenDesk?: () => void;
-  blocks: TimeBlock[];
+  /** Open the assistant's page, which the conversation is part of. Not given
+   *  when it is there already. */
+  onOpenAssistant?: () => void;
   /** The user's modules — which views the hand-over can offer. */
   views?: readonly ViewKey[];
   /** Width of the task panel lying over the right side; the chat moves over
@@ -111,8 +110,6 @@ export function TaskAgentView({
   const onboarding = !prefs.onboarded;
   const [notice, setNotice] = useState<string | null>(null);
   const [applying, setApplying] = useState(false);
-  /** The assistant's own page, in place of the conversation. */
-  const [about, setAbout] = useState(false);
   /** A message gone to from the search. */
   const [sought, setSought] = useState<number | null>(null);
   const [image, setImage] = useState<string | null>(null);
@@ -143,7 +140,7 @@ export function TaskAgentView({
     if (!empty) return toEnd();
     follow.current = false;
     if (scroller.current) scroller.current.scrollTop = 0;
-  }, [ready, empty, about, toEnd]);
+  }, [ready, empty, toEnd]);
   useEffect(() => {
     const el = scroller.current;
     const box = content.current;
@@ -155,7 +152,7 @@ export function TaskAgentView({
     watch.observe(box);
     watch.observe(el);
     return () => watch.disconnect();
-  }, [about]);
+  }, []);
   const first = Math.max(0, messages.length - count);
   const keep = useRef<number | null>(null);
   const lastTop = useRef(0);
@@ -181,7 +178,6 @@ export function TaskAgentView({
   }, [count]);
 
   const seek = (at: number) => {
-    setAbout(false);
     const idx = messages.findIndex((m) => m.at === at);
     if (idx < 0) return;
     follow.current = false;
@@ -382,17 +378,16 @@ export function TaskAgentView({
     >
       <header className="flex h-12 shrink-0 items-center gap-1 border-b border-[var(--color-border)] px-2.5">
         <div className="flex min-w-0 flex-1">
-          <button
+          {!onOpenAssistant ? <h2 className="self-center truncate pl-2 text-body font-medium">{t('assistant.tab.talk')}</h2> : <button
             type="button"
             data-assistant-open
-            aria-expanded={about}
-            onClick={() => (onOpenDesk ? onOpenDesk() : setAbout((v) => !v))}
+            onClick={onOpenAssistant}
             {...tip(t('assistant.open'))}
-            className={clsx('flex h-9 min-w-0 items-center gap-2 rounded-lg pl-1 pr-2 transition-colors hover:bg-[var(--color-bg-hover)]', about && 'bg-[var(--color-bg-hover)]')}
+            className="flex h-9 min-w-0 items-center gap-2 rounded-lg pl-1 pr-2 transition-colors hover:bg-[var(--color-bg-hover)]"
           >
             <Avatar size="1.75rem" />
             <span className="min-w-0 truncate text-body font-medium">{name}</span>
-          </button>
+          </button>}
           {run && <span data-chat-typing className="min-w-0 self-center truncate pl-1 text-label text-[var(--color-fg-dim)]">{t('chat.typing')}</span>}
         </div>
         <ChatSearch className={bar} onPick={seek} />
@@ -426,24 +421,16 @@ export function TaskAgentView({
         )}
       </header>
 
-      {about ? (
-        <AssistantPage tasks={tasks} index={index} blocks={blocks} onAsk={(x) => {
-          suggestDraft(x);
-          setAbout(false);
-        }} onDiscuss={(q) => {
-          setDraft({ quotes: [...theDraft().quotes, q] });
-          setAbout(false);
-        }} onBack={() => setAbout(false)} onSelectTask={onSelectTask} onChange={onChange} />
-      ) : (<>
       <div className="relative min-h-0 flex-1">
         <div ref={scroller} onScroll={onScroll} className="h-full overflow-y-auto [overflow-anchor:none]">
           <div ref={content} className="mx-auto flex min-h-full w-full max-w-[46rem] flex-col gap-5 px-4 pb-6 pt-6 @2xl:px-6">
             {empty && (
               // An invitation to talk, not a question to answer (docs/users.md §3).
               <div className="my-auto" data-chat-welcome>
-                <Avatar size="3.5rem" />
-                <h1 className="look-title mt-4 text-title">{t('agent.welcome.title')}</h1>
+                {onOpenAssistant && <span className="mb-4 block"><Avatar size="3.5rem" /></span>}
+                <h1 className="look-title text-title">{t('agent.welcome.title')}</h1>
                 <p className="mt-2 text-body leading-relaxed text-[var(--color-fg-dim)]">{t('agent.welcome.body')}</p>
+                <div className="mt-7"><HowItWorks views={views ?? []} /></div>
                 {(available || !DEMO) && (
                   <>
                     <div className="mt-6 text-label text-[var(--color-fg-dim)]">{t(onboarding ? 'agent.welcome.starters' : 'chat.offers')}</div>
@@ -559,7 +546,7 @@ export function TaskAgentView({
           onSent={toEnd}
         />
       </div>
-      </>)}
+      
 
       {dragOver && (
         <div className="pointer-events-none absolute inset-2 z-30 flex items-center justify-center rounded-2xl border-2 border-dashed border-[var(--color-accent)] bg-[var(--color-bg)]/85 text-heading font-medium">
