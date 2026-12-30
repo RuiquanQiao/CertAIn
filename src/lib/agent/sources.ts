@@ -190,9 +190,14 @@ export interface Wanted {
   /** The page to open, where `url` is a feed. */
   home?: string;
   by: Source['by'];
+  /** Take in what has come out since then, for a page that is not empty on the first day. */
+  since?: number;
 }
 export type Followed = { source: Source; already?: true } | { failed: 'address' | 'unreadable' | 'full' };
-/** Follow a page. What is on it now counts as known: only what comes after is news. */
+/** From one source, of what came out before it was followed. */
+const FIRST = 4;
+/** Follow a page. What is on it now counts as known: only what comes after is
+ *  news, unless `since` asks for the last days as well. */
 export async function follow(w: Wanted, now = Date.now()): Promise<Followed> {
   await loadSources();
   const address = publicAddress(/^[a-z]+:\/\//i.test(w.url) ? w.url : `https://${w.url}`);
@@ -216,7 +221,9 @@ export async function follow(w: Wanted, now = Date.now()): Promise<Followed> {
     ...(way.feed ? { feed: way.feed } : {}), ...(way.log ? { log: true as const } : {}), ...(w.why ? { why: w.why.slice(0, 160) } : {}), goals: w.goal ? [w.goal] : [], by: w.by, addedAt: now,
     okAt: now, askedAt: now, known: marks(way.items, !!way.feed), came: 0, told: 0, ...newest(way.items, undefined),
   };
-  await save({ sources: [...data.sources, source] });
+  const recent = w.since ? (await withDates(way.items.slice(0, way.feed || way.log ? 50 : 6), !way.feed && !way.log)).filter((i) => i.at && i.at >= w.since! && i.at <= now + DAY).slice(0, FIRST) : [];
+  source.came = recent.length;
+  await save({ sources: [...data.sources, source], ...taken(recent, source, now) });
   return { source };
 }
 export const unfollow = async (id: string): Promise<void> => {
@@ -242,6 +249,27 @@ export async function followAll(opml: string, tell?: (done: number, of: number) 
 const newest = (items: FeedItem[], was: number | undefined) => {
   const at = Math.max(was ?? 0, ...items.map((i) => i.at ?? 0).filter((x) => x <= Date.now() + DAY));
   return at ? { newestAt: at } : {};
+};
+/** Links carry no day; the article does. */
+async function withDates(items: FeedItem[], ask: boolean): Promise<FeedItem[]> {
+  if (!ask) return items;
+  const dated = new Map<string, number>();
+  await some(items.slice(0, 12), async (i) => {
+    const article = await getPage(i.url);
+    const at = article && publishedAt(article.text);
+    if (at) dated.set(i.id, at);
+  });
+  return items.map((i) => (dated.has(i.id) ? { ...i, at: dated.get(i.id)! } : i));
+}
+/** Into the inbox, and on record. */
+const taken = (fresh: FeedItem[], s: Source, now: number): Pick<Saved, 'inbox' | 'received'> => {
+  const waiting = new Set(data.inbox.map((i) => i.id));
+  const had = new Set(data.received.map((r) => r.id));
+  return {
+    inbox: [...data.inbox, ...fresh.filter((i) => !waiting.has(i.id)).map((i) => ({ ...i, source: s.id, foundAt: now }))]
+      .filter((i) => now - i.foundAt < STALE).slice(-INBOX),
+    received: [...data.received, ...fresh.filter((i) => !had.has(i.id)).map((i): Received => ({ id: i.id, title: i.title, url: i.url, from: s.name, foundAt: now, ...(i.at ? { at: i.at } : {}) }))].slice(-RECEIVED),
+  };
 };
 /** A few at a time. */
 async function some<T>(list: T[], work: (x: T) => Promise<unknown>, at = 4): Promise<void> {
@@ -269,22 +297,11 @@ export async function askSources(now: number, list = sourcesDue(now)): Promise<n
     let fresh = items.filter((i) => !known.has(i.id) && !(!s.feed && known.has(headline(i))) && !old(i.at));
     const rebuilt = !s.feed && fresh.length >= SUSPECT && fresh.length > items.length / 2;
     if (!s.feed && !s.log && fresh.length) {
-      // Links carry no day. The article does; after a new design only those
-      // that say they are recent count.
-      const dated = new Map<string, number | undefined>();
-      await some(fresh.slice(0, 12), async (i) => {
-        const article = await getPage(i.url);
-        dated.set(i.id, article ? publishedAt(article.text) : undefined);
-      });
-      fresh = fresh.flatMap((i) => {
-        const at = dated.get(i.id);
-        return (rebuilt ? !at || old(at) : old(at)) ? [] : [{ ...i, ...(at ? { at } : {}) }];
-      });
+      // After a new design only those that say they are recent count.
+      fresh = (await withDates(fresh, true)).filter((i) => !(rebuilt ? !i.at || old(i.at) : old(i.at)));
     } else if (rebuilt) fresh = fresh.filter((i) => i.at);
     if (!data.sources.some((x) => x.id === s.id)) return;
     came += fresh.length;
-    const waiting = new Set(data.inbox.map((i) => i.id));
-    const had = new Set(data.received.map((r) => r.id));
     await save({
       sources: data.sources.map((x) =>
         x.id !== s.id ? x : {
@@ -292,9 +309,7 @@ export async function askSources(now: number, list = sourcesDue(now)): Promise<n
           known: [...new Set([...marks(items, !!s.feed), ...x.known])].slice(0, Math.max(KNOWN, items.length * 2)), ...newest(s.feed || s.log ? items : fresh, x.newestAt),
           ...(rebuilt ? { rebuiltAt: now } : {}),
         }),
-      inbox: [...data.inbox, ...fresh.filter((i) => !waiting.has(i.id)).map((i) => ({ ...i, source: s.id, foundAt: now }))]
-        .filter((i) => now - i.foundAt < STALE).slice(-INBOX),
-      received: [...data.received, ...fresh.filter((i) => !had.has(i.id)).map((i): Received => ({ id: i.id, title: i.title, url: i.url, from: s.name, foundAt: now, ...(i.at ? { at: i.at } : {}) }))].slice(-RECEIVED),
+      ...taken(fresh, s, now),
     });
   });
   return came;

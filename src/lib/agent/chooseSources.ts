@@ -13,6 +13,8 @@ import { choseSources, follow, loadSources, theSources, type Source } from './so
  * fields, plus a few the model knows of, which count only if they answer.
  */
 const MORE = 6;
+/** The last days are looked through at once, so that the page has something on it. */
+const FIRST_MS = 7 * 86_400_000;
 /** Nothing fitted: look again once more is known of the user. */
 const AGAIN_MS = 3 * 86_400_000;
 
@@ -72,7 +74,7 @@ export async function chooseSources(o: {
   const rest = [...wanted];
   await Promise.all(Array.from({ length: 4 }, async () => {
     for (let x = rest.shift(); x; x = rest.shift()) {
-      const f = await follow({ ...x, by: 'assistant' }, o.now).catch(() => null);
+      const f = await follow({ ...x, by: 'assistant', since: o.now - FIRST_MS }, o.now).catch(() => null);
       if (f && 'source' in f && !f.already) added.push(f.source);
     }
   }));

@@ -309,15 +309,18 @@ describe('sources', () => {
     expect(theSources()).toEqual([]);
     await watchSources({ ...o, now: NOW + DAY }, provider as never);
     expect(spy).toHaveBeenCalledTimes(1);
-    pages.set(SHELF[0]!.url, feed(['发布', NOW]));
+    pages.set(SHELF[0]!.url, feed(['发布', NOW + 2 * DAY], ['旧发布', NOW - 30 * DAY]));
     pages.set('https://blog.example.org/', '<link rel="alternate" type="application/rss+xml" href="/feed">');
     pages.set(FEED, feed(['旧文章', NOW]));
-    answers.push('{"pick":[1,2,999],"more":[{"name":"示例博客","url":"https://blog.example.org/","why":"同类应用"},{"url":"https://made-up.example.org/"}]}');
+    answers.push('{"pick":[1,2,999],"more":[{"name":"示例博客","url":"https://blog.example.org/","why":"同类应用"},{"url":"https://made-up.example.org/"}]}', '{"open":[]}');
     await watchSources({ ...o, now: NOW + 4 * DAY }, provider as never);
     expect(theSources().map((s) => [s.name, s.url]).sort()).toEqual([[SHELF[0]!.name, SHELF[0]!.home], ['示例博客', 'https://blog.example.org/']].sort());
+    // The last days are taken in at once, what is older is not, and all of it is judged.
+    expect(theReceived().map((r) => r.title).sort()).toEqual(['发布', '旧文章'].sort());
+    expect(inbox()).toEqual([]);
     // From then on only the sources are asked.
     await watchSources({ ...o, now: NOW + 9 * DAY }, provider as never);
-    expect(spy).toHaveBeenCalledTimes(2);
+    expect(spy).toHaveBeenCalledTimes(3);
     spy.mockRestore();
   });
 
