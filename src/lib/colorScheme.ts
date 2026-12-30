@@ -34,7 +34,7 @@ export const TINT_CAP = 0.6;
  * number. That is exactly the bug this shape retired (2026-08-22) — a purely
  * organisational parent with its hours split across children rendered at the
  * lightest end of the band while its row printed the biggest total on screen.
- * The user's ruling: "当然是按它和子任务加起来的估时算".
+ * So a task's estimate is always its own plus its subtasks'.
  */
 export interface BlockMetric {
   /** Rolled-up time actually spent, in ms. */
@@ -188,7 +188,7 @@ const MONO_PROGRESS_ALPHA = 0.1;
  *  - **horizontal extent** says how far along it is: the done fraction paints
  *    at that depth, the rest drops to the FLOOR of the depth band.
  *
- * That's the user's rule (2026-08-22), and it exists because the old shape — a
+ * The rule dates from 2026-08-22, and it exists because the old shape — a
  * 3px bar in the raw hue, laid over a block already washed in the same hue —
  * became unreadable for whichever member the dynamic range sends to the band
  * cap. And the dynamic mapping always sends exactly one member there, so that
@@ -218,8 +218,8 @@ export function blockProgressBackground(
      *    to see and identify by hue, so its rectangle can never be blank.
      *  - `'none'` (the schedule): **transparent, and no base layer either**. There
      *    a cell at 0% means "I did nothing in this period", and nothing is exactly
-     *    what it should look like (user, 2026-09-19: 「stack 里面有表达 0% 进度的
-     *    任务 type 的需求而这里没有，0% 投入的课程就是空白」).
+     *    what it should look like (2026-09-19): a period nobody worked in is blank,
+     *    while the stack does need to show a member at 0%.
      *
      * The two are genuinely different meanings of zero, which is why this is a
      * parameter rather than one of them quietly winning.

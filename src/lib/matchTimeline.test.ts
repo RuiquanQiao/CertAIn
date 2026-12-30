@@ -204,7 +204,7 @@ describe('the default preset matches live 2026 (patch 26.1) values', () => {
   });
 
   it('ships no pre-game, so the game clock IS the session clock', () => {
-    // The user's call: starting the timer is kickoff, so 14:00 on the strip
+    // By decision, starting the timer is kickoff, so 14:00 on the strip
     // means fourteen minutes of work — no mental offset.
     expect(DEFAULT_MATCH_PREFS.preGame).toEqual([]);
     const tl = buildMatchTimeline(DEFAULT_MATCH_PREFS, 14 * MIN);

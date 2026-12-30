@@ -5,7 +5,7 @@
  * an empty week is 130 world px, so at 3% it is 4 px on screen. Giving every
  * week its full two-line label inside its own column made narrow columns wrap
  * "WK / 7/27 – 8/2" into a tall stack of fragments that spilled over each other
- * (user, 2026-11-10: "如此基础的缩放后的文字显示取舍都做不好！？"). Same
+ * (fixed 2026-11-10). Same
  * trade every chart axis and map makes: a label is shown only where it fits,
  * shortened before it is dropped, and never drawn on top of another one.
  *

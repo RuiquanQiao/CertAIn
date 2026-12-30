@@ -94,8 +94,7 @@ describe('schedule geometry', () => {
   });
 
   it('lays the schedule out as ROWS: periods with the gaps between them', () => {
-    // 空档（课间）也是一行——用户 2026-09-19：「你这 10min between 不还是什么
-    // 进度条都没有么？！」
+    // 空档（课间）也是一行，也有进度条（2026-09-19 定）。
     const rows = scheduleRows(normaliseSlots([slot('a', 460, 490), slot('b', 500, 545)]));
     expect(rows.map((r) => [r.type, r.key, r.startMin, r.durationMin])).toEqual([
       ['slot', 'a', 460, 30],
@@ -145,8 +144,8 @@ describe('where a note lands', () => {
   });
 
   it('never files a note into a GAP row — those rows take no writing', () => {
-    // 用户 2026-09-19：「不要有文本框，我不在乎课间干了什么，只在乎我利用了多少
-    // 时间。」所以归属只在节次行之间分：07:41–07:49 整段落在课间里的记录进
+    // 课间只看利用了多少时间，不收文字（2026-09-19 定）。
+    // 所以归属只在节次行之间分：07:41–07:49 整段落在课间里的记录进
     // 「表外」，而不是进一个没有输入口、看不见的桶。
     expect(rowForRange(rows, 461, 469)?.type).toBe('gap'); // 几何上确实是课间
     expect(rowForRange(writableRows(rows), 461, 469)).toBeNull(); // 但它不收字
@@ -338,7 +337,7 @@ describe('period names follow the language setting until the user renames one', 
 
 describe('utilisation — every period gets one, rest included', () => {
   it('is tracked / length, clamped, and says nothing about good or bad', () => {
-    // 用户的原话就是这个数：课间 30 分钟里用掉 18 分钟 = 60%。
+    // 例如课间 30 分钟里用掉 18 分钟 = 60%。
     expect(slotUtilisation(18 * 60_000, 30 * 60_000)).toBeCloseTo(0.6);
     expect(slotUtilisation(0, 30 * 60_000)).toBe(0);
     // 窗口已经把投入裁过了，理论上不会超；真超了也夹在 1，不画出格。
@@ -396,9 +395,8 @@ describe('the one-shot reseed of the old literal seed names', () => {
 });
 
 describe('the fill means "how much of this period I used" — and 0% is blank', () => {
-  // 用户 2026-09-19：「stack 里面有表达 0% 进度的任务 type 的需求而这里没有，
-  // 0% 投入的课程就是空白，所以 schedule 视图里面的进度条右边的部分就是应该
-  // 没有颜色。」课表传 `rest: 'none'`，征程仍然用默认的地板色。
+  // 课表里 0% 投入的一节就是空白，进度条右边的部分没有颜色；征程里 0% 的成员
+  // 仍须看得见（2026-09-19 定）。课表传 `rest: 'none'`，征程仍然用默认的地板色。
   const scheme = { titleColor: 'type', blockColor: 'type', blockDepth: 'actual' } as const;
   const metric = { elapsedMs: 20 * 60_000, estimateMin: 30 };
   const args = [metric, '#ff8800', 0, scheme, undefined, undefined] as const;

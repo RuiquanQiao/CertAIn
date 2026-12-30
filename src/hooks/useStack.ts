@@ -112,8 +112,8 @@ export function useStack(
     [tasks, index, refresh, onTasksChanged],
   );
 
-  /** Put a task down — and everything under it with it ("父任务出栈了，子任务
-   *  也出栈了"). Only a MEMBER can be put down; a task that is on the stack
+  /** Put a task down — and everything under it with it: when a parent leaves the
+   *  stack, its subtasks leave too. Only a MEMBER can be put down; a task that is on the stack
    *  because an ancestor is holds no flag of its own, and popping it out from
    *  under that ancestor isn't a thing this model can express. */
   const drop = useCallback(
@@ -138,7 +138,7 @@ export function useStack(
   /**
    * 收兵 — one press: this campaign ends and the stack is empty afterwards.
    *
-   * **Everything comes off, whatever its status** (user, 2026-08-24). Getting
+   * **Everything comes off, whatever its status** (2026-08-24). Getting
    * six weeks of revision to 80% each is exactly the kind of stretch worth
    * calling over: none of it is `done`, all of it is a relief, and dragging the
    * remainder into the next campaign would make the relief a lie. Nothing is
@@ -179,8 +179,8 @@ export function useStack(
   // **Finishing something never takes it off the stack.** It stays a member,
   // struck through, and the stack fills up with what this campaign got done —
   // until nothing on it is unfinished, which is the moment 收兵 exists for.
-  // (User, 2026-08-23: "如果任务完成就出栈，那么栈永远没有清空的时候，今天出一
-  // 个，明天进一个，这不就是永久劳役嘛！？" — the old auto-pop turned the stack
+  // (2026-08-23: the old auto-pop meant the stack was never clear, one out today and
+  // one in tomorrow, endless drudgery. It turned the stack
   // into a leaking to-do queue you could never stand back and look at.)
   //
   // A task can reach a terminal status from anywhere — the table, the graph,

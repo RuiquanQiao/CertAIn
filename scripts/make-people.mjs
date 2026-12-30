@@ -2,9 +2,11 @@
 // app can open, dated from today. Never inside this project (CLAUDE.md).
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 
-const out = process.env.CERTAIN_PEOPLE_DIR ?? 'E:\\Forge\\certain-data\\虚构用户';
+// CERTAIN_PEOPLE_DIR, or certain-data beside the repository.
+const out = process.env.CERTAIN_PEOPLE_DIR ?? fileURLToPath(new URL('../../certain-data/虚构用户', import.meta.url));
 const vite = await createServer({ server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } });
 try {
   const { STAGES } = await vite.ssrLoadModule('/e2e/people/stages.ts');

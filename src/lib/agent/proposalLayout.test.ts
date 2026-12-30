@@ -57,7 +57,7 @@ describe('layoutProposal', () => {
   });
 
   it('has nothing to focus when nothing in the proposal is drawable', () => {
-    const ops: ChangeOp[] = [{ kind: 'remember', text: '在读 ANU' }];
+    const ops: ChangeOp[] = [{ kind: 'remember', text: '在读硕士' }];
     expect(layoutProposal(ops, place(ops), boxOf).focus).toBeNull();
   });
 });

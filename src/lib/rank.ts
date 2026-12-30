@@ -5,7 +5,7 @@
  * user can sit through a 40-minute stretch and feel it produced nothing, but
  * will happily queue LoL game after LoL game. One of the reasons is that a
  * ranked ladder turns a pile of individual games into a single legible number
- * that goes up — "上升了就是进步了" — on rules everybody can state in a sentence.
+ * that goes up — up means progress — on rules everybody can state in a sentence.
  * So a work session is a GAME, the user calls it a win or a loss, and this
  * module turns that verdict stream into an LP curve.
  *
@@ -27,7 +27,7 @@
  *   - Master/Grandmaster/Challenger at +0/+200/+500 LP above the Diamond I cap
  *
  * Deliberately NOT copied:
- *   - LP DECAY for inactivity. The user vetoed it: this ladder must never
+ *   - LP DECAY for inactivity. Ruled out: this ladder must never
  *     punish a bad week on its own initiative (docs/ai-agent.md C5 文案纪律 —
  *     no 责难). LP only ever moves because the user rated a session.
  *   - Server-population cutoffs for the apex tiers. There is no ladder of other
@@ -38,11 +38,11 @@
  *
  * ── The one house rule ───────────────────────────────────────────────────
  *
- * Session length picks the GAME MODE, which is where the user's actual problem
- * ("20 分钟做不了什么") gets answered:
+ * Session length picks the GAME MODE, which answers the feeling that twenty
+ * minutes are too short to do anything:
  *   < 10 min  → REMAKE. Someone AFK'd; the game never counted. No LP, no record.
  *   10–25 min → ARAM. Counts, but at `aramWeight` of a ranked game's swing
- *               (user's call: half. LoL gives ARAM no LP at all).
+ *               (half by default. LoL gives ARAM no LP at all).
  *   ≥ 25 min  → RANKED. Full swing.
  * Both thresholds and the ARAM weight are user prefs, not constants here.
  *

@@ -11,7 +11,8 @@ import { localDateString } from '@/lib/calendarDays';
 /**
  * Propose a deadline shift for an overdue / at-risk goal (a parentless
  * top-level task, docs/ai-agent.md C5) — the embodiment of the product's promise:
- * "后挪比沉默更让用户感到确定". The agent walks the goal subtree's remaining
+ * a date moved openly gives more certainty than silence. The agent walks the goal
+ * subtree's remaining
  * estimates, picks a new `deadline` that's actually achievable, and ships the
  * verdict back to `ok` via update_task.
  *

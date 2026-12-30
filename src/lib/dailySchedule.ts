@@ -6,9 +6,9 @@ import type { TimeBlock } from '@/types/domain';
  * The pace plan — the user's typical day, which the Analytics work / rest cards
  * measure against. Expressed in clock minutes from local midnight (V4).
  *
- * Until 2026-10-31 this was a constant in code. The user's ask that day: "让我
- * 有办法自己调，哪些时间是完全无法利用的，哪些时间是可以桌前学习的但是只有百分
- * 之多少是严格桌前学习、剩下的是休息". So it is now a user asset stored in
+ * Until 2026-10-31 this was a constant in code. But which hours cannot be used at
+ * all, which are desk hours, and how much of those is strict work rather than rest
+ * differ from person to person. So it is now a user asset stored in
  * `AppPrefs.paceSegments`; `DEFAULT_PACE_SEGMENTS` is only the SEED (V2).
  *
  * Two kinds of time range:
@@ -48,7 +48,7 @@ export interface PaceSegment {
   strictPct: number;
 }
 
-/** 50 minutes of every desk hour — "每小时可以有 1/6 的时间休息". A fraction,
+/** 50 minutes of every desk hour — a sixth of the hour is rest. A fraction,
  *  not 83, so 12h of desk lands on exactly 10h. */
 export const DEFAULT_STRICT_PCT = (5 / 6) * 100;
 

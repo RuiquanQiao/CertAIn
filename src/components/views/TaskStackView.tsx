@@ -86,8 +86,8 @@ import { ICON } from '@/lib/iconSize';
  *     wording discipline applies: that is a prediction updated, never a failure.
  *
  * Nothing here interrupts: no timer-side popup, no checkpoint, no ritual to
- * perform mid-flow. It's a thing you look at afterwards, which is the only
- * shape of encouragement the user has ever accepted (碎碎念 7.9).
+ * perform mid-flow. It's a thing you look at afterwards: encouragement that
+ * interrupts the work it is meant to encourage defeats itself.
  *
  * The single dialog in the file doesn't break that rule — it opens on 收兵,
  * i.e. on a button you pressed to END something, at the one moment there is
@@ -187,9 +187,9 @@ export function TaskStackView({
   // ── 盖棺定论 also means the numbers stop moving ───────────────────────────
   //
   // A campaign that has been 收兵'd is a RECORD, and a record that reads
-  // differently every time you open it is not one (user, 2026-09-01: "不论何时
-  // 点开 stack 看到的都是当时收官时的进度"). So every number on this screen is
-  // asked about ONE moment: now while the leg runs, and `closedAt` forever
+  // differently every time you open it is not one (2026-09-01): whenever it is
+  // opened, it shows how far things stood when it was called. So every
+  // number on this screen is asked about ONE moment: now while the leg runs, and `closedAt` forever
   // after (`legClosedAt` below is that moment, undefined while it runs).
   //
   // **Nothing is snapshotted to achieve that.** Hours already carry their own
@@ -320,9 +320,8 @@ export function TaskStackView({
   // twice over: the chip drew itself in the task's type colour no matter what
   // the palette said (V3 / A1 — one colour language, no exceptions), and more
   // basically, a finished task is a RESULT of this campaign, not an appendix to
-  // it. It stays in the ranks, struck through, with its bar full (user,
-  // 2026-08-23: "完成的任务按照 color scheme 正常变成绿色然后进度条推到底不就
-  // 行了！？").
+  // it. It stays in the ranks, struck through, in its scheme colour and with its
+  // bar full (2026-08-23).
   const listIds = useMemo(() => {
     if (!shown) return [];
     const order: string[] = [];
@@ -357,8 +356,8 @@ export function TaskStackView({
   // Hours this campaign has actually consumed: every block logged inside the
   // leg's window on a task that belongs to it (a member, or anything under one
   // — S5's rollup rule). "3 天" alone says how long the campaign has been open,
-  // which is not the same question as how much of yourself went into it (user,
-  // 2026-08-24) — a 7-day leg with 4 hours in it and one with 40 read very
+  // which is not the same question as how much of yourself went into it
+  // (2026-08-24) — a 7-day leg with 4 hours in it and one with 40 read very
   // differently, and only one of those numbers was on screen.
   const investedMs = useMemo(() => {
     if (!shown) return 0;
@@ -471,7 +470,7 @@ export function TaskStackView({
   // goal is any task with no parent). That's what the sub-line under a title
   // says now: on a stack of six week-N revision tasks, "week5" tells you
   // nothing you can't see, while the course they all hang under is the thing
-  // you're actually carrying (user, 2026-08-24). A member that IS a goal shows
+  // you're actually carrying (2026-08-24). A member that IS a goal shows
   // nothing — it would only be repeating its own title.
   const goalTitleOf = useMemo(
     () => (id: string) => {
@@ -610,7 +609,7 @@ export function TaskStackView({
         //   scope — what re-planning did on top of that: taking more on, or
         //           re-estimating what you already had.
         //
-        // Colouring by cause is the user's ask (2026-08-24): a finish that
+        // Coloured by cause (2026-08-24): a finish that
         // slipped because a day held 2 hours instead of 7 is a completely
         // different fact from one that slipped because you signed up for more,
         // and a bar that draws them identically is hiding the only thing you
@@ -854,8 +853,8 @@ export function TaskStackView({
           >
             <ChevronLeft size={ICON.md} />
           </button>
-          {/* The version number IS the naming handle (user, 2026-10-01: "点击版本
-           *  号即可命名"), on every leg — running or called. A campaign can be
+          {/* The version number IS the naming handle (2026-10-01: a
+           *  click names it), on every leg — running or called. A campaign can be
            *  named the moment it starts, so you know what this stretch is FOR
            *  while you're in it; and it can be renamed any time after, since you
            *  don't always know what a campaign was until a week later. 收兵 no
@@ -1299,7 +1298,7 @@ const DAILY_WINDOW_PRESETS = [7, 14, 30, 90];
  * against hours everywhere else.
  *
  * The projection divides the remaining weight by `dailyHours`, and that number
- * is a **bet**: the user picked 7 because a day rarely holds the 10 it looks
+ * is a **bet**: the default is 7 because a day rarely holds the 10 it looks
  * like it should. This is the ledger that settles the bet. The dashed line is
  * the assumption; the bars are what happened; the gap between them is exactly
  * why a projected finish date drifts.
@@ -1602,7 +1601,7 @@ const EDGE_W = 5;
  * other view in the app could: **how did these several days actually sit in my
  * month, and how far did each one's ending keep moving?**
  *
- * The wave (the user's image, 2026-08-22 — "像海浪推上沙滩一样"): almost every
+ * The wave (2026-08-22), like the sea climbing a beach: almost every
  * campaign's expected finish moves, because you take more on or re-estimate
  * what you have. So the bar isn't one flat block. Each version left a tide mark
  * where the finish stood at that moment, and the marks read left to right like
@@ -1675,8 +1674,8 @@ function LegMonthBand({
   // ── The name flows with the bar ────────────────────────────────────────────
   // A bar that crosses a week wraps onto the next row, and its name wraps with
   // it: whatever doesn't fit on this week's piece of the bar carries on along
-  // the next week's piece, like a sentence onto the next line (user,
-  // 2026-10-01: "那么长的一条 stack 凭什么不能显示全啊，非得挤在一行！"). The
+  // the next week's piece, like a sentence onto the next line (2026-10-01: a long
+  // name must be readable in full, not squeezed into one row). The
   // first cut wrote the name only on the starting week's LIVED stretch and cut
   // it off there, leaving every later row of the same bar blank.
   //
@@ -2041,19 +2040,19 @@ function legLabel(leg: StackLeg): string {
  *
  * `rename` — opened by clicking the version number (or the name beside it), on
  * any leg, running or called. A campaign gets its name whenever the user wants
- * to give it one, from the very start (user, 2026-10-01).
+ * to give it one, from the very start (2026-10-01).
  *
  * `close` — 收兵 only ENDS the leg now; it asks for no name. The dialog stays
  * as a one-step confirmation because 收兵 empties the stack and has no undo,
  * and a stray click on the header must not end a campaign. Enter confirms. It
  * shows the leg's name so you can see which campaign you're calling.
  *
- * Neither interrupts anything (碎碎念 7.9, [[feedback_no_ritual_mechanics]]):
+ * Neither interrupts anything (docs/relation-graph.md, part six):
  * both open only from a button the user pressed.
  *
- * The field GROWS with what you write (user, 2026-08-31: "就不能随着文本内容增多
- * 而变高吗"). A campaign's name is a sentence about a week of your life —
- * "COMP8715 week5 Wed meeting & Fri COMP6464 meeting" is a perfectly ordinary
+ * The field GROWS with what you write (2026-08-31). A campaign's name is a
+ * sentence about a week of your life —
+ * "CS301 week5 Wed meeting & Fri CS402 meeting" is a perfectly ordinary
  * one — and a one-line box that scrolls its own beginning out of sight makes you
  * name the thing blind. It's still a single-line name (Enter submits, never
  * inserts a newline); the box only wraps and gains rows so the whole name is on
@@ -2160,11 +2159,11 @@ function LegNameDialog({
                 }
               }}
               placeholder={t('stack.namePlaceholder')}
-              // No length cap (user, 2026-08-31: "把 80 字符上限拿掉"). A campaign's
+              // No length cap (the 80-character one went 2026-08-31). A campaign's
               // name is the one sentence you get to write about a week of your life
               // and nothing downstream needs it short — the header truncates at
               // 22rem on its own, the hover card shows the rest, and the box above
-              // grows to hold however much you wrote. See V2 / [[feedback_no_hardcoded_limits]].
+              // grows to hold however much you wrote. See V2 (docs/relation-graph.md).
               // `resize-none`: the height is already the text's own, so the grip
               // would only fight the measurement on the next keystroke. `max-h`
               // keeps an absurdly long name from pushing 收兵 and 取消 off the
@@ -2323,7 +2322,7 @@ const StackRow = memo(function StackRow({
   // On a CLOSED leg the current status doesn't get a vote: `isCleared` is this
   // campaign's own record of what it finished, and something you got round to
   // last night belongs to whatever campaign you were in last night — not to this
-  // one (user, 2026-09-01).
+  // one (2026-09-01).
   const done = isCleared || (!frozen && isTerminalStatus(task.status));
   const pct = done ? 1 : estimateMin > 0 ? Math.min(1, spentMin / estimateMin) : 0;
   const titleColor = resolveTitleColor(task, typeColor, scheme, statusColor);
@@ -2385,7 +2384,7 @@ const StackRow = memo(function StackRow({
           {task.title}
         </div>
         {/* Status + the GOAL this hangs under, and nothing else. The times and
-         *  the open-subtask count both left (user, 2026-08-24): the block IS
+         *  the open-subtask count both left (2026-08-24): the block IS
          *  the progress bar (S7) and the detail page holds the figures, while
          *  a goal title is long and was being squeezed into a corner by
          *  numbers you could already read off the bar. */}
@@ -2398,8 +2397,8 @@ const StackRow = memo(function StackRow({
         {/* The app's one timer button (`TimerCell`) — same solid glyph, same
          *  pulse while running, same hit box as the graph / table / kanban /
          *  timeline. This view had grown its own outline-icon copy, which is
-         *  exactly the kind of near-duplicate that drifts (user, 2026-08-24:
-         *  "也许应该遵从 DRY 原则让几个视图都用同一个 start timer 代码"). */}
+         *  exactly the kind of near-duplicate that drifts (2026-08-24: every view
+         *  starts a timer through the same code). */}
         <TimerCell
           taskId={task.id}
           isActive={isActive}
@@ -2489,7 +2488,7 @@ const StackRow = memo(function StackRow({
  * The burn-down: how much you were carrying, over the days of the campaign.
  *
  * It falls continuously as hours go in and STEPS at each finished task — those
- * steps are the milestones the user asked for, and they are labelled with what
+ * steps are the milestones, and they are labelled with what
  * was actually finished. The dashed line is an even-pace reference from the
  * latest version's scope, not a verdict: being above it means the campaign is
  * longer than planned, which is information, not a rebuke.
@@ -2642,7 +2641,7 @@ function Burndown({
          *  the user has set it to since). It used to take the task's TYPE
          *  colour, which made finishing a mission-type task show up as a red
          *  dot on the curve: the app's own colour language saying "blocked /
-         *  danger" at the exact moment something went right (user, 2026-08-24).
+         *  danger" at the exact moment something went right (2026-08-24).
          *  Hue by meaning, not by whichever axis the block palette happens to
          *  be on. */}
         {points.map((p, i) => {

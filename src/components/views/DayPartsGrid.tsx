@@ -19,11 +19,11 @@ import { Tooltip } from '@/components/ui/Tooltip';
 /**
  * One third of one day, drawn as a panel ON THE HOUR GRID.
  *
- * WHY IT LIVES ON THE GRID (user, 2026-08-17, after I got it wrong once): the
+ * WHY IT LIVES ON THE GRID (2026-08-17, the second attempt): the
  * reason to put this in Time Blocks rather than Calendar is precisely that Time
  * Blocks HAS the hour canvas. Pinning the thirds to it gives each one the
  * vertical space its own hours are worth — a morning of 00:00–11:00 is ~440px
- * tall — which is room for real content. My first attempt threw the axis away
+ * tall — which is room for real content. The first attempt threw the axis away
  * and rebuilt a Calendar-shaped 3x7 table, which both duplicated the Calendar
  * and squeezed every third into ~86px, where nothing useful fits.
  *
@@ -125,7 +125,7 @@ export function DayPartPanel({
 
   // Any task CLOSED in this part is surfaced regardless of how much time it took
   // — finishing something is the point of the third even when the minutes were
-  // few (user, 2026-08-20). Rendered as ordinary bars: a redeemer already worked
+  // few (2026-08-20). Rendered as ordinary bars: a redeemer already worked
   // into `display` stays there (never twice), so only the closed tasks MISSING
   // from it are appended, and even a 0-time part that just got something marked
   // done shows it. (This is also what spares a thin part the "squandered"
@@ -220,8 +220,8 @@ export function DayPartPanel({
 /**
  * A main task drawn as a HORIZONTAL BAR, with the name laid over it.
  *
- * The user first designed this as "the name IS the track" (darken the 30%→50%
- * stretch of the letters). They reversed it (2026-08-18): colour inside the
+ * This was first designed as "the name IS the track" (darken the 30%→50%
+ * stretch of the letters). That was reversed (2026-08-18): colour inside the
  * glyphs read badly, so the whole row is now a bar and progress is a fill on the
  * bar, with the name sitting on top in a plain readable colour.
  *
@@ -234,7 +234,7 @@ export function DayPartPanel({
  *     It's a MIDDLE segment, not a 0→x fill, because the datum is "this session
  *     did the 30–50% chunk of the task's life". It used to be a deeper fill of
  *     the same hue, but on a heavy task the track is already near-max depth and
- *     swallowed it (user, 2026-08-18); bright sharp-edged rules are a channel of
+ *     swallowed it (2026-08-18); bright sharp-edged rules are a channel of
  *     their own, so they read at any track weight. An unfinished task has no
  *     honest stretch, so it shows only the flat track — that absence is the "not
  *     settled yet" signal.
@@ -276,7 +276,7 @@ function MainTaskLine({
   // Progress marker: a VERY DEEP rule — the hue pushed hard toward the
   // foreground colour, so it lands near-black in light mode (near-white in dark),
   // always high-contrast against the track whatever its depth. (Brightening it
-  // instead washed out; user, 2026-08-18.) Two rules bracket the covered stretch.
+  // instead washed out; 2026-08-18.) Two rules bracket the covered stretch.
   const progressMark = `color-mix(in srgb, ${hue} 30%, var(--color-fg))`;
 
   return (

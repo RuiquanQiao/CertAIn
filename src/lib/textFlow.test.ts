@@ -17,9 +17,9 @@ describe('flowText', () => {
   });
 
   it('breaks Latin text at a space rather than inside a word', () => {
-    const [a, b] = flowText('only accomplished the COMP8020', [20, 40], mono);
+    const [a, b] = flowText('only accomplished the DATA4021', [20, 40], mono);
     expect(a).toBe('only accomplished');
-    expect(b).toBe('the COMP8020');
+    expect(b).toBe('the DATA4021');
   });
 
   it('breaks CJK anywhere', () => {
@@ -31,7 +31,7 @@ describe('flowText', () => {
   });
 
   it('skips a sliver too narrow to hold a real piece of the name', () => {
-    expect(flowText('COMP8020 week7', [1, 20], mono)).toEqual(['', 'COMP8020 week7']);
+    expect(flowText('DATA4021 week7', [1, 20], mono)).toEqual(['', 'DATA4021 week7']);
   });
 
   it('flows across many boxes in order', () => {

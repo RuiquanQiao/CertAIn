@@ -2,7 +2,7 @@
  * Flow one line of text across several boxes in order, the way a sentence
  * wraps onto the next line — used by the stack view's month band, where a
  * campaign's bar breaks across week rows and its name has to break with it
- * (user, 2026-10-01: "那么长的一条 stack 凭什么不能显示全啊，非得挤在一行！").
+ * (2026-10-01: a long name must be readable in full).
  *
  * Returns one chunk per box (an empty string for a box too narrow to be worth
  * writing in). Latin text breaks at a space when it can, so a word isn't torn
