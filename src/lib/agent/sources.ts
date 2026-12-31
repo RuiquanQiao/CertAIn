@@ -168,7 +168,9 @@ export const useLess = () => useSyncExternalStore(subscribe, theLess);
 /** How many matters the newest brief tells of, if it has not been looked at. */
 export const useUnlooked = () => useSyncExternalStore(subscribe, () => {
   const e = data.editions[0];
-  return e ? e.stories.filter((s) => s.size !== 'line' && !s.seenAt).length : 0;
+  // Opening it is enough: which of its matters were read is for the assistant
+  // to go by, not a count for the user to clear.
+  return e && e.at > (data.lookedAt ?? 0) ? e.stories.filter((s) => s.size !== 'line' && !s.seenAt).length : 0;
 });
 /** What was written on other days than `day` and has not been seen. */
 export const unread = (day: number): Edition[] =>

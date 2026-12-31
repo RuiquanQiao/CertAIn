@@ -102,6 +102,8 @@ test('archive · a task made while viewing the archive is shown as current', asy
 });
 
 test('archive · the goal list in statistics drops archived goals', async ({ page }) => {
+  // Not on the page until it is added to it.
+  await page.addInitScript(() => localStorage.setItem('certain.analyticsBlocks.v3', JSON.stringify([[{ id: 'c', blocks: [{ id: 'g', kind: 'goals' }, { id: 'b', kind: 'goalBreakdown' }] }]])));
   await open(page, 'analytics');
   await expect(page.locator('[data-goal-card]')).toHaveCount(1); // Goal Alpha; Solo Gamma stands alone
   await page.evaluate(async () => {

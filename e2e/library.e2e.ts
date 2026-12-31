@@ -231,6 +231,10 @@ test('library · an exported file imports as a new library with identical conten
       for (const t of d.tasks!) for (const k of ['graphX', 'graphY', 'updatedAt']) delete t[k];
       return d;
     });
+  // Once today has been laid out, which happens the first time there is a task.
+  await page.reload();
+  await ready(page);
+  await expect.poll(async () => JSON.stringify(await all())).toContain('certain.today.laidOut');
   const before = await all();
   await settings(page);
   const [dl] = await Promise.all([page.waitForEvent('download'), fromMenu(page, '导出资料库')]);
