@@ -115,10 +115,19 @@ export interface Task {
   /** What has to be true for this to count as finished, in the user's words
    *  ("week 1 exercises done and checked"). Non-indexed — no Dexie migration. */
   doneWhen?: string;
+  /** The ongoing project this is part of, by name (`lib/projects.ts`); its
+   *  subtasks are too. Independent of the goal it is done for. Non-indexed — no
+   *  Dexie migration. */
+  project?: string;
   /** The days this was chosen for in the Today view (`lib/today.ts`): `day` is a
    *  `toDayKey`, `at` when it was chosen. Kept after the day has passed: it is
    *  the record of what was promised. Non-indexed — no Dexie migration. */
-  plannedFor?: Array<{ day: number; at: number }>;
+  plannedFor?: Array<{
+    day: number;
+    at: number;
+    /** The app put it there; nothing was promised. */
+    auto?: true;
+  }>;
   /**
    * What the app filled in by itself (docs/ai-agent.md 3.2). A field marked
    * here is the app's guess: `deadline` marks a planned date, which the app may
@@ -129,6 +138,7 @@ export interface Task {
   auto?: {
     estimate?: boolean;
     doneWhen?: boolean;
+    project?: boolean;
     deadline?: boolean;
     /** When it was looked at, and the title it then had. */
     at?: number;

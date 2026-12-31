@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Task, TaskRelation } from '@/types/domain';
 import { buildTaskTreeIndex, isGoalTask } from './taskTree';
-import { carriedOver, dayResult, donePatch, finishedByGoal, picksOf, planDayOf, withPick, withoutPick } from './today';
+import { carriedOver, dayResult, donePatch, finishedByGoal, picksOf, planDayOf, stillOurs, toLayOut, withPick, withoutPick } from './today';
 
 const at = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m).getTime();
 const day = (d: number) => planDayOf(at(d, 12), 5);
@@ -43,6 +43,31 @@ describe('Today', () => {
     expect(again.plannedFor).toHaveLength(2);
     expect(withoutPick(again, day(28))).toEqual(a.plannedFor);
     expect(withoutPick(a, day(25))).toBeUndefined();
+  });
+
+  it('lays out at most three, one goal before the next, and leaves room for what was chosen', () => {
+    const tasks = ['a1', 'b1', 'a2', 'a3', 'p'].map((id) => task(id));
+    const shares = ['a1', 'b1', 'a2', 'a3'].map((id) => ({ id, min: 30, last: true }));
+    expect(toLayOut(tasks, day(28), shares, (id) => id[0]!)).toEqual(['a1', 'a2', 'b1']);
+    tasks[4] = task('p', { plannedFor: on(28) });
+    expect(toLayOut(tasks, day(28), shares, (id) => id[0]!)).toHaveLength(2);
+    expect(toLayOut(tasks, day(28), undefined, (id) => id)).toEqual([]);
+  });
+
+  it('the app sees to the day until the user has touched it', () => {
+    const auto = (id: string, o: Partial<Task> = {}) => task(id, { plannedFor: [{ day: day(28), at: 1, auto: true }], ...o });
+    const was = { day: day(28), ids: ['a'] };
+    expect(stillOurs([auto('a'), task('new')], was)).toBe(true);
+    expect(stillOurs([task('a')], was)).toBe(false);
+    expect(stillOurs([auto('a'), task('mine', { plannedFor: on(28) })], was)).toBe(false);
+    expect(stillOurs([auto('a', { status: 'done' })], was)).toBe(false);
+  });
+
+  it('what the app put on a past day and was not done is no debt', () => {
+    const a = task('a', { plannedFor: [{ day: day(28), at: 1, auto: true }] });
+    const b = task('b', { plannedFor: on(28), status: 'done', completedAt: at(28, 9) });
+    expect(dayResult([a, b], day(28), 5, true)).toMatchObject({ done: 1, total: 1, complete: true });
+    expect(dayResult([a, b], day(28), 5)).toMatchObject({ done: 1, total: 2 });
   });
 
   it('groups what was finished by what it was for; standalone tasks last', () => {

@@ -54,7 +54,7 @@ test('a heavy library stays quick', async ({ page }) => {
     for (const n of names) for (const row of dump[n as keyof typeof dump]) tx.objectStore(n).put(row);
     await new Promise<void>((ok, no) => { tx.oncomplete = () => ok(); tx.onerror = () => no(tx.error); });
     db.close();
-    localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded: true, language: 'zh', theme: 'light', look: 'certain', gamification: true, autoFill: false, extras: ['timer', 'estimate', 'pace', 'journal', 'usage'], modules: { views: [...views, 'agent'] } }));
+    localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded: true, language: 'zh', theme: 'light', look: 'certain', gamification: true, autoFill: false, extras: ['timer', 'estimate', 'pace', 'journal'], modules: { views: [...views, 'agent'] } }));
   }, [buildScale(Date.now()), VIEWS] as const);
 
   const cdp = await page.context().newCDPSession(page);

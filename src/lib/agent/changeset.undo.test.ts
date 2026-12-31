@@ -1,3 +1,4 @@
+import { toDayKey } from '@/lib/calendarDays';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DelayRecord, EstimateRecord, JournalEntry, Task, TaskRelation } from '@/types/domain';
 
@@ -113,7 +114,7 @@ describe('undoChangeSet', () => {
     expect(db.journals.size).toBe(0);
   });
 
-  it('puts tasks into today, never a fourth, and takes them back out', async () => {
+  it('puts tasks into a day and takes them back out; a later day replaces the one it was on', async () => {
     for (const x of ['p', 'q']) db.tasks.set(x, { id: x, title: x, status: 'todo', createdAt: 0, updatedAt: 0, plannedFor: [{ day: 5, at: 1 }] });
     const { idMap, undo } = await applyChangeSetWithUndo([
       { kind: 'createTask', tempId: 'n', title: '新任务', doneWhen: '已提交' },
@@ -121,7 +122,8 @@ describe('undoChangeSet', () => {
       { kind: 'todayAdd', taskId: 'goal', day: 5 },
     ]);
     expect(db.tasks.get(idMap.get('n')!)).toMatchObject({ doneWhen: '已提交', plannedFor: [{ day: 5 }] });
-    expect(db.tasks.get('goal')!.plannedFor).toBeUndefined();
+    expect(db.tasks.get('goal')!.plannedFor).toMatchObject([{ day: 5 }]);
+    db.tasks.get('goal')!.plannedFor = undefined;
     const second = await applyChangeSetWithUndo([{ kind: 'todayRemove', taskId: 'p', day: 5 }, { kind: 'todayAdd', taskId: 'goal', day: 5 }]);
     expect(db.tasks.get('p')!.plannedFor).toBeUndefined();
     expect(db.tasks.get('goal')!.plannedFor).toMatchObject([{ day: 5 }]);
@@ -130,6 +132,10 @@ describe('undoChangeSet', () => {
     expect(db.tasks.get('goal')!.plannedFor).toBeUndefined();
     await undoChangeSet(undo);
     expect(db.tasks.size).toBe(3);
+    const [today, later] = [toDayKey(Date.now()), toDayKey(Date.now()) + 2 * 86_400_000];
+    db.tasks.get('q')!.plannedFor = [{ day: 5, at: 1 }, { day: today, at: 1 }];
+    await applyChangeSetWithUndo([{ kind: 'todayAdd', taskId: 'q', day: later, later: true }]);
+    expect(db.tasks.get('q')!.plannedFor!.map((x) => x.day)).toEqual([5, later]);
   });
 
   it('restores a field that was empty before to empty', async () => {

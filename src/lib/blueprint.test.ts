@@ -4,7 +4,7 @@ import type { Task, TaskRelation, TimeBlock } from '@/types/domain';
 const kv = new Map<string, unknown>();
 vi.mock('@/db', () => ({ store: { getKV: async (k: string) => structuredClone(kv.get(k)), setKV: async (k: string, v: unknown) => void kv.set(k, structuredClone(v)) } }));
 
-const { daysLate, diff, drift, missesNow, outlook, slipDays, snapshot } = await import('./blueprint');
+const { daysLate, diff, drift, missesNow, outlook, roomToSpare, slipDays, snapshot } = await import('./blueprint');
 const { keepLedger, resetLedgerForTest, theLedger } = await import('./ledger');
 const { buildTaskTreeIndex } = await import('./taskTree');
 const { dueAt } = await import('./replan');
@@ -53,6 +53,30 @@ describe('when each goal is likely to be done', () => {
   });
   it('a date the app planned itself is no date to be late for', () => {
     expect(look([task('a', { estimateMinutes: 600, deadline: due(1), auto: { deadline: true } })]).goals[0]!.due).toBeUndefined();
+  });
+  it('put on a day, a task has that day; what is left of it goes by the dates like the rest', () => {
+    const o = look([task('big', { estimateMinutes: 600, plannedFor: [{ day: today, at: 1 }] }), task('soon', { estimateMinutes: 120, deadline: due(2) })]);
+    const on = (n: number) => o.days.get(today + n * DAY)?.map((x) => x.id);
+    expect([on(0), on(1), on(2)]).toEqual([['big'], ['soon'], ['big']]);
+    expect(o.days.get(today)![0]!.pinned).toBe(true);
+    const later = look([task('a', { estimateMinutes: 240 }), task('b', { estimateMinutes: 120, plannedFor: [{ day: today + DAY, at: 1 }] })]);
+    expect([0, 1, 2].map((n) => later.days.get(today + n * DAY)!.map((x) => x.id))).toEqual([['a'], ['b'], ['a']]);
+  });
+  it('leaves no scraps: five minutes over is still the same day, and none are begun with', () => {
+    const o = look([task('a', { estimateMinutes: 130, deadline: due(3) }), task('b', { estimateMinutes: 115, deadline: due(4) }), task('c', { estimateMinutes: 60, deadline: due(5) })]);
+    expect([0, 1, 2].map((n) => o.days.get(today + n * DAY)?.map((x) => `${x.id} ${x.min}`))).toEqual([['a 130'], ['b 115'], ['c 60']]);
+  });
+  it('waits for what comes before, and says which day was wanted', () => {
+    const o = look([task('first', { estimateMinutes: 360 }), task('then', { estimateMinutes: 60, plannedFor: [{ day: today + DAY, at: 1 }] })], [rel('first', 'then', 'precedes')]);
+    const [d, shares] = [...o.days].find(([, l]) => l.some((x) => x.id === 'then'))!;
+    expect(day(d)).toBeGreaterThan(1);
+    expect(shares.find((x) => x.id === 'then')!.wanted).toBe(today + DAY);
+  });
+  it('says how many days can pass before each date is missed', () => {
+    const tasks = [task('a', { estimateMinutes: 240, deadline: due(5) }), task('b', { estimateMinutes: 6000, deadline: due(6) }), task('c', { estimateMinutes: 200 })];
+    const room = roomToSpare({ tasks, index: buildTaskTreeIndex(tasks, []), blocks: pace, now: NOW, startHour: 0, dailyHours: 8 });
+    expect([...room]).toEqual(expect.arrayContaining([['a', 4], ['b', -1]]));
+    expect(room.has('c')).toBe(false);
   });
   it('an empty library, a loop and no pace at all do not hang', () => {
     expect(look([]).goals).toEqual([]);

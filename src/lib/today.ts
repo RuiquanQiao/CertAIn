@@ -2,17 +2,19 @@ import type { Task } from '@/types/domain';
 import { STATUS_DONE, STATUS_DROPPED, STATUS_TODO, isOutOfPlay } from '@/types/domain';
 import { toDayKey } from '@/lib/calendarDays';
 import { goalOf } from '@/lib/daily';
+import type { DayShare } from '@/lib/blueprint';
 import { isGoalTask, type TaskTreeIndex } from '@/lib/taskTree';
 
 /**
- * "Today" (docs/views/today.md 第十部分 D0–D6): the few things that, once
+ * "Today" (docs/views/today.md D0–D6): the few things that, once
  * finished, make the day done. It counts finished things and nothing else.
  * Time is recorded elsewhere and never decides whether a day was enough: the
  * old measure divided minutes by an estimate, so the slower the work, the more
  * a day was worth.
  */
 
-/** One thing per third of the waking day. A ceiling, not a target. */
+/** One thing per third of the waking day: what the app lays out for a day, and
+ *  the assistant proposes. The user may put any number on it. */
 export const MAX_PICKS = 3;
 
 /** Longer than this and a pick is unlikely to be finished in one sitting. */
@@ -33,10 +35,31 @@ export function picksOf(tasks: Task[], day: number): Task[] {
   return tasks.filter((t) => isPicked(t, day)).sort((a, b) => at(a) - at(b));
 }
 
-export const withPick = (task: Pick<Task, 'plannedFor'>, day: number, at: number): NonNullable<Task['plannedFor']> => [
+export const withPick = (task: Pick<Task, 'plannedFor'>, day: number, at: number, auto?: true): NonNullable<Task['plannedFor']> => [
   ...(task.plannedFor ?? []).filter((p) => p.day !== day),
-  { day, at },
+  { day, at, ...(auto ? { auto } : {}) },
 ];
+/** A day's list, laid out by the app: what is on it already, and from the plan
+ *  as much as makes three. Nothing for a day that is spoken for. */
+export function toLayOut(tasks: Task[], day: number, shares: readonly DayShare[] | undefined, goalOf: (id: string) => string = (id) => id): string[] {
+  const on = new Set(picksOf(tasks, day).map((t) => t.id));
+  const ids = (shares ?? []).filter((x) => !on.has(x.id)).slice(0, Math.max(0, MAX_PICKS - on.size)).map((x) => x.id);
+  // The same goal's side by side: fewer turns from one thing to another.
+  const goals = [...new Set(ids.map(goalOf))];
+  return goals.flatMap((g) => ids.filter((id) => goalOf(id) === g));
+}
+/** What the app has put on a day so far, and the day. */
+export interface LaidOut {
+  day: number;
+  ids: string[];
+}
+/** Whether the app may still see to today's list: until the user has touched it
+ *  or finished something on it, tasks that come in later find their way onto it. */
+export function stillOurs(tasks: Task[], was: LaidOut): boolean {
+  const on = picksOf(tasks, was.day);
+  const there = new Set(on.map((t) => t.id));
+  return on.every((t) => t.plannedFor!.some((p) => p.day === was.day && p.auto) && !isOutOfPlay(t)) && was.ids.every((id) => there.has(id));
+}
 export const withoutPick = (task: Task, day: number): Task['plannedFor'] => {
   const rest = (task.plannedFor ?? []).filter((p) => p.day !== day);
   return rest.length ? rest : undefined;
@@ -55,8 +78,10 @@ export interface DayResult {
   complete: boolean;
 }
 
-export function dayResult(tasks: Task[], day: number, startHour: number): DayResult {
-  const picks = picksOf(tasks, day);
+/** `past`: the day is over. What the app put there and nobody took up was no
+ *  promise, so it is not held against the day. */
+export function dayResult(tasks: Task[], day: number, startHour: number, past = false): DayResult {
+  const picks = picksOf(tasks, day).filter((t) => !past || doneOn(t, day, startHour) || !t.plannedFor!.some((p) => p.day === day && p.auto));
   const counted = picks.filter((t) => t.status !== STATUS_DROPPED);
   const done = counted.filter((t) => doneOn(t, day, startHour)).length;
   return { picks, total: counted.length, done, complete: counted.length > 0 && done === counted.length };

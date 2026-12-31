@@ -24,7 +24,7 @@ describe.runIf(LIVE)('its own notebook, live', () => {
     const r = await runAgentGraph({
       provider: liveProvider(), ctx,
       messages: stampMessageTimes([
-        { role: 'system', content: `${buildSystemPrompt([], '', [], 'Verity')}\n\n${notebookNote([], now, () => undefined)}` },
+        { role: 'system', content: `${buildSystemPrompt([], '', [], '助手')}\n\n${notebookNote([], now, () => undefined)}` },
         { role: 'user', content: '推荐信的事我已经跟导师说了，他说下周给我。你过一周问我一下拿到没有。', at: now },
       ]),
     });

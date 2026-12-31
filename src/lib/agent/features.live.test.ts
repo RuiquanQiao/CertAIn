@@ -43,7 +43,6 @@ const PICKS: { say: string; want: FeatureKey[] }[] = [
   { say: '我想每天晚上写几句日记，回头能翻。', want: ['diary'] },
   { say: '我习惯把事情分成待办、进行中、完成三列来拖。', want: ['kanban'] },
   { say: '我一坐就是四个小时不动，想知道自己是不是该休息了。', want: ['pace', 'timer'] },
-  { say: '我想知道用 AI 花了多少 token。', want: ['usage'] },
 ];
 
 describe.runIf(LIVE)('feature picks, live', () => {

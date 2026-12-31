@@ -47,7 +47,7 @@ const { DEFAULT_APP_PREFS } = await import('@/types/prefs');
 const { translate } = await import('@/lib/i18n');
 const { buildEstimationProfile } = await import('@/lib/estimateStats');
 const { addNote, resetNotebookForTest, theNotes } = await import('@/lib/agent/notebook');
-const { askSources, choseSources, follow, loadSources, lookedAtNews, publish, resetSourcesForTest, retire, unread, seeLess, theEditions, theReceived, theSources, unjudged } = await import('@/lib/agent/sources');
+const { askSources, choseSources, follow, loadSources, lookedAtNews, markStories, storyKey, publish, resetSourcesForTest, retire, unread, seeLess, theEditions, theReceived, theSources, unjudged } = await import('@/lib/agent/sources');
 const { moreChoices } = await import('./overrun');
 const { localDateString } = await import('./calendarDays');
 const { planDayOf } = await import('./today');
@@ -414,6 +414,7 @@ describe('sources', () => {
     const edition = (n: number, ...stories: ReturnType<typeof story>[]) => publish({ day: day(n), at: NOW - n * DAY, weight: 'usual', headline: `第 ${n} 天前`, overview: '有新消息', stories, total: 1 });
     await edition(9, story(1, '看过的一篇'));
     await lookedAtNews(NOW - 9 * DAY + 1);
+    await markStories(day(9), new Set([storyKey(story(1, '看过的一篇'))]), 'openedAt', NOW - 9 * DAY + 1);
     await edition(8, story(2, '蜂群框架一夜走红'));
     // One waits, never a row of them.
     await edition(7, story(3, '记账接口月底关闭'));
@@ -428,6 +429,7 @@ describe('sources', () => {
     expect(asked).toContain('记账接口月底关闭的全文');
     expect(asked).toMatch(/第 7 天前（他没有看过）/);
     expect(asked).not.toMatch(/第 9 天前（他没有看过）/);
+    expect(asked).toContain('细看了「看过的一篇」');
     expect(theEditions()[0]!.stories).toMatchObject([{ title: '记账接口月底关闭', refs: [{ url: 'https://example.org/3' }] }]);
     expect(theEditions().filter((e) => !e.folded)).toHaveLength(2);
     expect(theSelf().passed).toMatchObject([{ topic: '蜂群框架', back: '成为同类应用共用的基础' }]);
@@ -437,6 +439,26 @@ describe('sources', () => {
     expect(asked).toContain('成为同类应用共用的基础');
     await takeUp('蜂群框架');
     expect(theSelf().passed).toEqual([]);
+  });
+
+  it('only what is still there after a month is told of; until then it is watched, and not told', async () => {
+    const o = goals();
+    await loadSources();
+    await choseSources(NOW, 1);
+    const run = async (at: number, written: object) => {
+      answer = '笔记';
+      answers.push('{"aims":[],"look":[]}', JSON.stringify({ weight: 'quiet', overview: '无事', stories: [], ...written }));
+      await watchSources({ ...o, now: at }, provider as never);
+    };
+    await run(NOW, { trial: [{ topic: 'SwarmKit', what: '一夜走红的框架' }, { topic: '旧框架', what: '另一个' }] });
+    expect(theSelf().trials.map((x) => [x.topic, x.since, x.stoodAt])).toEqual([['SwarmKit', NOW, undefined], ['旧框架', NOW, undefined]]);
+    // The model may not declare it settled ahead of time.
+    await run(NOW + 20 * DAY, { stands: [{ topic: 'SwarmKit', what: '人人在用' }] });
+    expect(theSelf().trials[0]).toMatchObject({ what: '一夜走红的框架', checkedAt: NOW + 20 * DAY });
+    expect(theSelf().trials[0]!.stoodAt).toBeUndefined();
+    await run(NOW + 40 * DAY, { stands: [{ topic: 'swarmkit', what: '同类应用的共用基础' }], passed: [{ topic: '旧框架', why: '已停更' }] });
+    expect(theSelf().trials).toMatchObject([{ topic: 'SwarmKit', what: '同类应用的共用基础', stoodAt: NOW + 40 * DAY }]);
+    expect(theSelf().passed).toMatchObject([{ topic: '旧框架' }]);
   });
 
   it('drops sources of its own that never bring anything, not those of the user', async () => {

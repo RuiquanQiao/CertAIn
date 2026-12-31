@@ -517,6 +517,7 @@ export const dexieStore: TaskStore = {
       const { ...auto } = existing.auto;
       if ('estimateMinutes' in patch) delete auto.estimate;
       if ('doneWhen' in patch) delete auto.doneWhen;
+      if ('project' in patch) delete auto.project;
       if ('deadline' in patch) delete auto.deadline;
       next.auto = auto;
     }

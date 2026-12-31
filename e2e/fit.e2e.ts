@@ -5,7 +5,7 @@ import { FIRST_REPLY, READY, open as openDesktop, toAgent, toFloat } from './fak
 import { seed } from './seed';
 
 const VIEWS = ['today', 'checklist', 'table', 'calendar', 'kanban', 'graph', 'swimlane', 'stack', 'timeline', 'timeBlocks', 'schedule', 'diary', 'analytics', 'desk'];
-const EXTRAS = ['timer', 'estimate', 'pace', 'journal', 'usage'];
+const EXTRAS = ['timer', 'estimate', 'pace', 'journal'];
 /** Window width, and whether the conversation takes its share of it. */
 const WIDTHS: [number, boolean][] = [[1600, true], [1280, true], [1100, false], [880, true]];
 const TYPES = [
@@ -55,7 +55,7 @@ for (const type of TYPES) {
 
 // Analytics columns are the user's to set: every block, in columns of three and
 // of two, at each width (2026-12-29: buttons of the game record hung outside).
-const BLOCKS = ['rankClimb', 'typeBreakdown', 'goalBreakdown', 'todayTasks', 'timeHistory', 'completionHistory', 'schedule', 'journal', 'goals', 'paceCards', 'paceTrend', 'accuracyTrend', 'tokenUsage'];
+const BLOCKS = ['rankClimb', 'typeBreakdown', 'goalBreakdown', 'dayBreakdown', 'timeHistory', 'completionHistory', 'journal', 'goals', 'paceCards', 'paceTrend', 'accuracyTrend'];
 for (const type of TYPES) {
   for (const per of [2, 3]) {
     test(`analytics in ${per} columns · ${type.language} ${type.typeface} ${type.fontSize}: everything fits`, async ({ page }) => {

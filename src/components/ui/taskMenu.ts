@@ -84,9 +84,9 @@ export function taskMenuEntries({
     { key: 'sep-stack', separator: true },
     {
       key: 'today',
-      label: t(today.ids.has(task.id) ? 'today.remove' : today.full ? 'today.full' : 'today.add'),
+      label: t(today.ids.has(task.id) ? 'today.remove' : 'today.add'),
       icon: today.ids.has(task.id) ? CalendarX : CalendarCheck,
-      disabled: !today.ids.has(task.id) && (today.full || isOutOfPlay(task)),
+      disabled: !today.ids.has(task.id) && isOutOfPlay(task),
       onSelect: () => today.toggle(task.id),
     },
     ...(features.has('stack')

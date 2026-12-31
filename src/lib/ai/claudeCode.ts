@@ -41,14 +41,14 @@ export interface ClaudeProcess {
   send(line: string): Promise<void>;
   stop(): void;
 }
-export type OpenClaude = (o: ClaudeOptions & { web: boolean; onEvent: (e: Event) => void }) => Promise<ClaudeProcess>;
+export type OpenClaude = (o: ClaudeOptions & { web: boolean; /** Only what it knows without the service: its list of models. */ askOnly?: true; onEvent: (e: Event) => void }) => Promise<ClaudeProcess>;
 
-const openNative: OpenClaude = async ({ model, effort, web, onEvent }) => {
+const openNative: OpenClaude = async ({ model, effort, web, askOnly, onEvent }) => {
   const id = crypto.randomUUID();
   const channel = new Channel<Event>();
   channel.onmessage = onEvent;
   try {
-    await invoke('claude_start', { id, model, effort, web, onEvent: channel });
+    await invoke('claude_start', { id, model, effort, web, askOnly: !!askOnly, onEvent: channel });
   } catch (e) {
     throw e === 'notInstalled' ? new ClaudeError('notInstalled') : new Error(String(e));
   }
@@ -84,7 +84,7 @@ export function loadClaudeModels(open: OpenClaude = openNative): Promise<void> {
         /* not a message */
       }
     };
-    open({ model: '', effort: '', web: false, onEvent }).then((p) => {
+    open({ model: '', effort: '', web: false, askOnly: true, onEvent }).then((p) => {
       proc = p;
       if (over) return p.stop();
       return p.send(JSON.stringify({ type: 'control_request', request_id: 'models', request: { subtype: 'initialize' } }));
@@ -257,7 +257,10 @@ export class ClaudeCodeProvider implements AIProvider {
       }
     };
 
+    // It may go on for a moment after it was told to stop; nobody listens then.
+    let over = false;
     const onLine = (text: string) => {
+      if (over) return;
       let m: Wire;
       try {
         m = JSON.parse(text) as Wire;
@@ -330,6 +333,7 @@ export class ClaudeCodeProvider implements AIProvider {
       send({ type: 'user', session_id: '', parent_tool_use_id: null, message: { role: 'user', content } });
       return await done;
     } finally {
+      over = true;
       signal?.removeEventListener('abort', onAbort);
       proc?.stop();
     }

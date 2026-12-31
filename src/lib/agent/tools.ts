@@ -23,6 +23,10 @@ import { fetchUrl, webSearch } from './webTools';
 import { addNote, closeNote, dropNote, editNote, noteLine, theNotes, type NotePatch } from './notebook';
 import { follow, loadSources, sourcesNote, theSources, unfollow } from './sources';
 import { FEATURE_KEYS, describeModules, featureInfo, isFeatureKey, type FeatureKey } from '@/lib/modules';
+import { readLinkedByName } from './linked';
+import { setRhythm } from './rhythm';
+import { outlook, roomToSpare } from '@/lib/blueprint';
+import { projectNames, projectOf, tidyProject } from '@/lib/projects';
 import { computeDayDigest, computeMorningBrief, goalOf, type DayDigest } from '@/lib/daily';
 import { LONG_PICK_MIN, MAX_PICKS, carriedOver, dayResult, isPicked, picksOf, planDayOf } from '@/lib/today';
 import { planCascade } from '@/lib/cascade';
@@ -436,6 +440,7 @@ export const TOOL_DEFS: ToolDef[] = [
           type: 'string',
           description: '完成标准：做到什么就算完，一句话、能检查（如「习题全部做完并核对答案」）。凡是真正要动手做的任务都填；纯统领的父任务可空。',
         },
+        project: { type: 'string', description: '长期项目的名称（一个产品、一个仓库、一份持续更新的作品），与目标无关，子任务自动沿用。只在任务确实属于某个长期项目时填，写法与已有项目一致；不确定就不填。' },
         status: { type: 'string', enum: STATUSES },
         type: { type: 'string', description: '类型标签（见系统提示里的可用类型），可空' },
         estimateMinutes: {
@@ -526,6 +531,7 @@ export const TOOL_DEFS: ToolDef[] = [
           type: 'string',
           description: '完成标准：做到什么就算完，一句话、能检查（如「习题全部做完并核对答案」）。凡是真正要动手做的任务都填；纯统领的父任务可空。',
         },
+        project: { type: 'string', description: '长期项目的名称（一个产品、一个仓库、一份持续更新的作品），与目标无关，子任务自动沿用。只在任务确实属于某个长期项目时填，写法与已有项目一致；传空字符串清除。' },
         status: { type: 'string', enum: STATUSES },
         type: { type: 'string' },
         estimateMinutes: {
@@ -634,6 +640,37 @@ export const TOOL_DEFS: ToolDef[] = [
       },
       additionalProperties: false,
     },
+  },
+  {
+    name: 'set_rhythm',
+    description:
+      '记下用户通常的一天怎样安排（起止时刻、工作与不工作的时段），立即生效，显示在「今天」页，他可以自己修改。从他说的话里得知或变化时调用，写出完整的一天，没有变的时段照旧写上；他只说了一部分时，其余不编造。某一天的例外不改。',
+    parameters: {
+      type: 'object',
+      properties: {
+        periods: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              from: { type: 'string', description: 'HH:MM' },
+              to: { type: 'string', description: 'HH:MM，24:00 为当天结束' },
+              name: { type: 'string', description: '简短名称，用用户的语言' },
+              work: { type: 'boolean', description: '是否为可用来做事的时段；吃饭、通勤、休息为 false' },
+            },
+            required: ['from', 'to', 'name', 'work'],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ['periods'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'read_linked_file',
+    description: '读取用户关联的一份本机文件（如履历、作品说明）的现有内容，只读。判断某个机会是否合适、写到他的经历或能力时先读。没有关联时不可用。',
+    parameters: { type: 'object', properties: { name: { type: 'string', description: '文件名，见「用户关联的本机文件」' } }, required: ['name'], additionalProperties: false },
   },
   {
     name: 'update_rule',
@@ -764,18 +801,19 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: 'get_today_plan',
     description:
-      '今天的安排：用户在「今天」里已选定的事（picks，最多三件）、上次未完成的（unfinishedLastTime）、可供挑选的候选（candidates：栈里的 > 进行中的 > 为按期完成该做的下一步，带剩余估时），以及哪些目标可能赶不上。早上用户问今天做什么、或要你出晨间简报时调它。',
+      '今天和接下来几天的安排（app 已排好）：picks 今天的事；comingDays 之后六天各做什么；effects 各目标照此进行、或今天不做，分别预计哪天完成，以及最多还能停几天；candidates 是还可以挑的其他任务。早上用户问今天做什么、问接下来怎么安排、问不做会怎样时调它。',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
     name: 'update_today',
     description:
-      '提议把任务加入或移出「今天」（用户采纳后生效）。一天最多三件，全部做完即「今日已完成」，其余时间归用户自由安排。只放几小时内能做完、有完成标准（doneWhen）的具体任务；太大的先拆出一步。可以引用本轮新建任务的 ref。',
+      '提议把任务加入或移出某一天的安排（用户采纳后生效）；不填 date 就是今天。app 每天已按期限和每日投入自动排好最多三件，没做完的自动顺延，所以只在用户想换、想改到某天，或你确有理由时才用。只放几小时内能做完、有完成标准（doneWhen）的具体任务；太大的先拆出一步。可以引用本轮新建任务的 ref。',
     parameters: {
       type: 'object',
       properties: {
-        add: { type: 'array', items: { type: 'string' }, description: '加入今天的任务 id 或 ref' },
-        remove: { type: 'array', items: { type: 'string' }, description: '移出今天的任务 id' },
+        date: { type: 'string', description: '哪一天，YYYY-MM-DD，今天或以后；默认今天' },
+        add: { type: 'array', items: { type: 'string' }, description: '加入这一天的任务 id 或 ref' },
+        remove: { type: 'array', items: { type: 'string' }, description: '移出这一天的任务 id' },
         why: WHY,
       },
       additionalProperties: false,
@@ -914,6 +952,23 @@ export const TOOL_DEFS: ToolDef[] = [
  *  tools push a ChangeOp and return a short confirmation (incl. any tempId).
  *  Async because the browsing tools hit the network — every other case
  *  resolves synchronously. */
+/** The days after today as the Today page shows them, and what today changes. */
+function aheadJson(ctx: ToolContext, day: number) {
+  const input = { tasks: ctx.tasks, index: ctx.index, blocks: ctx.blocks, now: ctx.now(), startHour: ctx.tuning.dayStartHour, dailyHours: ctx.tuning.dailyHours };
+  const plan = outlook(input);
+  const idle = new Map(outlook({ ...input, idleDays: 1 }).goals.map((g) => [g.id, g.end]));
+  const room = roomToSpare(input);
+  const title = new Map(ctx.tasks.map((t) => [t.id, t.title]));
+  const text = (d: number) => new Date(d).toISOString().slice(0, 10);
+  return {
+    comingDays: [1, 2, 3, 4, 5, 6].map((n) => day + n * 86_400_000).map((d) => ({ date: text(d), tasks: (plan.days.get(d) ?? []).slice(0, 8).map((x) => ({ title: title.get(x.id), minutes: r0(x.min), ...(x.pinned ? { chosenByUser: true } : {}) })) })),
+    effects: plan.goals.slice(0, 8).map((g) => ({
+      goal: g.title, ifDone: text(g.end), ifNotToday: text(idle.get(g.id) ?? g.end),
+      ...(g.due !== undefined ? { due: text(g.due), daysOffLeft: Math.max(0, room.get(g.id) ?? 0), ...(room.get(g.id) === -1 ? { late: true } : {}) } : {}),
+    })),
+  };
+}
+
 export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<string> {
   // A tool that throws (a storage read failing, a network hiccup) must not
   // abort the whole turn: the model gets an error result and carries on —
@@ -1044,6 +1099,7 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
         if (isPicked(t, planDay)) bits.push('今天');
         const tl = typeLabel(t.type);
         if (tl) bits.push(tl);
+        if (t.project) bits.push(`项目:${t.project}`);
         // Own estimate and subtree total, both spelled out. A parent shows the
         // total the app computed so the model never has to add children up —
         // and can see at a glance that a parent's own number is only its own
@@ -1153,6 +1209,7 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
         status: t.status,
         isGoal: isGoalTask(t, ctx.index),
         doneWhen: t.doneWhen ?? null,
+        project: projectOf(t.id, byId, ctx.index) ?? null,
         type: typeLabel(t.type),
         /** ONLY this task's own share of the work — never includes children. */
         estimateOwnMin: t.estimateMinutes ?? null,
@@ -1213,6 +1270,7 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
         parentRef: typeof a.parentRef === 'string' ? a.parentRef : undefined,
         description: typeof a.description === 'string' ? a.description : undefined,
         ...(typeof a.doneWhen === 'string' && a.doneWhen.trim() ? { doneWhen: a.doneWhen.trim() } : {}),
+        ...(typeof a.project === 'string' && a.project.trim() ? { project: tidyProject(a.project, projectNames(ctx.tasks)) } : {}),
         ...why,
       });
       return `已加入提议：新建「${title}」(tempId=${tempId})${titleWidth(title) > LONG_TITLE ? `。标题过长：把细节移进 doneWhen，用 update_task(taskId=${tempId}, title, doneWhen) 改短；用户指定要这个标题时除外` : ''}`;
@@ -1281,6 +1339,7 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
         op.estimateMinutes = Math.round(a.estimateMinutes);
       if (typeof a.description === 'string') op.description = a.description;
       if (!renamed && typeof a.doneWhen === 'string') op.doneWhen = a.doneWhen.trim();
+      if (typeof a.project === 'string') op.project = tidyProject(a.project, projectNames(ctx.tasks));
       const deadline = parseDeadline(a.deadlineIso);
       if (Number.isNaN(deadline)) return `错误：deadlineIso 无法解析（${a.deadlineIso}）`;
       const typeId = labelToTypeId(a.type);
@@ -1389,6 +1448,13 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
       ctx.wrote++;
       return done.length ? `已${was ? (now ? '改写' : '删除') : '记住'}：「${(now ?? was)!.slice(0, 60)}」` : '这一条已经记着，无需再记';
     }
+    case 'set_rhythm': {
+      const said = setRhythm(a.periods);
+      if (!said.startsWith('错误')) ctx.wrote++;
+      return said;
+    }
+    case 'read_linked_file':
+      return readLinkedByName(String(a.name ?? ''));
     case 'update_rule': {
       const text = String(a.text ?? '').replace(/\s+/g, ' ').trim();
       const { rules } = ctx;
@@ -1473,7 +1539,12 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
       });
     }
     case 'update_today': {
-      const day = planDayOf(ctx.now(), ctx.tuning.dayStartHour);
+      const today = planDayOf(ctx.now(), ctx.tuning.dayStartHour);
+      const on = typeof a.date === 'string' && a.date.trim() ? parseDay(a.date, ctx.now()) : null;
+      if (on === null && typeof a.date === 'string' && a.date.trim()) return '错误：日期用 YYYY-MM-DD';
+      const day = on === null ? today : toDayKey(on);
+      if (day < today) return '错误：只能安排今天或以后的日子';
+      const later = day > today ? { later: true as const } : {};
       const ids = (k: string) => (Array.isArray(a[k]) ? [...new Set((a[k] as unknown[]).filter((x): x is string => typeof x === 'string'))] : []);
       const isNew = (id: string) => ctx.ops.some((o) => o.kind === 'createTask' && o.tempId === id);
       const missing = [...ids('add'), ...ids('remove')].filter((id) => !byId.has(id) && !isNew(id));
@@ -1481,8 +1552,8 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
       // What today would hold with everything proposed so far this turn.
       const held = new Set(picksOf(ctx.tasks, day).map((x) => x.id));
       for (const o of ctx.ops) {
-        if (o.kind === 'todayAdd') held.add(o.taskId);
-        if (o.kind === 'todayRemove') held.delete(o.taskId);
+        if (o.kind === 'todayAdd' && o.day === day) held.add(o.taskId);
+        if (o.kind === 'todayRemove' && o.day === day) held.delete(o.taskId);
       }
       const remove = ids('remove').filter((id) => held.has(id));
       for (const id of remove) held.delete(id);
@@ -1490,10 +1561,10 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
       if (add.length + remove.length === 0) return '无需改动：这些任务已是所要求的状态。';
       const ended = add.filter((id) => byId.has(id) && isOutOfPlay(byId.get(id)!));
       if (ended.length) return `错误：已完成、已放弃或已归档的任务不能加入今天：${ended.map(titleOfRef).join('、')}`;
-      if (held.size + add.length > MAX_PICKS) return `错误：一天最多 ${MAX_PICKS} 件，今天已有 ${held.size} 件（${[...held].map(titleOfRef).join('、')}）。请挑最要紧的，或先移出一件。`;
       for (const id of remove) ctx.ops.push({ kind: 'todayRemove', taskId: id, day, ...why });
-      for (const id of add) ctx.ops.push({ kind: 'todayAdd', taskId: id, day, ...why });
-      return `已加入提议：加入今天 ${add.map(titleOfRef).join('、') || '无'}；移出今天 ${remove.map(titleOfRef).join('、') || '无'}`;
+      for (const id of add) ctx.ops.push({ kind: 'todayAdd', taskId: id, day, ...later, ...why });
+      const many = held.size + add.length;
+      return `已加入提议：${later.later ? localDateString(on!) : '今天'} 加入 ${add.map(titleOfRef).join('、') || '无'}；移出 ${remove.map(titleOfRef).join('、') || '无'}${many > MAX_PICKS ? `。这一天将有 ${many} 件，多于默认的 ${MAX_PICKS} 件：除非用户要求全部放在这一天，把次要的移出或改到以后` : ''}`;
     }
     case 'get_today_plan': {
       const now = ctx.now();
@@ -1511,6 +1582,7 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
       return JSON.stringify({
         date: localDateString(now),
         picks: picksJson(ctx, planDay),
+        ...aheadJson(ctx, planDay),
         unfinishedLastTime: carriedOver(ctx.tasks, planDay).map((x) => ({ id: x.id, title: x.title, doneWhen: x.doneWhen ?? null })),
         candidates: brief.items.filter((i) => !isPicked(byId.get(i.taskId)!, planDay)).map((i) => ({
           id: i.taskId,
@@ -1523,11 +1595,10 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
         })),
         fallingBehind: d.goals.filter((g) => g.state === 'behind' || g.state === 'late').map((g) => goalJson(ctx, g)),
         stack: describeStack(ctx),
-        maxPicks: MAX_PICKS,
         note:
           (dayResult(ctx.tasks, planDay, ctx.tuning.dayStartHour).complete
             ? '今天选定的事已全部完成：告诉他今日已完成、其余时间自由安排，不要再推荐任务，除非他主动要求。'
-            : '候选是给你挑的，不要全部塞给用户：最多三件，各需几小时以内，用 update_today 提议。') + 'minutesIsGuess=true 的是没估时、按默认值算的。',
+            : '今天的事已排好，直接说这几件，不要另起炉灶；只有用户想换，或排好的明显不合适时，才用 update_today 调整。') + 'minutesIsGuess=true 的是没估时、按默认值算的。',
       });
     }
     case 'get_time_blocks': {

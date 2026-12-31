@@ -104,7 +104,7 @@ Every view looks at the same tasks from a different angle.
 
 | View | What it answers |
 |---|---|
-| ☀️ **Today** | Up to three concrete tasks, each with what counts as done. Finish them and the day is done |
+| ☀️ **Today** | The day already laid out across your goals, with what changes if you do it and if you do not. Drag work to another day and the rest makes room |
 | ✅ **Checklist** | What to tick off — big things with their small things nested, in the order to do them |
 | 🕸️ **Graph** | What contains what, and which must come before which, laid out on a time axis |
 | 📋 **Table** | Every task with estimate, actual time, deadline and status; tree rows that fold |

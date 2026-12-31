@@ -42,8 +42,11 @@ for (const lang of ['zh', 'en'] as const)
     await start(page, lang);
     await expect.poll(() => memory(page), { timeout: 60_000 }).toContain('讨厌客套');
     expect(await memory(page)).toBe(`## 志向\n- 让自己的陶器有人记住\n\n## 目标\n- ${LONG}\n\n## 脾性与相处方式\n- 讨厌客套`);
-    await page.getByRole('button', { name: lang === 'zh' ? '用户画像' : 'Profile' }).first().click();
-    // On the assistant's own page, with its notes and its sources.
+    // On the assistant's own page, by a name that says whose it is, and nowhere else.
+    await expect(page.getByRole('button', { name: /^(用户画像|Profile|User profile)$/ })).toHaveCount(0);
+    await page.locator('[data-view=agent], [data-chat-toggle]').first().click();
+    await expect(page.locator('[data-assistant-tab=you]')).toHaveText(lang === 'zh' ? '用户画像' : 'User profile');
+    await page.locator('[data-assistant-tab=you]').click();
     await expect(page.locator('[data-assistant-tab=you]')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('[data-user-profile]')).toBeVisible();
     const list = page.locator('[data-learned]');

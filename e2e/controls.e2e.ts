@@ -85,7 +85,7 @@ for (const language of ['zh', 'en'])
 test('number fields elsewhere are as wide as their numbers', async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.addInitScript(() => localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded: true, language: 'zh', theme: 'light', gamification: true, modules: { views: ['stack', 'timeBlocks', 'schedule', 'agent'], extras: ['timer', 'game'] }, extras: ['timer', 'estimate', 'pace', 'journal', 'usage', 'game'] })));
+  await page.addInitScript(() => localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded: true, language: 'zh', theme: 'light', gamification: true, modules: { views: ['stack', 'timeBlocks', 'schedule', 'agent'], extras: ['timer', 'game'] }, extras: ['timer', 'estimate', 'pace', 'journal', 'game'] })));
   await page.goto('/');
   await seed(page);
   await page.evaluate(async () => {

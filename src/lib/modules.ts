@@ -34,10 +34,10 @@ export const MODULES: ModuleInfo[] = [
     key: 'today',
     labelKey: 'view.today',
     pitch: {
-      zh: '每天选定最多三件具体的事，全部做完即为今日已完成，其余时间自由安排。',
-      en: 'Up to three concrete things a day; once they are done, so is the day, and the rest of it is free.',
+      zh: '打开即知今天做什么：按期限和每日投入排好，并显示照此进行与今天不做各会怎样；接下来几天可拖动调整。',
+      en: 'Open it and know what to do: the day is laid out by dates and pace, with what comes of doing it and of not; drag to rearrange the days ahead.',
     },
-    forWhom: '希望每天只专注少数几件事、做完即可安心休息的人。',
+    forWhom: '几乎所有人；尤其是同时推进几件事、不知道每天先做哪件的人。',
   },
   {
     key: 'checklist',
@@ -171,7 +171,7 @@ export const ALL_VIEWS: ViewKey[] = MODULES.map((m) => m.key);
 
 /** What is not a page of its own. `game` is stored as `AppPrefs.gamification`
  *  (older than this catalog), the rest in `AppPrefs.extras`. */
-export type ExtraKey = 'timer' | 'estimate' | 'pace' | 'journal' | 'usage' | 'game';
+export type ExtraKey = 'timer' | 'estimate' | 'pace' | 'journal' | 'game';
 export type FeatureKey = ViewKey | ExtraKey;
 
 export interface FeatureInfo extends Omit<ModuleInfo, 'key'> {
@@ -205,8 +205,8 @@ export const EXTRAS: (FeatureInfo & { key: ExtraKey })[] = [
     key: 'pace',
     labelKey: 'feature.pace',
     pitch: {
-      zh: '设定作息时段，在统计中查看今日工作与休息的进度和投入变化。',
-      en: 'Set working and resting hours, and see today’s progress and the trend of time invested in Analytics.',
+      zh: '设定作息时段，显示在今天页；统计中可查看工作与休息的进度和投入变化。',
+      en: 'Set working and resting hours, shown on the Today page; Analytics compares work and rest with them.',
     },
     forWhom: '作息固定、想按节奏工作，或一坐很久、想知道何时该休息的人。',
   },
@@ -229,24 +229,18 @@ export const EXTRAS: (FeatureInfo & { key: ExtraKey })[] = [
     },
     forWhom: '喜欢竞技游戏、希望用胜负和段位激励自己的人。没有提到游戏就不要推荐。',
   },
-  {
-    key: 'usage',
-    labelKey: 'feature.usage',
-    pitch: {
-      zh: '在统计中查看 AI 对话消耗的 Token。',
-      en: 'See in Analytics how many tokens the assistant has used.',
-    },
-    forWhom: '自备 API 密钥、关心用量和费用的人。',
-  },
 ];
 
 export const ALL_EXTRAS: ExtraKey[] = EXTRAS.map((x) => x.key);
-/** The catalog as Settings lays it out. */
+/** The catalog as Settings lays it out: by the question a page answers
+ *  (docs/views/principles.md) — what to do and where it leads, how the tasks hang
+ *  together, what happened, and what to learn from it. */
 export const FEATURE_GROUPS: { labelKey: string; keys: FeatureKey[] }[] = [
-  { labelKey: 'features.group.plan', keys: ['today', 'checklist', 'table', 'calendar', 'kanban', 'graph', 'swimlane', 'stack'] },
-  { labelKey: 'features.group.time', keys: ['timer', 'estimate', 'timeline', 'timeBlocks', 'schedule', 'pace'] },
-  { labelKey: 'features.group.review', keys: ['desk', 'diary', 'analytics', 'journal'] },
-  { labelKey: 'features.group.personal', keys: ['game', 'usage'] },
+  { labelKey: 'features.group.ahead', keys: ['today', 'desk'] },
+  { labelKey: 'features.group.plan', keys: ['table', 'graph', 'checklist', 'kanban', 'calendar', 'swimlane', 'stack'] },
+  { labelKey: 'features.group.time', keys: ['timer', 'timeBlocks', 'timeline', 'schedule', 'pace', 'diary'] },
+  { labelKey: 'features.group.review', keys: ['analytics', 'estimate', 'journal'] },
+  { labelKey: 'features.group.personal', keys: ['game'] },
 ];
 
 const FEATURES = new Map<FeatureKey, FeatureInfo>([

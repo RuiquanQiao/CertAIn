@@ -1,5 +1,6 @@
 mod claude;
 mod library_git;
+mod linked;
 mod library;
 mod pointers;
 mod presence;
@@ -24,6 +25,7 @@ pub fn run() {
       library::library_write,
       library::library_browse,
       library::library_home,
+      linked::linked_read,
       library_git::library_repo,
       library_git::library_commit,
       presence::presence_kind,

@@ -7,7 +7,7 @@ import { FACES, NAME_MAX, type AssistantLook } from '@/types/prefs';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { addNote, closeNote, dropNote, editNote, loadNotebook, reopenNote, useNotebook, type NotebookEntry } from '@/lib/agent/notebook';
 import { loadSources } from '@/lib/agent/sources';
-import { dropAim, loadSelf, takeUp, useSelf } from '@/lib/agent/self';
+import { dropAim, dropTrial, loadSelf, takeUp, useSelf } from '@/lib/agent/self';
 import { planDayOf } from '@/lib/today';
 import { DateTimePicker } from '@/components/ui/DateTimePicker';
 import { tip } from '@/components/ui/tip';
@@ -144,7 +144,8 @@ function Presence({ name, onLook, looking }: { name: string; onLook: () => void;
 const LOG_PAGE = 5;
 function Self() {
   const t = useT();
-  const { aims, log, passed } = useSelf();
+  const { aims, log, passed, trials } = useSelf();
+  const watching = trials.filter((x) => !x.stoodAt);
   const [shown, setShown] = useState(LOG_PAGE);
   const line = 'flex items-start gap-1 py-2';
   return (
@@ -177,6 +178,23 @@ function Self() {
             ))}
           </ol>
           {log.length > shown && <button type="button" className={clsx(button, 'mt-2')} onClick={() => setShown((n) => n + 10)}>{t('self.log.more')}</button>}
+        </section>
+      )}
+      {watching.length > 0 && (
+        <section data-trials>
+          <h3 className={head}>{t('self.trials')}</h3>
+          <p className={clsx(dim, 'mt-1')}>{t('self.trials.hint')}</p>
+          <ul className="mt-3 divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
+            {watching.map((x) => (
+              <li key={x.topic} className={line}>
+                <div className="min-w-0 flex-1 py-1 [overflow-wrap:anywhere]">
+                  <p className="text-body font-medium">{x.topic}<span className={clsx(dim, 'ml-2 font-normal')}><Day at={x.since} /></span></p>
+                  <p className="text-label">{x.what}</p>
+                </div>
+                <button type="button" className={act} onClick={() => void dropTrial(x.topic)} {...tip(t('common.delete'))}><Trash2 size={ICON.md} /></button>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
       {passed.length > 0 && (

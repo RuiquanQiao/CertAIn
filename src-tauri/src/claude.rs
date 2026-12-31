@@ -13,14 +13,64 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::ipc::Channel;
 use tauri::{Manager, State};
 
 type Running = Arc<Mutex<Child>>;
 
+struct Run {
+  child: Running,
+  stdin: ChildStdin,
+  /// Waiting for the browser, rather than answering a message.
+  login: bool,
+}
 #[derive(Default)]
-pub struct Runs(Mutex<HashMap<String, (Running, ChildStdin)>>);
+pub struct Runs(Mutex<HashMap<String, Run>>);
+
+/// How long one that was told to stop may take to finish by itself.
+const GRACE: Duration = Duration::from_secs(15);
+
+impl Run {
+  /// End it, by asking. An access token lasts some hours; once it has run out,
+  /// whichever `claude` starts next trades the refresh token for a new pair and
+  /// the old one is void from then on. Killed between the two, it leaves the
+  /// void one on disk, and the user has to sign in again. So it is told to
+  /// stop and its input closed, on which it leaves by itself.
+  fn end(self) {
+    let Run { child, mut stdin, login } = self;
+    if login {
+      if let Ok(mut c) = child.lock() {
+        let _ = c.kill();
+      }
+      return;
+    }
+    let _ = stdin.write_all(INTERRUPT).and_then(|_| stdin.flush());
+    drop(stdin);
+    std::thread::spawn(move || {
+      wait(&child, GRACE);
+    });
+  }
+}
+const INTERRUPT: &[u8] = b"{\"type\":\"control_request\",\"request_id\":\"stop\",\"request\":{\"subtype\":\"interrupt\"}}\n";
+
+/// Wait for it to leave, and make it once `patience` runs out.
+fn wait(child: &Running, patience: Duration) -> Option<i32> {
+  let since = Instant::now();
+  loop {
+    {
+      let mut c = child.lock().ok()?;
+      if let Ok(Some(s)) = c.try_wait() {
+        return s.code();
+      }
+      if since.elapsed() > patience {
+        let _ = c.kill();
+        return c.wait().ok().and_then(|s| s.code());
+      }
+    }
+    std::thread::sleep(Duration::from_millis(50));
+  }
+}
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase", tag = "kind")]
@@ -88,12 +138,26 @@ fn command(exe: &PathBuf) -> Command {
   c
 }
 
+/// For questions Claude Code answers from this computer alone. With no way out
+/// it cannot begin to renew the sign-in, which `auth status` would otherwise
+/// begin and not wait for (see `Run::end`); that it cannot reach the service
+/// leaves the sign-in as it is.
+fn offline(c: &mut Command) -> &mut Command {
+  for k in ["HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy"] {
+    c.env(k, "http://127.0.0.1:9");
+  }
+  for k in ["NO_PROXY", "no_proxy"] {
+    c.env_remove(k);
+  }
+  c
+}
+
 #[tauri::command(async)]
 pub fn claude_status() -> ClaudeStatus {
   let mut out = ClaudeStatus { installed: false, logged_in: false, plan: None };
   let Some(exe) = find_claude() else { return out };
   out.installed = true;
-  if let Ok(o) = command(&exe).args(["auth", "status"]).stdin(Stdio::null()).output() {
+  if let Ok(o) = offline(&mut command(&exe)).args(["auth", "status"]).stdin(Stdio::null()).output() {
     if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&o.stdout) {
       out.logged_in = v["loggedIn"].as_bool().unwrap_or(false);
       out.plan = v["subscriptionType"].as_str().map(str::to_owned);
@@ -133,10 +197,14 @@ fn args(model: &str, effort: &str, web: bool) -> Result<Vec<String>, String> {
 #[tauri::command(async)]
 pub fn claude_start(
   app: tauri::AppHandle, runs: State<'_, Runs>, id: String, model: String, effort: String, web: bool,
-  on_event: Channel<ClaudeEvent>,
+  ask_only: Option<bool>, on_event: Channel<ClaudeEvent>,
 ) -> Result<(), String> {
   let exe = find_claude().ok_or("notInstalled")?;
-  let mut child = command(&exe)
+  let mut cmd = command(&exe);
+  if ask_only == Some(true) {
+    offline(&mut cmd);
+  }
+  let mut child = cmd
     .args(args(&model, &effort, web)?)
     .current_dir(own_folder(&app))
     .stdin(Stdio::piped())
@@ -149,7 +217,7 @@ pub fn claude_start(
     return Err("pipes".into());
   };
   let child: Running = Arc::new(Mutex::new(child));
-  runs.0.lock().map_err(|e| e.to_string())?.insert(id.clone(), (child.clone(), stdin));
+  runs.0.lock().map_err(|e| e.to_string())?.insert(id.clone(), Run { child: child.clone(), stdin, login: false });
   let errors = std::thread::spawn(move || {
     let mut b = Vec::new();
     let _ = stderr.read_to_end(&mut b);
@@ -166,11 +234,8 @@ pub fn claude_start(
     if let Ok(mut r) = app.state::<Runs>().0.lock() {
       r.remove(&id); // also closes its input
     }
-    let code = child.lock().ok().and_then(|mut c| {
-      let _ = c.kill();
-      c.wait().ok()
-    });
-    let _ = on_event.send(ClaudeEvent::Exit { code: code.and_then(|s| s.code()), stderr: errors.join().unwrap_or_default() });
+    let code = wait(&child, GRACE);
+    let _ = on_event.send(ClaudeEvent::Exit { code, stderr: errors.join().unwrap_or_default() });
   });
   Ok(())
 }
@@ -196,7 +261,7 @@ fn login(cmd: &mut Command, runs: &Runs, id: String) -> Result<(), String> {
     return Err("pipes".into());
   };
   let child: Running = Arc::new(Mutex::new(child));
-  runs.0.lock().map_err(|e| e.to_string())?.insert(id.clone(), (child.clone(), stdin));
+  runs.0.lock().map_err(|e| e.to_string())?.insert(id.clone(), Run { child: child.clone(), stdin, login: true });
   let (said, errors) = std::sync::mpsc::channel();
   std::thread::spawn(move || {
     let mut b = Vec::new();
@@ -224,17 +289,15 @@ fn login(cmd: &mut Command, runs: &Runs, id: String) -> Result<(), String> {
 #[tauri::command(async)]
 pub fn claude_send(runs: State<'_, Runs>, id: String, line: String) -> Result<(), String> {
   let mut r = runs.0.lock().map_err(|e| e.to_string())?;
-  let (_, stdin) = r.get_mut(&id).ok_or("ended")?;
+  let stdin = &mut r.get_mut(&id).ok_or("ended")?.stdin;
   stdin.write_all(line.as_bytes()).and_then(|_| stdin.write_all(b"\n")).and_then(|_| stdin.flush()).map_err(|e| e.to_string())
 }
 
 #[tauri::command(async)]
 pub fn claude_stop(runs: State<'_, Runs>, id: String) {
   let run = runs.0.lock().ok().and_then(|mut r| r.remove(&id));
-  if let Some((child, _)) = run {
-    if let Ok(mut c) = child.lock() {
-      let _ = c.kill();
-    }
+  if let Some(run) = run {
+    run.end();
   }
 }
 
@@ -242,10 +305,8 @@ pub fn claude_stop(runs: State<'_, Runs>, id: String) {
 /// closed app has no use for them: end them.
 pub fn stop_all(runs: &Runs) {
   if let Ok(mut r) = runs.0.lock() {
-    for (_, (child, _)) in r.drain() {
-      if let Ok(mut c) = child.lock() {
-        let _ = c.kill();
-      }
+    for (_, run) in r.drain() {
+      run.end();
     }
   }
 }
@@ -280,6 +341,35 @@ mod tests {
     }
     stop_all(&runs);
     assert_eq!(waiting.join().unwrap(), Err("cancelled".into()));
+  }
+
+  /// Stopped while it is renewing the sign-in, it still gets to write the new
+  /// one down.
+  #[test]
+  fn a_run_finishes_what_it_is_writing() {
+    let to = env::temp_dir().join(format!("certain-end-{}", std::process::id()));
+    let _ = std::fs::remove_file(&to);
+    let line = if cfg!(windows) {
+      format!("ping -n 2 127.0.0.1 >nul & echo new>{}", to.display())
+    } else {
+      format!("sleep 1; echo new>{}", to.display())
+    };
+    let mut child = script(&line).stdin(Stdio::piped()).spawn().unwrap();
+    let stdin = child.stdin.take().unwrap();
+    let child: Running = Arc::new(Mutex::new(child));
+    Run { child: child.clone(), stdin, login: false }.end();
+    assert_eq!(wait(&child, GRACE), Some(0));
+    assert!(to.is_file());
+    let _ = std::fs::remove_file(&to);
+  }
+
+  #[test]
+  fn one_that_will_not_leave_is_made_to() {
+    let line = if cfg!(windows) { "ping -n 30 127.0.0.1 >nul" } else { "sleep 30" };
+    let child: Running = Arc::new(Mutex::new(script(line).spawn().unwrap()));
+    let since = Instant::now();
+    wait(&child, Duration::from_millis(200));
+    assert!(since.elapsed() < Duration::from_secs(10));
   }
 
   #[test]

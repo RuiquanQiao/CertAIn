@@ -161,21 +161,32 @@ test('a brief left unread gives way to one of today; topics let go are listed wi
   await start(page, 'zh');
   await brief(page);
   await expect(own(page).locator('[data-headline]')).toBeVisible();
+  // Each one counts as seen once it has been on the screen.
+  await expect.poll(() => page.evaluate(async () => {
+    const { store } = await import(/* @vite-ignore */ '/src/db/index.ts' as string);
+    return JSON.stringify(await store.getKV('certain.sources.v1')).split('seenAt').length > 3;
+  }), { timeout: 15_000 }).toBe(true);
   await page.evaluate(async () => {
     const load = (p: string) => import(/* @vite-ignore */ p as string);
     const { publish } = await load('/src/lib/agent/sources.ts');
-    const { letGo } = await load('/src/lib/agent/self.ts');
+    const { letGo, tryTopics } = await load('/src/lib/agent/self.ts');
     const { planDayOf } = await load('/src/lib/today.ts');
     // Tomorrow and the day after, neither looked at.
     (document as any).hasFocus = () => false;
     for (const n of [1, 2]) await publish({ day: planDayOf(Date.now(), 0) + n * 86_400_000, at: Date.now() + n * 1000, weight: 'usual', headline: `第 ${n} 份`, overview: '内容', stories: [{ size: 'story', title: '要点', text: '内容', refs: [{ url: 'https://example.org/9', from: 'Example Blog' }] }], total: 1 });
+    await tryTopics({ fresh: [{ topic: '共用协议', what: '多家产品以此互通' }], checked: [], stands: [] }, Date.now() - 40 * 86_400_000);
+    await tryTopics({ fresh: [{ topic: '蜂群框架二代', what: '发布一周，讨论很多' }], checked: [], stands: [{ topic: '共用协议', what: '已是同类产品共用的基础' }] }, Date.now());
     await letGo([{ topic: '蜂群框架', why: '周下载量较峰值下降九成，多数团队已改用厂商自带的工具。', back: '成为多数同类产品共用的基础设施。', at: Date.now() }]);
   });
   await expect(own(page).locator('[data-headline]')).toHaveText('第 2 份');
   // Not a row of them: the one before is the last that was looked at.
   await own(page).getByRole('button', { name: '前一份' }).click();
   await expect(own(page).locator('[data-headline]')).toContainText('小数据集只需微调最后两层');
+  // What time has settled stands apart from the news; the rest is only watched.
+  await expect(own(page).locator('[data-stood] li')).toHaveCount(1);
+  await expect(own(page).locator('[data-stood]')).toContainText('已是同类产品共用的基础');
   await own(page).locator('[data-assistant-tab=notes]').click();
+  await expect(own(page).locator('[data-trials]')).toContainText('蜂群框架二代');
   await expect(own(page).locator('[data-passed]')).toContainText('成为多数同类产品共用的基础设施');
   await shot(page, 'passed');
   expect(await misfits(page)).toEqual([]);

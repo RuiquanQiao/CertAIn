@@ -96,6 +96,14 @@ pub struct FolderList {
   library: bool,
   empty: bool,
   folders: Vec<FolderEntry>,
+  /// The documents in it, for linking one (linked.rs).
+  files: Vec<FileEntry>,
+}
+
+#[derive(Serialize)]
+pub struct FileEntry {
+  name: String,
+  path: String,
 }
 
 /// Folders inside `path`, for the in-app folder picker. `""` lists the drives.
@@ -108,26 +116,33 @@ pub fn library_browse(path: String) -> Result<FolderList, String> {
       vec!["/".into()]
     };
     let folders = roots.into_iter().map(|r| FolderEntry { name: r.clone(), path: r, library: false }).collect();
-    return Ok(FolderList { path, parent: None, library: false, empty: false, folders });
+    return Ok(FolderList { path, parent: None, library: false, empty: false, folders, files: vec![] });
   }
   let root = absolute(&path)?;
   let mut folders = Vec::new();
+  let mut files = Vec::new();
   let mut empty = true;
   for e in fs::read_dir(&root).map_err(err)?.flatten() {
     empty = false;
     let name = e.file_name().to_string_lossy().to_string();
     let p = e.path();
+    if p.is_file() && crate::linked::readable(&p) && !is_hidden(&e) {
+      files.push(FileEntry { path: p.to_string_lossy().to_string(), name });
+      continue;
+    }
     if !p.is_dir() || name.starts_with('.') || name.starts_with('$') || is_hidden(&e) {
       continue;
     }
     folders.push(FolderEntry { library: p.join(MANIFEST).is_file(), path: p.to_string_lossy().to_string(), name });
   }
   folders.sort_by_key(|f| f.name.to_lowercase());
+  files.sort_by_key(|f| f.name.to_lowercase());
   Ok(FolderList {
     parent: Some(root.parent().map(|p| p.to_string_lossy().to_string()).unwrap_or_default()),
     library: root.join(MANIFEST).is_file(),
     empty,
     folders,
+    files,
     path,
   })
 }

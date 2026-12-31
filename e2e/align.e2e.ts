@@ -9,7 +9,7 @@ const VIEWS = ['today', 'checklist', 'table', 'calendar', 'kanban', 'graph', 'sw
 async function start(page: Page, view: string, prefs: object) {
   await page.addInitScript(([view, prefs]) => {
     if (localStorage.getItem('certain.appPrefs.v1')) return;
-    localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded: true, theme: 'light', gamification: true, extras: ['timer', 'estimate', 'pace', 'journal', 'usage', 'game'], modules: { views: [view, 'agent'] }, ...(prefs as object) }));
+    localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded: true, theme: 'light', gamification: true, extras: ['timer', 'estimate', 'pace', 'journal', 'game'], modules: { views: [view, 'agent'] }, ...(prefs as object) }));
   }, [view, prefs] as const);
   await page.goto('/');
   await seed(page);

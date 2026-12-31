@@ -1,9 +1,11 @@
 import { canUseClaude, claudeState, useAiSource } from '@/lib/ai/source';
 import { useT } from '@/lib/i18n';
 import { ModelSettings, RunModes } from './AiConfig';
+import { TokenUsage } from './views/TaskAnalyticsView';
 import { ApiProviders } from './ApiProviders';
 
-/** Settings: which AI answers in this app, and the API services it may use
+/** Settings: which AI answers in this app, the API services it may use
+ *  when that is the choice, and what it has used
  *  (docs/ai-runtime.md 1). */
 export function AiSection() {
   const t = useT();
@@ -25,10 +27,13 @@ export function AiSection() {
         <div className={head}>{t('ai.model')}</div>
         <div className={card}><ModelSettings /></div>
       </div>
-      <div>
-        <div className={head}>{t('ai.provider.title')}</div>
-        <ApiProviders />
-      </div>
+      {source === 'api' && (
+        <div>
+          <div className={head}>{t('ai.provider.title')}</div>
+          <ApiProviders />
+        </div>
+      )}
+      <TokenUsage />
     </div>
   );
 }

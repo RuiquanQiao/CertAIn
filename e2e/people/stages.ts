@@ -184,7 +184,7 @@ const hours: Stage[] = [
     chat: [[3, '今天只学了五个小时，玩了两小时，是不是废了', '玩两小时不会让这一天作废。今天做完的是「第 2 讲笔记」。\n\n明天先写清一件事做到什么算完，做完就可以休息，不必看够不够八小时。']],
   },
   {
-    id: 'hours-2b', name: '05 时长换心安 江远 · 四个月后（没有改变）', days: 120, views: ['today', 'checklist', 'table', 'graph', 'calendar', 'kanban', 'swimlane', 'stack', 'timeBlocks', 'timeline', 'schedule', 'analytics'], extras: ['timer', 'estimate', 'pace', 'journal', 'usage'], hour: 7.5, sit: 55,
+    id: 'hours-2b', name: '05 时长换心安 江远 · 四个月后（没有改变）', days: 120, views: ['today', 'checklist', 'table', 'graph', 'calendar', 'kanban', 'swimlane', 'stack', 'timeBlocks', 'timeline', 'schedule', 'analytics'], extras: ['timer', 'estimate', 'pace', 'journal'], hour: 7.5, sit: 55,
     look: '功能全开，数百小时记录，做完的事很少。这是助手最应当敢于指出问题的一种。也检验数据很多时的性能。',
     tasks: [
       ...COURSES.map((c, k): T => [c, 'doing', { type: 'study', due: 20 + k * 4, moved: [3, 14], sub: seq(16, (i): T => [`第 ${i + 1} 讲`, i < 3 ? 'done' : i < 12 ? 'doing' : 'todo', { est: 120, made: 118 - i * 6, done: 100 - i * 8, ...(i < 12 && { min: 620 + ((i * 37 + k * 90) % 240) }), sub: i < 12 ? [['看视频', i < 3 ? 'done' : 'doing', { done: 100 - i * 8, min: 90 }], ['整理笔记', i < 3 ? 'done' : 'doing', { done: 100 - i * 8, min: 130 }], ['复习笔记', i < 3 ? 'done' : 'todo', { done: 100 - i * 8 }]] : [] }]) }]),
@@ -311,7 +311,7 @@ const power: Stage[] = [
     tasks: [['Ship v2 of the billing service', 'doing', { type: 'work', due: 30, sub: [['Write the migration plan', 'doing', { est: 180, due: 4, pick: [0] }], ['Backfill invoices', 'todo', { est: 300, due: 12 }], ['Cut over 5% of traffic', 'todo', { est: 120, due: 20 }], ['Remove the old service', 'todo', { est: 240, due: 30 }]] }], ['Quarterly review notes', 'todo', { type: 'work', due: 9, est: 90 }], ['Renew passport', 'todo', { type: 'life', due: 45, est: 40 }]],
   },
   {
-    id: 'power-2', name: '10 Power user Mara · three months in (over-built)', days: 92, views: ['today', 'table', 'graph', 'swimlane', 'kanban', 'calendar', 'timeBlocks', 'analytics', 'stack'], extras: ['timer', 'estimate', 'pace', 'usage'], prefs: { language: 'en', look: 'linear', theme: 'dark' }, hour: 8.5, sit: 50, off: (d) => d % 7 > 4,
+    id: 'power-2', name: '10 Power user Mara · three months in (over-built)', days: 92, views: ['today', 'table', 'graph', 'swimlane', 'kanban', 'calendar', 'timeBlocks', 'analytics', 'stack'], extras: ['timer', 'estimate', 'pace'], prefs: { language: 'en', look: 'linear', theme: 'dark' }, hour: 8.5, sit: 50, off: (d) => d % 7 > 4,
     look: '高效，但维护系统的时间越来越多。看应用能否指出管理成本。',
     tasks: [
       ...['Billing service v2', 'Search latency under 200 ms', 'Hire two engineers', 'On-call rotation', 'Conference talk'].map((g, k): T => [g, k < 2 ? 'done' : 'doing', { type: 'work', due: k < 2 ? -20 : 10 + k * 9, done: 21, sub: seq(8, (i): T => [`${['Draft', 'Review', 'Prototype', 'Measure', 'Roll out', 'Document', 'Follow up', 'Clean up'][i]}: ${g.toLowerCase()}`, k < 2 || i < 3 ? 'done' : i === 3 ? 'doing' : 'todo', { est: 120, ...((k < 2 || i < 4) && { min: 95 + ((i * 31 + k * 17) % 90) }), done: Math.max(22, 80 - i * 7) - (k < 2 ? 0 : 18), when: 'Reviewed by one other person' }]) }]),

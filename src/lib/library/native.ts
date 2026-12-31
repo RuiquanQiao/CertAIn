@@ -11,6 +11,8 @@ export interface FolderList {
   library: boolean;
   empty: boolean;
   folders: Array<{ name: string; path: string; library: boolean }>;
+  /** The documents in it (linked.rs). */
+  files: Array<{ name: string; path: string }>;
 }
 export const readFolder = (dir: string) => invoke<LibraryFiles | null>('library_read', { dir });
 export const writeFolder = (dir: string, files: LibraryFiles) => invoke<void>('library_write', { dir, files });

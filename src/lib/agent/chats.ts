@@ -14,6 +14,8 @@ import { applyChangeSetWithUndo } from './changeset';
 import { featureNote, featuresOf } from '@/lib/modules';
 import { getRules } from './rules';
 import { loadNotebook, notebookNote, theNotes } from './notebook';
+import { linkedNote, loadLinked } from './linked';
+import { rhythmNote } from './rhythm';
 import { loadSelf, selfNote } from './self';
 import { assistantName } from '@/lib/assistant';
 import { buildOnboardingPrompt, buildSystemPrompt, runAgent, stampMessageTimes } from './loop';
@@ -578,7 +580,7 @@ async function reply(global: boolean, own?: { matter: string; key: string }): Pr
       }
     }
     // Unread, they can neither be shown nor written to.
-    await Promise.all([loadNotebook(), loadSelf()]).catch(() => {});
+    await Promise.all([loadNotebook(), loadSelf(), loadLinked()]).catch(() => {});
     const self = selfNote();
     const care = await careNote({ tasks: e.tasks, index: e.index, blocks: e.blocks, prefs, memory: e.memory, now: Date.now() }).catch(() => '');
     const system =
@@ -586,6 +588,7 @@ async function reply(global: boolean, own?: { matter: string; key: string }): Pr
       `\n\n${featureNote(featuresOf(prefs), (k) => t(k))}` +
       (prefs.onboarded ? '' : `\n\n${buildOnboardingPrompt()}`) +
       (care && `\n\n${care}`) +
+      `\n\n${[rhythmNote(prefs.paceSegments, t), linkedNote()].filter(Boolean).join('\n')}` +
       `\n\n${notebookNote(theNotes(), Date.now(), (id) => ctx.byId.get(id)?.title)}` +
       (self && `\n\n=== 你自己 ===\n${self}`) +
       (summary.trim() ? `\n\n=== 你们更早谈过的（摘要；原话用 recall 查） ===\n${summary.trim()}` : '');

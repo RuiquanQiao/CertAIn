@@ -1,3 +1,5 @@
+import { projectOf } from '@/lib/projects';
+import { DayBreakdown } from '@/components/analytics/DayBreakdown';
 import { Dot } from '@/components/ui/Dot';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -12,8 +14,8 @@ import {
   subDays,
   subWeeks,
 } from 'date-fns';
-import { dayIndexIn, daySlices, fromDayKey, localMinuteOfDay, weeksBetween } from '@/lib/calendarDays';
-import { CalendarClock, ChevronDown, ChevronLeft, ChevronRight, GripVertical, Loader2, Plus, Settings2, Sparkles, Trash2 } from 'lucide-react';
+import { dayIndexIn, daySlices, fromDayKey, weeksBetween } from '@/lib/calendarDays';
+import { CalendarClock, ChevronDown, ChevronLeft, ChevronRight, GripVertical, Loader2, Plus, Sparkles, Trash2 } from 'lucide-react';
 import clsx from 'clsx';
 import { nanoid } from 'nanoid';
 import ReactMarkdown from 'react-markdown';
@@ -86,8 +88,7 @@ import { applyChangeSet, type ChangeOp } from '@/lib/agent/changeset';
 import { Modal } from '../ui/Modal';
 import { ChangeSetReview } from '../agent/ChangeSetReview';
 import { formatDurationMs } from '@/lib/duration';
-import { computeDailyPace, paceSegmentLabel } from '@/lib/dailySchedule';
-import { PacePlanEditorModal } from '../analytics/PacePlanEditor';
+import { computeDailyPace, } from '@/lib/dailySchedule';
 import {
   accuracyByMonth,
   computeAccelerationByType,
@@ -127,21 +128,18 @@ type BlockKind =
   | 'paceCards'
   | 'typeBreakdown'
   | 'goalBreakdown'
-  | 'todayTasks'
+  | 'dayBreakdown'
   | 'timeHistory'
   | 'completionHistory'
-  | 'schedule'
   | 'journal'
   | 'goals'
   | 'paceTrend'
   | 'accuracyTrend'
-  | 'tokenUsage'
   | 'rankClimb';
 type BreakdownVariant = 'bar' | 'pie';
-type TasksVariant = 'list' | 'pie';
 /** `timeHistory` groups each day's tracked time by task type (semantic colours,
  *  the default), by the root goal it rolls up to, or by the leaf task. */
-type HistoryGroup = 'type' | 'task' | 'goal';
+type HistoryGroup = 'type' | 'task' | 'goal' | 'project';
 /** `completionHistory` either lists every finished task or only the goals. */
 type CompletionFilter = 'all' | 'goals';
 /** How much time one page of the completion block covers. Mirrors the history
@@ -154,8 +152,6 @@ interface AnalyticsBlock {
   kind: BlockKind;
   /** For `typeBreakdown` and `goalBreakdown` blocks (both bar / pie). */
   breakdownVariant?: BreakdownVariant;
-  /** For `todayTasks` blocks. */
-  tasksVariant?: TasksVariant;
   /** For `timeHistory` blocks. */
   historyGroup?: HistoryGroup;
   /** For `timeHistory` blocks — how many days one window spans (7/14/30/90).
@@ -356,13 +352,12 @@ const BLOCK_FEATURE: Partial<Record<BlockKind, FeatureKey>> = {
   rankClimb: 'game',
   paceCards: 'pace',
   paceTrend: 'pace',
-  schedule: 'pace',
   accuracyTrend: 'estimate',
   typeBreakdown: 'timer',
   goalBreakdown: 'timer',
   timeHistory: 'timer',
   journal: 'journal',
-  tokenUsage: 'usage',
+  dayBreakdown: 'timer',
 };
 const blockOffered = (kind: BlockKind, on: ReadonlySet<FeatureKey>) => !BLOCK_FEATURE[kind] || on.has(BLOCK_FEATURE[kind]);
 
@@ -375,22 +370,21 @@ const STORAGE_KEY_V1 = 'certain.analyticsBlocks.v1';
 /** Each default block is its own full-width row (a single single-block column). */
 const col1 = (block: AnalyticsBlock): AnalyticsRow => [{ id: `col-${block.id}`, blocks: [block] }];
 const DEFAULT_ROWS: AnalyticsRow[] = [
-  // Goals first — they're the user's anchor "certain things". Everything
-  // else in this view answers "how far am I from each goal?"
-  col1({ id: 'goals-default', kind: 'goals' }),
+  // What happened, from one day to months; then what to learn from it. What is
+  // still to come is on the blueprint (docs/views/analytics.md).
+  col1({ id: 'day-default', kind: 'dayBreakdown' }),
+  col1({ id: 'timeHistory-default', kind: 'timeHistory', historyGroup: 'goal' }),
+  col1({ id: 'completionHistory-default', kind: 'completionHistory', completionFilter: 'all' }),
+  col1({ id: 'accuracyTrend-default', kind: 'accuracyTrend' }),
   col1({ id: 'rankClimb-default', kind: 'rankClimb' }),
   col1({ id: 'pace-default', kind: 'paceCards' }),
-  col1({ id: 'paceTrend-default', kind: 'paceTrend' }),
-  col1({ id: 'accuracyTrend-default', kind: 'accuracyTrend' }),
-  col1({ id: 'type-default', kind: 'typeBreakdown', breakdownVariant: 'bar' }),
-  col1({ id: 'goalBreakdown-default', kind: 'goalBreakdown', breakdownVariant: 'bar' }),
-  col1({ id: 'tasks-default', kind: 'todayTasks', tasksVariant: 'list' }),
-  col1({ id: 'timeHistory-default', kind: 'timeHistory', historyGroup: 'type' }),
-  col1({ id: 'completionHistory-default', kind: 'completionHistory', completionFilter: 'all' }),
   col1({ id: 'journal-default', kind: 'journal' }),
-  col1({ id: 'schedule-default', kind: 'schedule' }),
-  col1({ id: 'tokenUsage-default', kind: 'tokenUsage' }),
 ];
+/** The default before this one. A layout still equal to it was never arranged by
+ *  anyone, so it changes with the default; any other is left as it is. */
+const FORMER_DEFAULT = 'goals rankClimb paceCards paceTrend accuracyTrend dayBreakdown typeBreakdown goalBreakdown timeHistory completionHistory journal';
+const renewed = (rows: AnalyticsRow[]): AnalyticsRow[] =>
+  rows.every((row) => row.length === 1 && row[0]!.blocks.length === 1) && rows.map((row) => row[0]!.blocks[0]!.kind).join(' ') === FORMER_DEFAULT ? DEFAULT_ROWS : rows;
 
 /** Drop `dragId` onto `targetId` per `position`, keeping invariants:
  *   - the dragged block is removed from its column first (empty columns and
@@ -507,7 +501,6 @@ const FORWARD_FILL: ReadonlyArray<readonly [BlockKind, string]> = [
   ['goals', 'goals-default'],
   ['paceTrend', 'paceTrend-default'],
   ['accuracyTrend', 'accuracyTrend-default'],
-  ['tokenUsage', 'tokenUsage-default'],
   ['goalBreakdown', 'goalBreakdown-default'],
   ['timeHistory', 'timeHistory-default'],
   ['completionHistory', 'completionHistory-default'],
@@ -559,13 +552,19 @@ function forwardFill(rows: AnalyticsRow[]): AnalyticsRow[] {
  *  as a blank slot. `idealMirror` — removed 2026-10-31: it was an immature
  *  design that the work-time progress chart already does better. Its stored data
  *  (`certain.idealSelf.v1`) is left on disk untouched. */
-const RETIRED_KINDS: ReadonlySet<string> = new Set(['idealMirror']);
+const RETIRED_KINDS: ReadonlySet<string> = new Set(['idealMirror', 'schedule', 'tokenUsage']);
 
 function dropRetired(rows: AnalyticsRow[]): AnalyticsRow[] {
   return rows
     .map((row) =>
       row
-        .map((col) => ({ ...col, blocks: col.blocks.filter((b) => !RETIRED_KINDS.has(b.kind)) }))
+        .map((col) => ({
+          ...col,
+          blocks: col.blocks
+            .filter((b) => !RETIRED_KINDS.has(b.kind))
+            // The day's list became the day's tree, in the place it had.
+            .map((b) => ((b.kind as string) === 'todayTasks' ? { id: b.id, kind: 'dayBreakdown' as const } : b)),
+        }))
         .filter((col) => col.blocks.length > 0),
     )
     .filter((row) => row.length > 0);
@@ -620,7 +619,7 @@ function loadRows(): { rows: AnalyticsRow[]; ok: boolean } {
         parsed[0][0] &&
         Array.isArray(parsed[0][0].blocks)
       ) {
-        return { rows: forwardFill(dropRetired(parsed as AnalyticsRow[])), ok: true };
+        return { rows: forwardFill(renewed(dropRetired(parsed as AnalyticsRow[]))), ok: true };
       }
     } catch {
       /* fall through to the refusal below */
@@ -667,6 +666,7 @@ export function TaskAnalyticsView({
   index,
   ownElapsedByTaskId,
   onChange,
+  onSelectTask,
 }: {
   tasks: Task[];
   blocks: TimeBlock[];
@@ -677,6 +677,7 @@ export function TaskAnalyticsView({
   /** Reloads tasks after an edit / feasibility changeset commits. Goals are
    *  just parentless tasks (X1), so one task refresh covers everything. */
   onChange: () => Promise<void> | void;
+  onSelectTask?: (id: string) => void;
 }) {
   const t = useT();
   const { locale } = useDateFmt();
@@ -806,28 +807,6 @@ export function TaskAnalyticsView({
     return Array.from(buckets.values()).sort((a, b) => b.durMs - a.durMs);
   }, [todayBlocks, tasksById]);
 
-  // Today's time per TASK, biggest first — same colour recipe as every other
-  // chart here (type hue, depth by the task's lifetime total), so two tasks of
-  // one type don't come out as one indistinguishable blob in the pie.
-  const byTask = useMemo(() => {
-    const buckets = new Map<string, number>();
-    for (const b of todayBlocks) {
-      buckets.set(b.taskId, (buckets.get(b.taskId) ?? 0) + b.durMs);
-    }
-    const shown = Array.from(buckets.entries())
-      .map(([taskId, durMs]) => ({ task: tasksById.get(taskId), durMs }))
-      .filter((x): x is { task: Task; durMs: number } => !!x.task)
-      .sort((a, b) => b.durMs - a.durMs)
-      .map((x) => ({ ...x, depthMs: lifetimeElapsedOf(x.task.id) }));
-    return chartMarkColors(
-      shown,
-      scheme,
-      (tk) => byTypeId(tk.type)?.color,
-      (tk) => byStatusId(tk.status)?.color,
-      (tk) => lifetimeEstimateOf(tk.id),
-    );
-  }, [todayBlocks, tasksById, lifetimeElapsedOf, lifetimeEstimateOf, scheme, byTypeId, byStatusId]);
-
   // Today's time attributed to each GOAL (X1): a goal's scope is its whole
   // subtree, so every tracked task rolls its time up to the root (parentless)
   // ancestor. Only goals with tracked time today appear, biggest first.
@@ -880,8 +859,6 @@ export function TaskAnalyticsView({
   }, [todayBlocks, index, tasksById, goalTasks, lifetimeElapsedOf, lifetimeEstimateOf, scheme, byTypeId, byStatusId]);
 
   const totalDurMs = todayBlocks.reduce((sum, b) => sum + b.durMs, 0);
-  const workOnTrack = pace.workMin >= pace.expectedWorkMin - 1;
-  const restOver = pace.restExcessMin > 1;
 
   // ── Block list state (persisted as rows of blocks) ────────────────────
   const [{ rows: initialRows, ok: layoutLoadOk }] = useState(loadRows);
@@ -921,7 +898,6 @@ export function TaskAnalyticsView({
       ...(kind === 'typeBreakdown' || kind === 'goalBreakdown'
         ? { breakdownVariant: 'bar' as const }
         : {}),
-      ...(kind === 'todayTasks' ? { tasksVariant: 'list' as const } : {}),
       ...(kind === 'timeHistory' ? { historyGroup: 'type' as const } : {}),
       ...(kind === 'completionHistory' ? { completionFilter: 'all' as const } : {}),
     };
@@ -1128,19 +1104,17 @@ export function TaskAnalyticsView({
                             byTypeId,
                             pace,
                             byType,
-                            byTask,
                             byGoal,
                             scheme,
                             byStatusId,
                             lifetimeElapsedOf,
                             lifetimeEstimateOf,
                             weekStartsOn: appPrefs.weekStartsOn,
+                            onSelectTask,
                             blocks,
                             dailyHours: appPrefs.stackTuning.dailyHours,
                             tasksById,
                             totalDurMs,
-                            workOnTrack,
-                            restOver,
                             now,
                             dayStartMs,
                             journals,
@@ -1547,13 +1521,11 @@ function MenuInsert({ onSelect }: { onSelect: (kind: BlockKind) => void }) {
     { kind: 'accuracyTrend', labelKey: 'analytics.block.accuracyTrend' },
     { kind: 'typeBreakdown', labelKey: 'analytics.block.typeBreakdown' },
     { kind: 'goalBreakdown', labelKey: 'analytics.block.goalBreakdown' },
-    { kind: 'todayTasks', labelKey: 'analytics.block.todayTasks' },
+    { kind: 'dayBreakdown', labelKey: 'analytics.block.dayBreakdown' },
     { kind: 'timeHistory', labelKey: 'analytics.block.timeHistory' },
     { kind: 'completionHistory', labelKey: 'analytics.block.completionHistory' },
     { kind: 'rankClimb', labelKey: 'analytics.block.rankClimb' },
     { kind: 'journal', labelKey: 'analytics.block.journal' },
-    { kind: 'schedule', labelKey: 'analytics.block.schedule' },
-    { kind: 'tokenUsage', labelKey: 'analytics.block.tokenUsage' },
   ];
   const kinds = allKinds.filter((k) => blockOffered(k.kind, on));
   return (
@@ -1590,7 +1562,6 @@ function MenuInsert({ onSelect }: { onSelect: (kind: BlockKind) => void }) {
 function usesChartScheme(block: AnalyticsBlock): boolean {
   return (
     block.kind === 'goalBreakdown' ||
-    block.kind === 'todayTasks' ||
     block.kind === 'completionHistory' ||
     (block.kind === 'timeHistory' && block.historyGroup !== 'type')
   );
@@ -1613,16 +1584,12 @@ function MenuOptions({
           { label: t('analytics.variant.bar'), patch: { breakdownVariant: 'bar' } },
           { label: t('analytics.variant.pie'), patch: { breakdownVariant: 'pie' } },
         ]
-      : block.kind === 'todayTasks'
-        ? [
-            { label: t('analytics.variant.list'), patch: { tasksVariant: 'list' } },
-            { label: t('analytics.variant.pie'), patch: { tasksVariant: 'pie' } },
-          ]
         : block.kind === 'timeHistory'
           ? [
               { label: t('analytics.variant.byType'), patch: { historyGroup: 'type' } },
               { label: t('analytics.variant.byGoal'), patch: { historyGroup: 'goal' } },
               { label: t('analytics.variant.byTask'), patch: { historyGroup: 'task' } },
+              { label: t('analytics.day.by.project'), patch: { historyGroup: 'project' } },
             ]
           : block.kind === 'completionHistory'
             ? [
@@ -1633,8 +1600,6 @@ function MenuOptions({
   const currentVariant =
     block.kind === 'typeBreakdown' || block.kind === 'goalBreakdown'
       ? block.breakdownVariant
-      : block.kind === 'todayTasks'
-        ? block.tasksVariant
         : block.kind === 'timeHistory'
           ? block.historyGroup
           : block.kind === 'completionHistory'
@@ -1746,7 +1711,6 @@ interface RenderCtx {
   /** Today's per-task and per-goal totals, biggest first, each already carrying
    *  its mark colours (`hue` = outline/label, `fill` = depth-tinted body).
    *  EVERY task-shaped mark in this dashboard is coloured this way. */
-  byTask: ({ task: Task; durMs: number } & ChartMarkColor)[];
   byGoal: ({ task: Task; durMs: number } & ChartMarkColor)[];
   /** Chart colour scheme (hue source / depth source / depth band). */
   scheme: AnalyticsPrefs;
@@ -1760,6 +1724,7 @@ interface RenderCtx {
    *  buckets have to agree with the Calendar / Timeline / Time Blocks views. */
   weekStartsOn: AppPrefs['weekStartsOn'];
   byStatusId: ReturnType<typeof useTaskStatuses>['byId'];
+  onSelectTask?: (id: string) => void;
   /** All time blocks (not just today) — drives the multi-day history chart. */
   blocks: TimeBlock[];
   /** The user's hours of real work a day (`stackTuning.dailyHours`). */
@@ -1768,8 +1733,6 @@ interface RenderCtx {
    *  and roll each tracked task up to its goal. */
   tasksById: Map<string, Task>;
   totalDurMs: number;
-  workOnTrack: boolean;
-  restOver: boolean;
   now: number;
   dayStartMs: number;
   journals: JournalEntry[];
@@ -1831,8 +1794,8 @@ function renderBlock(
       return (
         <GoalBreakdownBlock ctx={ctx} variant={blk.breakdownVariant ?? 'bar'} />
       );
-    case 'todayTasks':
-      return <TodayTasksBlock ctx={ctx} variant={blk.tasksVariant ?? 'list'} />;
+    case 'dayBreakdown':
+      return <DayBreakdown blocks={ctx.blocks} tasksById={ctx.tasksById} index={ctx.index} now={ctx.now} dayStartMs={ctx.dayStartMs} onSelectTask={ctx.onSelectTask} />;
     case 'timeHistory':
       return (
         <TimeHistoryBlock
@@ -1853,8 +1816,6 @@ function renderBlock(
           onSetScale={(s) => onUpdate({ completionScale: s })}
         />
       );
-    case 'schedule':
-      return <ScheduleBlock ctx={ctx} />;
     case 'journal':
       return <JournalBlock ctx={ctx} />;
     case 'goals':
@@ -1873,14 +1834,6 @@ function renderBlock(
           onSetRecordScale={(s) => onUpdate({ rankPendingScale: s })}
           activityWeeks={Math.min(RANK_ACTIVITY_MAX_WEEKS, blk.rankActivityWeeks ?? 16)}
           onSetActivityWeeks={(n) => onUpdate({ rankActivityWeeks: n })}
-        />
-      );
-    case 'tokenUsage':
-      return (
-        <TokenUsageBlock
-          ctx={ctx}
-          windowDays={blk.historyWindow ?? 14}
-          onSetWindow={(n) => onUpdate({ historyWindow: n })}
         />
       );
   }
@@ -1953,25 +1906,7 @@ function JournalBlock({ ctx }: { ctx: RenderCtx }) {
 }
 
 function PaceCardsBlock({ ctx }: { ctx: RenderCtx }) {
-  const { t, pace, workOnTrack, restOver } = ctx;
-  // Symmetric "ahead by X" / "under by X" copy alongside the existing
-  // behind/over messages — a ≥1 m delta in the good direction reads as
-  // "ahead", a smaller one as on-track so rounding noise doesn't flip the
-  // label every render.
-  const workDelta = pace.workMin - pace.expectedWorkMin; // + ahead, − behind
-  const restUnder = -pace.restExcessMin; // + under (good), − over (bad)
-  const workKey =
-    workDelta >= 1
-      ? 'analytics.workCard.ahead'
-      : workDelta <= -1
-        ? 'analytics.workCard.behind'
-        : 'analytics.workCard.onTrack';
-  const restKey =
-    restUnder >= 1
-      ? 'analytics.restCard.under'
-      : restUnder <= -1
-        ? 'analytics.restCard.over'
-        : 'analytics.restCard.ok';
+  const { t, pace } = ctx;
   return (
     <div className="grid grid-cols-1 @xl:grid-cols-2 gap-4">
       <PaceCard
@@ -1979,28 +1914,16 @@ function PaceCardsBlock({ ctx }: { ctx: RenderCtx }) {
         actualMin={pace.workMin}
         targetMin={pace.workTargetMin}
         expectedMin={pace.expectedWorkMin}
-        subtitle={t(workKey, {
-          expected: minToHm(pace.expectedWorkMin),
-          actual: minToHm(pace.workMin),
-          behindBy: minToHm(Math.max(0, -workDelta)),
-          aheadBy: minToHm(Math.max(0, workDelta)),
-        })}
+        subtitle={t('analytics.paceCard.byNow', { expected: minToHm(pace.expectedWorkMin), actual: minToHm(pace.workMin) })}
         okHue="accent"
-        warnIf={!workOnTrack}
       />
       <PaceCard
         title={t('analytics.restCard.title')}
         actualMin={pace.restMin}
         targetMin={pace.restBudgetMin}
         expectedMin={pace.expectedRestMin}
-        subtitle={t(restKey, {
-          expected: minToHm(pace.expectedRestMin),
-          actual: minToHm(pace.restMin),
-          excess: minToHm(Math.max(0, -restUnder)),
-          underBy: minToHm(Math.max(0, restUnder)),
-        })}
+        subtitle={t('analytics.paceCard.restByNow', { expected: minToHm(pace.expectedRestMin), actual: minToHm(pace.restMin) })}
         okHue="warn"
-        warnIf={restOver}
       />
     </div>
   );
@@ -2455,6 +2378,7 @@ function DailyBars({
 // default, semantic colours), the root goal (`group:'goal'`), or the leaf task
 // (`group:'task'`). Series past the top-N cut merge into a muted "other"
 // segment so the stack and legend stay readable.
+const NO_PROJECT = '__no_project__';
 function TimeHistoryBlock({
   ctx,
   group,
@@ -2519,6 +2443,8 @@ function TimeHistoryBlock({
       const sid =
         group === 'goal'
           ? rootOf(b.taskId)
+          : group === 'project'
+            ? (projectOf(b.taskId, tasksById, index) ?? NO_PROJECT)
           : group === 'type'
             ? (tasksById.get(b.taskId)?.type ?? '__untyped__')
             : b.taskId;
@@ -2537,7 +2463,7 @@ function TimeHistoryBlock({
     goalTasks.forEach((g, i) => goalFallback.set(g.id, FALLBACK_PALETTE[i % FALLBACK_PALETTE.length]!));
 
     const labelOf = (id: string) =>
-      group === 'type'
+      group === 'project' ? (id === NO_PROJECT ? t('project.none') : id) : group === 'type'
         ? (byTypeId(id)?.label ?? t('type.unset'))
         : (tasksById.get(id)?.title ?? t('analytics.timeHistory.unknown'));
 
@@ -2555,7 +2481,7 @@ function TimeHistoryBlock({
     // to tell apart within a hue and the swatch doubles as the type's reference
     // colour. `markColors` is keyed by series id for the lookup below.
     const markColors = new Map<string, ChartMarkColor>();
-    if (group !== 'type') {
+    if (group === 'goal' || group === 'task') {
       const items = topIds
         .map((id) => ({ task: tasksById.get(id), depthMs: lifetimeElapsedOf(id) }))
         .filter((x): x is { task: Task; depthMs: number } => !!x.task)
@@ -2575,6 +2501,7 @@ function TimeHistoryBlock({
         const c = byTypeId(id)?.color ?? OTHER_COLOR;
         return { color: c, hue: undefined, titleColor: undefined as string | undefined };
       }
+      if (id === NO_PROJECT) return { color: OTHER_COLOR, hue: undefined, titleColor: undefined as string | undefined };
       const c = markColors.get(id);
       // A series whose task record vanished (deleted mid-window) still has time
       // to draw — give it the rank slot rather than dropping the segment.
@@ -2648,6 +2575,8 @@ function TimeHistoryBlock({
       ? 'analytics.timeHistory.titleType'
       : group === 'goal'
         ? 'analytics.timeHistory.titleGoal'
+        : group === 'project'
+          ? 'analytics.timeHistory.titleProject'
         : 'analytics.timeHistory.titleTask',
   );
   const spanText = `${format(firstDay, 'M/d', { locale })} – ${format(lastDay, 'M/d', { locale })}`;
@@ -3137,214 +3066,6 @@ function CompletionHistoryBlock({
 /** A share at the end of a row: as wide for 9% as for 99%, so the figures
  *  before it end on one line down the list. */
 const Percent = ({ of }: { of: number }) => <span className="inline-block min-w-[3.5ch] text-right">{of.toFixed(0)}%</span>;
-
-function TodayTasksBlock({ ctx, variant }: { ctx: RenderCtx; variant: TasksVariant }) {
-  const { t, byTask, totalDurMs } = ctx;
-  return (
-    <section className="space-y-2">
-      <h2 className="look-title data-title">
-        {t('analytics.todayTasks.title', { n: byTask.length })}
-      </h2>
-      {byTask.length === 0 ? (
-        <EmptyState text={t('analytics.emptyToday')} />
-      ) : variant === 'list' ? (
-        <ul className="data-card divide-y divide-[var(--color-border)]">
-          {byTask.map(({ task, durMs, hue, fill, title }) => {
-            const pct = totalDurMs > 0 ? (durMs / totalDurMs) * 100 : 0;
-            return (
-              <li key={task.id} className="p-3 flex flex-wrap items-center gap-x-3 gap-y-0.5">
-                <Dot color={fill} ring={hue} />
-                <span
-                  className="min-w-[7rem] truncate text-body flex-1"
-                  style={title ? { color: title } : undefined}
-                >
-                  {task.title}
-                </span>
-                <span className="text-label text-[var(--color-fg-dim)] tabular-nums shrink-0">
-                  {formatDurationMs(durMs)} · <Percent of={pct} />
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 justify-center">
-          <PieChart
-            size={220}
-            slices={byTask.map<PieSlice>(({ task, durMs, hue, fill }) => ({
-              id: task.id,
-              value: durMs,
-              color: fill,
-              // Edge in the task's own hue — several tasks usually share a type,
-              // and without it same-type neighbours merge into one wedge.
-              stroke: hue,
-              label: `${task.title} — ${formatDurationMs(durMs)}`,
-            }))}
-          />
-          <ul className="flex-1 min-w-[12rem] space-y-1 max-h-[220px] overflow-y-auto">
-            {byTask.map(({ task, durMs, hue, fill, title }) => {
-              const pct = totalDurMs > 0 ? (durMs / totalDurMs) * 100 : 0;
-              return (
-                <li key={task.id} className="flex items-center gap-2 text-body">
-                  <Dot color={fill} ring={hue} />
-                  <span
-                    className="truncate flex-1"
-                    style={title ? { color: title } : undefined}
-                  >
-                    {task.title}
-                  </span>
-                  <span className="text-[var(--color-fg-dim)] tabular-nums ml-auto text-label">
-                    {formatDurationMs(durMs)} · <Percent of={pct} />
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
-    </section>
-  );
-}
-
-/**
- * The pace plan the work / rest cards measure against (lib/dailySchedule.ts),
- * read-only here with an Edit button: which ranges are away (unusable) and
- * which are desk time with what share of strict work. A gap between two ranges
- * gets its own dim row, because the maths counts it as away and a gap the user
- * can't see would be a number they can't explain.
- */
-function ScheduleBlock({ ctx }: { ctx: RenderCtx }) {
-  const { t, now, dayStartMs, pace } = ctx;
-  const { prefs, update } = useAppPrefs();
-  const segments = prefs.paceSegments;
-  const [editorOpen, setEditorOpen] = useState(false);
-  const nowMin = localMinuteOfDay(now, dayStartMs); // clock time (V4)
-
-  const rows: Array<
-    | { gap: false; seg: (typeof segments)[number] }
-    | { gap: true; startMin: number; endMin: number }
-  > = [];
-  let cursor = -1;
-  for (const seg of segments) {
-    if (cursor >= 0 && seg.startMin > cursor) {
-      rows.push({ gap: true, startMin: cursor, endMin: seg.startMin });
-    }
-    rows.push({ gap: false, seg });
-    cursor = Math.max(cursor, seg.endMin);
-  }
-
-  return (
-    <section className="space-y-2">
-      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <h2 className="look-title data-title">
-          {t('analytics.schedule.title')}
-        </h2>
-        <button
-          onClick={() => setEditorOpen(true)}
-          className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-label text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
-          {...tip(t('analytics.schedule.editTip'))}
-        >
-          <Settings2 size={ICON.md} />
-          {t('analytics.schedule.edit')}
-        </button>
-      </header>
-      <div className="text-label text-[var(--color-fg-dim)] tabular-nums">
-        {t('analytics.schedule.summary', {
-          desk: minToHm(pace.deskMin),
-          work: minToHm(pace.workTargetMin),
-          rest: minToHm(pace.restBudgetMin),
-          wake: minToHHMM(pace.wakeMin),
-          sleep: minToHHMM(pace.sleepMin),
-        })}
-      </div>
-      {segments.length === 0 ? (
-        <EmptyState text={t('analytics.schedule.empty')} />
-      ) : (
-        <ul className="data-card data-rows pace-rows divide-y divide-[var(--color-border)]">
-          {rows.map((row) => {
-            if (row.gap) {
-              return (
-                <li
-                  key={`gap-${row.startMin}`}
-                  className="px-3 py-1 text-label text-[var(--color-fg-dim)]"
-                >
-                  <span className="whitespace-nowrap tabular-nums">
-                    {minToHHMM(row.startMin)} – {minToHHMM(row.endMin)}
-                  </span>
-                  <span className="pace-name col-span-2 min-w-0 truncate italic">
-                    {t('analytics.schedule.gap')}
-                  </span>
-                </li>
-              );
-            }
-            const seg = row.seg;
-            const isCurrent = nowMin >= seg.startMin && nowMin < seg.endMin;
-            const desk = seg.kind === 'desk';
-            const lenMin = seg.endMin - seg.startMin;
-            return (
-              <li
-                key={seg.id}
-                className={clsx(
-                  'gap-y-0.5 px-3 py-2 text-body',
-                  isCurrent && 'bg-[var(--color-bg-hover)]/40',
-                )}
-              >
-                <span className="whitespace-nowrap tabular-nums text-[var(--color-fg-dim)]">
-                  {minToHHMM(seg.startMin)} – {minToHHMM(seg.endMin)}
-                </span>
-                <span
-                  className={clsx(
-                    'justify-self-start whitespace-nowrap rounded px-1.5 py-0.5 text-micro',
-                    desk
-                      ? 'bg-[var(--color-accent)]/15 text-[var(--color-accent)]'
-                      : 'bg-[var(--color-fg-dim)]/15 text-[var(--color-fg-dim)]',
-                  )}
-                >
-                  {t(desk ? 'analytics.schedule.studyTag' : 'analytics.schedule.nondeskTag')}
-                </span>
-                <span className="pace-name min-w-0 truncate text-[var(--color-fg)]">
-                  {paceSegmentLabel(seg, t) || t('schedule.unnamed')}
-                </span>
-                {(desk || isCurrent) && (
-                <div className="pace-more flex flex-wrap items-center gap-x-3">
-                {desk && (
-                  <span
-                    className="shrink-0 text-label text-[var(--color-fg-dim)] tabular-nums"
-                    {...tip(t('analytics.schedule.strictTip'))}
-                  >
-                    {t('analytics.schedule.strictOf', {
-                      pct: fmtPct(seg.strictPct),
-                      work: minToHm((lenMin * seg.strictPct) / 100),
-                    })}
-                  </span>
-                )}
-                {isCurrent && (
-                  <span className="shrink-0 text-micro text-[var(--color-accent)] ">
-                    {t('analytics.schedule.now')}
-                  </span>
-                )}
-                </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {editorOpen && (
-        <PacePlanEditorModal
-          segments={segments}
-          onClose={() => setEditorOpen(false)}
-          onChange={(next) => update({ paceSegments: next })}
-        />
-      )}
-    </section>
-  );
-}
-
-/** 83.333… → "83.3", 80 → "80". */
-function fmtPct(pct: number): string {
-  return String(Math.round(pct * 10) / 10);
-}
 
 // ── Ranked climb — a LoL ladder laid over work sessions ────────────────────
 //
@@ -5051,7 +4772,6 @@ function PaceCard({
   expectedMin,
   subtitle,
   okHue,
-  warnIf,
 }: {
   title: string;
   actualMin: number;
@@ -5059,15 +4779,10 @@ function PaceCard({
   expectedMin: number;
   subtitle: string;
   okHue: 'accent' | 'warn';
-  warnIf: boolean;
 }) {
   const actualPct = Math.min(100, (actualMin / Math.max(1, targetMin)) * 100);
   const expectedPct = Math.min(100, (expectedMin / Math.max(1, targetMin)) * 100);
-  const fillColor = warnIf
-    ? 'var(--color-blocked)'
-    : okHue === 'accent'
-      ? 'var(--color-accent)'
-      : 'var(--color-doing)';
+  const fillColor = okHue === 'accent' ? 'var(--color-accent)' : 'var(--color-doing)';
   return (
     <div className="data-card p-4 space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -5087,11 +4802,7 @@ function PaceCard({
           style={{ width: `${actualPct}%`, background: fillColor }}
         />
         {expectedPct > 0 && expectedPct < 100 && (
-          <div
-            className="absolute top-[-2px] bottom-[-2px] w-px bg-[var(--color-fg)]"
-            style={{ left: `${expectedPct}%` }}
-            {...tip(`Expected by now: ${minToHm(expectedMin)}`)}
-          />
+          <div className="absolute top-[-2px] bottom-[-2px] w-px bg-[var(--color-fg)]" style={{ left: `${expectedPct}%` }} />
         )}
       </div>
       {/* Too long for the card: a new line at the dot, never inside a duration. */}
@@ -5111,13 +4822,6 @@ function minToHm(raw: number): string {
   if (h === 0) return `${m}m`;
   if (m === 0) return `${h}h`;
   return `${h}h${m}m`;
-}
-
-function minToHHMM(raw: number): string {
-  const min = Math.round(raw);
-  const h = Math.floor(min / 60);
-  const m = min % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
 // ── Goals block — user's anchor outcomes ───────────────────────────────────
@@ -5586,7 +5290,7 @@ function AccuracyTrendBlock({ ctx }: { ctx: RenderCtx }) {
       {title}
       <div className="data-card px-3 py-2.5">
         <div className="mb-1 text-caption leading-snug text-[var(--color-fg-dim)]">{t('analytics.accuracy.desc')}</div>
-        <svg viewBox={`0 0 ${W} ${H}`} className="h-[120px] w-full" role="img" aria-label={t('analytics.accuracy.title')}>
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMinYMid meet" className="h-[120px] w-full" role="img" aria-label={t('analytics.accuracy.title')}>
           {ticks.map((v) => (
             <g key={v}>
               <line x1={PAD.l} x2={W - PAD.r} y1={y(v)} y2={y(v)} stroke="var(--color-border)" strokeWidth={1} strokeDasharray={v === 0 ? undefined : '2 3'} />
@@ -5655,16 +5359,11 @@ function AccuracyTrendBlock({ ctx }: { ctx: RenderCtx }) {
 // summarization, feasibility, deadline-shift, …). We load a wide trailing range
 // once so paging back doesn't re-query; failures in the logger are silent, so
 // this view shows whatever did make it in.
-function TokenUsageBlock({
-  ctx,
-  windowDays,
-  onSetWindow,
-}: {
-  ctx: RenderCtx;
-  windowDays: number;
-  onSetWindow: (n: number) => void;
-}) {
-  const { t, locale, dayStartMs } = ctx;
+export function TokenUsage() {
+  const t = useT();
+  const { locale } = useDateFmt();
+  const [windowDays, onSetWindow] = useState(14);
+  const dayStartMs = startOfDay(useNow(60_000)).getTime();
   const LOAD_DAYS = 365;
   const PROMPT_COLOR = 'var(--color-accent)';
   // Cache hits are prompt tokens billed at a discount — same hue, faded, so
@@ -5723,8 +5422,8 @@ function TokenUsageBlock({
   // No usage anywhere in the loaded range → the block has nothing to show.
   if (records !== null && records.length === 0) {
     return (
-      <section className="space-y-2">
-        <h2 className="look-title data-title">
+      <section data-token-usage className="space-y-2">
+        <h2 className="text-body font-medium">
           {t('analytics.tokenUsage.title')}
         </h2>
         <EmptyState text={t('analytics.tokenUsage.empty')} />
@@ -5759,9 +5458,9 @@ function TokenUsageBlock({
   });
 
   return (
-    <section className="space-y-2">
+    <section data-token-usage className="space-y-2">
       <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h2 className="look-title data-title">
+        <h2 className="text-body font-medium">
           {t('analytics.tokenUsage.title')}
         </h2>
         <span className="text-caption text-[var(--color-fg-dim)] tabular-nums">

@@ -4,7 +4,8 @@ import type { JournalPeriod, Task, TaskStatus, ViewKey } from '@/types/domain';
 import { formatDurationMin } from '@/lib/duration';
 import { featuresOf, switchFeatures, type FeatureKey, type FeatureState } from '@/lib/modules';
 import { suppressDeadlineEvents } from '@/lib/deadlineEvents';
-import { MAX_PICKS, picksOf, withPick, withoutPick } from '@/lib/today';
+import { toDayKey } from '@/lib/calendarDays';
+import { withPick, withoutPick } from '@/lib/today';
 import { HABITS, endChange, startChange, type ChangeState, type HabitKey } from '@/lib/habits';
 import { careState, saveChange } from '@/lib/care';
 import { appendMemoryFact, getMemory, setMemory } from './memory';
@@ -37,6 +38,8 @@ export type ChangeOp = (
       description?: string;
       /** What counts as finished (`Task.doneWhen`). */
       doneWhen?: string;
+      /** The ongoing project it is part of (`Task.project`). */
+      project?: string;
       /** Deadline as epoch ms. */
       deadline?: number;
       /** The date is the assistant's own planning, not set from outside: the
@@ -67,6 +70,8 @@ export type ChangeOp = (
       description?: string;
       /** New completion criterion; '' clears it. */
       doneWhen?: string;
+      /** New project; '' clears it. */
+      project?: string;
       /** New deadline as epoch ms. Pass 0 to clear (matches the panel's
        *  "unset"); any positive value sets it. */
       deadline?: number;
@@ -150,6 +155,8 @@ export type ChangeOp = (
       kind: 'todayAdd' | 'todayRemove';
       taskId: string;
       day: number;
+      /** A day after the present one. */
+      later?: true;
     }
   | {
       /** One thing to do differently for a while (lib/habits.ts). */
@@ -302,6 +309,7 @@ async function applyOps(ops: ChangeOp[]): Promise<{ idMap: Map<string, string>; 
       estimateMinutes: op.estimateMinutes,
       description: op.description,
       ...(op.doneWhen ? { doneWhen: op.doneWhen } : {}),
+      ...(op.project ? { project: op.project } : {}),
       deadline: op.deadline && op.deadline > 0 ? op.deadline : undefined,
       ...(op.flexible && op.deadline ? { auto: { deadline: true } } : {}),
       graphX: op.graphX,
@@ -352,6 +360,7 @@ async function applyOps(ops: ChangeOp[]): Promise<{ idMap: Map<string, string>; 
       }
       if (op.description !== undefined) patch.description = op.description;
       if (op.doneWhen !== undefined) patch.doneWhen = op.doneWhen || undefined;
+      if (op.project !== undefined) patch.project = op.project || undefined;
       if (op.planStartAt !== undefined) patch.planStartAt = op.planStartAt;
       if (op.goalFeasibility !== undefined) {
         patch.goalFeasibility = { ...op.goalFeasibility, at: Date.now() };
@@ -421,10 +430,8 @@ async function applyOps(ops: ChangeOp[]): Promise<{ idMap: Map<string, string>; 
       const task = await store.getTask(id);
       if (!task) continue;
       const add = op.kind === 'todayAdd';
-      // The user may have filled the day by hand since this was proposed.
-      if (add && picksOf(await store.listTasks(), op.day).filter((x) => x.id !== id).length >= MAX_PICKS) continue;
       if (![...idMap.values()].includes(id)) await snapshot(id, ['plannedFor']);
-      await store.updateTask(id, { plannedFor: add ? withPick(task, op.day, Date.now()) : withoutPick(task, op.day) });
+      await store.updateTask(id, { plannedFor: add ? withPick({ plannedFor: task.plannedFor?.filter((p) => p.day < op.day && !(op.later && p.day >= toDayKey(Date.now()))) }, op.day, Date.now()) : withoutPick(task, op.day) });
     } else if (op.kind === 'stackPush' || op.kind === 'stackDrop') {
       if (stackApplier && (await stackApplier(op.kind, resolve(op.taskId)))) {
         undo.push({ kind: 'stack', op: op.kind === 'stackPush' ? 'stackDrop' : 'stackPush', taskId: resolve(op.taskId) });
@@ -573,7 +580,7 @@ export function describeOp(
     case 'stackDrop':
       return { verb: 'stack', text: `出栈「${titleOf(op.taskId)}」` };
     case 'todayAdd':
-      return { verb: 'today', text: `加入今天「${titleOf(op.taskId)}」` };
+      return { verb: 'today', text: op.later ? `安排到 ${new Date(op.day).toISOString().slice(5, 10)}「${titleOf(op.taskId)}」` : `加入今天「${titleOf(op.taskId)}」` };
     case 'todayRemove':
       return { verb: 'today', text: `移出今天「${titleOf(op.taskId)}」` };
     case 'createTask': {
@@ -581,6 +588,7 @@ export function describeOp(
       if (op.doneWhen) bits.push(`完成标准：${op.doneWhen}`);
       if (op.estimateMinutes !== undefined) bits.push(`估时 ${op.estimateMinutes}m`);
       if (op.deadline !== undefined && op.deadline > 0) bits.push(`截止 ${fmtDeadline(op.deadline)}`);
+      if (op.project) bits.push(`项目：${op.project}`);
       if (op.parentRef) bits.push(`隶属「${titleOf(op.parentRef)}」`);
       const suffix = bits.length ? `（${bits.join('、')}）` : '';
       return { verb: 'create', text: `新建任务「${op.title}」${suffix}` };
@@ -593,6 +601,7 @@ export function describeOp(
       if (op.deadline !== undefined) bits.push(`截止→${fmtDeadline(op.deadline)}`);
       if (op.type !== undefined) bits.push('改类型');
       if (op.doneWhen !== undefined) bits.push(`完成标准→${op.doneWhen || '清除'}`);
+      if (op.project !== undefined) bits.push(`项目→${op.project || '清除'}`);
       if (op.description !== undefined) bits.push('改描述');
       if (op.planStartAt !== undefined) bits.push(`着手→${fmtDeadline(op.planStartAt)}`);
       if (op.goalFeasibility !== undefined) bits.push(`可行性→${op.goalFeasibility.verdict}`);
@@ -666,6 +675,7 @@ export function describeOpDetails(
       };
       add('标题', op.title);
       add('完成标准', op.doneWhen);
+      add('项目', op.project);
       add('状态', op.status);
       add('类型', op.type ? typeLabel(op.type) ?? op.type : undefined);
       add('估时', op.estimateMinutes !== undefined ? formatDurationMin(op.estimateMinutes) : undefined);
@@ -691,6 +701,7 @@ export function describeOpDetails(
       };
       if (op.title !== undefined) change('标题', before?.title, op.title);
       if (op.doneWhen !== undefined) change('完成标准', before?.doneWhen, op.doneWhen || '清除');
+      if (op.project !== undefined) change('项目', before?.project, op.project || '清除');
       if (op.status !== undefined) change('状态', before?.status, op.status);
       if (op.type !== undefined) change('类型', typeLabel(before?.type), typeLabel(op.type) ?? op.type);
       if (op.estimateMinutes !== undefined) {

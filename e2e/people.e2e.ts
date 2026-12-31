@@ -33,11 +33,14 @@ for (const s of STAGES) {
         for (const f of await misfits(page)) found.add(`[${view} ${width}] ${f}`);
         for (const f of await misaligned(page)) found.add(`[${view} ${width}] not level: ${f}`);
       }
-      if (process.env.PEOPLE_SHOTS) { await page.setViewportSize({ width: 1440, height: 860 }); await page.waitForTimeout(300); await page.screenshot({ path: `.cache/people/${s.id}-${view}.png` }); }
+      if (process.env.PEOPLE_SHOTS) { await page.setViewportSize({ width: 1440, height: Math.max(860, Number(process.env.PEOPLE_SHOTS)) }); await page.waitForTimeout(400); await page.screenshot({ path: `.cache/people/${s.id}-${view}.png` }); }
     }
     if (s.id === 'power-2') {
       // Finished goals said "overdue by 20d" (2026-12-29).
       const card = page.locator('[data-goal-card]').filter({ hasText: 'Tasks 8/8' });
+      // The goals are not on the page until they are added to it.
+      await page.evaluate(() => localStorage.setItem('certain.analyticsBlocks.v3', JSON.stringify([[{ id: 'c', blocks: [{ id: 'g', kind: 'goals' }] }]])));
+      await page.reload();
       await page.locator('[data-view=analytics]').click();
       await expect(card.first()).toContainText('Done');
       await expect(page.locator('main')).not.toContainText('overdue');

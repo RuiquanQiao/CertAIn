@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
-import { Plus, Settings, UserCircle2 } from 'lucide-react';
+import { Plus, Settings, } from 'lucide-react';
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, horizontalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import type { ViewKey } from '@/types/domain';
@@ -23,7 +23,7 @@ import { ICON } from '@/lib/iconSize';
  * WindowControls.
  */
 export function WorkspaceBar({
-  active, views, order, onReorder, onSelect, chatShown, chatSide, chatPage, onToggleChat, onOpenProfile, onOpenSettings, onAddFeature,
+  active, views, order, onReorder, onSelect, chatShown, chatSide, chatPage, onToggleChat, onOpenSettings, onAddFeature,
 }: {
   active: ViewKey;
   /** The views that are on (AppPrefs.modules.views). */
@@ -37,7 +37,6 @@ export function WorkspaceBar({
   /** The conversation is a page like the views, not a panel to show and hide. */
   chatPage: boolean;
   onToggleChat: () => void;
-  onOpenProfile: () => void;
   onOpenSettings: () => void;
   onAddFeature: () => void;
 }) {
@@ -140,9 +139,6 @@ export function WorkspaceBar({
         <Plus size={ICON.lg} />
       </button>
       <div data-tauri-drag-region className="h-full min-w-0 flex-1" />
-      <button type="button" className={small} onClick={onOpenProfile} {...tip(t('sidebar.profile'))}>
-        <UserCircle2 size={ICON.lg} />
-      </button>
       <button type="button" data-open-settings className={small} onClick={onOpenSettings} {...tip(t('sidebar.settings'))}>
         <Settings size={ICON.lg} />
       </button>

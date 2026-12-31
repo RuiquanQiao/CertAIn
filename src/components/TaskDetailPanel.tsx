@@ -13,6 +13,7 @@ import {
   CalendarCheck,
   ChevronsRight,
   CornerLeftUp,
+  FolderGit2,
   Flag,
   ListTree,
   Loader2,
@@ -25,6 +26,8 @@ import { useNotebook } from '@/lib/agent/notebook';
 import ReactMarkdown from 'react-markdown';
 import type { TodayControl } from '@/hooks/useToday';
 import { AddToCalendar } from './AddToCalendar';
+import { ProjectInput } from './ProjectInput';
+import { projectNames, projectOf } from '@/lib/projects';
 import { DoneWhenInput } from './views/TaskTodayView';
 import { MarkdownLink } from './MarkdownLink';
 import remarkGfm from 'remark-gfm';
@@ -566,14 +569,13 @@ export function TaskDetailPanel({
           {(today.ids.has(task.id) || !isOutOfPlay(task)) && (
             <button
               onClick={() => today.toggle(task.id)}
-              disabled={!today.ids.has(task.id) && today.full}
               aria-label={t(today.ids.has(task.id) ? 'today.remove' : 'today.add')}
               aria-pressed={today.ids.has(task.id)}
               className={clsx(
                 'flex h-7 w-7 shrink-0 items-center justify-center rounded transition-colors hover:bg-[var(--color-bg-hover)] disabled:opacity-40',
                 today.ids.has(task.id) ? 'text-[var(--color-accent)]' : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
               )}
-              {...tip(t(today.ids.has(task.id) ? 'today.remove' : today.full ? 'today.full' : 'today.add'))}
+              {...tip(t(today.ids.has(task.id) ? 'today.remove' : 'today.add'))}
             >
               <CalendarCheck size={ICON.lg} />
             </button>
@@ -860,6 +862,19 @@ export function TaskDetailPanel({
             </span>
           </Prop>
           <OwnNotes taskId={task.id} />
+          <Prop icon={FolderGit2} label={t('project.label')}>
+            <ProjectInput
+              key={`${task.id}:${task.project ?? ''}`}
+              value={task.project ?? ''}
+              inherited={parent && projectOf(parent.id, new Map(allTasks.map((x) => [x.id, x])), index)}
+              known={projectNames(allTasks)}
+              onCommit={async (v) => {
+                await store.updateTask(task.id, { project: v || undefined });
+                await reload();
+              }}
+            />
+            {task.auto?.project && task.project && <FilledMark />}
+          </Prop>
           <Prop icon={CornerLeftUp} label={t(F.parent.labelKey)}>
             <RelationCell
               linked={parent ? [parent] : []}

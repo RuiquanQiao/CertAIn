@@ -79,7 +79,15 @@ export interface Story {
   task?: string;
   /** What sort of news it is (kinds.ts). */
   kind?: Kind;
+  /** It has been on the screen. */
+  seenAt?: number;
+  /** Its source was opened, or it was taken to the conversation. */
+  openedAt?: number;
+  /** Not seen in its day, and judged anew since: not shown any more. */
+  folded?: true;
 }
+/** What tells one matter of an edition from another. */
+export const storyKey = (s: Pick<Story, 'title' | 'text' | 'refs'>): string => `${s.refs[0]?.url ?? ''} ${s.title || s.text.slice(0, 80)}`;
 /** The brief of one day (brief.ts). */
 export interface Edition {
   /** Day key (calendarDays.ts). */
@@ -122,6 +130,8 @@ interface Saved {
   chosen?: { at: number; n: number };
   /** The page was last looked at. */
   lookedAt?: number;
+  /** Whether each matter was seen is kept by itself. */
+  each?: true;
 }
 
 const KEY = 'certain.sources.v1';
@@ -158,10 +168,15 @@ export const useLess = () => useSyncExternalStore(subscribe, theLess);
 /** How many matters the newest brief tells of, if it has not been looked at. */
 export const useUnlooked = () => useSyncExternalStore(subscribe, () => {
   const e = data.editions[0];
-  return e && e.at > (data.lookedAt ?? 0) ? e.stories.filter((s) => s.size !== 'line').length : 0;
+  return e ? e.stories.filter((s) => s.size !== 'line' && !s.seenAt).length : 0;
 });
-/** Written on other days than `day` and never looked at. */
-export const unread = (day: number): Edition[] => data.editions.filter((e) => e.day < day && !e.folded && e.at > (data.lookedAt ?? 0));
+/** What was written on other days than `day` and has not been seen. */
+export const unread = (day: number): Edition[] =>
+  data.editions.flatMap((e) => {
+    if (e.day >= day || e.folded) return [];
+    const stories = e.stories.filter((s) => !s.seenAt && !s.folded);
+    return stories.length ? [{ ...e, stories }] : [];
+  });
 /** Not judged yet, the newest first. */
 export const unjudged = (now: number): Received[] =>
   data.received.filter((r) => !r.tier && now - r.foundAt < STALE).sort((a, b) => (b.at ?? b.foundAt) - (a.at ?? a.foundAt));
@@ -173,7 +188,9 @@ export function loadSources(): Promise<void> {
       sources: (Array.isArray(raw?.sources) ? raw.sources : []).filter((s) => s && typeof s.id === 'string' && !!publicAddress(s.url))
         .map((s) => ({ ...s, ...(s.tags ?? onShelf(s)?.tags ? { tags: readTags(s.tags ?? onShelf(s)!.tags) } : {}), goals: s.goals ?? [], known: s.known ?? [], came: s.came ?? 0, told: s.told ?? 0 })),
       received: Array.isArray(raw?.received) ? raw.received : [],
-      editions: (Array.isArray(raw?.editions) ? raw.editions : []).flatMap(readEdition),
+      editions: (Array.isArray(raw?.editions) ? raw.editions : []).flatMap(readEdition)
+        .map((e) => (raw?.each || e.at > (raw?.lookedAt ?? 0) ? e : { ...e, stories: e.stories.map((s) => ({ ...s, seenAt: raw!.lookedAt! })) })),
+      each: true,
       less: Array.isArray(raw?.less) ? raw.less : [],
       ...(raw?.chosen ? { chosen: raw.chosen } : {}),
       ...(raw?.lookedAt ? { lookedAt: raw.lookedAt } : {}),
@@ -195,6 +212,13 @@ export const lookedAtNews = async (now = Date.now()): Promise<void> => {
   await loadSources();
   if ((data.editions[0]?.at ?? 0) > (data.lookedAt ?? 0)) await save({ lookedAt: now });
 };
+/** These have been on the screen, or were gone into. */
+export async function markStories(day: number, keys: ReadonlySet<string>, how: 'seenAt' | 'openedAt', now = Date.now()): Promise<void> {
+  await loadSources();
+  const news = (s: Story) => keys.has(storyKey(s)) && (!s.seenAt || !s[how]);
+  if (!data.editions.some((e) => e.day === day && e.stories.some(news))) return;
+  await save({ editions: data.editions.map((e) => (e.day !== day ? e : { ...e, stories: e.stories.map((s) => (news(s) ? { ...s, seenAt: s.seenAt ?? now, [how]: now } : s)) })) });
+}
 export const seeLess = (topic: string) => save({ less: [...data.less.filter((x) => x !== topic), topic].slice(-30) });
 export const seeAgain = (topic: string) => save({ less: data.less.filter((x) => x !== topic) });
 /** Found by looking for it rather than on a source: goes with the rest. */
@@ -389,9 +413,17 @@ export const publish = (e: Edition): Promise<void> => {
   const again = data.editions.some((x) => x.day === e.day);
   const by = new Map<string, number>();
   if (!again) for (const s of e.stories) for (const from of new Set(s.refs.map((r) => r.from))) by.set(from, (by.get(from) ?? 0) + 1);
+  // Written again the same day: what was seen stays seen.
+  const was = new Map(data.editions.find((x) => x.day === e.day)?.stories.map((s) => [storyKey(s), s]));
+  const fresh = { ...e, stories: e.stories.map((s) => ({ ...s, ...(was.get(storyKey(s))?.seenAt ? { seenAt: was.get(storyKey(s))!.seenAt } : {}) })) };
+  // What went unread is taken up in this one: one brief is waiting, never a row
+  // of them, nor a leftover in each.
+  const settled = (x: Edition): Edition =>
+    x.day >= e.day ? x
+      : x.at > (data.lookedAt ?? 0) && !x.stories.some((s) => s.seenAt) ? { ...x, folded: true }
+      : { ...x, stories: x.stories.map((s) => (s.seenAt ? s : { ...s, folded: true as const })) };
   return save({
-    // What went unread is taken up in this one: one brief is waiting, never a row of them.
-    editions: [e, ...data.editions.filter((x) => x.day !== e.day).map((x) => (x.day < e.day && x.at > (data.lookedAt ?? 0) ? { ...x, folded: true as const } : x))].slice(0, EDITIONS),
+    editions: [fresh, ...data.editions.filter((x) => x.day !== e.day).map(settled)].slice(0, EDITIONS),
     sources: data.sources.map((s) => (by.has(s.name) ? { ...s, told: s.told + by.get(s.name)! } : s)),
   });
 };

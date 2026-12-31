@@ -33,7 +33,7 @@ export function BlueprintPage({ tasks, index, blocks, onSelectTask, onChange, on
     return () => clearInterval(id);
   }, [prefs.dayStartHour]);
   const plan = useMemo(
-    () => outlookOf({ tasks, index, blocks, now: Date.now(), prefs, memory: '' }),
+    () => outlookOf({ tasks, index, blocks, now: Date.now(), prefs }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `today`: another day, another outlook
     [tasks, index, blocks, prefs, today],
   );

@@ -39,6 +39,7 @@ import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { onOpenAssistant } from '@/lib/openAssistant';
 import { onOpenSettings, type SettingsPage } from '@/lib/openSettings';
 import { SettingsModal } from '@/components/SettingsModal';
+import { registerRhythm } from '@/lib/agent/rhythm';
 import { UserProfile } from '@/components/UserProfile';
 import { useT } from '@/lib/i18n';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
@@ -48,6 +49,7 @@ import { loadNotebook } from '@/lib/agent/notebook';
 import { PROPOSAL_FOCUS_ID } from '@/lib/agent/pendingProposal';
 import { useAgentMemory } from '@/hooks/useAgentMemory';
 import { useToday } from '@/hooks/useToday';
+import { outlookOf } from '@/lib/standing';
 import { useTaskTypes } from '@/hooks/useTaskTypes';
 import { useTaskStatuses } from '@/hooks/useTaskStatuses';
 import { registerModulesApplier, registerStackApplier, setupFeatures } from '@/lib/agent/changeset';
@@ -152,6 +154,7 @@ export function App() {
     setCoverOpen(false);
     setView(v);
   }, []);
+  const openPlan = useCallback(() => openView('desk'), [openView]);
   const openAssistant = useCallback((s: Section = 'talk') => {
     setBeside(false);
     setSection(s);
@@ -165,7 +168,15 @@ export function App() {
   // context menu / the detail panel write to it. A second `useStack` would mean
   // two copies of the event stream drifting apart.
   const stack = useStack(tasks, index, refresh, appPrefs.stackTuning.versionGapMin * 60_000);
-  const today = useToday(tasks, appPrefs.dayStartHour, refresh);
+  const today = useToday({
+    tasks,
+    index,
+    startHour: appPrefs.dayStartHour,
+    ready: !loading,
+    auto: appPrefs.autoFill,
+    plan: () => outlookOf({ tasks, index, blocks: allTimeBlocks, now: Date.now(), prefs: appPrefs }),
+    refresh,
+  });
   // ── Current / archive ─────────────────────────────────────────────────────
   // Not remembered across launches: the app opens on what is current.
   const [scope, setScope] = useState<TaskScope>('current');
@@ -355,6 +366,7 @@ export function App() {
       }),
     [updateAppPrefs],
   );
+  useEffect(() => registerRhythm((paceSegments) => updateAppPrefs({ paceSegments })), [updateAppPrefs]);
   // The assistant's stack proposals go through the one `useStack`.
   const stackRef = useRef(stack);
   stackRef.current = stack;
@@ -528,7 +540,6 @@ export function App() {
             leaveFull();
             showChat(!chatShown);
           }}
-          onOpenProfile={() => openAssistant('you')}
           onOpenSettings={() => setSettingsPage(lastSettingsPage.current)}
           onAddFeature={() => setSettingsPage('features')}
         />
@@ -571,6 +582,7 @@ export function App() {
                     <TodayView
                       tasks={tasks}
                       onAskAgent={aiProvider.isAvailable() ? askAgentNow : undefined}
+                      onOpenPlan={enabledViews.includes('desk') ? openPlan : undefined}
                       index={index}
                       blocks={allTimeBlocks}
                       today={today}
@@ -777,6 +789,7 @@ export function App() {
                       index={index}
                       ownElapsedByTaskId={ownElapsedByTaskId}
                       onChange={refresh}
+                      onSelectTask={setSelectedId}
                     />
                   </ErrorBoundary>
                 </Activity>

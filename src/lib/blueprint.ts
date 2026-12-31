@@ -1,5 +1,5 @@
 import type { Task, TimeBlock } from '@/types/domain';
-import { STATUS_ONHOLD, isOutOfPlay, isTerminalStatus } from '@/types/domain';
+import { STATUS_DOING, STATUS_ONHOLD, isOutOfPlay, isTerminalStatus } from '@/types/domain';
 import { atLocalMinute, fromDayKey } from '@/lib/calendarDays';
 import { dateLocked } from '@/lib/lockedDates';
 import { UNSIZED_MIN, dayCapacity } from '@/lib/replan';
@@ -19,6 +19,8 @@ const DAY_MS = 86_400_000;
 const HORIZON_DAYS = 1095;
 /** A task by itself is a goal from this size on; smaller ones are summed up. */
 const GOAL_MIN = 120;
+/** Less than this is not worth a sitting of its own. */
+const SCRAP_MIN = 15;
 
 export interface GoalOutlook {
   id: string;
@@ -52,6 +54,19 @@ export interface Outlook {
   finished: { id: string; title: string; at: number }[];
   /** The likely day of every open task, containers included. */
   ends: ReadonlyMap<string, number>;
+  /** What each day would hold, in the order to do it. Containers are not in it. */
+  days: ReadonlyMap<number, DayShare[]>;
+}
+/** A day's part of a task. */
+export interface DayShare {
+  id: string;
+  min: number;
+  /** The task is finished that day. */
+  last: boolean;
+  /** The user put it on that day. */
+  pinned?: true;
+  /** The user put it on this earlier day, but what it waits for is not done by then. */
+  wanted?: number;
 }
 export interface BlueprintInput {
   tasks: Task[];
@@ -60,6 +75,8 @@ export interface BlueprintInput {
   now: number;
   startHour: number;
   dailyHours: number;
+  /** Nothing gets done for this many days first. */
+  idleDays?: number;
 }
 
 export function outlook(o: BlueprintInput): Outlook {
@@ -69,14 +86,14 @@ export function outlook(o: BlueprintInput): Outlook {
   const live = (t: Task | undefined): t is Task => !!t && !isOutOfPlay(t) && t.status !== STATUS_ONHOLD && t.archivedAt === undefined;
   const spent = new Map<string, number>();
   const begun = new Map<string, number>();
-  const days = new Set<number>();
+  const worked = new Set<number>();
   for (const b of o.blocks) {
     const end = b.endedAt ?? now;
     if (end <= b.startedAt) continue;
     spent.set(b.taskId, (spent.get(b.taskId) ?? 0) + (end - b.startedAt) / 60_000);
     begun.set(b.taskId, Math.min(begun.get(b.taskId) ?? Infinity, b.startedAt));
     const d = planDayOf(b.startedAt, startHour);
-    if (d < day && d >= day - 28 * DAY_MS) days.add(d);
+    if (d < day && d >= day - 28 * DAY_MS) worked.add(d);
   }
   const perDayMin = dayCapacity(o.blocks, now, o.dailyHours, startHour);
 
@@ -102,14 +119,27 @@ export function outlook(o: BlueprintInput): Outlook {
   const roots = index.rootIds.flatMap((id) => (live(byId.get(id)) ? [byId.get(id)!] : []));
   const sized = new Map<string, Task[]>();
   const unknown: Outlook['unknown'] = [];
+  const guessed = new Set<string>();
   for (const r of roots) {
     const open = under(r.id).filter(live);
     if (open.some((t) => t.estimateMinutes !== undefined)) sized.set(r.id, open);
-    else if (r.title.trim()) unknown.push({ id: r.id, title: r.title });
+    else if (r.title.trim()) {
+      unknown.push({ id: r.id, title: r.title });
+      for (const t of open) guessed.add(t.id);
+    }
   }
 
   // ── Laid out forwards: the nearest date first, nothing before what it waits for. ──
-  const queue = [...sized.values()].flat().map((t, i) => {
+  // What has no estimate anywhere still has a place in the days, at an hour each;
+  // no day is promised for it. What the user put on a day comes first, from that day.
+  const first = day + (o.idleDays ?? 0) * DAY_MS;
+  const pinOf = (t: Task): number | undefined => {
+    // Laid out by the app for today: it holds today, and says nothing of later.
+    const on = (t.plannedFor ?? []).filter((p) => p.day >= day).map((p) => p.day);
+    return on.length ? Math.min(...on) : undefined;
+  };
+  const byPin = (a?: number, b?: number) => (a === b ? 0 : (a ?? Infinity) < (b ?? Infinity) ? -1 : 1);
+  const queue = [...[...sized.values()].flat(), ...[...guessed].map((id) => byId.get(id)!)].map((t, i) => {
     let key = t.deadline === undefined ? Infinity : planDayOf(t.deadline, 0);
     const seen = new Set([t.id]);
     for (let p = index.parentOf.get(t.id); p && !seen.has(p); p = index.parentOf.get(p)) {
@@ -117,24 +147,71 @@ export function outlook(o: BlueprintInput): Outlook {
       const d = byId.get(p)?.deadline;
       if (d !== undefined) key = Math.min(key, planDayOf(d, 0));
     }
-    return { t, i, key };
-  }).sort((a, b) => a.key - b.key || a.i - b.i);
+    const pin = pinOf(t);
+    // Begun, or meant for an earlier day: before what has not been touched.
+    const begunOnce = t.status === STATUS_DOING || !!t.plannedFor?.length;
+    return { t, i, key, pin, before: undefined as number | undefined, begunOnce };
+  });
   const waiting = new Set(queue.map((x) => x.t.id));
-  const ends = new Map<string, number>();
+  const held = (t: Task) => (index.predecessorsOf.get(t.id) ?? []).some((p) => waiting.has(p));
+  // Put on a day, a task has that day, not every day until it is finished: the
+  // rest of it goes by the dates like everything else.
   const left = new Map<number, number>();
+  const kept = new Map<string, [number, number]>();
+  for (const x of queue.filter((q) => q.pin !== undefined).sort((a, b) => a.pin! - b.pin! || a.i - b.i)) {
+    if (held(x.t)) {
+      x.before = x.pin;
+      continue;
+    }
+    const d = Math.max(first, x.pin!);
+    const m = Math.min(need(x.t), left.get(d) ?? perDayMin);
+    if (m < 1) continue;
+    left.set(d, (left.get(d) ?? perDayMin) - m);
+    kept.set(x.t.id, [d, m]);
+  }
+  // What something waits for is as pressing as the thing itself.
+  const inQueue = new Map(queue.map((x) => [x.t.id, x] as const));
+  const press = [...queue];
+  while (press.length) {
+    const x = press.pop()!;
+    for (const id of index.predecessorsOf.get(x.t.id) ?? []) {
+      const p = inQueue.get(id);
+      if (!p || (p.key <= x.key && (p.before ?? Infinity) <= (x.before ?? Infinity))) continue;
+      p.key = Math.min(p.key, x.key);
+      if (x.before !== undefined) p.before = Math.min(p.before ?? Infinity, x.before);
+      press.push(p);
+    }
+  }
+  queue.sort((a, b) => byPin(a.before, b.before) || (a.key === b.key ? 0 : a.key < b.key ? -1 : 1) || Number(b.begunOnce) - Number(a.begunOnce) || a.i - b.i);
+  const ends = new Map<string, number>();
+  const days = new Map<number, DayShare[]>();
   while (queue.length) {
     const at = Math.max(0, queue.findIndex((x) => !(index.predecessorsOf.get(x.t.id) ?? []).some((p) => waiting.has(p))));
-    const { t } = queue.splice(at, 1)[0]!;
+    const { t, pin } = queue.splice(at, 1)[0]!;
     waiting.delete(t.id);
-    let d = day;
+    let d = Math.max(first, pin ?? first);
     for (const p of index.predecessorsOf.get(t.id) ?? []) d = Math.max(d, ends.get(p) ?? day);
     let rest = need(t);
-    for (const stop = d + HORIZON_DAYS * DAY_MS; d < stop && rest >= 1; ) {
-      const m = Math.min(rest, Math.max(0, left.get(d) ?? perDayMin));
-      left.set(d, (left.get(d) ?? perDayMin) - m);
-      rest -= m;
+    const shares: [number, DayShare][] = [];
+    const own = kept.get(t.id);
+    if (own) {
+      d = own[0];
+      rest -= own[1];
+      shares.push([d, { id: t.id, min: own[1], last: false, ...(pin === d ? { pinned: true as const } : {}) }]);
       if (rest >= 1) d += DAY_MS;
     }
+    for (const stop = d + HORIZON_DAYS * DAY_MS; d < stop && rest >= 1; ) {
+      // No five minutes of it on one day and the rest on another: a little over
+      // the day's measure is still that day, a little under it is the next.
+      const room = Math.max(0, left.get(d) ?? perDayMin);
+      const m = room >= 1 && rest - room <= SCRAP_MIN ? rest : room < Math.min(SCRAP_MIN, perDayMin) ? 0 : Math.min(rest, room);
+      left.set(d, (left.get(d) ?? perDayMin) - m);
+      rest -= m;
+      if (m >= 1) shares.push([d, { id: t.id, min: m, last: false, ...(pin === d ? { pinned: true as const } : pin !== undefined && !shares.length && d > pin && pin > day ? { wanted: pin } : {}) }]);
+      if (rest >= 1) d += DAY_MS;
+    }
+    if (shares.length) shares.at(-1)![1].last = true;
+    if (!holdsOpen(t)) for (const [on, x] of shares) days.set(on, [...(days.get(on) ?? []), x]);
     ends.set(t.id, d);
   }
 
@@ -162,6 +239,7 @@ export function outlook(o: BlueprintInput): Outlook {
       parts: Object.fromEntries(open.filter((t) => given(t)).map((t) => [t.id, given(t)])),
     });
   }
+  for (const id of guessed) ends.delete(id);
   // The same for every container further down.
   for (const [id] of ends) if (holdsOpen(byId.get(id)!)) ends.set(id, Math.max(...under(id).flatMap((t) => ends.get(t.id) ?? [])));
 
@@ -171,11 +249,33 @@ export function outlook(o: BlueprintInput): Outlook {
     if (!t || !isTerminalStatus(t.status) || t.completedAt === undefined || t.completedAt < now - 14 * DAY_MS) return [];
     return (index.childrenOf.get(id)?.length ?? 0) > 0 || (t.estimateMinutes ?? 0) >= GOAL_MIN || (spent.get(id) ?? 0) >= GOAL_MIN ? [{ id, title: t.title, at: t.completedAt }] : [];
   }).sort((a, b) => b.at - a.at);
-  return { day, perDayMin, measured: days.size >= 5, goals, unknown, small, finished, ends };
+  return { day, perDayMin, measured: worked.size >= 5, goals, unknown, small, finished, ends, days };
 }
 
 /** Days past its date; negative = to spare; undefined = no date. */
 export const daysLate = (g: Pick<GoalOutlook, 'end' | 'due'>): number | undefined => (g.due === undefined ? undefined : Math.round((g.end - g.due) / DAY_MS));
+
+/** The longest anyone needs to know they can stay away for. */
+const MOST_IDLE = 60;
+/** For every goal with a date: how many days in a row could pass without any
+ *  work before it is missed. -1 = missed as things are; MOST_IDLE = at least so many. */
+export function roomToSpare(o: BlueprintInput): Map<string, number> {
+  const known = new Map<number, Map<string, number>>();
+  const late = (idleDays: number) => {
+    if (!known.has(idleDays)) known.set(idleDays, new Map(outlook({ ...o, idleDays }).goals.flatMap((g) => (g.due === undefined ? [] : [[g.id, g.end - g.due] as const]))));
+    return known.get(idleDays)!;
+  };
+  return new Map([...late(0)].map(([id, by]) => {
+    if (by > 0) return [id, -1];
+    let [ok, no] = [0, MOST_IDLE + 1];
+    while (no - ok > 1) {
+      const at = Math.floor((ok + no) / 2);
+      if (late(at).get(id)! <= 0) ok = at;
+      else no = at;
+    }
+    return [id, ok];
+  }));
+}
 
 // ── What changed, and what came of it ─────────────────────────────────────
 type SnapGoal = Pick<GoalOutlook, 'title' | 'end' | 'due' | 'parts'>;

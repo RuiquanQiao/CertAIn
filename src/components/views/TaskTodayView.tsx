@@ -1,5 +1,7 @@
 import { TellAssistant } from '../TellAssistant';
 import { useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { DndContext, DragOverlay, PointerSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { addDays, startOfWeek } from 'date-fns';
 import { Check, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
 import clsx from 'clsx';
@@ -11,9 +13,14 @@ import type { TodayControl } from '@/hooks/useToday';
 import { useT } from '@/lib/i18n';
 import { formatDurationMin } from '@/lib/duration';
 import { fromDayKey, toDayKey } from '@/lib/calendarDays';
-import { computeDayDigest, computeMorningBrief, goalOf } from '@/lib/daily';
+import { goalOf } from '@/lib/daily';
+import { outlook, type DayShare } from '@/lib/blueprint';
+import { blueprintInput, spoken } from '@/lib/standing';
 import { rollupSum, type TaskTreeIndex } from '@/lib/taskTree';
-import { LONG_PICK_MIN, MAX_PICKS, carriedOver, dayResult, donePatch, finishedByGoal, withPick } from '@/lib/today';
+import { LONG_PICK_MIN, dayResult, donePatch, finishedByGoal, withPick } from '@/lib/today';
+import { Ahead, MoveTo, dayDrop } from '../today/Ahead';
+import { Rhythm } from '../today/Rhythm';
+import { Outcome } from '../today/Outcome';
 import { CareLines } from '../today/CareLines';
 import { TimerCell } from '../TimerCell';
 import { Popover } from '../ui/Popover';
@@ -21,9 +28,9 @@ import { tip } from '../ui/tip';
 import { ICON } from '@/lib/iconSize';
 
 /**
- * Today: up to three concrete things. When they are done, the day is done
- * (docs/views/today.md 第十部分). The page counts finished things only; it
- * shows no hours, no score, and adds nothing by itself once the day is done.
+ * Today: what to do, what comes of doing it, and what of not (docs/views/today.md).
+ * The day is laid out before anyone looks; the days after it show where the rest
+ * went. It counts finished things only.
  */
 export function TaskTodayView({
   tasks,
@@ -36,6 +43,7 @@ export function TaskTodayView({
   onStartTimer,
   onStopTimer,
   onAskAgent,
+  onOpenPlan,
 }: {
   /** Every task, archived ones included: the week below is a record. */
   tasks: Task[];
@@ -48,6 +56,7 @@ export function TaskTodayView({
   onStartTimer: (taskId: string) => Promise<void> | void;
   onStopTimer: () => Promise<void> | void;
   onAskAgent?: (text: string) => void;
+  onOpenPlan?: () => void;
 }) {
   const t = useT();
   const { prefs } = useAppPrefs();
@@ -67,20 +76,28 @@ export function TaskTodayView({
   const { day } = today;
   const { picks, total, done, complete } = useMemo(() => dayResult(tasks, day, dayStartHour), [tasks, day, dayStartHour]);
   const [addingMore, setAddingMore] = useState(false);
-  const canAdd = picks.length < MAX_PICKS && (!complete || addingMore);
+  // The input is made afresh when the tasks change, or the day turns over.
+  const input = useMemo(
+    () => blueprintInput({ tasks, index, blocks, now: Date.now(), prefs }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `day`: another day, another plan
+    [tasks, index, blocks, prefs, day],
+  );
+  const plan = useMemo(() => outlook(input), [input]);
+  const shares = plan.days.get(day) ?? [];
+  const spare = shares.filter((x) => !today.ids.has(x.id));
+  const towards = useMemo(() => new Set(picks.map((x) => goalOf(x.id, index))), [picks, index]);
+  const left = shares.filter((x) => today.ids.has(x.id)).reduce((n, x) => n + x.min, 0);
 
-  const carried = useMemo(() => carriedOver(tasks, day), [tasks, day]);
-  // What the morning brief would pick, offered here as plain choices.
-  const suggested = useMemo(() => {
-    if (!canAdd) return [];
-    const now = Date.now();
-    const live = tasks.filter((x) => x.archivedAt === undefined);
-    const digest = computeDayDigest({ tasks: live, index, blocks, now });
-    const taken = new Set([...picks, ...carried].map((x) => x.id));
-    return computeMorningBrief({ tasks: live, index, digest, blocks, now })
-      .items.map((i) => byId.get(i.taskId)!)
-      .filter((x) => x && !taken.has(x.id));
-  }, [canAdd, tasks, index, blocks, picks, carried, byId]);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const [held, setHeld] = useState<string | null>(null);
+  const drop = (e: DragEndEvent) => {
+    setHeld(null);
+    const id = (e.active.data.current as { taskId?: string } | undefined)?.taskId;
+    const to = e.over?.id;
+    if (!id || typeof to !== 'string' || !to.startsWith('day:')) return;
+    const on = Number(to.slice(4));
+    if (String(e.active.id) !== `ahead:${on}:${id}` && !(on === day && today.ids.has(id))) today.put(id, on);
+  };
 
   const save = async (id: string, patch: Partial<Task>) => {
     await store.updateTask(id, patch);
@@ -95,79 +112,101 @@ export function TaskTodayView({
     new Intl.DateTimeFormat(language === 'zh' ? 'zh-CN' : 'en-AU', opts).format(ms);
 
   return (
-    <div className="h-full overflow-y-auto" data-today-view>
-      <div className="mx-auto w-full max-w-[720px] px-6 pb-16 pt-10">
-        <div className="text-label text-[var(--color-fg-dim)]">
-          {date(fromDayKey(day), { month: 'long', day: 'numeric', weekday: 'long' })}
-          {day !== toDayKey(Date.now()) && (
-            <span className="ml-2">{t('today.turnsOver', { h: `${String(dayStartHour).padStart(2, '0')}:00` })}</span>
-          )}
+    <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={(e) => setHeld((e.active.data.current as { taskId: string }).taskId)} onDragCancel={() => setHeld(null)} onDragEnd={drop}>
+      <div className="@container h-full overflow-y-auto" data-today-view>
+        <div className="mx-auto w-full max-w-[68rem] px-4 pb-16 pt-8 @2xl:px-6">
+          <div className="text-label text-[var(--color-fg-dim)]">
+            {date(fromDayKey(day), { month: 'long', day: 'numeric', weekday: 'long' })}
+            {day !== toDayKey(Date.now()) && (
+              <span className="ml-2">{t('today.turnsOver', { h: `${String(dayStartHour).padStart(2, '0')}:00` })}</span>
+            )}
+          </div>
+          <div className={clsx('mt-1 flex items-center gap-2 text-title font-semibold', complete && 'text-[var(--color-done)]')} data-today-state>
+            {complete && <Check size={ICON.xxl} strokeWidth={3} className="shrink-0" />}
+            {complete ? t('today.complete') : total > 0 ? t('today.progress', { a: done, b: total }) : t('today.none')}
+          </div>
+          <div className="mt-1 text-body text-[var(--color-fg-dim)]">
+            {complete ? t('today.completeNote') : total > 0 ? (left >= 1 ? t('today.left', { d: spoken(t, left) }) : '') : tasks.length ? t('today.noneNote') : ''}
+          </div>
+
+          <div className="mt-5 grid items-start gap-x-10 gap-y-8 @4xl:grid-cols-[minmax(0,1fr)_20rem]">
+            <TodayList day={day}>
+              {picks.map((task) => (
+                <PickRow
+                  key={task.id}
+                  task={task}
+                  goal={goalTitle(task.id)}
+                  estimateMin={estimateOf(task.id)}
+                  day={day}
+                  isActive={activeTimerTaskId === task.id}
+                  onStartTimer={onStartTimer}
+                  onStopTimer={onStopTimer}
+                  onToggleDone={() => void save(task.id, donePatch(task, task.status !== 'done', Date.now()))}
+                  onDoneWhen={(v) => void save(task.id, { doneWhen: v || undefined })}
+                  onRemove={() => today.toggle(task.id)}
+                  onPut={today.put}
+                  onSelect={() => onSelect(task.id)}
+                  onSplit={onAskAgent && (() => onAskAgent(t('today.splitAsk', { x: task.title })))}
+                />
+              ))}
+              {complete && !addingMore ? (
+                <button
+                  onClick={() => setAddingMore(true)}
+                  className="rounded-md px-2 py-1 text-label text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
+                >
+                  {t('today.addMore')}
+                </button>
+              ) : (
+                <>
+                  <AddPick key={picks.length} tasks={tasks} exclude={today.ids} goalTitle={goalTitle} onPick={today.toggle} onCreate={(title) => void create(title)} />
+                  {spare.length > 0 && <Spare shares={spare} byId={byId} goalTitle={goalTitle} onPick={today.toggle} />}
+                </>
+              )}
+            </TodayList>
+            <Outcome input={input} plan={plan} today={towards} onSelect={onSelect} onOpenPlan={onOpenPlan} />
+          </div>
+
+          {tasks.length === 0 && <TellAssistant className="mx-auto py-8 text-[var(--color-fg-dim)]" />}
+          {(plan.days.size > 0 || picks.length > 0) && <Ahead plan={plan} tasks={tasks} goalTitle={goalTitle} onPut={today.put} onSelect={onSelect} />}
+
+          <Rhythm />
+          <CareLines tasks={tasks} index={index} blocks={blocks} startHour={dayStartHour} onChange={onChange} onSelect={onSelect} onAskAgent={onAskAgent} />
+          {tasks.length > 0 && <Week tasks={tasks} index={index} day={day} startHour={dayStartHour} weekStartsOn={weekStartsOn} date={date} onSelect={onSelect} />}
         </div>
-        <div className={clsx('mt-1 flex items-center gap-2 text-title font-semibold', complete && 'text-[var(--color-done)]')} data-today-state>
-          {complete && <Check size={ICON.xxl} strokeWidth={3} className="shrink-0" />}
-          {complete ? t('today.complete') : total > 0 ? t('today.progress', { a: done, b: total }) : t('today.choose')}
-        </div>
-        <div className="mt-1 text-body text-[var(--color-fg-dim)]">
-          {complete ? t('today.completeNote') : t('today.chooseNote', { n: MAX_PICKS })}
-        </div>
-
-        <div className="mt-6 space-y-2">
-          {picks.map((task) => (
-            <PickRow
-              key={task.id}
-              task={task}
-              goal={goalTitle(task.id)}
-              estimateMin={estimateOf(task.id)}
-              isActive={activeTimerTaskId === task.id}
-              onStartTimer={onStartTimer}
-              onStopTimer={onStopTimer}
-              onToggleDone={() => void save(task.id, donePatch(task, task.status !== 'done', Date.now()))}
-              onDoneWhen={(v) => void save(task.id, { doneWhen: v || undefined })}
-              onRemove={() => today.toggle(task.id)}
-              onSelect={() => onSelect(task.id)}
-            />
-          ))}
-          {canAdd && (
-            <AddPick
-              key={picks.length}
-              tasks={tasks}
-              exclude={today.ids}
-              goalTitle={goalTitle}
-              onPick={today.toggle}
-              onCreate={(title) => void create(title)}
-            />
-          )}
-          {complete && !addingMore && picks.length < MAX_PICKS && (
-            <button
-              onClick={() => setAddingMore(true)}
-              className="rounded-md px-2 py-1 text-label text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
-            >
-              {t('today.addMore')}
-            </button>
-          )}
-        </div>
-
-        {canAdd && (
-          <>
-            <Choices title={t('today.carried')} items={carried} goalTitle={goalTitle} estimateOf={estimateOf} onPick={today.toggle} />
-            <Choices title={t('today.suggested')} items={suggested} goalTitle={goalTitle} estimateOf={estimateOf} onPick={today.toggle} />
-          </>
-        )}
-
-        {tasks.length === 0 && <TellAssistant className="mx-auto py-8 text-[var(--color-fg-dim)]" />}
-
-        <CareLines tasks={tasks} index={index} blocks={blocks} startHour={dayStartHour} onChange={onChange} onSelect={onSelect} onAskAgent={onAskAgent} />
-
-        <Week
-          tasks={tasks}
-          index={index}
-          day={day}
-          startHour={dayStartHour}
-          weekStartsOn={weekStartsOn}
-          date={date}
-          onSelect={onSelect}
-        />
       </div>
+      {createPortal(
+        <DragOverlay dropAnimation={null}>
+          {held && <div className="line-clamp-2 max-w-[16rem] cursor-grabbing rounded-md border border-[var(--color-accent)] bg-[var(--color-bg-elev)] px-2 py-1.5 text-label shadow-lg [overflow-wrap:anywhere]">{byId.get(held)?.title}</div>}
+        </DragOverlay>,
+        document.body,
+      )}
+    </DndContext>
+  );
+}
+
+function TodayList({ day, children }: { day: number; children: React.ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id: dayDrop(day) });
+  return <div ref={setNodeRef} data-today-list className={clsx('min-w-0 space-y-2 rounded-lg', isOver && 'outline outline-2 outline-offset-4 outline-[var(--color-accent)]/50')}>{children}</div>;
+}
+
+/** What else the plan has room for today: folded, and never needed. */
+function Spare({ shares, byId, goalTitle, onPick }: { shares: DayShare[]; byId: ReadonlyMap<string, Task>; goalTitle: (id: string) => string | undefined; onPick: (id: string) => void }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  return (
+    <div data-today-spare>
+      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex items-center gap-1 rounded-md px-1 py-1 text-label text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]">
+        <ChevronRight size={ICON.md} className={clsx('transition-transform', open && 'rotate-90')} />
+        {t('today.spare', { n: shares.length })}
+      </button>
+      {open && shares.map((x) => (
+        <button key={x.id} type="button" onClick={() => onPick(x.id)} {...tip(t('today.add'))} className="flex w-full items-center gap-3 rounded-md px-1 py-1.5 text-left text-body hover:bg-[var(--color-bg-hover)]">
+          <Plus size={ICON.md} className="shrink-0 text-[var(--color-fg-dim)]" />
+          <span className="min-w-0 flex-1 truncate">{byId.get(x.id)?.title}</span>
+          {goalTitle(x.id) && <span className="max-w-[35%] shrink-0 truncate text-caption text-[var(--color-fg-dim)]">{goalTitle(x.id)}</span>}
+          <span className="shrink-0 whitespace-nowrap text-caption tabular-nums text-[var(--color-fg-dim)]">{spoken(t, x.min)}</span>
+        </button>
+      ))}
     </div>
   );
 }
@@ -182,9 +221,15 @@ function PickRow({
   onToggleDone,
   onDoneWhen,
   onRemove,
+  onPut,
   onSelect,
+  onSplit,
+  day,
 }: {
   task: Task;
+  day: number;
+  onPut: TodayControl['put'];
+  onSplit?: () => void;
   goal?: string;
   estimateMin: number;
   isActive: boolean;
@@ -198,9 +243,12 @@ function PickRow({
   const t = useT();
   const done = task.status === 'done';
   const ended = done || task.status === STATUS_DROPPED;
+  const { setNodeRef, listeners, isDragging } = useDraggable({ id: `today:${task.id}`, data: { taskId: task.id }, disabled: ended });
   return (
     <div
+      ref={setNodeRef}
       data-today-pick={task.id}
+      style={isDragging ? { opacity: 0.4 } : undefined}
       className="group flex items-start gap-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] px-4 py-3"
     >
       <button
@@ -219,6 +267,7 @@ function PickRow({
       </button>
       <div className="min-w-0 flex-1">
         <button
+          {...listeners}
           onClick={onSelect}
           className={clsx(
             'block max-w-full text-left text-heading font-medium [overflow-wrap:anywhere]',
@@ -231,11 +280,12 @@ function PickRow({
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-caption text-[var(--color-fg-dim)]">
           {goal && <span className="[overflow-wrap:anywhere]">{t('today.for', { goal })}</span>}
           {estimateMin > 0 && <span className="whitespace-nowrap tabular-nums">{t('today.estimate', { d: formatDurationMin(estimateMin) })}</span>}
-          {!ended && estimateMin > LONG_PICK_MIN && <span className="text-[var(--color-doing)]">{t('today.long')}</span>}
+          {!ended && estimateMin > LONG_PICK_MIN && (onSplit ? <button type="button" onClick={onSplit} className="text-left text-[var(--color-doing)] underline-offset-2 hover:underline">{t('today.longAsk')}</button> : <span className="text-[var(--color-doing)]">{t('today.long')}</span>)}
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-1">
         {!ended && <TimerCell taskId={task.id} isActive={isActive} onStart={onStartTimer} onStop={onStopTimer} />}
+        {!ended && <MoveTo taskId={task.id} from={day} today={day} onPut={onPut} />}
         <button
           onClick={onRemove}
           aria-label={t('today.remove')}
@@ -372,50 +422,6 @@ function AddPick({
   );
 }
 
-const CHOICES_SHOWN = 5;
-
-function Choices({
-  title,
-  items,
-  goalTitle,
-  estimateOf,
-  onPick,
-}: {
-  title: string;
-  items: Task[];
-  goalTitle: (id: string) => string | undefined;
-  estimateOf: (id: string) => number;
-  onPick: (id: string) => void;
-}) {
-  const t = useT();
-  const [all, setAll] = useState(false);
-  if (!items.length) return null;
-  return (
-    <div className="mt-6">
-      <div className="mb-1 px-1 text-label text-[var(--color-fg-dim)]">{title}</div>
-      {(all ? items : items.slice(0, CHOICES_SHOWN)).map((x) => (
-        <button
-          key={x.id}
-          onClick={() => onPick(x.id)}
-          className="flex w-full items-center gap-3 rounded-md px-1 py-1.5 text-left text-body hover:bg-[var(--color-bg-hover)]"
-        >
-          <Plus size={ICON.md} className="shrink-0 text-[var(--color-fg-dim)]" />
-          <span className="min-w-0 flex-1 truncate">{x.title}</span>
-          {goalTitle(x.id) && <span className="max-w-[35%] shrink-0 truncate text-caption text-[var(--color-fg-dim)]">{goalTitle(x.id)}</span>}
-          {estimateOf(x.id) > 0 && (
-            <span className="shrink-0 whitespace-nowrap text-caption tabular-nums text-[var(--color-fg-dim)]">{formatDurationMin(estimateOf(x.id))}</span>
-          )}
-        </button>
-      ))}
-      {!all && items.length > CHOICES_SHOWN && (
-        <button onClick={() => setAll(true)} className="px-1 py-1 text-label text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]">
-          {t('today.showAll', { n: items.length })}
-        </button>
-      )}
-    </div>
-  );
-}
-
 /** What was finished in a week, and what each thing was for. */
 function Week({
   tasks,
@@ -459,7 +465,7 @@ function Week({
       <div className="mt-3 grid grid-cols-7 gap-1 text-center">
         {days.map((ms) => {
           const key = toDayKey(ms);
-          const r = dayResult(tasks, key, startHour);
+          const r = dayResult(tasks, key, startHour, key < day);
           return (
             <div key={key} className={clsx('rounded-md py-1.5', key === day && 'bg-[var(--color-bg-hover)]')}>
               <div className="whitespace-nowrap text-caption text-[var(--color-fg-dim)]">{date(ms, { weekday: 'short' })}</div>

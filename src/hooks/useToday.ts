@@ -1,20 +1,30 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Task } from '@/types/domain';
+import { isOutOfPlay } from '@/types/domain';
 import { store } from '@/db';
-import { MAX_PICKS, isPicked, picksOf, planDayOf, withPick, withoutPick } from '@/lib/today';
+import { isPicked, picksOf, planDayOf, stillOurs, toLayOut, withPick, withoutPick, type LaidOut } from '@/lib/today';
+import { goalOf } from '@/lib/daily';
+import type { TaskTreeIndex } from '@/lib/taskTree';
+import type { Outlook } from '@/lib/blueprint';
 
 export interface TodayControl {
   /** Key of the day that is "today" right now. */
   day: number;
   ids: ReadonlySet<string>;
-  /** As many picks as a day takes. */
-  full: boolean;
   toggle: (taskId: string) => void;
+  /** Put a task on a day, today or later, and on no other; null = wherever the
+   *  plan has it. */
+  put: (taskId: string, day: number | null) => void;
 }
 
-/** Today's picks for the whole app: the view, the detail panel and every task
- *  menu read and write the same ones. */
-export function useToday(tasks: Task[], startHour: number, refresh: () => Promise<void> | void): TodayControl {
+const LAID_OUT = 'certain.today.laidOut';
+
+/** Today's list for the whole app: the view, the detail panel and every task
+ *  menu read and write the same one. The app sees to it until the user first
+ *  changes it or finishes something, and from then on leaves it alone
+ *  (docs/views/today.md D1). */
+export function useToday(o: { tasks: Task[]; index: TaskTreeIndex; startHour: number; ready: boolean; auto: boolean; plan: () => Outlook; refresh: () => Promise<void> | void }): TodayControl {
+  const { tasks, startHour, ready, auto, refresh } = o;
   const [day, setDay] = useState(() => planDayOf(Date.now(), startHour));
   useEffect(() => {
     const check = () => setDay(planDayOf(Date.now(), startHour));
@@ -22,20 +32,57 @@ export function useToday(tasks: Task[], startHour: number, refresh: () => Promis
     const timer = setInterval(check, 30_000);
     return () => clearInterval(timer);
   }, [startHour]);
-  const picks = useMemo(() => picksOf(tasks, day), [tasks, day]);
-  const ids = useMemo(() => new Set(picks.map((t) => t.id)), [picks]);
-  const full = picks.length >= MAX_PICKS;
+
+  const latest = useRef(o);
+  latest.current = o;
+  const doing = useRef(false);
+  useEffect(() => {
+    // With no task yet there is no day to lay out: it waits for the first.
+    if (!ready || !auto || doing.current || !tasks.some((t) => !isOutOfPlay(t))) return;
+    doing.current = true;
+    void (async () => {
+      try {
+        const was = await store.getKV<LaidOut>(LAID_OUT);
+        const { tasks: now, plan, index } = latest.current;
+        const begun = was?.day === day;
+        if (begun && !stillOurs(now, was)) return;
+        const at = Date.now();
+        // One that has since been split gives way to its parts.
+        const split = picksOf(now, day).filter((t) => t.plannedFor!.some((p) => p.day === day && p.auto) && (index.childrenOf.get(t.id) ?? []).some((c) => now.some((x) => x.id === c && !isOutOfPlay(x))));
+        const next = now.map((t) => (split.includes(t) ? { ...t, plannedFor: withoutPick(t, day) } : t));
+        const ids = toLayOut(next, day, plan().days.get(day), (id) => goalOf(id, index));
+        if (begun && !ids.length && !split.length) return;
+        const byId = new Map(next.map((t) => [t.id, t] as const));
+        for (const t of split) await store.updateTask(t.id, { plannedFor: byId.get(t.id)!.plannedFor });
+        for (const [i, id] of ids.entries()) await store.updateTask(id, { plannedFor: withPick(byId.get(id)!, day, at + i, true) });
+        await store.setKV(LAID_OUT, { day, ids: [...(begun ? was.ids.filter((id) => !split.some((t) => t.id === id)) : []), ...ids] } satisfies LaidOut);
+        if (ids.length || split.length) await latest.current.refresh();
+      } finally {
+        doing.current = false;
+      }
+    })();
+  }, [ready, auto, tasks, day]);
+
+  const ids = useMemo(() => new Set(picksOf(tasks, day).map((t) => t.id)), [tasks, day]);
   const toggle = useCallback(
     (taskId: string) => {
       const task = tasks.find((t) => t.id === taskId);
       if (!task) return;
-      const on = isPicked(task, day);
-      if (!on && full) return;
       void store
-        .updateTask(taskId, { plannedFor: on ? withoutPick(task, day) : withPick(task, day, Date.now()) })
+        .updateTask(taskId, { plannedFor: isPicked(task, day) ? withoutPick(task, day) : withPick(task, day, Date.now()) })
         .then(() => refresh());
     },
-    [tasks, day, full, refresh],
+    [tasks, day, refresh],
   );
-  return useMemo(() => ({ day, ids, full, toggle }), [day, ids, full, toggle]);
+  const put = useCallback(
+    (taskId: string, on: number | null) => {
+      const task = tasks.find((t) => t.id === taskId);
+      if (!task) return;
+      const past = { plannedFor: task.plannedFor?.filter((p) => p.day < day) };
+      const next = on === null ? past.plannedFor : withPick(past, on, Date.now());
+      void store.updateTask(taskId, { plannedFor: next?.length ? next : undefined }).then(() => refresh());
+    },
+    [tasks, day, refresh],
+  );
+  return useMemo(() => ({ day, ids, toggle, put }), [day, ids, toggle, put]);
 }

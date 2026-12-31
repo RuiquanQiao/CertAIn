@@ -9,7 +9,7 @@ import { closeFinished, closeNote, dueNotes, editNote, noteLine, theNotes } from
 import { askSources, chosenLast, follow, forBrief, judged, loadSources, publish, receive, retire, theEditions, theLess, theSources, unjudged, unread } from '@/lib/agent/sources';
 import { chooseSources, shouldChoose } from '@/lib/agent/chooseSources';
 import { HEADLINES, triage, urgent, workDay, type BriefInput } from '@/lib/agent/brief';
-import { letGo, loadSelf, logDay, passedNote, selfNote } from '@/lib/agent/self';
+import { letGo, loadSelf, logDay, onTrial, passedNote, selfNote, trialsDue, tryTopics } from '@/lib/agent/self';
 import { askDates, askRemaining, type Remaining } from '@/lib/agent/reestimate';
 import { WORLD_GOALS, goalsToWatch, searchWorld, type WorldItem } from '@/lib/agent/world';
 import { linkIsDead } from '@/lib/agent/webTools';
@@ -19,7 +19,7 @@ import { localDateString } from '@/lib/calendarDays';
 import { dateLocked } from '@/lib/lockedDates';
 import { dueAt } from '@/lib/replan';
 import { planDayOf } from '@/lib/today';
-import { outlook, slipDays, type Change, type Outlook } from '@/lib/blueprint';
+import { outlook, slipDays, type BlueprintInput, type Change, type Outlook } from '@/lib/blueprint';
 import { keepLedger, theLedger } from '@/lib/ledger';
 import { overruns, roundUp } from '@/lib/overrun';
 
@@ -168,8 +168,8 @@ async function replanAfter(o: StandingInput): Promise<number> {
 }
 
 // ── The blueprint ─────────────────────────────────────────────────────────
-export const outlookOf = (o: CareInput): Outlook =>
-  outlook({ tasks: o.tasks, index: o.index, blocks: o.blocks, now: o.now, startHour: o.prefs.dayStartHour, dailyHours: o.prefs.stackTuning.dailyHours });
+export const blueprintInput = (o: Pick<CareInput, 'tasks' | 'index' | 'blocks' | 'now' | 'prefs'>): BlueprintInput => ({ tasks: o.tasks, index: o.index, blocks: o.blocks, now: o.now, startHour: o.prefs.dayStartHour, dailyHours: o.prefs.stackTuning.dailyHours });
+export const outlookOf = (o: Parameters<typeof blueprintInput>[0]): Outlook => outlook(blueprintInput(o));
 
 /** The same for the assistant to read. */
 function outlookNote(o: CareInput): string {
@@ -372,13 +372,15 @@ export async function watchSources(o: StandingInput, provider: AIProvider | null
     if (!total && !base.goals.length) return;
     await loadChats();
     const waiting = unread(day);
+    const trials = trialsDue(o.now);
     const { edition, ...work } = await workDay({
-      ...base, passed: undefined, provider: editor, items: kept, total, outlook: outlookNote(o), self: selfNote(), before: theEditions().filter((e) => e.day < day), unread: waiting, told: state.world.told.slice(-8),
+      ...base, passed: undefined, provider: editor, items: kept, total, outlook: outlookNote(o), self: selfNote(), before: theEditions().filter((e) => e.day < day), unread: waiting, trials, watching: onTrial(), told: state.world.told.slice(-8),
       said: theMessages().flatMap((m) => (m.role === 'user' && m.content ? [m.content.replace(/\s+/g, ' ').slice(0, 300)] : [])).slice(-12),
     });
     await publish({ ...edition, day });
     if (work.say) await post({ key: `say:${day}`, content: work.say });
     await letGo(work.passed);
+    await tryTopics({ fresh: work.fresh, checked: trials.map((x) => x.topic), stands: work.stands }, o.now);
     const off = await retire(o.now, (id) => o.tasks.some((x) => x.id === id && !isTerminalStatus(x.status) && x.archivedAt === undefined));
     await logDay(work.aims, { day, at: o.now, looked: work.looked, did: [work.did, off.length ? o.t('self.retired', { x: off.join(o.t('desk.comma')) }) : ''].filter(Boolean).join(' '), next: work.next });
   } finally {

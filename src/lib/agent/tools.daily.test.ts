@@ -124,16 +124,36 @@ describe('daily-loop tools', () => {
     expect(out.goalsNotJudged.items.join()).toContain('期末复习');
   });
 
-  it('update_today holds three, takes new tasks, and refuses finished ones', async () => {
+  it('update_today takes new tasks and other days, warns past three, and refuses finished ones', async () => {
     const { ctx, tasks } = setup();
     await executeTool(call('create_task', { title: '交实验报告', ref: 'lab', doneWhen: '已提交并收到回执' }), ctx);
     expect(ctx.ops[0]).toMatchObject({ kind: 'createTask', doneWhen: '已提交并收到回执' });
     expect(await executeTool(call('update_today', { add: ['lab', 'g1'] }), ctx)).toContain('交实验报告');
-    expect(await executeTool(call('update_today', { add: ['g2', 'g3'] }), ctx)).toContain('最多 3 件');
-    await executeTool(call('update_today', { add: ['g2'] }), ctx);
-    expect(ctx.ops.filter((o) => o.kind === 'todayAdd')).toHaveLength(3);
+    expect(await executeTool(call('update_today', { add: ['g2', 'g3'] }), ctx)).toContain('多于默认的 3 件');
+    expect(ctx.ops.filter((o) => o.kind === 'todayAdd')).toHaveLength(4);
+    expect(await executeTool(call('update_today', { add: ['loose'], date: '2026-10-23' }), ctx)).toContain('2026-10-23 加入 买牛奶');
+    expect(ctx.ops.at(-1)).toMatchObject({ kind: 'todayAdd', taskId: 'loose', later: true });
+    expect(await executeTool(call('update_today', { add: ['loose'], date: '2026-10-01' }), ctx)).toContain('错误');
     tasks.find((t) => t.id === 'loose')!.status = 'done';
     expect(await executeTool(call('update_today', { remove: ['g1'], add: ['loose'] }), ctx)).toContain('错误');
+  });
+
+  it('a task carries the project it belongs to, written as it already is; its parts go with it', async () => {
+    const { ctx, tasks } = setup();
+    tasks.find((t) => t.id === 'G')!.project = 'Moss';
+    await executeTool(call('create_task', { title: '重做首页', project: ' moss ' }), ctx);
+    expect(ctx.ops.at(-1)).toMatchObject({ kind: 'createTask', project: 'Moss' });
+    expect(await executeTool(call('get_task', { taskId: 'g1' }), ctx)).toContain('"project":"Moss"');
+  });
+
+  it('get_today_plan says what the coming days hold and what today changes', async () => {
+    const { ctx } = setup();
+    const plan = JSON.parse(await executeTool(call('get_today_plan'), ctx));
+    expect(plan.comingDays).toHaveLength(6);
+    expect(plan.comingDays[0].tasks[0].title).toBe('第一章');
+    const g = plan.effects.find((x: { goal: string }) => x.goal === '期末复习');
+    expect(g.ifNotToday >= g.ifDone).toBe(true);
+    expect(g.due).toBe('2026-10-23');
   });
 
   it('once today’s picks are done, the plan says to stop', async () => {
