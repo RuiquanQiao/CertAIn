@@ -146,7 +146,7 @@ function Card({ share, day, today, task, goal, more, timing, onPut, onSelect }: 
       </button>
       <div className="flex flex-wrap items-center">
         {/* In front, where it stands in one line down the column whatever follows it. */}
-        {!more && <span className="-ml-1.5 mr-0.5"><TimerCell taskId={task.id} isActive={timing.activeId === task.id} onStart={timing.onStart} onStop={timing.onStop} /></span>}
+        <span className="-ml-1.5 mr-0.5 empty:hidden"><TimerCell taskId={task.id} isActive={timing.activeId === task.id} onStart={timing.onStart} onStop={timing.onStop} /></span>
         <span className="whitespace-nowrap text-caption tabular-nums text-[var(--color-fg-dim)]">{spoken(t, share.min)}</span>
         <span className="ml-auto flex items-center">
           {share.pinned && <Pin size={ICON.sm} className="text-[var(--color-accent)]" aria-label={t('ahead.pinned')} {...tip(t('ahead.pinned'))} />}
