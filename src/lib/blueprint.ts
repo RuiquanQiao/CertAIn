@@ -2,7 +2,7 @@ import type { Task, TimeBlock } from '@/types/domain';
 import { STATUS_DOING, STATUS_ONHOLD, isOutOfPlay, isTerminalStatus } from '@/types/domain';
 import { atLocalMinute, fromDayKey } from '@/lib/calendarDays';
 import { dateLocked } from '@/lib/lockedDates';
-import { UNSIZED_MIN, dayCapacity } from '@/lib/replan';
+import { dayCapacity } from '@/lib/replan';
 import { LONG_PICK_MIN, planDayOf } from '@/lib/today';
 import type { TaskTreeIndex } from '@/lib/taskTree';
 
@@ -44,7 +44,8 @@ export interface Outlook {
   day: number;
   /** Minutes a day, and whether that comes from records. */
   perDayMin: number;
-  measured: boolean;
+  basis: 'set' | 'measured' | 'few';
+  unsizedMin: number;
   goals: GoalOutlook[];
   /** Nothing to go by: no estimate anywhere in it. */
   unknown: { id: string; title: string }[];
@@ -77,7 +78,10 @@ export interface BlueprintInput {
   blocks: TimeBlock[];
   now: number;
   startHour: number;
+  /** 0: as the record has it (`dayCapacity`). */
   dailyHours: number;
+  /** What a task without an estimate counts as. */
+  unsizedMin: number;
   /** Nothing gets done for this many days first. */
   idleDays?: number;
 }
@@ -115,7 +119,7 @@ export function outlook(o: BlueprintInput): Outlook {
   };
   const holdsOpen = (t: Task) => (index.childrenOf.get(t.id) ?? []).some((c) => live(byId.get(c)));
   /** A container without a number of its own is as big as its parts. */
-  const given = (t: Task): number => t.estimateMinutes ?? (holdsOpen(t) ? 0 : UNSIZED_MIN);
+  const given = (t: Task): number => t.estimateMinutes ?? (holdsOpen(t) ? 0 : o.unsizedMin);
   const need = (t: Task): number => (given(t) ? Math.max(15, given(t) - (spent.get(t.id) ?? 0)) : 0);
   const setDue = (t: Task) => (t.deadline !== undefined && (!t.auto?.deadline || dateLocked(t)) ? planDayOf(t.deadline, 0) : undefined);
 
@@ -271,7 +275,7 @@ export function outlook(o: BlueprintInput): Outlook {
     if (!t || !isTerminalStatus(t.status) || t.completedAt === undefined || t.completedAt < now - 14 * DAY_MS) return [];
     return (index.childrenOf.get(id)?.length ?? 0) > 0 || (t.estimateMinutes ?? 0) >= GOAL_MIN || (spent.get(id) ?? 0) >= GOAL_MIN ? [{ id, title: t.title, at: t.completedAt }] : [];
   }).sort((a, b) => b.at - a.at);
-  return { day, perDayMin, measured: worked.size >= 5, goals, unknown, small, finished, ends, days, whole: whole.map((x) => ({ id: x.t.id, leftMin: need(x.t) })) };
+  return { day, perDayMin, basis: o.dailyHours > 0 ? 'set' : worked.size >= 5 ? 'measured' : 'few', unsizedMin: o.unsizedMin, goals, unknown, small, finished, ends, days, whole: whole.map((x) => ({ id: x.t.id, leftMin: need(x.t) })) };
 }
 
 /** Days past its date; negative = to spare; undefined = no date. */

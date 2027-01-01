@@ -101,7 +101,7 @@ export function Blueprint({ tasks, index, blocks, input, plan, room, color, onSe
     <section data-blueprint>
       <h2 className={head}>{t('blueprint.title')}</h2>
       <p className={clsx(dim, 'mt-1')}>
-        {t(plan.measured ? 'blueprint.basis' : 'blueprint.basis.few', { d: spoken(t, plan.perDayMin) })}
+        {t(`blueprint.basis.${plan.basis}`, { d: spoken(t, plan.perDayMin), u: spoken(t, plan.unsizedMin) })}
         {small.n > 0 && t('blueprint.small', { n: small.n, d: spoken(t, small.leftMin) })}
       </p>
       {(goals.length > 0 || groups.states.length > 0) && (

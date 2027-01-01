@@ -352,11 +352,9 @@ export const DEFAULT_STACK_PREFS: StackPrefs = {
 
 export interface StackTuning {
   /**
-   * Hours per day the projection assumes. Deliberately 7 rather than the 10 a
-   * clear day can hold: odd jobs land on the days ahead, and a projection that
-   * assumes a perfect day is wrong in the same direction every single time.
-   * A pref, not a constant — how much a day holds is exactly the thing that
-   * shifts as habits change.
+   * Hours per day every projection assumes, on every page. 0: as many as the
+   * last weeks have really held (`dayCapacity`, lib/replan.ts); otherwise what
+   * the user has set.
    */
   dailyHours: number;
   /**
@@ -365,9 +363,9 @@ export interface StackTuning {
    */
   versionGapMin: number;
   /**
-   * Estimate assumed for a stacked task when NOT ONE member of the stack has an
-   * estimate of its own (with any estimates present, the average of those wins —
-   * see `computeStackWeight`). Only ever used for display and projection; never
+   * What a task without an estimate counts as, on every page; on the stack, the
+   * average of the other members where they have estimates
+   * (`computeStackWeight`). Only ever used for display and projection; never
    * written to the task, or it would poison the estimate calibration.
    */
   fallbackEstimateMin: number;
@@ -381,17 +379,27 @@ export interface StackTuning {
    * paging goes back as far as the records do.
    */
   dailyWindowDays: number;
+  /** The two numbers above are the same for every page. Absent: saved before
+   *  they were, when the stack alone had its own. */
+  shared?: true;
 }
 
 export const DEFAULT_STACK_TUNING: StackTuning = {
-  dailyHours: 7,
+  dailyHours: 0,
   versionGapMin: 10,
-  fallbackEstimateMin: 120,
+  fallbackEstimateMin: 60,
   showPaceLine: true,
   // Two weeks: long enough that one unusual day doesn't set the tone, short
   // enough to still be about how things are going NOW.
   dailyWindowDays: 14,
+  shared: true,
 };
+/** As saved; a former default nobody has changed goes with the new one. */
+export function stackTuningOf(raw: Partial<StackTuning> | undefined): StackTuning {
+  const t = { ...DEFAULT_STACK_TUNING, ...raw };
+  if (!raw || raw.shared) return t;
+  return { ...t, shared: true, ...(raw.dailyHours === 7 ? { dailyHours: 0 } : {}), ...(raw.fallbackEstimateMin === 120 ? { fallbackEstimateMin: 60 } : {}) };
+}
 
 /**
  * Which weekday is treated as the first column / first day of a week.

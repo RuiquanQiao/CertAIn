@@ -68,7 +68,7 @@ import { applyChangeSet, type ChangeOp } from '@/lib/agent/changeset';
 import { useTaskTypes } from '@/hooks/useTaskTypes';
 import { ChangeSetReview } from './agent/ChangeSetReview';
 import { F, type FieldDef } from '@/lib/taskFields';
-import { useT } from '@/lib/i18n';
+import { useDateFmt, useT } from '@/lib/i18n';
 import { formatDurationMin, formatDurationMs } from '@/lib/duration';
 import { useNow } from '@/hooks/useNow';
 import { StatusBadge } from './StatusBadge';
@@ -490,6 +490,7 @@ export function TaskDetailPanel({
   return (
     <aside
       ref={asideRef}
+      data-task-detail
       className="@container absolute inset-y-0 right-0 z-40 border-l border-[var(--color-border)] bg-[var(--color-bg)] flex flex-col shadow-2xl"
       style={{
         width: `${panelRatio * 100}%`,
@@ -611,6 +612,7 @@ export function TaskDetailPanel({
                 'flex h-7 w-7 items-center justify-center rounded transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]',
                 menuOpen ? 'text-[var(--color-fg)]' : 'text-[var(--color-fg-dim)]',
               )}
+              data-detail-menu
               {...tip(t('detail.menu'))}
             >
               <MoreHorizontal size={ICON.xl} />
@@ -842,6 +844,19 @@ export function TaskDetailPanel({
             )}
             {task.deadline !== undefined && !isOutOfPlay(task) && <AddToCalendar task={task} />}
           </Prop>
+          {task.planStartAt !== undefined && (
+            <Prop field={F.planStart}>
+              <DateTimePicker
+                size="md"
+                value={task.planStartAt}
+                placeholder={t('detail.empty')}
+                onChange={async (next) => {
+                  await store.updateTask(task.id, { planStartAt: next });
+                  await reload();
+                }}
+              />
+            </Prop>
+          )}
           <Prop field={F.startedAt}>
             <span className={clsx(VALUE, 'tabular-nums')}>
               {startedAt !== null
@@ -1180,6 +1195,7 @@ function HistoryList({
   timeBlocks: TimeBlock[];
 }) {
   const t = useT();
+  const { locale } = useDateFmt();
   const events = useMemo(() => {
     const all: Array<{ at: number; node: React.ReactNode; key: string }> = [];
     for (const e of estimates) {
@@ -1212,6 +1228,7 @@ function HistoryList({
                 from: format(d.previousDeadline, 'MM-dd HH:mm'),
               })}
             </span>
+            {d.reason && <span className="text-[var(--color-fg-dim)]"> · {d.reason}</span>}
           </span>
         ),
       });
@@ -1224,7 +1241,7 @@ function HistoryList({
           <span>
             {t('detail.history.execute', { start: format(b.startedAt, 'MM-dd HH:mm') })}
             {b.endedAt
-              ? ` → ${format(b.endedAt, 'HH:mm')} (${Math.round((b.endedAt - b.startedAt) / 60000)}m)`
+              ? ` → ${format(b.endedAt, 'HH:mm')} (${formatDurationMs(b.endedAt - b.startedAt)})`
               : ` · ${t('common.inProgress')}`}
           </span>
         ),
@@ -1241,7 +1258,7 @@ function HistoryList({
       {events.map((ev) => (
         <li key={ev.key} className="flex items-baseline gap-2 text-[var(--color-fg-dim)]">
           <span className="w-20 shrink-0 text-micro">
-            {formatDistanceToNow(ev.at, { addSuffix: true })}
+            {formatDistanceToNow(ev.at, { addSuffix: true, locale })}
           </span>
           <span>{ev.node}</span>
         </li>

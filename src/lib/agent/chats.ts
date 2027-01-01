@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { dayCapacity } from '@/lib/replan';
 import { store } from '@/db';
 import { currentAi } from '@/lib/ai';
 import { aiErrorText } from '@/lib/ai/errors';
@@ -582,7 +583,7 @@ async function reply(global: boolean, own?: { matter: string; key: string }): Pr
       tasks: e.tasks, index: e.index, typeOptions: e.typeOptions, statusOptions: e.statusOptions, blocks: e.blocks,
       modules: [...featuresOf(prefs)], moduleLabel: (k) => t(k), stackEvents: e.stackEvents,
       tuning: {
-        dailyHours: prefs.stackTuning.dailyHours,
+        dailyHours: dayCapacity(e.blocks, Date.now(), prefs.stackTuning.dailyHours, prefs.dayStartHour) / 60,
         fallbackEstimateMin: prefs.stackTuning.fallbackEstimateMin,
         versionGapMs: prefs.stackTuning.versionGapMin * 60_000,
         paceDays: prefs.daily.paceDays,

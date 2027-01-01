@@ -1,3 +1,5 @@
+import { fromDayKey } from '@/lib/calendarDays';
+import { planDayOf } from '@/lib/today';
 import { addDays, startOfDay } from 'date-fns';
 import type { StackEvent, Task, TimeBlock } from '@/types/domain';
 import { descendantsOf, rollupSum, type TaskTreeIndex } from './taskTree';
@@ -366,7 +368,7 @@ export function computeStackWeight(
 /**
  * How many days this much work is expected to take.
  *
- * Divided by a deliberately un-heroic `dailyHours` (default 7): odd jobs will land on the days ahead, and a
+ * Divided by a deliberately un-heroic `dailyHours` (the record's, or the user's own): odd jobs will land on the days ahead, and a
  * projection that assumes a perfect day is a projection that is always wrong in
  * the same direction.
  */
@@ -375,13 +377,17 @@ export function projectDays(remainingMin: number, dailyHours: number): number {
   return remainingMin / (dailyHours * 60);
 }
 
-/** Projected finish, from `remainingMin` at `fromMs`. */
+/** Projected finish, from `remainingMin` at `fromMs`. A day's worth is counted
+ *  from the start of the day it is asked on, as the Today page does
+ *  (`outlook`, lib/blueprint.ts), so that both name the same date. */
 export function projectFinishAt(
   remainingMin: number,
   dailyHours: number,
   fromMs: number,
+  startHour = 0,
 ): number {
-  return fromMs + projectDays(remainingMin, dailyHours) * 86_400_000;
+  const start = fromDayKey(planDayOf(fromMs, startHour));
+  return Math.max(fromMs, start + projectDays(remainingMin, dailyHours) * 86_400_000 - 1);
 }
 
 // ── Burn-down ───────────────────────────────────────────────────────────────

@@ -14,7 +14,7 @@ const task = (id: string, h: number, o: Partial<Task> = {}): Task => ({ id, titl
 const rel = (a: string, b: string) => ({ id: a + b, fromTaskId: a, toTaskId: b, type: 'contains', createdAt: 0 }) as TaskRelation;
 const look = (tasks: Task[], rels: TaskRelation[] = []) => {
   const index = buildTaskTreeIndex(tasks, rels);
-  return gaps(tasks, index, outlook({ tasks, index, blocks: [], now: NOW, startHour: 0, dailyHours: 8 })).map((f) => `${f.gap}:${f.task.id}`);
+  return gaps(tasks, index, outlook({ tasks, index, blocks: [], now: NOW, startHour: 0, dailyHours: 0, unsizedMin: 60 })).map((f) => `${f.gap}:${f.task.id}`);
 };
 
 describe('whether the plan holds together', () => {

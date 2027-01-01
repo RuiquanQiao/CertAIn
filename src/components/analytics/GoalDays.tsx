@@ -5,7 +5,7 @@ import type { Task, TimeBlock } from '@/types/domain';
 import type { TaskTreeIndex } from '@/lib/taskTree';
 import { goalDays, type DayOnGoal } from '@/lib/goalDays';
 import { planDayOf } from '@/lib/today';
-import { spoken } from '@/lib/standing';
+import { formatDurationMin } from '@/lib/duration';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { useT } from '@/lib/i18n';
 import { ICON } from '@/lib/iconSize';
@@ -72,7 +72,7 @@ function Cell({ day, name, today, c, onSelectTask }: { day: number; name: string
             <span className="mt-1 flex w-3.5 shrink-0 justify-center">{min === undefined && <Check size={ICON.sm} strokeWidth={3} aria-label={t('analytics.goalDays.done')} className="text-[var(--color-done)]" />}</span>
             <span className="min-w-0 [overflow-wrap:anywhere]">
               <span className="line-clamp-2">{task.title}</span>
-              {min !== undefined && <span className="block whitespace-nowrap text-caption tabular-nums text-[var(--color-fg-dim)]">{spoken(t, min)}</span>}
+              {min !== undefined && <span className="block whitespace-nowrap text-caption tabular-nums text-[var(--color-fg-dim)]">{formatDurationMin(Math.round(min))}</span>}
             </span>
           </button>
         ))}

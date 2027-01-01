@@ -12,7 +12,7 @@ const task = (id: string, extra: Partial<Task> = {}): Task => ({ id, title: id, 
 const planned = (id: string, n: number, extra: Partial<Task> = {}) => task(id, { deadline: due(n), auto: { deadline: true }, ...extra });
 const link = (a: string, b: string, type: TaskRelation['type'] = 'precedes'): TaskRelation => ({ id: a + b, fromTaskId: a, toTaskId: b, type, createdAt: 0 });
 const run = (tasks: Task[], rels: TaskRelation[] = [], fresh?: Map<string, boolean>, perDayMin = 120) => {
-  const p = planDates({ tasks, index: buildTaskTreeIndex(tasks, rels), now, startHour: 5, perDayMin, fresh });
+  const p = planDates({ tasks, index: buildTaskTreeIndex(tasks, rels), now, startHour: 5, perDayMin, unsizedMin: 60, fresh });
   return { ...p, to: Object.fromEntries(p.moves.map((m) => [m.taskId, (planDayOf(m.to, 0) - today) / DAY])) };
 };
 
@@ -57,7 +57,7 @@ describe('laying planned dates out again', () => {
   it('new at one in the morning: dated ahead, and this evening stays as it was', () => {
     const night = new Date(2026, 11, 30, 1).getTime(); // still the 29th until five
     const tasks = [planned('tonight', 0), task('new')];
-    const p = planDates({ tasks, index: buildTaskTreeIndex(tasks, []), now: night, startHour: 5, perDayMin: 120, fresh: new Map([['new', true]]) });
+    const p = planDates({ tasks, index: buildTaskTreeIndex(tasks, []), now: night, startHour: 5, perDayMin: 120, unsizedMin: 60, fresh: new Map([['new', true]]) });
     expect(p.moves).toEqual([{ taskId: 'new', from: undefined, to: due(1) }]);
   });
   it('finished, abandoned and paused tasks are left alone', () => {
@@ -69,8 +69,10 @@ describe('laying planned dates out again', () => {
   });
   it('a day holds what this person has really been doing', () => {
     const block = (ago: number, min: number): TimeBlock => { const s = now - ago * DAY; return { id: `${ago}`, taskId: 'x', startedAt: s, endedAt: s + min * 60_000, source: 'auto', createdAt: s }; };
-    expect(dayCapacity([], now, 7, 5)).toBe(180);
-    expect(dayCapacity(Array.from({ length: 10 }, (_, i) => block(i + 1, 90)), now, 7, 5)).toBe(90);
-    expect(dayCapacity(Array.from({ length: 10 }, (_, i) => block(i + 1, 900)), now, 7, 5)).toBe(420);
+    expect(dayCapacity([], now, 0, 5)).toBe(180);
+    expect(dayCapacity(Array.from({ length: 10 }, (_, i) => block(i + 1, 90)), now, 0, 5)).toBe(90);
+    expect(dayCapacity(Array.from({ length: 10 }, (_, i) => block(i + 1, 900)), now, 0, 5)).toBe(720);
+    // A number the user has set is that number, whatever the record says.
+    expect(dayCapacity(Array.from({ length: 10 }, (_, i) => block(i + 1, 90)), now, 4, 5)).toBe(240);
   });
 });

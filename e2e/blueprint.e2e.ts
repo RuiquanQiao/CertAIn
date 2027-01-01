@@ -75,7 +75,7 @@ async function seed(page: Page, lang: 'zh' | 'en', long = false) {
     const [tasks, relations, blocks] = await Promise.all([store.listTasks(), store.listRelations(), store.listTimeBlocks()]);
     const { outlook, snapshot } = await load('/src/lib/blueprint.ts');
     const { buildTaskTreeIndex } = await load('/src/lib/taskTree.ts');
-    const o = outlook({ tasks: tasks.map((t) => (t.id === report ? { ...t, estimateMinutes: 700 } : t)), index: buildTaskTreeIndex(tasks, relations), blocks, now: now - DAY, startHour: 0, dailyHours: 7 });
+    const o = outlook({ tasks: tasks.map((t) => (t.id === report ? { ...t, estimateMinutes: 700 } : t)), index: buildTaskTreeIndex(tasks, relations), blocks, now: now - DAY, startHour: 0, dailyHours: 0, unsizedMin: 60 });
     // It has moved before: twice later, the second time by more.
     const end = o.goals.find((g: any) => g.id === course)!.end;
     const past = [[2, end - 3 * DAY, end], [9, end - 5 * DAY, end - 3 * DAY]].map(([ago, from, to]) => ({ day: day - ago! * DAY, causes: [], effects: [{ goalId: course, title: '', from, to }] }));

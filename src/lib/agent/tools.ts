@@ -63,7 +63,7 @@ const DAY_MS = 86_400_000;
 
 /** Knobs the daily numbers use — all the user's, from Settings. */
 export interface ToolTuning {
-  /** Hours of real work a day (任务栈's figure, `AppPrefs.stackTuning`). */
+  /** Hours of work a day holds (`dayCapacity`): the number every page uses. */
   dailyHours: number;
   /** Stand-in estimate for a task with none. */
   fallbackEstimateMin: number;
@@ -79,7 +79,7 @@ export interface ToolTuning {
 
 export const DEFAULT_TOOL_TUNING: ToolTuning = {
   dailyHours: 7,
-  fallbackEstimateMin: 120,
+  fallbackEstimateMin: 60,
   versionGapMs: DEFAULT_VERSION_GAP_MS,
   paceDays: 7,
   deviationDays: 3,
@@ -1057,7 +1057,7 @@ export const toolsFor = (features: readonly FeatureKey[]): ToolDef[] =>
  *  resolves synchronously. */
 /** The days after today as the Today page shows them, and what today changes. */
 function aheadJson(ctx: ToolContext, day: number) {
-  const input = { tasks: ctx.tasks, index: ctx.index, blocks: ctx.blocks, now: ctx.now(), startHour: ctx.tuning.dayStartHour, dailyHours: ctx.tuning.dailyHours };
+  const input = { tasks: ctx.tasks, index: ctx.index, blocks: ctx.blocks, now: ctx.now(), startHour: ctx.tuning.dayStartHour, dailyHours: ctx.tuning.dailyHours, unsizedMin: ctx.tuning.fallbackEstimateMin };
   const plan = outlook(input);
   const idle = new Map(outlook({ ...input, idleDays: 1 }).goals.map((g) => [g.id, g.end]));
   const room = roomToSpare(input);

@@ -1,4 +1,5 @@
 import { Activity, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { dayCapacity } from '@/lib/replan';
 import { store } from '@/db';
 import { BUILD_TAG } from '@/buildTag';
 import { DEMO } from '@/demo/demo';
@@ -841,7 +842,7 @@ export function App() {
             {archiveAction && (
               <ArchiveNotice action={archiveAction} onUndo={() => void undoArchive()} onClose={closeArchiveNotice} />
             )}
-            <CascadeOffer dailyHours={appPrefs.stackTuning.dailyHours} onChange={refresh} />
+            <CascadeOffer dailyHours={dayCapacity(allTimeBlocks, Date.now(), appPrefs.stackTuning.dailyHours, appPrefs.dayStartHour) / 60} onChange={refresh} />
           </div>
 
           {!chatFull && detailPanel}

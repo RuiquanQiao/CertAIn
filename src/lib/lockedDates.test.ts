@@ -54,7 +54,7 @@ describe('a Mission deadline', () => {
   it('is not laid out again even when marked as planned', () => {
     const t = task('m', { type: 'mission', deadline: T0 - 5 * DAY, auto: { deadline: true }, estimateMinutes: 60 });
     expect(planBroken([t], T0, 5)).toBe(false);
-    expect(planDates({ tasks: [t], index: buildTaskTreeIndex([t], []), now: T0, startHour: 5, perDayMin: 120 }).moves).toEqual([]);
+    expect(planDates({ tasks: [t], index: buildTaskTreeIndex([t], []), now: T0, startHour: 5, perDayMin: 120, unsizedMin: 60 }).moves).toEqual([]);
   });
   it('is the choice of the user, for any type', async () => {
     setLockingTypes([{ ...TYPES[0]!, fixedDeadline: false }, { ...TYPES[1]!, fixedDeadline: true }]);

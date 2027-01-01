@@ -96,6 +96,7 @@ const planFor = (o: CareInput, fresh?: ReadonlyMap<string, boolean>) =>
   planDates({
     tasks: o.tasks, index: o.index, now: o.now, startHour: o.prefs.dayStartHour, fresh, spentMin: spentIn(o.blocks),
     perDayMin: dayCapacity(o.blocks, o.now, o.prefs.stackTuning.dailyHours, o.prefs.dayStartHour),
+    unsizedMin: o.prefs.stackTuning.fallbackEstimateMin,
   });
 
 /** Fill in one batch of tasks. Returns how many were written. */
@@ -188,7 +189,7 @@ export async function careNote(o: CareInput): Promise<string> {
   set({ delays: await store.listAllDelays() });
   const byId = new Map(o.tasks.map((t) => [t.id, t] as const));
   const late = planFor(o).late.slice(0, 5);
-  const plan = outlook({ tasks: o.tasks, index: o.index, blocks: o.blocks, now: o.now, startHour: o.prefs.dayStartHour, dailyHours: o.prefs.stackTuning.dailyHours });
+  const plan = outlook({ tasks: o.tasks, index: o.index, blocks: o.blocks, now: o.now, startHour: o.prefs.dayStartHour, dailyHours: o.prefs.stackTuning.dailyHours, unsizedMin: o.prefs.stackTuning.fallbackEstimateMin });
   const on = (day: number) => localDateString(dueAt(day));
   return [
     habitNote(habitInput(o), state.change),

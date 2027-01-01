@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { Task, TimeBlock } from '@/types/domain';
 import { isOutOfPlay } from '@/types/domain';
 import { useT } from '@/lib/i18n';
-import { formatDurationMs } from '@/lib/duration';
+import { spoken } from '@/lib/standing';
 import { planDayOf } from '@/lib/today';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { dim, head, useDayText } from '../desk/parts';
@@ -53,7 +53,7 @@ export function Recent({ tasks, blocks, day, except, spent, timing, onSelect }: 
               <div className="min-w-0 flex-1">
                 <button type="button" onClick={() => onSelect(task.id)} className="block max-w-full text-left text-body [overflow-wrap:anywhere] hover:underline">{task.title}</button>
                 <p className={dim}>
-                  {open ? <LiveDuration baseMs={spent(task.id)} startedAt={open.startedAt} className="text-[var(--color-accent)]" /> : <span className="tabular-nums">{t('recent.last', { d: when(at), h: formatDurationMs(spent(task.id)) })}</span>}
+                  {open ? <LiveDuration baseMs={spent(task.id)} startedAt={open.startedAt} className="text-[var(--color-accent)]" /> : <span className="tabular-nums">{t('recent.last', { d: when(at), h: spoken(t, spent(task.id) / 60_000) })}</span>}
                 </p>
               </div>
               <StartTimer taskId={task.id} timing={timing} small name={task.title} />

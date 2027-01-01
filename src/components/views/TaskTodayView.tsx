@@ -11,7 +11,6 @@ import { store } from '@/db';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
 import type { TodayControl } from '@/hooks/useToday';
 import { useT } from '@/lib/i18n';
-import { formatDurationMin, formatDurationMs } from '@/lib/duration';
 import type { Engagement } from '@/lib/agent/agenda';
 import { fromDayKey, toDayKey } from '@/lib/calendarDays';
 import { goalOf } from '@/lib/daily';
@@ -377,16 +376,16 @@ function PickRow({
 /** Time put into a task so far, against what it was thought to take. */
 function Spent({ estimateMin, spentMs, since }: { estimateMin: number; spentMs: number; since?: number }) {
   const t = useT();
-  if (since === undefined && spentMs < 60_000) return estimateMin > 0 ? <span className="whitespace-nowrap tabular-nums">{t('today.estimate', { d: formatDurationMin(estimateMin) })}</span> : null;
+  if (since === undefined && spentMs < 60_000) return estimateMin > 0 ? <span className="whitespace-nowrap tabular-nums">{t('today.estimate', { d: spoken(t, estimateMin) })}</span> : null;
   const part = estimateMin > 0 ? Math.min(1, spentMs / (estimateMin * 60_000)) : 0;
   return (
     <span data-today-spent className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-2 tabular-nums">
       {since !== undefined ? (
         <>
           <LiveDuration baseMs={spentMs} startedAt={since} className="text-label font-medium text-[var(--color-accent)]" />
-          {estimateMin > 0 && t('today.estimate', { d: formatDurationMin(estimateMin) })}
+          {estimateMin > 0 && t('today.estimate', { d: spoken(t, estimateMin) })}
         </>
-      ) : estimateMin > 0 ? t('today.spent', { a: formatDurationMs(spentMs), b: formatDurationMin(estimateMin) }) : t('today.spentOnly', { a: formatDurationMs(spentMs) })}
+      ) : estimateMin > 0 ? t('today.spent', { a: spoken(t, spentMs / 60_000), b: spoken(t, estimateMin) }) : t('today.spentOnly', { a: spoken(t, spentMs / 60_000) })}
       {estimateMin > 0 && (
         <span aria-hidden className="h-1 w-16 overflow-hidden rounded-full bg-[var(--color-fg)]/12">
           <span className="block h-full rounded-full bg-[var(--color-accent)]" style={{ width: `${part * 100}%` }} />

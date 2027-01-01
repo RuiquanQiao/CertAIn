@@ -1,4 +1,6 @@
 ﻿import { digits } from '../ui/digits';
+import { dayCapacity } from '@/lib/replan';
+import { planDayOf } from '@/lib/today';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFontTick } from '@/hooks/useFontTick';
 import { textPx } from '@/lib/typeScale';
@@ -155,7 +157,14 @@ export function TaskStackView({
   );
   const { prefs, update: updatePrefs } = useAppPrefs();
   const scheme = prefs.stack;
-  const tuning = prefs.stackTuning;
+  const today = planDayOf(Date.now(), prefs.dayStartHour);
+  /** What a day holds: the number every page works with. */
+  const tuning = useMemo(
+    () => ({ ...prefs.stackTuning, dailyHours: dayCapacity(blocks, Date.now(), prefs.stackTuning.dailyHours, prefs.dayStartHour) / 60 }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `today`: the record moves on at the turn of the day
+    [blocks, prefs.stackTuning, prefs.dayStartHour, today],
+  );
+  const set = prefs.stackTuning.dailyHours > 0;
   const { byId: typeById } = useTaskTypes();
   const { byId: statusById } = useTaskStatuses();
 
@@ -348,7 +357,7 @@ export function TaskStackView({
     [members, clearedSet, estimateOf, spentMinOf, tuning.fallbackEstimateMin],
   );
   const daysLeft = projectDays(weight.remainingMin, tuning.dailyHours);
-  const finishAt = projectFinishAt(weight.remainingMin, tuning.dailyHours, now);
+  const finishAt = projectFinishAt(weight.remainingMin, tuning.dailyHours, now, prefs.dayStartHour);
   const elapsedDays = shown
     ? ((shown.closedAt ?? now) - shown.startedAt) / DAY_MS
     : 0;
@@ -595,7 +604,7 @@ export function TaskStackView({
      *  that moment plus the days its remaining weight implied. Exactly the
      *  arithmetic the header's "projected" does. */
     const reachOf = (leg: StackLeg, memberIds: string[], at: number) =>
-      at + projectDays(weightAt(leg, memberIds, at).remainingMin, tuning.dailyHours) * DAY_MS;
+      projectFinishAt(weightAt(leg, memberIds, at).remainingMin, tuning.dailyHours, at, prefs.dayStartHour);
 
     return legs.map((leg) => {
       const marks = leg.versions.map((v, i) => {
@@ -638,8 +647,7 @@ export function TaskStackView({
       const livedEnd = leg.closedAt ?? now;
       const projectedEnd =
         leg.closedAt === undefined
-          ? now +
-            projectDays(
+          ? projectFinishAt(
               computeStackWeight(
                 leg.memberIds.filter((id) => tasksById.has(id)),
                 estimateOfLeg(leg),
@@ -651,8 +659,9 @@ export function TaskStackView({
                 (id) => leg.clearedIds.includes(id),
               ).remainingMin,
               tuning.dailyHours,
-            ) *
-              DAY_MS
+              now,
+              prefs.dayStartHour,
+            )
           : undefined;
       const edge = projectedEnd ?? livedEnd;
       // The high-water mark: the furthest this campaign was EVER expected to
@@ -662,7 +671,7 @@ export function TaskStackView({
       return { leg, marks, livedEnd, projectedEnd, edge, beachEnd };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [legs, tasks, tasksById, blocks, index, ownEstimateLive, estimateHistory, ownElapsedByTaskId, clearedByAt, tuning.fallbackEstimateMin, tuning.dailyHours]);
+  }, [legs, tasks, tasksById, blocks, index, ownEstimateLive, estimateHistory, ownElapsedByTaskId, clearedByAt, tuning.fallbackEstimateMin, tuning.dailyHours, prefs.dayStartHour]);
 
   // ── Where each day's hours actually went ─────────────────────────────────
   // The projection divides by `dailyHours`, a number the user PICKED. Whether
@@ -887,7 +896,7 @@ export function TaskStackView({
                 ? t('stack.clear')
                 : t('stack.daysAnd', { n: fmtDays(daysLeft), date: fmt(finishAt, 'monthDay') })
             }
-            {...tip(t('stack.projectedTip', { h: tuning.dailyHours }))}
+            {...tip(t('stack.projectedTip', { h: Number(tuning.dailyHours.toFixed(1)) }))}
           />
         )}
         {!isLive && shown.closedAt && (
@@ -1021,9 +1030,10 @@ export function TaskStackView({
         >
           <NumberKnob
             label={t('stack.knob.dailyHours')}
-            hint={t('stack.knob.dailyHoursHint')}
-            value={tuning.dailyHours}
-            min={1}
+            hint={t(set ? 'stack.knob.dailyHoursHint' : 'stack.knob.dailyHoursAuto')}
+            back={set ? { label: t('stack.knob.dailyHoursBack'), on: () => updatePrefs({ stackTuning: { dailyHours: 0 } }) } : undefined}
+            value={Number(tuning.dailyHours.toFixed(1))}
+            min={0.5}
             max={16}
             step={0.5}
             onChange={(dailyHours) => updatePrefs({ stackTuning: { dailyHours } })}
@@ -1499,7 +1509,7 @@ function DailyInputBars({
         </span>
         <span className="ml-auto flex items-center gap-2">
           <span {...tip(t('stack.dailyAvgTip'))}>
-            {t('stack.dailyAvg', { h: avgStackH.toFixed(1), assumed: dailyHours })}
+            {t('stack.dailyAvg', { h: avgStackH.toFixed(1), assumed: Number(dailyHours.toFixed(1)) })}
           </span>
           {Math.abs(avgStackH - dailyHours) >= 0.2 && avgStackH > 0 && (
             <button
@@ -2199,6 +2209,7 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 function NumberKnob({
   label,
   hint,
+  back,
   value,
   min,
   max,
@@ -2207,6 +2218,7 @@ function NumberKnob({
 }: {
   label: string;
   hint: string;
+  back?: { label: string; on: () => void };
   value: number;
   min: number;
   max: number;
@@ -2231,7 +2243,10 @@ function NumberKnob({
           className="num-field rounded border border-[var(--color-border)] bg-[var(--color-bg)] py-0.5"
         />
       </div>
-      <div className="mt-0.5 text-micro leading-snug text-[var(--color-fg-dim)]">{hint}</div>
+      <div className="mt-0.5 text-micro leading-snug text-[var(--color-fg-dim)]">
+        {hint}
+        {back && <button type="button" onClick={back.on} className="ml-1.5 text-[var(--color-accent)] hover:underline">{back.label}</button>}
+      </div>
     </div>
   );
 }

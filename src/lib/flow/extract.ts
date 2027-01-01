@@ -20,6 +20,7 @@ export interface Node {
   state: boolean;
 }
 export interface Extract {
+  files: Map<string, string>;
   nodes: Map<string, Node>;
   /** Every key found anywhere. */
   keys: Set<string>;
@@ -32,7 +33,8 @@ export interface Extract {
 /** The records kept in tables (src/db/store.ts). */
 export const RECORDS = ['Task', 'TaskRelation', 'TimeBlock', 'EstimateRecord', 'DelayRecord', 'JournalEntry', 'SessionResult', 'SessionKda', 'ManualGame', 'StackEvent', 'ScheduleLog', 'TokenUsageRecord'] as const;
 const DOMAIN = 'src/types/domain.ts';
-const KEYED = /^certain[.:-]/;
+/** What a key looks like; flow.test.ts sees to it that there are no others. */
+export const KEYED = /^(certain[.:-]|diary:|railHeal)/;
 
 export function extract(root: string): Extract {
   const config = ts.readConfigFile(path.join(root, 'tsconfig.json'), ts.sys.readFile).config as object;
@@ -89,6 +91,7 @@ export function extract(root: string): Extract {
     if (!n || seen > 4) return [];
     if (ts.isStringLiteralLike(n)) return KEYED.test(n.text) ? [n.text] : [];
     if (ts.isTemplateExpression(n)) return KEYED.test(n.head.text) ? [n.head.text] : n.templateSpans.length ? keyOf(n.templateSpans[0]!.expression, seen + 1) : [];
+    if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.PlusToken) return keyOf(n.left, seen + 1);
     if (ts.isConditionalExpression(n)) return [...keyOf(n.whenTrue, seen + 1), ...keyOf(n.whenFalse, seen + 1)];
     if (ts.isAsExpression(n)) return keyOf(n.expression, seen + 1);
     if (ts.isIdentifier(n)) return (real(check.getSymbolAtLocation(n))?.declarations ?? []).flatMap((d) => (ts.isVariableDeclaration(d) ? keyOf(d.initializer, seen + 1) : []));
@@ -169,7 +172,7 @@ export function extract(root: string): Extract {
     // Set by it, or by the setter it hands the value to.
     if (mine.length) for (const r of [...n.refs].filter(here).flatMap((r) => [r, ...[...nodes.get(r)!.refs].filter(here)])) if (nodes.get(r)?.state) for (const k of mine) nodes.get(r)!.reads.add(k);
   }
-  return { nodes, keys, fields, kept };
+  return { files: new Map(ours.map((f) => [rel(f), f.text])), nodes, keys, fields, kept };
 }
 
 /** Everything reached from `from`, not going past `stop`. */

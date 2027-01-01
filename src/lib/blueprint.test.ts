@@ -19,14 +19,14 @@ const rel = (a: string, b: string, type: 'contains' | 'precedes' = 'contains') =
 const block = (taskId: string, daysAgo: number, min: number) => ({ id: taskId + daysAgo, taskId, startedAt: NOW - daysAgo * DAY, endedAt: NOW - daysAgo * DAY + min * 60_000, kind: 'stopwatch' }) as unknown as TimeBlock;
 /** Two hours a day, on record. */
 const pace = Array.from({ length: 28 }, (_, i) => block('old', i + 1, 120));
-const look = (tasks: Task[], rels: TaskRelation[] = [], blocks = pace, now = NOW) => outlook({ tasks, index: buildTaskTreeIndex(tasks, rels), blocks, now, startHour: 0, dailyHours: 8 });
+const look = (tasks: Task[], rels: TaskRelation[] = [], blocks = pace, now = NOW) => outlook({ tasks, index: buildTaskTreeIndex(tasks, rels), blocks, now, startHour: 0, dailyHours: 0, unsizedMin: 60 });
 const day = (x: number) => Math.round((x - today) / DAY);
 
 describe('when each goal is likely to be done', () => {
   it('works through the nearest date first at the pace on record', () => {
     const o = look([task('b', { estimateMinutes: 240, deadline: due(9) }), task('a', { estimateMinutes: 360, deadline: due(1) })]);
     expect(o.perDayMin).toBeCloseTo(120, 0);
-    expect(o.measured).toBe(true);
+    expect(o.basis).toBe('measured');
     expect(o.goals.map((g) => [g.id, day(g.end), daysLate(g)])).toEqual([['a', 2, 1], ['b', 4, -5]]);
   });
   it('a goal is as long as what is open in it, and waits for what comes before', () => {
@@ -83,7 +83,7 @@ describe('when each goal is likely to be done', () => {
   });
   it('says how many days can pass before each date is missed', () => {
     const tasks = [task('a', { estimateMinutes: 240, deadline: due(5) }), task('b', { estimateMinutes: 6000, deadline: due(6) }), task('c', { estimateMinutes: 200 })];
-    const room = roomToSpare({ tasks, index: buildTaskTreeIndex(tasks, []), blocks: pace, now: NOW, startHour: 0, dailyHours: 8 });
+    const room = roomToSpare({ tasks, index: buildTaskTreeIndex(tasks, []), blocks: pace, now: NOW, startHour: 0, dailyHours: 0, unsizedMin: 60 });
     expect([...room]).toEqual(expect.arrayContaining([['a', 4], ['b', -1]]));
     expect(room.has('c')).toBe(false);
   });

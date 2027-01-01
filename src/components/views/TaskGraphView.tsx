@@ -3978,6 +3978,7 @@ const NodeView = memo(function NodeView({
   // `leading-none`, no fixed height: a container's copy has to fit inside its
   // 14px bottom padding strip, and a 20px-tall span would reach up over the
   // bottom row of children.
+  const due = task.deadline && new Date(task.deadline).toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en-US', { month: 'numeric', day: 'numeric' });
   const metrics = (
     <span className="inline-flex shrink-0 items-baseline gap-1 text-micro leading-none tabular-nums">
       <span
@@ -4323,6 +4324,7 @@ const NodeView = memo(function NodeView({
          *  children — without it there'd be only 12px here and the line would
          *  have to sit jammed against the frame. */}
         <span className="absolute bottom-2 right-3 text-micro leading-none">{metrics}</span>
+        {due && <span className="absolute bottom-2 left-3 text-micro leading-none tabular-nums text-[var(--color-fg-dim)]">{due}</span>}
         {showHandles && resizeHandles}
         {addChildBtn}
         {caption}
@@ -4372,14 +4374,7 @@ const NodeView = memo(function NodeView({
          *  in flow (so the measurement counts it and the box grows to fit), but
          *  `mt-auto` pushes it to the bottom whenever the box has room to spare. */}
         <div className="mt-auto flex items-center gap-2 text-micro leading-none text-[var(--color-fg-dim)] tabular-nums">
-          {task.deadline && (
-            <span>
-              {new Date(task.deadline).toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en-US', {
-                month: 'numeric',
-                day: 'numeric',
-              })}
-            </span>
-          )}
+          {due && <span>{due}</span>}
           <span className="ml-auto">{metrics}</span>
         </div>
       </div>

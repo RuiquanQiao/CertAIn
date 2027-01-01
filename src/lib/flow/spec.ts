@@ -34,21 +34,21 @@ export interface Fact {
 }
 
 export const FACTS = {
-  task: { what: '任务的标题、状态、说明、完成标准', holds: ['Task.title', 'Task.status', 'Task.description', 'Task.doneWhen', 'Task.completedAt', 'Task.completionNote', 'Task.type'], layer: 'person', by: ['user', 'assistant', 'app'], seen: ['today', 'table', 'graph', 'detail'] },
-  time: { what: '任务的估时、日期与可行性判断', holds: ['Task.estimateMinutes', 'Task.estimateWas', 'Task.deadline', 'Task.goalFeasibility', 'Task.planStartAt'], layer: 'person', by: ['user', 'assistant', 'app'], seen: ['today', 'table', 'graph', 'detail'] },
-  filled: { what: '哪些字段由应用代填', holds: ['Task.auto'], layer: 'person', by: ['app'], seen: ['detail'] },
-  order: { what: '包含与先后', holds: ['TaskRelation.type', 'TaskRelation.fromTaskId', 'TaskRelation.toTaskId'], layer: 'person', by: ['user', 'assistant'], seen: ['graph', 'table', 'detail'] },
+  task: { what: '任务的标题、状态、说明、完成标准', holds: ['Task.title', 'Task.status', 'Task.description', 'Task.doneWhen', 'Task.completedAt', 'Task.completionNote', 'Task.type'], layer: 'person', by: ['user', 'assistant', 'app'], seen: ['today', 'graph', 'table', 'analytics', 'detail', 'contents', 'you'] },
+  time: { what: '任务的估时、日期与可行性判断', holds: ['Task.estimateMinutes', 'Task.estimateWas', 'Task.deadline', 'Task.goalFeasibility', 'Task.planStartAt'], layer: 'person', by: ['user', 'assistant', 'app'], seen: ['today', 'graph', 'table', 'detail'] },
+  filled: { what: '哪些字段由应用代填', holds: ['Task.auto'], layer: 'person', by: ['app'], seen: ['today', 'detail'] },
+  order: { what: '包含与先后', holds: ['TaskRelation.type', 'TaskRelation.fromTaskId', 'TaskRelation.toTaskId'], layer: 'person', by: ['user', 'assistant'], seen: ['today', 'graph', 'table', 'analytics', 'detail'] },
   project: { what: '任务属于哪个长远的项目', holds: ['Task.project'], layer: 'person', by: ['user', 'assistant', 'app'], seen: ['today', 'graph', 'detail'] },
   aims: { what: '项目最终要达到的结果与日期', holds: ['certain.projects.v1'], layer: 'person', by: ['user', 'assistant'], seen: ['today'], owner: 'src/lib/projects.ts' },
   place: { what: '关系图上的位置、大小与连线形状', holds: ['Task.graphX', 'Task.graphY', 'Task.graphW', 'Task.graphH', 'TaskRelation.fromSide', 'TaskRelation.toSide', 'TaskRelation.railDx', 'TaskRelation.railDy'], layer: 'person', by: ['user', 'assistant', 'app'], seen: ['graph'] },
   lane: { what: '泳道中的排列', holds: ['Task.swimLane'], layer: 'person', by: ['user'], seen: ['swimlane'], userOnly: '只是一个页面上的摆放，不影响任何结论' },
-  archive: { what: '已归档', holds: ['Task.archivedAt'], layer: 'person', by: ['user', 'assistant'], seen: ['table'] },
-  picks: { what: '哪天做哪件', holds: ['Task.plannedFor'], layer: 'person', by: ['user', 'assistant', 'app'], seen: ['today'] },
-  guesses: { what: '历次估时', holds: ['EstimateRecord.*'], layer: 'person', by: ['user', 'assistant', 'app'], seen: ['detail', 'stack'] },
+  archive: { what: '已归档', holds: ['Task.archivedAt'], layer: 'person', by: ['user', 'assistant'], seen: ['today', 'graph', 'table'] },
+  picks: { what: '哪天做哪件', holds: ['Task.plannedFor'], layer: 'person', by: ['user', 'assistant', 'app'], seen: ['today', 'detail'] },
+  guesses: { what: '历次估时', holds: ['EstimateRecord.*'], layer: 'person', by: ['user', 'assistant', 'app'], seen: ['detail'] },
   delays: { what: '历次改期及原因', holds: ['DelayRecord.*'], layer: 'person', by: ['user', 'assistant', 'app'], seen: ['detail'] },
-  blocks: { what: '时间块：哪段时间用在哪个任务', holds: ['TimeBlock.*'], layer: 'person', by: ['user', 'assistant'], seen: ['analytics', 'today', 'graph', 'timeBlocks'] },
+  blocks: { what: '时间块：哪段时间用在哪个任务', holds: ['TimeBlock.*'], layer: 'person', by: ['user', 'assistant'], seen: ['today', 'graph', 'table', 'analytics', 'detail', 'you', 'timeBlocks'] },
   results: { what: '对局胜负、战绩与课外对局', holds: ['SessionResult.*', 'SessionKda.*', 'ManualGame.*'], layer: 'person', by: ['user', 'assistant'], seen: ['analytics'] },
-  stack: { what: '任务栈的进出与阶段', holds: ['StackEvent.*', 'Task.stackedAt'], layer: 'person', by: ['user', 'assistant'], seen: ['stack'] },
+  stack: { what: '任务栈的进出与阶段', holds: ['StackEvent.*', 'Task.stackedAt'], layer: 'person', by: ['user', 'assistant'], seen: ['graph', 'stack'] },
   schedule: { what: '课表记录', holds: ['ScheduleLog.*'], layer: 'person', by: ['user', 'assistant'], seen: ['schedule'] },
   journal: { what: '助手写的小结', holds: ['JournalEntry.*'], layer: 'person', by: ['assistant'], seen: ['analytics'] },
   talk: { what: '对话、草稿与摘要', holds: ['certain.talk.v1:', 'certain.talkState.v1', 'certain.agentChat.v1', 'certain.agentChats.v1', 'certain.agentDrafts.v1', 'certain.agentSummary.v1'], layer: 'person', by: ['user', 'assistant', 'app'], seen: ['talk'], owner: 'src/lib/agent/chats.ts', userOnly: '对话由双方各写各的' },
@@ -76,6 +76,7 @@ export const FACTS = {
     layer: 'person', by: ['user'], seen: { nowhere: '即各页面自己的样子' }, userOnly: '页面的摆放由用户动手，不影响任何结论',
   },
   laidOut: { what: '今天是否已排过，排了哪几件', holds: ['certain.today.laidOut'], layer: 'ledger', by: ['app'], seen: { nowhere: '结果就是今天的清单' }, owner: 'src/hooks/useToday.ts' },
+  healed: { what: '旧版连线是否已修正', holds: ['railHeal.v1'], layer: 'ledger', by: ['app'], seen: { nowhere: '只在首次打开时运行一次' } },
   mended: { what: '哪些结构上的缺口已请助手理过', holds: ['certain.structure.v1'], layer: 'ledger', by: ['app'], seen: { nowhere: '结果是对话中的一条提议' }, owner: 'src/lib/agent/structure.ts' },
   usage: { what: 'AI 用量', holds: ['TokenUsageRecord.*'], layer: 'ledger', by: ['app'], seen: ['settings'] },
   connection: { what: '用哪种 AI、哪个模型', holds: ['certain.ai.*', 'certain-provider', 'certain.secret.'], layer: 'computer', by: ['user'], seen: ['settings'], userOnly: '登录与密钥只由本人处理' },
@@ -83,6 +84,7 @@ export const FACTS = {
   library: { what: '打开的是哪个资料库', holds: ['certain.libraries.v1', 'certain.libraryPrefsFor'], layer: 'computer', by: ['user', 'app'], seen: ['settings'], userOnly: '打开或清空资料库只由本人决定' },
   measured: { what: '量过的文字高度', holds: ['certain.graphLeafHeights.v1', 'certain.graphTitleHeights.v1'], layer: 'computer', by: ['app'], seen: { nowhere: '缓存，可随时重算' } },
   demo: { what: '在线演示的示例数据', holds: ['certain.demo.*'], layer: 'computer', by: ['app'], seen: { nowhere: '只用于在线演示' } },
+  diary: { what: '日记与由它整理的编年史', holds: ['diary:lock', 'diary:e:', 'diary:chronicle', 'diary:draft', 'diary:draft:sealed'], layer: 'person', by: ['user', 'assistant'], seen: ['diary'], owner: 'src/lib/diary/diary.ts', unheard: '助手只能按用户说的写入，读不到已有的日记' },
   unlock: { what: '日记解锁用的系统凭据', holds: ['certain.diaryUnlock.'], layer: 'computer', by: ['user'], seen: ['diary'], userOnly: '助手读不到日记' },
 } satisfies Record<string, Fact>;
 export type FactId = keyof typeof FACTS;
@@ -188,7 +190,8 @@ export const STEPS: Step[] = [
 // ── Worked out, never stored ──────────────────────────────────────────────
 /** One number, one function: wherever it is shown, it comes from there. */
 export const DERIVED: { what: string; fn: string; on: PageId[] }[] = [
-  { what: '每个目标哪天完成、每天做哪几件、平常一天能做多少', fn: 'src/lib/blueprint.ts#outlook', on: ['today'] },
+  { what: '每个目标哪天完成、每天做哪几件', fn: 'src/lib/blueprint.ts#outlook', on: ['today'] },
+  { what: '一天能投入多少：用户设定的，或近四周的实际平均', fn: 'src/lib/replan.ts#dayCapacity', on: ['today', 'stack', 'analytics'] },
   { what: '任务连同下级的估时与用时', fn: 'src/lib/taskTree.ts#rollupSum', on: ['today', 'table', 'graph', 'analytics'] },
   { what: '某个时刻算作哪一天', fn: 'src/lib/today.ts#planDayOf', on: ['today', 'analytics'] },
 ];

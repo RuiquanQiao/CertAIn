@@ -18,10 +18,10 @@ import type { TaskTreeIndex } from '@/lib/taskTree';
  */
 
 const DAY_MS = 86_400_000;
-/** Stand-in for a task without an estimate. */
-export const UNSIZED_MIN = 60;
 /** With too little on record: a modest day, not an ideal one. */
 const DEFAULT_DAY_MIN = 180;
+/** More than this is a timer left running. */
+const FULL_DAY_MIN = 720;
 const HORIZON_DAYS = 730;
 
 export const dueAt = (day: number): number => {
@@ -29,9 +29,11 @@ export const dueAt = (day: number): number => {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59).getTime();
 };
 
-/** Minutes of work a calendar day has really held over the last four weeks. */
+/** Minutes of work a day holds: what the user has set, or with 0 what a calendar
+ *  day has really held over the last four weeks. Every page and the assistant
+ *  take it from here, so that none of them promises another date. */
 export function dayCapacity(blocks: TimeBlock[], now: number, dailyHours: number, startHour: number): number {
-  const ceiling = Math.max(30, dailyHours * 60);
+  if (dailyHours > 0) return Math.max(30, dailyHours * 60);
   const today = planDayOf(now, startHour);
   const perDay = new Map<number, number>();
   for (const b of blocks) {
@@ -41,10 +43,10 @@ export function dayCapacity(blocks: TimeBlock[], now: number, dailyHours: number
       if (d < today && d >= today - 28 * DAY_MS) perDay.set(d, (perDay.get(d) ?? 0) + ms / 60_000);
     }
   }
-  if (perDay.size < 5) return Math.min(ceiling, DEFAULT_DAY_MIN);
+  if (perDay.size < 5) return DEFAULT_DAY_MIN;
   const span = (today - Math.min(...perDay.keys())) / DAY_MS;
   const sum = [...perDay.values()].reduce((a, b) => a + b, 0);
-  return Math.min(ceiling, Math.max(30, sum / Math.max(1, span)));
+  return Math.min(FULL_DAY_MIN, Math.max(30, sum / Math.max(1, span)));
 }
 
 export interface PlanMove {
@@ -64,6 +66,8 @@ export function planDates(o: {
   now: number;
   startHour: number;
   perDayMin: number;
+  /** What a task without an estimate counts as. */
+  unsizedMin: number;
   spentMin?: (id: string) => number;
   /** Tasks to be given a date for the first time; `true` = soon. */
   fresh?: ReadonlyMap<string, boolean>;
@@ -77,7 +81,7 @@ export function planDates(o: {
   const need = (t: Task): number => {
     const open = (index.childrenOf.get(t.id) ?? []).some((c) => live(byId.get(c)));
     if (t.estimateMinutes === undefined && open) return 0; // the work is in its parts
-    return Math.max(15, (t.estimateMinutes ?? UNSIZED_MIN) - (o.spentMin?.(t.id) ?? 0));
+    return Math.max(15, (t.estimateMinutes ?? o.unsizedMin) - (o.spentMin?.(t.id) ?? 0));
   };
   /** The fixed day a task has to be ready by: its own, or a container's. */
   const bound = (t: Task): number | undefined => {

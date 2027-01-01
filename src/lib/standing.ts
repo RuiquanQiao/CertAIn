@@ -171,7 +171,7 @@ async function replanAfter(o: StandingInput): Promise<number> {
 }
 
 // ── The blueprint ─────────────────────────────────────────────────────────
-export const blueprintInput = (o: Pick<CareInput, 'tasks' | 'index' | 'blocks' | 'now' | 'prefs'>): BlueprintInput => ({ tasks: o.tasks, index: o.index, blocks: o.blocks, now: o.now, startHour: o.prefs.dayStartHour, dailyHours: o.prefs.stackTuning.dailyHours });
+export const blueprintInput = (o: Pick<CareInput, 'tasks' | 'index' | 'blocks' | 'now' | 'prefs'>): BlueprintInput => ({ tasks: o.tasks, index: o.index, blocks: o.blocks, now: o.now, startHour: o.prefs.dayStartHour, dailyHours: o.prefs.stackTuning.dailyHours, unsizedMin: o.prefs.stackTuning.fallbackEstimateMin });
 export const outlookOf = (o: Parameters<typeof blueprintInput>[0]): Outlook => outlook(blueprintInput(o));
 
 /** The same for the assistant to read. */

@@ -37,6 +37,7 @@ export type FieldKey =
   | 'successor'
   | 'description'
   | 'createdAt'
+  | 'planStart'
   | 'startedAt'
   | 'completedAt'
   | 'history';
@@ -68,6 +69,7 @@ export const TASK_FIELDS: Record<FieldKey, FieldDef> = {
   successor: { key: 'successor', labelKey: 'field.successor', icon: ArrowUpRight, surface: 'both' },
   description: { key: 'description', labelKey: 'field.description', icon: FileText, surface: 'panel' },
   createdAt: { key: 'createdAt', labelKey: 'field.createdAt', icon: Clock, surface: 'panel' },
+  planStart: { key: 'planStart', labelKey: 'field.planStart', icon: CalendarClock, surface: 'panel' },
   startedAt: { key: 'startedAt', labelKey: 'field.startedAt', icon: Play, surface: 'panel' },
   completedAt: { key: 'completedAt', labelKey: 'field.completedAt', icon: CheckCircle2, surface: 'panel' },
   history: { key: 'history', labelKey: 'field.history', icon: Clock, surface: 'panel' },

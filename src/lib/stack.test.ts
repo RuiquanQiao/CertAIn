@@ -448,7 +448,11 @@ describe('projection', () => {
   });
 
   it('projects the finish forward from now', () => {
-    expect(projectFinishAt(14 * 60, 7, T0)).toBe(T0 + 2 * DAY);
+    const start = new Date(T0).setHours(0, 0, 0, 0);
+    expect(projectFinishAt(14 * 60, 7, T0)).toBe(start + 2 * DAY - 1);
+    // An hour left, late in the evening: today, and not in the past.
+    const late = new Date(T0).setHours(22);
+    expect(projectFinishAt(60, 7, late)).toBe(late);
   });
 });
 

@@ -1,4 +1,5 @@
 import { projectOf } from '@/lib/projects';
+import { dayCapacity } from '@/lib/replan';
 import { DayBreakdown } from '@/components/analytics/DayBreakdown';
 import { GoalDays } from '@/components/analytics/GoalDays';
 import { Dot } from '@/components/ui/Dot';
@@ -1116,7 +1117,7 @@ export function TaskAnalyticsView({
                             weekStartsOn: appPrefs.weekStartsOn,
                             onSelectTask,
                             blocks,
-                            dailyHours: appPrefs.stackTuning.dailyHours,
+                            dailyHours: dayCapacity(blocks, now, appPrefs.stackTuning.dailyHours, appPrefs.dayStartHour) / 60,
                             tasksById,
                             totalDurMs,
                             now,

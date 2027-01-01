@@ -297,6 +297,7 @@ const Row = memo(function Row({
       <div className="flex min-w-0 items-center gap-1.5" style={{ paddingLeft: 4 + depth * 22 }}>
       <button
         onClick={() => hasKids && onToggleOpen(task.id)}
+        aria-expanded={hasKids ? isOpen : undefined}
         className={clsx(
           'flex h-6 w-6 shrink-0 items-center justify-center rounded text-[var(--color-fg-dim)]',
           hasKids ? 'hover:text-[var(--color-fg)]' : 'invisible',
