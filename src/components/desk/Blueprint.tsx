@@ -173,7 +173,7 @@ function ProjectHead({ p }: { p: ProjectState }) {
     <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 pb-2">
       <h3 className="min-w-0 text-body font-medium [overflow-wrap:anywhere]">{p.name}</h3>
       <div className="min-w-0 flex-1 basis-64">
-        <DoneWhenInput key={p.aim?.aim ?? ''} className="" value={p.aim?.aim ?? ''} label={t('project.aim')} placeholder={t('project.aimHint')} onCommit={(aim) => set({ aim })} />
+        <DoneWhenInput key={p.aim?.aim ?? ''} className="" value="" label={t('project.aim')} placeholder={t('project.aimHint')} onCommit={(aim) => set({ aim })} />
       </div>
       {p.aim && <span className="shrink-0"><DateTimePicker showTime={false} value={p.aim.by === undefined ? undefined : fromDayKey(p.aim.by)} placeholder={t('project.by')} onChange={(ms) => set({ by: ms === undefined ? undefined : toDayKey(ms) })} /></span>}
       {p.spentMin >= 1 && <span className={clsx(dim, 'shrink-0 whitespace-nowrap tabular-nums')}>{t('blueprint.row.spent', { d: spoken(t, p.spentMin) })}</span>}
