@@ -76,10 +76,8 @@ for (const lang of ['zh', 'en']) test(`a missed day: the rest moves along, fixed
   await open(page, [{ title: 'a', planned: -1, est: 180 }, { title: LONG, planned: 0, est: 180 }, { title: 'exam', fixed: 1, est: 180 }, { title: 'late', fixed: -4, est: 30 }], lang, {
     'certain.change.v1': { current: { habit: 'tooMany', action: '只留两件在进行，做完一件才开下一件', startedAt: Date.now() - 8 * DAY, days: 7 }, past: [], declined: {} },
   });
-  // The blueprint is switched off here: told with the assistant's work instead.
-  await page.locator('[data-chat-toggle]').click();
-  await page.locator('[data-assistant-tab=notes]').click();
-  const note = page.locator('[data-adjusted]');
+  await page.locator('[data-view=today]').click();
+  const note = page.locator('main [data-today-view] [data-adjusted]');
   await expect(note).toContainText('2');
   // The notice is saved first, then the dates, one task at a time.
   await expect.poll(async () => (await tasks(page))[LONG]!.in).toBe(2);

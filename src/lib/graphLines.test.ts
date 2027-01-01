@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Task, TaskRelation } from '@/types/domain';
+import { buildScale } from '../../e2e/perf/scale';
 import { boxesOverlap, computeLayout, crossedBoxes, resolveOverlaps } from './graphLayout';
 import { settleGraphPositions } from './graphSettle';
 import { buildTaskTreeIndex } from './taskTree';
@@ -89,4 +90,11 @@ describe('lines between tasks', () => {
     expect(before).toBeGreaterThan(40);
     expect(after).toBeLessThanOrEqual(before * 0.05);
   });
+  it('a library of a thousand tasks comes to rest as well, with nine in ten of the crossings gone', () => {
+    const d = buildScale(NOW);
+    const s: State = { tasks: d.tasks as unknown as Task[], rels: d.relations as unknown as TaskRelation[] };
+    const now = settle(s, 14);
+    expect(now.rounds).toBeLessThan(14);
+    expect(crossed(now).length).toBeLessThan(crossed(s).length / 10);
+  }, 20_000);
 });

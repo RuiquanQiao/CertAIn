@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { drawRows, fieldDue, readSteps, type Step } from './lineage';
+import type { AIProvider } from '@/lib/ai/provider';
+import { drawRows, fieldDue, readSteps, traceField, type Step } from './lineage';
 
 const step = (id: string, since: string, state: Step['state'], ...from: string[]): Step => ({ id, name: id, since, state, what: '', why: '', from: from.map((x) => ({ id: x, how: 'builds' })), refs: [] });
 describe('the lineage of a field', () => {
@@ -38,5 +39,14 @@ describe('the lineage of a field', () => {
     const f = (name: string, at: number) => ({ name, at, now: '', steps: [] });
     expect(fieldDue(100 * day, [f('x', 85 * day), f('y', 0)])?.name).toBe('y');
     expect(fieldDue(100 * day, [f('x', 95 * day)])).toBeUndefined();
+  });
+  it('with no source to be had, nothing is drawn from memory', async () => {
+    let calls = 0;
+    const from = (notes: string, refs: string[]) => ({ chat: async () => ({ toolCalls: [], content: calls++ ? JSON.stringify({ now: 'x', steps: [{ ...step('a', '2021', 'faded'), refs }, step('b', '2023', 'stands', 'a')] }) : notes }) }) as unknown as AIProvider;
+    const trace = (provider: AIProvider) => ((calls = 0), traceField({ provider, field: { name: 'x', at: 0, now: '', steps: [] }, language: 'zh', now: 0 }));
+    await expect(trace(from('所有搜索都没有响应', []))).rejects.toThrow('nothing was found');
+    expect(calls).toBe(1);
+    await expect(trace(from('依据 https://a.example/x', ['https://made.up/y']))).rejects.toThrow('without a single source');
+    expect((await trace(from('依据 https://a.example/x', ['https://a.example/x']))).steps[0]!.refs).toHaveLength(1);
   });
 });

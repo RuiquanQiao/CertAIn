@@ -43,7 +43,7 @@ interface Saved {
   v: number;
 }
 /** Contents written before the words themselves were kept are written anew, once. */
-const VERSION = 2;
+const VERSION = 3;
 const KEY = 'certain.topics.v1';
 /** Messages read at a time; the conversation has come to rest, or this much was said. */
 const BATCH = 40;
@@ -137,7 +137,8 @@ const rows = (raw: unknown) => (Array.isArray(raw) ? raw : []).filter((x): x is 
 /** By its number, by its title, or a new one of that title. */
 function find(out: Topic[], x: Record<string, unknown>, id?: () => string): Topic | undefined {
   const mark = /^T(\d+)$/.exec(String(x.topic ?? ''));
-  const title = words(x.title, 60);
+  // A new one's name is at times put where a number would go.
+  const title = words(x.title, 60) || (mark ? '' : words(x.topic, 60));
   const there = mark ? out[Number(mark[1]) - 1] : out.find((y) => title && y.title === title);
   if (there || !title || !id) return there;
   const made: Topic = { id: id(), title, points: [] };

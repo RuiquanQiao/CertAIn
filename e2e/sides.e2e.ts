@@ -91,7 +91,7 @@ test('what was told stands by matter: how it is understood, what came of it, and
       { at, text: 'A new oven', said: 'I need a new oven', to: { kind: 'proposal', at: 5 }, topic: '' },
       { at, text: 'Shifts at the cafe', said: 'I could do shifts at the cafe', to: { kind: 'said' }, topic: 'cafe' },
     ]);
-    await store.setKV('certain.topics.v1', { v: 2, readTo: at, topics: [
+    await store.setKV('certain.topics.v1', { v: 3, readTo: at, topics: [
       { id: 'show', title: 'A small exhibition', gist: 'To show twenty pieces before autumn, so that the work is seen by people who might commission some. The place is settled; the lighting is not.', points: [] },
       { id: 'own', title: 'A studio of their own', gist: long, points: [] },
       { id: 'cafe', title: 'Part-time work at a cafe', gist: 'Income while the studio is being set up.', over: { at, by: 'teach', why: 'Teaching brings in the same and builds a name.' }, points: [] },
@@ -104,11 +104,13 @@ test('what was told stands by matter: how it is understood, what came of it, and
 const { lookOver } = await import(/* @vite-ignore */ '/src/lib/agent/noticed.ts' as string);
     const { buildTaskTreeIndex } = await import(/* @vite-ignore */ '/src/lib/taskTree.ts' as string);
     const look = async (ms: number) => { const tasks = await store.listTasks(); await lookOver(tasks, buildTaskTreeIndex(tasks, await store.listRelations()), ms); };
+    // The app may have looked by itself already: what it has now is taken as known.
     await look(at);
+    await look(at + 61_000);
     await store.updateTask(task.id, { deadline: at + 3 * 86_400_000, status: 'doing', description: 'rooms to ask for' });
     await store.createTask({ title: long, status: 'todo' });
-    await look(at + 1000);
-    await look(at + 120_000);
+    await look(at + 62_000);
+    await look(at + 190_000);
   });
   await page.reload();
   await page.locator('[data-chat-toggle], [data-view=agent]').first().click();

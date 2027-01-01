@@ -142,6 +142,8 @@ async function seedLibrary(lang: Language) {
   const DAY = 86_400_000;
   const now = Date.now();
   const midnight = new Date();
+  // Before five in the morning the app is still on the day before.
+  midnight.setTime(midnight.getTime() - 5 * 3_600_000);
   midnight.setHours(0, 0, 0, 0);
   const T0 = midnight.getTime();
 

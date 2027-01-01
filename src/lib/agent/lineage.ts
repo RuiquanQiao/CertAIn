@@ -164,6 +164,8 @@ export async function traceField(o: { provider: AIProvider; field: Field; langua
     ],
   });
   seen += `\n${text}`; // Claude Code opens pages with a tool of its own
+  // Nothing was to be reached: what a model remembers is not the state of today.
+  if (!/https?:\/\//.test(seen)) throw new Error('nothing was found to go by');
   const raw = await askJson(o.provider, [
     {
       role: 'system',
@@ -186,6 +188,7 @@ export async function traceField(o: { provider: AIProvider; field: Field; langua
   ], o.signal);
   const steps = readSteps(raw.steps, (url) => seen.includes(url.replace(/\/$/, '')));
   if (steps.length < 2) throw new Error('no lineage in the answer');
+  if (!steps.some((s) => s.refs.length)) throw new Error('a lineage without a single source');
   const changed = had ? str(raw.changed, 300) : '';
   return { now: paragraphs(raw.now), ...(changed ? { changed } : {}), steps, at: o.now };
 }

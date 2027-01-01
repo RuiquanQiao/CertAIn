@@ -165,7 +165,7 @@ test("Claude's own API: a key, the models with what they can do, tools, and no s
     sent.push(r.request().postDataJSON());
     const tool = sent.length === 1;
     const block = tool ? { type: 'tool_use', id: 't1', name: 'create_task', input: {} } : { type: 'text', text: '' };
-    const delta = tool ? { type: 'input_json_delta', partial_json: JSON.stringify({ title: '寄出包裹', doneWhen: '拿到寄件单号', estimateMinutes: 30 }) } : { type: 'text_delta', text: '已提议。' };
+    const delta = tool ? { type: 'input_json_delta', partial_json: JSON.stringify({ title: '寄出包裹', doneWhen: '拿到寄件单号', estimateMinutes: 30, deadlineIso: '2030-01-05' }) } : { type: 'text_delta', text: '已提议。' };
     const events: Array<[string, object]> = [
       ['message_start', { message: { id: 'm', type: 'message', role: 'assistant', model: 'claude-opus-5-6', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 9, output_tokens: 1 } } }],
       ['content_block_start', { index: 0, content_block: block }], ['content_block_delta', { index: 0, delta }], ['content_block_stop', { index: 0 }],

@@ -23,7 +23,7 @@ async function seed(page: Page, lang: 'zh' | 'en', every = 5) {
     for (const k of new Set(messages.map((m) => key(m.at)))) await store.setKV(k, messages.filter((m) => key(m.at) === k));
     await store.setKV('certain.talkState.v1', { summary: '', summarized: 0, seenAt: Date.now() });
     const marks = messages.filter((_, i) => i % every === 0);
-    await store.setKV('certain.topics.v1', { v: 2, readTo: Date.now(), topics: titles.map((title, n) => ({ id: `t${n}`, title, points: marks.filter((_, i) => i % titles.length === n).map((m, i) => ({ at: m.at, text: points[i % 2] })) })) });
+    await store.setKV('certain.topics.v1', { v: 3, readTo: Date.now(), topics: titles.map((title, n) => ({ id: `t${n}`, title, points: marks.filter((_, i) => i % titles.length === n).map((m, i) => ({ at: m.at, text: points[i % 2] })) })) });
     return marks.map((m) => m.at);
   }, { titles: TITLES[lang], points: POINTS[lang], every });
   await page.reload();
@@ -79,7 +79,7 @@ test('an entry marks the very words it stands for, for as long as it is selected
     const list = await store.getKV(key);
     const long = '这一段与目录无关，只是说明当时的情形。'.repeat(30);
     await store.setKV(key, list.map((m: any) => (m.at === at ? { ...m, content: `${long}\n\n想在咖啡馆找一份兼职，每周三天。\n\n${long}\n\n兼职不找了，改为招收陶艺学员。` } : m)));
-    await store.setKV('certain.topics.v1', { v: 2, readTo: Date.now(), topics: [
+    await store.setKV('certain.topics.v1', { v: 3, readTo: Date.now(), topics: [
       { id: 'job', title: '咖啡馆兼职', over: { at, by: 'class', why: '改为招收学员' }, points: [{ at, text: '每周三天', said: '想在咖啡馆找一份兼职，每周三天' }] },
       { id: 'class', title: '陶艺课招生', points: [{ at, text: '取代兼职', said: '兼职不找了，改为招收陶艺学员' }, { at, text: '原文已改动', said: '对不上的原话' }] },
     ] });

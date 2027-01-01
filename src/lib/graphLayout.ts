@@ -668,6 +668,7 @@ export function resolveOverlaps(
   const freed = new Set<string>();
   const lowered = new Map<string, number>();
   const leave = new Set<string>();
+  const keys = new Map<string, string>();
   let before3: Map<string, { x: number; y: number }> | undefined;
   const isChained = (id: string) => chain.has(id) && !freed.has(id);
 
@@ -890,45 +891,55 @@ export function resolveOverlaps(
     // ── Pass 3: no line through a task it has nothing to do with ──────────
     // Nothing overlaps any more. A box a line runs through goes down until the
     // line is clear of it; its own lines are re-read below (P0 way ③).
-    const restart = before3 === undefined;
-    if (restart) before3 = new Map(pos);
-    for (const { from, to, id } of crossedBoxes(layout, index)) {
-      if (leave.has(id) || held3.has(id)) continue;
-      const A = layout.byId.get(from)!;
-      const B = layout.byId.get(to)!;
-      const N = layout.byId.get(id)!;
-      const n = (lowered.get(id) ?? 0) + 1;
-      if (n > LOWER_MOST) {
-        leave.add(id);
-        pos.clear();
-        for (const [k, p] of before3!) pos.set(k, { ...p });
-        lowered.clear();
-        freed.clear();
-        last = iter + maxIter;
-        moved = true;
-        if (leave.size > LEAVE_MOST) for (const t of tasks) leave.add(t.id);
-        break;
+    const crossed = crossedBoxes(layout, index);
+    if (before3 === undefined) {
+      before3 = new Map(pos);
+      // Tried from this very arrangement before, and in vain: not again.
+      for (const x of crossed) {
+        const key = beside(x.id, layout, index, x);
+        keys.set(x.id, key);
+        if (inVain.has(key)) leave.add(x.id);
       }
-      const dy = clearBelow(A, B, N) - N.y;
-      if (dy <= 0) continue;
+    }
+    const down = new Map<string, number>();
+    for (const { from, to, id } of crossed) {
+      if (leave.has(id) || held3.has(id)) continue;
       const isRoot = !index.parentOf.has(id);
       const body = isRoot && comp.get(id) !== comp.get(rootOf(from, index)) ? (comp.get(id) ?? [id]) : [id];
       if (body.some((m) => held3.has(m))) continue;
-      for (const m of body) {
-        const p = pos.get(m);
-        if (!p) continue;
-        pos.set(m, { x: p.x, y: p.y + dy });
-        if (isRoot) freed.add(m);
-      }
-      lowered.set(id, n);
-      moved = true;
-      break; // the others are looked at again with this one out of the way
+      const dy = clearBelow(layout.byId.get(from)!, layout.byId.get(to)!, layout.byId.get(id)!) - layout.byId.get(id)!.y;
+      if (dy > 0) for (const m of body) down.set(m, Math.max(down.get(m) ?? 0, dy));
     }
+    const stuck = new Set<string>();
+    for (const [id, dy] of down) {
+      const n = (lowered.get(id) ?? 0) + 1;
+      lowered.set(id, n);
+      if (n > LOWER_MOST) {
+        leave.add(id);
+        const key = keys.get(id);
+        if (key !== undefined) {
+          if (inVain.size > 500) inVain.clear();
+          inVain.add(key);
+        }
+        stuck.add(index.parentOf.get(id) ?? '');
+      }
+      const p = pos.get(id)!;
+      pos.set(id, { x: p.x, y: p.y + dy });
+      if (!index.parentOf.has(id)) freed.add(id);
+      moved = true;
+    }
+    // Everything beside it goes back with it: some of that was pushed by it.
+    for (const within of stuck)
+      for (const id of within ? (index.childrenOf.get(within) ?? []) : index.rootIds) {
+        pos.set(id, { ...before3.get(id)! });
+        lowered.delete(id);
+        freed.delete(id);
+      }
+    if (moved) last = Math.max(last, Math.min(iter + maxIter, LAST_ROUND));
     if (!moved) {
       settledLayout = layout; // laid out from exactly the final positions
       break;
     }
-    last = Math.max(last, iter + maxIter);
   }
 
   const out = new Map<string, { graphX: number; graphY: number }>();
@@ -1187,8 +1198,8 @@ export function routePrecedence(
 const LINE_NEAR = 4;
 const LINE_CLEAR = 12;
 /** A box lowered more often than this cannot be got clear of its lines. */
-const LOWER_MOST = 8;
-const LEAVE_MOST = 8;
+const LOWER_MOST = 20;
+const LAST_ROUND = 400;
 /** The drawn line, a point at least every ten pixels. */
 function linePoints(a: Box, b: Box): { x: number; y: number }[] {
   const { s, c1, c2, t } = precedenceAnchors(a, b);
@@ -1225,6 +1236,15 @@ export function crossedBoxes(layout: GraphLayout, index: TaskTreeIndex): { from:
     }
   }
   return out;
+}
+/** Arrangements in which a box could not be got clear of its lines. A heavy
+ *  graph always has a few; without this each opening tries them all again. */
+const inVain = new Set<string>();
+function beside(id: string, layout: GraphLayout, index: TaskTreeIndex, line: { from: string; to: string }): string {
+  const up = index.parentOf.get(id);
+  return [id, line.from, line.to, ...(up === undefined ? index.rootIds : (index.childrenOf.get(up) ?? []))]
+    .map((x) => { const b = layout.byId.get(x); return b ? `${x},${Math.round(b.x)},${Math.round(b.y)},${Math.round(b.w)},${Math.round(b.h)}` : x; })
+    .join(';');
 }
 /** Where the top of `n` has to be to lie below the line, and below its two ends
  *  where it would otherwise come to lie on them. */

@@ -45,7 +45,7 @@ async function httpFetch(url: string, init?: RequestInit): Promise<Response> {
     const { fetch: tauriFetch } = await import('@tauri-apps/plugin-http');
     return tauriFetch(url, init);
   }
-  return window.fetch(url, init);
+  return (globalThis.window ?? globalThis).fetch(url, init);
 }
 
 /** Extract human-readable text from an HTML document. Strips script / style

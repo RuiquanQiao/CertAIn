@@ -62,6 +62,11 @@ describe('how matters are understood', () => {
     const out = withPoints([], [{ m: 1, title: '展览', text: '场地已定', said: '场地定在 社区中心' }, { m: 1, title: '展览', text: '没说过', said: '从未说过的话' }, { m: 1, title: '招生', text: '取代兼职', said: '改为招学员' }], list);
     expect(out.map((x) => x.points.map((p) => p.said))).toEqual([['场地定在 社区中心'], ['改为招学员']]);
   });
+  it('a new matter whose name stands where its number would is taken in all the same', () => {
+    const out = withPoints([], [{ m: 1, topic: '展览', text: '场地已定', said: '场地定在社区中心' }, { m: 1, topic: '展览', text: '改为招生', said: '改为招学员' }, { m: 1, topic: 'T7', text: '无此编号' }], list);
+    expect(out.map((x) => [x.title, x.points.length])).toEqual([['展览', 2]]);
+    expect(withMatters(out, [{ topic: '展览', gist: '秋天前办成' }], 5)[0]!.gist).toBe('秋天前办成');
+  });
   it('read over again, points without their words give way', () => {
     const was: Topic[] = [{ id: 'a', title: '展览', points: [{ at: 1, text: '旧' }, { at: 9, text: '不在此次' }] }];
     expect(withPoints(was, [{ m: 1, topic: 'T1', text: '新', said: '场地定在社区中心' }], list)[0]!.points.map((p) => p.text)).toEqual(['不在此次', '新']);
@@ -93,7 +98,7 @@ describe('going over the conversation', () => {
     expect(await indexTalk(answering([]), said, NOW)).toBe(false);
   });
   it('what the user named or took out meanwhile stays so', async () => {
-    kv.set('certain.topics.v1', { v: 2, readTo: 0, topics: [{ id: 'a', title: '展览', points: [{ at: 1, text: 'x' }] }, { id: 'b', title: '杂事', points: [{ at: 1, text: 'x' }] }] });
+    kv.set('certain.topics.v1', { v: 3, readTo: 0, topics: [{ id: 'a', title: '展览', points: [{ at: 1, text: 'x' }] }, { id: 'b', title: '杂事', points: [{ at: 1, text: 'x' }] }] });
     await loadTopics();
     await indexTalk(answering([{ m: 1, topic: 'T1', text: '起意' }, { m: 1, topic: 'T2', text: '起意' }], async () => {
       await renameTopic('a', '秋季个展');
