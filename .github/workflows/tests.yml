@@ -50,18 +50,36 @@ jobs:
       - run: npm ci
       - run: npx -y @puppeteer/browsers install chrome-headless-shell@$env:CHROME --path "$HOME/.cache/puppeteer"
       - run: npx playwright test --shard=${{ matrix.part }}/8 --workers=2
-        env: { FLOW_RECORD: .cache/flow }
-      - uses: actions/upload-artifact@v4
-        with: { name: "flow-${{ matrix.part }}", path: .cache/flow/, include-hidden-files: true, if-no-files-found: ignore, retention-days: 3 }
+        env: { NOT_SHOWS: "1" }
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: "interface-${{ matrix.part }}", path: .cache/playwright/, include-hidden-files: true, retention-days: 7 }
+
+  measure:
+    name: What the pages show ${{ matrix.part }}/6
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: { part: [1, 2, 3, 4, 5, 6] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: Set-TimeZone -Id "AUS Eastern Standard Time"
+      - run: ./scripts/ci-font.ps1
+      - run: npm ci
+      - run: npx -y @puppeteer/browsers install chrome-headless-shell@$env:CHROME --path "$HOME/.cache/puppeteer"
+      - run: npx playwright test e2e/shows --shard=${{ matrix.part }}/6 --workers=2
+        env: { FLOW_RECORD: .cache/flow }
+      - uses: actions/upload-artifact@v4
+        with: { name: "flow-${{ matrix.part }}", path: .cache/flow/, include-hidden-files: true, retention-days: 3 }
 
   # What the pages were just measured to show becomes the record and the node graph of
   # docs/information-flow.*, and is judged. Nobody keeps them up to date by hand.
   map:
     name: The flow of information, measured and judged
-    needs: ui
+    needs: measure
     runs-on: windows-latest
     timeout-minutes: 15
     permissions: { contents: write }

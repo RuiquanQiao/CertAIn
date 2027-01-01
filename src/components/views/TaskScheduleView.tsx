@@ -2076,6 +2076,7 @@ function NumberInput({
         min={min}
         max={max}
         step={step}
+        aria-label={tipText}
         value={draft ?? value}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}

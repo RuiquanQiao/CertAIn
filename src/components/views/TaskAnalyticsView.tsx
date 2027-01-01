@@ -3758,12 +3758,12 @@ function RankClimbBlock({
         </span>
         <div className="inline-flex items-center gap-1">
           <Tooltip delayMs={RANK_HOVER_DELAY_MS} content={t('analytics.timeHistory.olderRange')}>
-            <button onClick={() => setPage((p) => p + 1)} disabled={!hasOlder} className="h-6 w-6 flex items-center justify-center rounded text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-30 disabled:hover:bg-transparent">
+            <button aria-label={t('common.earlier')} onClick={() => setPage((p) => p + 1)} disabled={!hasOlder} className="h-6 w-6 flex items-center justify-center rounded text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-30 disabled:hover:bg-transparent">
               <ChevronLeft size={ICON.md} />
             </button>
           </Tooltip>
           <Tooltip delayMs={RANK_HOVER_DELAY_MS} content={t('analytics.timeHistory.newerRange')}>
-            <button onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0} className="h-6 w-6 flex items-center justify-center rounded text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-30 disabled:hover:bg-transparent">
+            <button aria-label={t('common.later')} onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0} className="h-6 w-6 flex items-center justify-center rounded text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-30 disabled:hover:bg-transparent">
               <ChevronRight size={ICON.md} />
             </button>
           </Tooltip>

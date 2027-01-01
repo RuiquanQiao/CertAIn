@@ -12,6 +12,9 @@ import { resolveTheme, type AppPrefsPatch } from '@/hooks/useAppPrefs';
 import type { SettingsPage } from '@/lib/openSettings';
 import { VoiceSetup } from '@/hooks/useVoice';
 import { ENGINE_MB, checkEngine, removeEngine, useEngine } from '@/lib/voice';
+import { isTauri } from '@tauri-apps/api/core';
+import { revealItemInDir } from '@tauri-apps/plugin-opener';
+import { BUILD, errorLog, reportProblem } from '@/lib/errors';
 import { useT } from '@/lib/i18n';
 import { localDateString } from '@/lib/calendarDays';
 import { exportPrefs, importPrefs } from '@/lib/prefsVault';
@@ -88,7 +91,7 @@ export function SettingsModal({ page, onPage, onClose, ...props }: SettingsProps
               ))}
             </nav>
             <div className="mt-auto hidden px-4 pb-3 text-caption text-[var(--color-fg-dim)] @2xl:block">
-              CertAIn {t('sidebar.version', { v: '0.1', n: props.taskCount })}
+              CertAIn {t('sidebar.version', { v: BUILD, n: props.taskCount })}
             </div>
           </div>
           <div ref={body} className="min-h-0 min-w-0 flex-1 overflow-y-auto px-6 pb-8 pt-5">
@@ -439,6 +442,12 @@ function Data({ onReset }: SettingsProps) {
             onChange={(e) => void doImport(e.target.files?.[0])}
           />
           {note && <span role="status" className="text-label text-[var(--color-fg-dim)]">{note}</span>}
+        </div>
+      </Row>
+      <Row label={t('settings.errors')} hint={t('settings.errors.hint')}>
+        <div className="flex flex-wrap items-center gap-2" data-errors>
+          {isTauri() && <button type="button" className={button} onClick={() => void errorLog().then(revealItemInDir).catch(() => {})}>{t('settings.errors.open')}</button>}
+          <button type="button" className={button} onClick={() => reportProblem(t)}>{t('error.report')}</button>
         </div>
       </Row>
       <Row label={t('settings.reset')} hint={t('settings.reset.body')}>

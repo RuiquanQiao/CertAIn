@@ -154,7 +154,7 @@ While the app is open, the assistant keeps watch. What it finds waits on Today a
 
 ### Local-first, private by design
 
-All data lives in IndexedDB inside the desktop app. The only thing that leaves your machine is the request you send to the AI provider *you* configure. No account, no cloud, no telemetry.
+All data lives in IndexedDB inside the desktop app. What you ask goes to the AI provider *you* configure. When the assistant looks something up, its search words go to a search engine and it reads public news sources and web pages; its regular look at the news can be turned off. If you link a library to your own Git repository, it is pushed there. No account, no CertAIn server, no telemetry; errors are written to a file on your computer and never sent.
 
 ## How the agent works
 

@@ -160,6 +160,7 @@ export function TaskCalendarView({
         <div className="flex items-center gap-2 whitespace-nowrap">
           <button
             onClick={() => setAnchor(subWeeks(anchor, 1))}
+            aria-label={t('common.earlier')}
             className="p-1 rounded hover:bg-[var(--color-bg-hover)] text-[var(--color-fg-dim)]"
           >
             <ChevronLeft size={ICON.lg} />
@@ -172,6 +173,7 @@ export function TaskCalendarView({
           </button>
           <button
             onClick={() => setAnchor(addWeeks(anchor, 1))}
+            aria-label={t('common.later')}
             className="p-1 rounded hover:bg-[var(--color-bg-hover)] text-[var(--color-fg-dim)]"
           >
             <ChevronRight size={ICON.lg} />

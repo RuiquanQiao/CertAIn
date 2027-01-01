@@ -170,6 +170,7 @@ export function Select<T extends string | number>({
         role="combobox"
         aria-expanded={open}
         aria-haspopup="listbox"
+        aria-label={selected?.label ?? placeholder}
         disabled={disabled}
         onClick={() => (open ? setOpen(false) : openList())}
         onKeyDown={onKeyDown}

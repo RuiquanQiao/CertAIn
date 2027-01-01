@@ -1,4 +1,5 @@
 mod claude;
+mod errors;
 mod folders;
 mod library_git;
 mod linked;
@@ -22,7 +23,11 @@ pub fn run() {
     // in the system browser — a plain `<a target="_blank">` does nothing in the
     // webview.
     .plugin(tauri_plugin_opener::init())
+    .plugin(errors::plugin())
     .invoke_handler(tauri::generate_handler![
+      errors::app_started,
+      errors::error_note,
+      errors::error_log,
       library::library_read,
       library::library_write,
       library::library_browse,
@@ -59,13 +64,6 @@ pub fn run() {
       }
     })
     .setup(|app| {
-      if cfg!(debug_assertions) {
-        app.handle().plugin(
-          tauri_plugin_log::Builder::default()
-            .level(log::LevelFilter::Info)
-            .build(),
-        )?;
-      }
       #[cfg(windows)]
       if let Some(main) = app.get_webview_window("main") {
         voice::may_listen(&main)?;

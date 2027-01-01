@@ -344,6 +344,7 @@ export function TaskTimeBlocksView({
         <div className="flex items-center gap-1.5">
           <button
             onClick={() => setAnchor(subWeeks(anchor, 1))}
+            aria-label={t('common.earlier')}
             className="p-1 rounded hover:bg-[var(--color-bg-hover)] text-[var(--color-fg-dim)]"
           >
             <ChevronLeft size={ICON.lg} />
@@ -356,6 +357,7 @@ export function TaskTimeBlocksView({
           </button>
           <button
             onClick={() => setAnchor(addWeeks(anchor, 1))}
+            aria-label={t('common.later')}
             className="p-1 rounded hover:bg-[var(--color-bg-hover)] text-[var(--color-fg-dim)]"
           >
             <ChevronRight size={ICON.lg} />
@@ -1587,7 +1589,7 @@ function TimeBlockInspector({
                   <td className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap">
                     {formatDurationMs(durMs)}
                   </td>
-                  <td className="px-3 py-1.5 text-[var(--color-fg-dim)]">{b.source}</td>
+                  <td className="px-3 py-1.5 whitespace-nowrap text-[var(--color-fg-dim)]">{t(`timeBlocks.inspector.source.${b.source}`)}</td>
                   <td className="px-3 py-1.5 text-micro text-[var(--color-fg-dim)] truncate max-w-[120px]">
                     {b.id}
                   </td>

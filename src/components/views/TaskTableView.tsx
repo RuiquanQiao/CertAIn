@@ -1550,6 +1550,7 @@ function TypeOptionRow({
             <button
               key={c}
               data-table-headermenu
+              aria-label={t('table.headerMenu.thisColor', { c })}
               onClick={() => {
                 onColor(c);
                 setPickingColor(false);

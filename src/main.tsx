@@ -12,10 +12,13 @@ import { WindowControls } from '@/components/WindowControls';
 import { ConfirmProvider } from '@/components/ui/ConfirmProvider';
 import { useTimeZone } from '@/hooks/useTimeZone';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
+import { watchErrors } from '@/lib/errors';
 import { DEMO } from '@/demo/demo';
 import { DemoBar } from '@/demo/DemoBar';
 import './styles.css';
 import './looks.css';
+
+watchErrors();
 
 // Suppress the platform's native context menu app-wide (WebView2 in Tauri
 // otherwise shows its dev "返回 / 刷新 / 检查" menu, and browsers show their

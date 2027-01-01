@@ -1505,7 +1505,7 @@ export const DICT: Record<string, Entry> = {
   'window.restore': { zh: '还原', en: 'Restore' },
   'window.close': { zh: '关闭', en: 'Close' },
   'sidebar.settings': { zh: '设置', en: 'Settings' },
-  'sidebar.version': { zh: 'v{v} · {n} 任务', en: 'v{v} · {n} tasks' },
+  'sidebar.version': { zh: '{v} · {n} 任务', en: '{v} · {n} tasks' },
 
   // Settings
   'settings.title': { zh: '设置', en: 'Settings' },
@@ -1601,6 +1601,11 @@ export const DICT: Record<string, Entry> = {
   },
 
   // Shared / common
+  'common.earlier': { zh: '更早', en: 'Earlier' },
+  'common.later': { zh: '更晚', en: 'Later' },
+  'common.close': { zh: '关闭', en: 'Close' },
+  'checklist.done': { zh: '「{name}」已完成', en: '{name}: done' },
+  'table.headerMenu.thisColor': { zh: '颜色 {c}', en: 'Colour {c}' },
   'common.closeEsc': { zh: '关闭 (Esc)', en: 'Close (Esc)' },
   'common.today': { zh: '今天', en: 'Today' },
   'common.clear': { zh: '清除', en: 'Clear' },
@@ -2349,6 +2354,8 @@ export const DICT: Record<string, Entry> = {
   'timeBlocks.inspector.col.ended': { zh: '结束', en: 'Ended' },
   'timeBlocks.inspector.col.duration': { zh: '时长', en: 'Duration' },
   'timeBlocks.inspector.col.source': { zh: '来源', en: 'Source' },
+  'timeBlocks.inspector.source.manual': { zh: '手动', en: 'Manual' },
+  'timeBlocks.inspector.source.auto': { zh: '自动', en: 'Automatic' },
   'timeBlocks.inspector.col.id': { zh: 'ID', en: 'ID' },
   'timeBlocks.inspector.openTask': { zh: '打开任务', en: 'Open task' },
   'timeBlocks.inspector.delete': { zh: '删除', en: 'Delete' },
@@ -2406,7 +2413,15 @@ export const DICT: Record<string, Entry> = {
   'error.copy': { zh: '复制错误信息', en: 'Copy error details' },
   'error.copied': { zh: '已复制', en: 'Copied' },
   'error.close': { zh: '关闭', en: 'Close' },
-  'error.hint': { zh: '数据未受影响。若重试后仍无法显示，请复制错误信息并反馈给开发者。', en: 'Your data is untouched. If Retry doesn’t help, copy the error details into a bug report.' },
+  'error.hint': { zh: '数据未受影响。若重试后仍无法显示，请复制错误信息，并通过「反馈问题」告知开发者。', en: 'Your data is untouched. If Retry doesn’t help, copy the error details and choose Report a problem.' },
+  'error.report': { zh: '反馈问题', en: 'Report a problem' },
+  'error.reportBody': {
+    zh: '**发生了什么**\n\n\n**操作步骤**\n\n\n**版本**：{v}\n\n可附上错误记录文件（设置 → 数据 → 错误记录与反馈）。此页面公开可见，请先删去私人内容。',
+    en: '**What happened**\n\n\n**Steps to get there**\n\n\n**Version**: {v}\n\nYou can attach the error log (Settings → Data → Error log and feedback). This page is public: take out anything private first.',
+  },
+  'settings.errors': { zh: '错误记录与反馈', en: 'Error log and feedback' },
+  'settings.errors.hint': { zh: '应用出错时，在这台计算机上记下时间与原因，不会自动发送。反馈在 GitHub 上公开填写，需要 GitHub 账号。', en: 'When something goes wrong, the time and cause are written down on this computer and never sent. Reports are public on GitHub and need a GitHub account.' },
+  'settings.errors.open': { zh: '打开所在文件夹', en: 'Show in folder' },
   'error.detail': { zh: '任务详情', en: 'Task details' },
   'error.timer': { zh: '计时器', en: 'Timer' },
 };

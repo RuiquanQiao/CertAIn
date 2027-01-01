@@ -283,6 +283,7 @@ const Row = memo(function Row({
   onStopTimer: () => Promise<void> | void;
   addChildTip: string;
 }) {
+  const t = useT();
   const done = task.status === 'done';
   const dropped = task.status === 'dropped';
   return (
@@ -298,6 +299,7 @@ const Row = memo(function Row({
       <button
         onClick={() => hasKids && onToggleOpen(task.id)}
         aria-expanded={hasKids ? isOpen : undefined}
+        aria-label={t(isOpen ? 'tree.collapse' : 'tree.expand')}
         className={clsx(
           'flex h-6 w-6 shrink-0 items-center justify-center rounded text-[var(--color-fg-dim)]',
           hasKids ? 'hover:text-[var(--color-fg)]' : 'invisible',
@@ -307,6 +309,9 @@ const Row = memo(function Row({
       </button>
       <button
         onClick={() => onToggleDone(task, !done)}
+        role="checkbox"
+        aria-checked={done}
+        aria-label={t('checklist.done', { name: task.title })}
         className={clsx(
           'flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded border transition-colors',
           done

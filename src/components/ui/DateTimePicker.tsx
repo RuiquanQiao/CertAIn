@@ -192,6 +192,7 @@ export function DateTimePicker({
           <div className="flex items-center justify-between mb-2">
             <button
               onClick={() => setMonth(subMonths(month, 1))}
+              aria-label={t('common.earlier')}
               className="p-1 rounded hover:bg-[var(--color-bg-hover)] text-[var(--color-fg-dim)]"
             >
               <ChevronLeft size={ICON.md} />
@@ -199,6 +200,7 @@ export function DateTimePicker({
             <div className="text-body font-medium">{fmt(month, 'yearMonth')}</div>
             <button
               onClick={() => setMonth(addMonths(month, 1))}
+              aria-label={t('common.later')}
               className="p-1 rounded hover:bg-[var(--color-bg-hover)] text-[var(--color-fg-dim)]"
             >
               <ChevronRight size={ICON.md} />

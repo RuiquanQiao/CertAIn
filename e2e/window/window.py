@@ -117,6 +117,14 @@ def check(what, ok, seen=""):
         failed.append(what)
 
 
+LOG = Path(os.environ["LOCALAPPDATA"]) / "ai.certain.bench/logs/certain.log"
+logged = LOG.stat().st_size if LOG.exists() else 0
+
+
+def log():
+    return LOG.read_bytes()[logged:].decode("utf8", "replace") if LOG.exists() else ""
+
+
 data = Path(tempfile.mkdtemp(prefix="certain-window-")).resolve()
 proc = start(data)
 try:
@@ -162,6 +170,14 @@ try:
 
     def button(what):
         subprocess.run(["node", "e2e/window/page.mjs", str(PORT), what], cwd=ROOT, check=True, timeout=60)
+
+    # Written by the page through the app: its scripts run under the policy of tauri.conf.json, and nothing went wrong.
+    until("the line in the log that the page has started", lambda: "started 0." in log(), 10)
+    check("no error in the log", "ERROR" not in log(), log())
+    subprocess.run(["node", "e2e/window/page.mjs", str(PORT), "throw"], cwd=ROOT, check=True, timeout=60)
+    until("an error on the page to reach the log", lambda: "made to fail" in log(), 10)
+    subprocess.run(["node", "e2e/window/page.mjs", str(PORT), "script"], cwd=ROOT, check=True, timeout=60)
+    until("a script from elsewhere to be refused", lambda: "policy script-src" in log(), 10)
 
     button("minimise")
     until("minimised by the page's own button", lambda: u.IsIconic(h), 10)

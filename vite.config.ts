@@ -2,6 +2,8 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath } from 'node:url';
+import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 
 /**
  * `--mode demo` builds the website's live demo (src/demo/, published under
@@ -11,6 +13,16 @@ import { fileURLToPath } from 'node:url';
  *   in a local .env.local can never end up in the public bundle;
  * - output goes to dist-demo/ with the site's base path.
  */
+/** Which version a report is about: the number, and the commit it was built from. */
+function build(): string {
+  const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+  try {
+    return `${version} (${execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()})`;
+  } catch {
+    return version;
+  }
+}
+
 export default defineConfig(({ mode }) => {
   const demo = mode === 'demo';
   const demoEntry: Plugin = {
@@ -23,6 +35,7 @@ export default defineConfig(({ mode }) => {
   };
   return {
     plugins: [react(), tailwindcss(), ...(demo ? [demoEntry] : [])],
+    define: { __BUILD__: JSON.stringify(build()) },
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),

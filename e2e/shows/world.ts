@@ -114,7 +114,6 @@ export const CHANGES: Change[] = [
   { what: '有没有改期', do: (w) => void (w.delays = []) },
   { what: '用时', do: (w) => void (row(w, 'timeBlocks', 'k2').endedAt = at(0, 10.25)) },
   { what: '用时', of: '属于哪个任务', do: (w) => void (row(w, 'timeBlocks', 'k2').taskId = 'c') },
-  { what: '用时', of: '计时还是补记', do: (w) => void (row(w, 'timeBlocks', 'k2').source = 'manual') },
   { what: '用时发生在何时', do: (w) => void Object.assign(row(w, 'timeBlocks', 'k2'), { startedAt: at(0, 11), endedAt: at(0, 11.75) }) },
   { what: '胜负', do: (w) => void (row(w, 'sessionResults', 'k2').verdict = 'loss') },
   { what: '战绩', do: (w) => void (row(w, 'sessionKda', 'k2').kills = 7) },

@@ -1,8 +1,9 @@
 import { Component, useState, type ErrorInfo, type ReactNode } from 'react';
-import { AlertTriangle, Check, Copy, RotateCcw, X } from 'lucide-react';
+import { AlertTriangle, Check, Copy, MessageSquareWarning, RotateCcw, X } from 'lucide-react';
 import clsx from 'clsx';
 import { useT } from '@/lib/i18n';
 import { ICON } from '@/lib/iconSize';
+import { BUILD, noteError, reportProblem } from '@/lib/errors';
 
 /**
  * Keeps one part of the app crashing from blanking the whole window. A render
@@ -52,6 +53,7 @@ export class ErrorBoundary extends Component<
   componentDidCatch(error: unknown, info: ErrorInfo) {
     this.setState({ stack: info.componentStack ?? '' });
     console.error(`[${this.props.name}] crashed`, error);
+    noteError(this.props.name, error);
   }
 
   render() {
@@ -87,7 +89,7 @@ function CrashCard({
 }) {
   const t = useT();
   const [copied, setCopied] = useState(false);
-  const report = `${name}: ${error.name}: ${error.message}\n\n${error.stack ?? ''}\n\nComponent stack:${stack}`;
+  const report = `${BUILD} ${name}: ${error.name}: ${error.message}\n\n${error.stack ?? ''}\n\nComponent stack:${stack}`;
   const copy = () => {
     void navigator.clipboard?.writeText(report).then(() => {
       setCopied(true);
@@ -120,6 +122,10 @@ function CrashCard({
         <button onClick={copy} className={ghostBtn}>
           {copied ? <Check size={ICON.sm} /> : <Copy size={ICON.sm} />}
           {t(copied ? 'error.copied' : 'error.copy')}
+        </button>
+        <button onClick={() => reportProblem(t)} className={ghostBtn}>
+          <MessageSquareWarning size={ICON.sm} />
+          {t('error.report')}
         </button>
         {onClose && (
           <button onClick={onClose} className={ghostBtn}>

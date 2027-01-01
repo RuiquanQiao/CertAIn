@@ -159,6 +159,7 @@ export function RelationCell({
         <button
           onClick={toggle}
           {...tip(property ? resolvedPlaceholder : undefined)}
+          aria-label={resolvedPlaceholder}
           className={clsx(
             'hit inline-flex items-center gap-0.5 rounded text-[var(--color-fg-dim)] opacity-0 transition-opacity hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] group-hover:opacity-100 focus:opacity-100',
             property ? 'absolute right-0.5 top-[0.1875rem] p-1' : 'px-1 py-0.5 text-caption',

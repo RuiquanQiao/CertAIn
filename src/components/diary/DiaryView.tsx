@@ -85,7 +85,8 @@ export function DiaryView(records: Records) {
             </div>
           ) : (
             <>
-              <div className="mb-6 flex items-center gap-1 border-b border-[var(--color-border)]" role="tablist">
+              <div className="mb-6 flex items-center gap-1 border-b border-[var(--color-border)]">
+                <div role="tablist" className="contents">
                 {TABS.map((k) => (
                   <button
                     key={k}
@@ -100,6 +101,7 @@ export function DiaryView(records: Records) {
                     {t(`diary.tab.${k}`)}
                   </button>
                 ))}
+                </div>
                 <span className="flex-1" />
                 {d.hasLock && d.unlocked && d.method !== 'auto' && (
                   <button {...tip(t('diary.lock'))} onClick={() => void lockDiary()} className={ICON_BTN}>

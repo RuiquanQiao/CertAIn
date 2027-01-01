@@ -44,7 +44,8 @@ export default defineConfig({
   // `*.e2e.ts`, not `*.spec.ts`, so vitest's default glob never picks these up.
   testMatch: '**/*.e2e.ts',
   // Speed is measured on its own (playwright.perf.config.ts).
-  testIgnore: 'perf/**',
+  // So are the pages, on GitHub: a job of its own measures them (tests.yml).
+  testIgnore: process.env.NOT_SHOWS ? ['perf/**', 'shows/**'] : 'perf/**',
   outputDir: '.cache/playwright/results',
   fullyParallel: true,
   forbidOnly: true,

@@ -57,6 +57,7 @@ export const SHOWN: Shown[] = (Object.entries(CHANGED) as [FactId, string[]][]).
  *  field is, or complete.test.ts fails. */
 export const NOT_CHANGED: Record<string, string> = {
   'EstimateRecord.taskId': '记录属于哪件任务，不会改变',
+  'TimeBlock.source': '应用只写入「手动」一种，没有别的取值',
   'SessionResult.sessionId': '记录属于哪一段用时，不会改变',
   'SessionResult.startedAt': '随那一段用时',
   'SessionResult.ratedAt': '只是写下的时刻',

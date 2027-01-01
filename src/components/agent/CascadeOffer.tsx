@@ -105,6 +105,7 @@ export function CascadeOffer({ dailyHours, onChange }: { dailyHours: number; onC
             </div>
             <button
               onClick={() => setOffer(null)}
+              aria-label={t('common.close')}
               className="shrink-0 rounded p-1.5 text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
             >
               <X size={ICON.md} />
@@ -150,6 +151,7 @@ export function CascadeOffer({ dailyHours, onChange }: { dailyHours: number; onC
             </button>
             <button
               onClick={() => setDone(null)}
+              aria-label={t('common.close')}
               className="rounded p-1.5 text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
             >
               <X size={ICON.md} />
