@@ -53,7 +53,7 @@ jobs:
       - name: Put the map of the flow of information beside it
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          said=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow Tests --branch main --status success --limit 1 --json headSha,updatedAt --jq '.[0] | "按提交 \(.headSha[0:7]) 实测，\(.updatedAt[0:10])"')
+          said=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow Tests --branch main --status success --limit 1 --json headSha,updatedAt --jq '.[0] | "按提交 \(.headSha[0:7]) 实测，\(.updatedAt[0:16] | sub("T"; " ")) UTC"')
           sed "s|<!--MEASURED-->|<span class=\"dim\">$said</span>|" docs/information-flow.html > website/information-flow.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
