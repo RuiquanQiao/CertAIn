@@ -451,6 +451,20 @@ class CertainDb extends Dexie {
 /** The open library's database. Each library has its own (`lib/library`);
  *  switching reloads the page, so this never changes while the app runs. */
 const db = new CertainDb(activeLibrary().db);
+/** Once its content has been replaced, this window still holds the old one in
+ *  memory until it is loaded anew: nothing of that is written over the new. */
+let replaced = false;
+db.use({
+  stack: 'dbcore',
+  name: 'replaced',
+  create: (core) => ({
+    ...core,
+    table: (name) => {
+      const table = core.table(name);
+      return { ...table, mutate: (req) => (replaced ? Promise.reject(new Error('the library was replaced; the window is about to be loaded anew')) : table.mutate(req)) };
+    },
+  }),
+});
 
 const mismatch = db.tables.map((t) => `${t.name}:${t.schema.primKey.name}`).sort().join() !==
   TABLE_NAMES.map((t) => `${t}:${TABLE_KEYS[t]}`).sort().join();
@@ -467,10 +481,13 @@ async function dump(from: CertainDb): Promise<LibraryDump> {
 export const dumpLibrary = () => dump(db);
 
 /** Replace the whole content of the database `name` in one transaction, then
- *  read it back and compare. All of it lands or none of it does. */
+ *  read it back and compare. All of it lands or none of it does. When it is the
+ *  open library, the window has to be loaded anew afterwards. */
 export async function loadLibrary(name: string, data: LibraryDump): Promise<void> {
-  const target = name === db.name ? db : new CertainDb(name);
+  const target = new CertainDb(name);
+  const own = name === db.name;
   try {
+    replaced ||= own;
     await target.transaction('rw', target.tables, async () => {
       for (const t of TABLE_NAMES) {
         await target.table(t).clear();
@@ -480,8 +497,11 @@ export async function loadLibrary(name: string, data: LibraryDump): Promise<void
     const back = await dump(target);
     for (const t of TABLE_NAMES)
       if (encodeTable(t, back[t]) !== encodeTable(t, data[t])) throw new Error(`verification failed: ${t}`);
+  } catch (e) {
+    if (own) replaced = false;
+    throw e;
   } finally {
-    if (target !== db) target.close();
+    target.close();
   }
 }
 

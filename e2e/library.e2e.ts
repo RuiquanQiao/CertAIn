@@ -333,3 +333,27 @@ for (const lang of ['zh', 'en'] as const)
     await fits('[data-folder-picker]');
     await page.screenshot({ path: `.cache/playwright/library-picker-${lang}.png` });
   });
+
+test('library · taken in from its folder while the app runs, it is not written over with what the window still holds', async ({ page }) => {
+  await open(page, false);
+  const kept = await page.evaluate(async () => {
+    const [db, prefs] = ['/src/db/dexie-store.ts', '/src/lib/library/prefs.ts'];
+    const m = (await import(/* @vite-ignore */ db!)) as typeof import('../src/db/dexie-store');
+    const { flushPrefs, mirrorKey, readoptLibraryPrefs } = (await import(/* @vite-ignore */ prefs!)) as typeof import('../src/lib/library/prefs');
+    const key = mirrorKey('certain.appPrefs.v1');
+    await flushPrefs();
+    const dump = await m.dumpLibrary();
+    const row = (dump.kv as { key: string; value: { raw: string } }[]).find((r) => r.key === key)!;
+    row.value.raw = JSON.stringify({ ...JSON.parse(row.value.raw), fontSize: 'large' });
+    await m.loadLibrary('certain', dump);
+    // A setting of this window, saved a moment late.
+    await m.dexieStore.setKV(key, { raw: '{}', updatedAt: 1 }).catch(() => {});
+    readoptLibraryPrefs();
+    return JSON.parse((await m.dexieStore.getKV<{ raw: string }>(key))!.raw).fontSize;
+  });
+  expect(kept).toBe('large');
+  await page.reload();
+  await ready(page);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('certain.appPrefs.v1')!).fontSize)).toBe('large');
+  await act(page, `await store.createTask({title:'照常保存',status:'todo'});`);
+});

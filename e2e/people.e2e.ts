@@ -13,16 +13,16 @@ for (const s of STAGES) {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.setViewportSize({ width: 1440, height: 860 });
-    await page.goto('/');
+    // Without the app: running, it writes its own settings over those put in place.
+    await page.goto('/package.json');
     await page.evaluate(async ([dump]) => {
       const [db, prefs] = ['/src/db/dexie-store.ts', '/src/lib/library/prefs.ts'];
       const { loadLibrary } = (await import(/* @vite-ignore */ db!)) as typeof import('../src/db/dexie-store');
       const { readoptLibraryPrefs } = (await import(/* @vite-ignore */ prefs!)) as typeof import('../src/lib/library/prefs');
-      // The running app may write a setting of its own between the write and the check.
-      for (let i = 0; ; i++) try { await loadLibrary('certain', dump); break; } catch (e) { if (i === 3) throw e; }
+      await loadLibrary('certain', dump);
       readoptLibraryPrefs();
     }, [buildStage(s, Date.now())] as const);
-    await page.reload();
+    await page.goto('/');
     await page.locator('nav[data-views]').waitFor();
     const found = new Set<string>();
     for (const view of s.views) {
