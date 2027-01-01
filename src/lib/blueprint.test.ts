@@ -66,6 +66,15 @@ describe('when each goal is likely to be done', () => {
     const o = look([task('a', { estimateMinutes: 130, deadline: due(3) }), task('b', { estimateMinutes: 115, deadline: due(4) }), task('c', { estimateMinutes: 60, deadline: due(5) })]);
     expect([0, 1, 2].map((n) => o.days.get(today + n * DAY)?.map((x) => `${x.id} ${x.min}`))).toEqual([['a 130'], ['b 115'], ['c 60']]);
   });
+  it('what takes days and has no steps is on none of them, yet counts towards when', () => {
+    const big = (o: Partial<Task> = {}) => look([task('big', { estimateMinutes: 2400, ...o }), task('small', { estimateMinutes: 60 })]);
+    const o = big();
+    expect([...o.days.values()].flat().map((x) => x.id)).toEqual(['small']);
+    expect(o.whole).toMatchObject([{ id: 'big', leftMin: 2400 }]);
+    expect(day(o.ends.get('big')!)).toBeGreaterThan(5);
+    // Put on a day by hand, it stays there.
+    expect(big({ plannedFor: [{ day: today + DAY, at: 1 }] }).days.get(today + DAY)?.map((x) => x.id)).toContain('big');
+  });
   it('waits for what comes before, and says which day was wanted', () => {
     const o = look([task('first', { estimateMinutes: 360 }), task('then', { estimateMinutes: 60, plannedFor: [{ day: today + DAY, at: 1 }] })], [rel('first', 'then', 'precedes')]);
     const [d, shares] = [...o.days].find(([, l]) => l.some((x) => x.id === 'then'))!;

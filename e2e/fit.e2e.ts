@@ -55,7 +55,7 @@ for (const type of TYPES) {
 
 // Analytics columns are the user's to set: every block, in columns of three and
 // of two, at each width (2026-12-29: buttons of the game record hung outside).
-const BLOCKS = ['rankClimb', 'typeBreakdown', 'goalBreakdown', 'dayBreakdown', 'timeHistory', 'completionHistory', 'journal', 'goals', 'paceCards', 'paceTrend', 'accuracyTrend'];
+const BLOCKS = ['rankClimb', 'goalDays', 'typeBreakdown', 'goalBreakdown', 'dayBreakdown', 'timeHistory', 'completionHistory', 'journal', 'goals', 'paceCards', 'paceTrend', 'accuracyTrend'];
 for (const type of TYPES) {
   for (const per of [2, 3]) {
     test(`analytics in ${per} columns · ${type.language} ${type.typeface} ${type.fontSize}: everything fits`, async ({ page }) => {

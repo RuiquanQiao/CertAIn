@@ -6,7 +6,9 @@ import { DEMO } from '@/demo/demo';
 import { buildTaskTreeIndex } from '@/lib/taskTree';
 import { aiProvider, currentAi, lightAi } from '@/lib/ai';
 import { sortSources } from '@/lib/agent/sources';
-import { chatsReady, theMessages, theRun } from '@/lib/agent/chats';
+import { chatsReady, passOn, theMessages, theRun, wake } from '@/lib/agent/chats';
+import { nextPassed, passedOn } from '@/lib/agent/inbox';
+import { SURVEY, loadLinked, markSurveyed, toSurvey } from '@/lib/agent/linked';
 import { loadLearned, review, toReview } from '@/lib/agent/learn';
 import { loadStanding, watchBlueprint, watchDates, watchLate, watchNotebook, watchOverruns, watchSources, watchWorld, worldDue, type StandingInput } from '@/lib/standing';
 import { hereToday, watchPresence } from '@/lib/presence';
@@ -62,6 +64,7 @@ export function useStandingBy(o: Input): void {
     let sourcesFrom = Date.now() + SOURCES_AFTER_MS;
     let datesFrom = 0;
     let learnFrom = 0;
+    let surveyFrom = 0;
     let commitAt = Date.now() + TICK_MS;
     const tick = async () => {
       if (busy.current || stop) return;
@@ -83,11 +86,25 @@ export function useStandingBy(o: Input): void {
           await watchBlueprint(await read());
           await watchNotebook(await read(), ai);
         }
+        // What another tool has passed on (docs/ai-agent.md 6.2).
+        if (ai && chatsReady() && !theRun()) {
+          const p = await nextPassed().catch(() => null);
+          if (p && (await passOn(p))) await passedOn(p.name);
+        }
+        // A folder it has just been let into is looked through once (4.5).
+        if (ai && Date.now() >= surveyFrom && chatsReady() && !theRun()) {
+          await loadLinked();
+          const x = toSurvey();
+          if (x) {
+            if (await wake(SURVEY(x), `folder:${x.id}`)) await markSurveyed(x.id);
+            else surveyFrom = Date.now() + RETRY_MS;
+          }
+        }
         // What the user has said about themselves since the last look (2.21).
         if (ai && Date.now() >= learnFrom && chatsReady() && !theRun()) {
           await loadLearned();
           const said = toReview(theMessages(), Date.now());
-          if (said.length) await review(ai, said).catch((e: unknown) => {
+          if (said.length) await review(ai, said, await store.listTasks()).catch((e: unknown) => {
             learnFrom = Date.now() + RETRY_MS;
             console.warn('[learn]', e);
           });

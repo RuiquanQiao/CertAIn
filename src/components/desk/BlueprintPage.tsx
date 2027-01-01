@@ -40,7 +40,7 @@ export function BlueprintPage({ tasks, index, blocks, onSelectTask, onChange, on
   return (
     <div data-blueprint-page className="@container h-full min-h-0 overflow-y-auto">
       <div className="mx-auto w-full max-w-[68rem] space-y-9 px-4 pb-10 pt-6 @2xl:px-6">
-        <Blueprint plan={plan} onSelectTask={onSelectTask} onAsk={onAsk} />
+        <Blueprint plan={plan} titleOf={(id) => tasks.find((x) => x.id === id)?.title ?? ''} onSelectTask={onSelectTask} onAsk={onAsk} />
         <Attention tasks={tasks} blocks={blocks} onSelectTask={onSelectTask} onChange={onChange} />
         {tasks.length > 0 && <div className="max-w-[46rem]"><Changes tasks={tasks} onSelectTask={onSelectTask} onChange={onChange} /></div>}
       </div>

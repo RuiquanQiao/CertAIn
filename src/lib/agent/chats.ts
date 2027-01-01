@@ -68,6 +68,8 @@ export interface Draft {
   attachments: ChatAttachment[];
   quotes: string[];
   mentions: ChatMention[];
+  /** Passed on by another tool (inbox.ts). */
+  via?: string;
   /** Re-estimate everything and apply the changes without a review. */
   global?: boolean;
 }
@@ -217,7 +219,7 @@ export function readTranscript(raw: unknown): ChatMessage[] {
     const some = <T>(a: T[] | undefined) => (Array.isArray(a) && a.length ? a : undefined);
     const drop = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
     if (m.role === 'user') {
-      const out = drop({ role: 'user' as const, ...base, images: some(m.images), attachments: some(m.attachments), quotes: some(m.quotes), mentions: some(m.mentions) });
+      const out = drop({ role: 'user' as const, ...base, images: some(m.images), attachments: some(m.attachments), quotes: some(m.quotes), mentions: some(m.mentions), via: typeof m.via === 'string' ? m.via : undefined });
       return out.content || out.images || out.attachments || out.quotes ? [out] : [];
     }
     if (m.role !== 'assistant') return [];
@@ -454,18 +456,31 @@ export function send(next: Draft): void {
     changed();
     return;
   }
-  const { text, images, attachments, quotes, global } = next;
+  const { text, images, attachments, quotes, global, via } = next;
   const mentions = next.mentions.filter((m) => text.includes(`@${m.title}`));
   const content = global ? `${env!.t('agent.reflect.global')}\n\n${text.trim()}` : text.trim();
   const m: ChatMessage = {
     role: 'user', content, at: nextAt(),
     ...(images.length ? { images } : {}), ...(attachments.length ? { attachments } : {}),
     ...(quotes.length ? { quotes } : {}), ...(mentions.length ? { mentions } : {}),
+    ...(via !== undefined ? { via } : {}),
   };
   setMessages([...messages, m]);
   newFrom = undefined;
   if (looking()) seen(true);
   void reply(!!global);
+}
+/** Put words that came through another tool into the conversation. Resolves once
+ *  they are saved, so that whatever brought them may be thrown away; false when
+ *  it is not the moment. The same words are not said twice. */
+export async function passOn({ text, via }: { text: string; via: string }): Promise<boolean> {
+  await loadChats();
+  if (run) return false;
+  if (!messages.some((m) => m.via === via && m.content === text)) send({ ...emptyDraft(), text, via });
+  const m = messages.find((x) => x.via === via && x.content === text);
+  if (!m) return false;
+  await store.setKV(MONTH_KEY + monthOf(m), byMonth(messages).get(monthOf(m)));
+  return true;
 }
 export const unqueue = (i: number): Draft | undefined => {
   const d = queue[i];
@@ -504,7 +519,7 @@ export function resend(idx: number, text: string): void {
   const m = messages[idx];
   if (run || !m) return;
   rewind(idx, true);
-  send({ text, images: m.images ?? [], attachments: m.attachments ?? [], quotes: m.quotes ?? [], mentions: m.mentions ?? [] });
+  send({ text, images: m.images ?? [], attachments: m.attachments ?? [], quotes: m.quotes ?? [], mentions: m.mentions ?? [], ...(m.via !== undefined ? { via: m.via } : {}) });
 }
 
 /** Quoted passages and the tasks meant by name, as the model reads them. */
@@ -512,6 +527,7 @@ export function withReferences(m: ChatMessage): ChatMessage {
   const parts: string[] = [];
   for (const q of m.quotes ?? []) parts.push(q.split('\n').map((l) => `> ${l}`).join('\n'));
   if (m.content) parts.push(m.content);
+  if (m.via !== undefined) parts.push(`（以上是他对${m.via ? `「${m.via}」` : '另一个工具'}说的话，由它整理后转达给你，视同他亲口所说）`);
   if (m.chosen) parts.push(`（用户选择了：${m.chosen}）`);
   if (m.mentions?.length) parts.push(`（提到的任务：${m.mentions.map((x) => `「${x.title}」id=${x.id}`).join('；')}）`);
   return { ...m, content: parts.join('\n\n') };
@@ -581,6 +597,7 @@ async function reply(global: boolean, own?: { matter: string; key: string }): Pr
     }
     // Unread, they can neither be shown nor written to.
     await Promise.all([loadNotebook(), loadSelf(), loadLinked()]).catch(() => {});
+    const places = await linkedNote().catch(() => '');
     const self = selfNote();
     const care = await careNote({ tasks: e.tasks, index: e.index, blocks: e.blocks, prefs, memory: e.memory, now: Date.now() }).catch(() => '');
     const system =
@@ -588,7 +605,7 @@ async function reply(global: boolean, own?: { matter: string; key: string }): Pr
       `\n\n${featureNote(featuresOf(prefs), (k) => t(k))}` +
       (prefs.onboarded ? '' : `\n\n${buildOnboardingPrompt()}`) +
       (care && `\n\n${care}`) +
-      `\n\n${[rhythmNote(prefs.paceSegments, t), linkedNote()].filter(Boolean).join('\n')}` +
+      `\n\n${[rhythmNote(prefs.paceSegments, t), places].filter(Boolean).join('\n')}` +
       `\n\n${notebookNote(theNotes(), Date.now(), (id) => ctx.byId.get(id)?.title)}` +
       (self && `\n\n=== 你自己 ===\n${self}`) +
       (summary.trim() ? `\n\n=== 你们更早谈过的（摘要；原话用 recall 查） ===\n${summary.trim()}` : '');
@@ -666,7 +683,7 @@ async function reply(global: boolean, own?: { matter: string; key: string }): Pr
 /** What a tool call was about: a task's title, or the words it was given. */
 function stepDetail(args: Record<string, unknown>, tasks: Task[]): { about?: string } {
   const ref = args.taskId ?? args.childRef ?? args.fromRef;
-  const own = [args.title, args.query, args.text, args.name, args.url].find((v) => typeof v === 'string' && v.trim()) as string | undefined;
+  const own = [args.title, args.query, args.text, args.path && args.name ? `${args.name}/${args.path}` : args.path, args.name, args.url].find((v) => typeof v === 'string' && v.trim()) as string | undefined;
   const about = own ?? tasks.find((x) => x.id === ref)?.title;
   return about ? { about: about.trim().slice(0, 120) } : {};
 }

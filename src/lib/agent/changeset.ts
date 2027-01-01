@@ -1,3 +1,4 @@
+import { link, linkedAt, loadLinked, noteHow, unlink } from './linked';
 import { format } from 'date-fns';
 import { store } from '@/db';
 import type { JournalPeriod, Task, TaskStatus, ViewKey } from '@/types/domain';
@@ -159,6 +160,14 @@ export type ChangeOp = (
       later?: true;
     }
   | {
+      /** Let the assistant look into a folder on this computer, never write (linked.ts). */
+      kind: 'linkFolder';
+      path: string;
+      /** What is in it. */
+      what?: string;
+      how?: string;
+    }
+  | {
       /** One thing to do differently for a while (lib/habits.ts). */
       kind: 'startChange';
       habit: HabitKey;
@@ -272,6 +281,7 @@ export type UndoStep =
   | { kind: 'deleteJournal'; id: string }
   | { kind: 'restoreMemory'; text: string }
   | { kind: 'restoreRules'; rules: Rule[] }
+  | { kind: 'unlink'; id: string }
   | { kind: 'restoreChange'; state: ChangeState }
   | ({ kind: 'restoreModules' } & Pick<SetupOp, 'add' | 'remove' | 'views' | 'gamification'>)
   | { kind: 'stack'; op: 'stackPush' | 'stackDrop'; taskId: string };
@@ -414,6 +424,12 @@ async function applyOps(ops: ChangeOp[]): Promise<{ idMap: Map<string, string>; 
     } else if (op.kind === 'remember') {
       undo.push({ kind: 'restoreMemory', text: getMemory() });
       appendMemoryFact(op.text, op.section);
+    } else if (op.kind === 'linkFolder') {
+      await loadLinked();
+      if (linkedAt(op.path)) continue;
+      const x = await link(op.path, { folder: true, ...(op.what ? { what: op.what } : {}) });
+      if (op.how) await noteHow(x.id, op.how);
+      undo.push({ kind: 'unlink', id: x.id });
     } else if (op.kind === 'setRule') {
       undo.push({ kind: 'restoreRules', rules: getRules() });
       setRules(changeRule(getRules(), op, Date.now()));
@@ -477,6 +493,9 @@ export async function undoChangeSet(steps: UndoStep[]): Promise<void> {
             break;
           case 'restoreMemory':
             setMemory(s.text);
+            break;
+          case 'unlink':
+            await unlink(s.id);
             break;
           case 'restoreRules':
             setRules(s.rules);
@@ -569,8 +588,10 @@ export function opTaskTarget(op: ChangeOp): { ref: string; isExisting: boolean }
 export function describeOp(
   op: ChangeOp,
   titleOf: (ref: string) => string,
-): { verb: 'create' | 'update' | 'link' | 'journal' | 'memory' | 'progress' | 'setup' | 'stack' | 'today' | 'change'; text: string } {
+): { verb: 'create' | 'update' | 'link' | 'journal' | 'memory' | 'progress' | 'setup' | 'stack' | 'today' | 'change' | 'folder'; text: string } {
   switch (op.kind) {
+    case 'linkFolder':
+      return { verb: 'folder', text: `允许助手查看文件夹（只读）：${op.path}${op.what ? `（${op.what}）` : ''}` };
     case 'startChange':
       return { verb: 'change', text: `未来 ${op.days} 天的改变（${HABITS[op.habit].name}）：${op.action}` };
     case 'endChange':
@@ -779,6 +800,7 @@ export function describeOpDetails(
     case 'linkPrecedes':
     case 'addJournal':
     case 'remember':
+    case 'linkFolder':
     case 'setRule':
     case 'setModules':
     case 'stackPush':

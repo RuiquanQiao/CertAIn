@@ -150,7 +150,9 @@ describe('daily-loop tools', () => {
     const { ctx } = setup();
     const plan = JSON.parse(await executeTool(call('get_today_plan'), ctx));
     expect(plan.comingDays).toHaveLength(6);
-    expect(plan.comingDays[0].tasks[0].title).toBe('第一章');
+    // A chapter of ten hours is no day's work: it is to be broken down first.
+    expect(plan.comingDays.flatMap((d: { tasks: { title: string }[] }) => d.tasks.map((x) => x.title))).toEqual([]);
+    expect(plan.toBreakDown.tasks.map((x: { title: string }) => x.title)).toEqual(['第一章', '第二章', '第三章']);
     const g = plan.effects.find((x: { goal: string }) => x.goal === '期末复习');
     expect(g.ifNotToday >= g.ifDone).toBe(true);
     expect(g.due).toBe('2026-10-23');

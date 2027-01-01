@@ -17,7 +17,7 @@ import { goalOf } from '@/lib/daily';
 import { outlook, type DayShare } from '@/lib/blueprint';
 import { blueprintInput, spoken } from '@/lib/standing';
 import { rollupSum, type TaskTreeIndex } from '@/lib/taskTree';
-import { LONG_PICK_MIN, dayResult, donePatch, finishedByGoal, withPick } from '@/lib/today';
+import { LONG_PICK_MIN, MAX_PICKS, dayResult, donePatch, finishedByGoal, withPick } from '@/lib/today';
 import { Ahead, MoveTo, dayDrop } from '../today/Ahead';
 import { Rhythm } from '../today/Rhythm';
 import { Outcome } from '../today/Outcome';
@@ -159,6 +159,13 @@ export function TaskTodayView({
               ) : (
                 <>
                   <AddPick key={picks.length} tasks={tasks} exclude={today.ids} goalTitle={goalTitle} onPick={today.toggle} onCreate={(title) => void create(title)} />
+                  {/* The day is short of work only because the rest has no steps yet. */}
+                  {plan.whole.length > 0 && picks.length + spare.length < MAX_PICKS && onAskAgent && (
+                    <p data-today-whole className="px-1 py-1 text-label text-[var(--color-fg-dim)]">
+                      {t('today.whole', { n: plan.whole.length })}
+                      <button type="button" onClick={() => onAskAgent(t('blueprint.whole.say', { x: plan.whole.slice(0, 8).map((w) => `「${byId.get(w.id)?.title}」`).join('') }))} className="ml-2 text-[var(--color-accent)] underline-offset-2 hover:underline">{t('blueprint.whole.ask')}</button>
+                    </p>
+                  )}
                   {spare.length > 0 && <Spare shares={spare} byId={byId} goalTitle={goalTitle} onPick={today.toggle} />}
                 </>
               )}

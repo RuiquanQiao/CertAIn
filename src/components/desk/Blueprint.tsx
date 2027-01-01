@@ -29,11 +29,13 @@ const STEPS = [1, 2, 7, 14, 30, 60];
  * when it was begun to the day it is likely to be done, with its date beside
  * it, and where that day stood before it moved. Read off the tasks; nothing here is a plan of its own.
  */
-export function Blueprint({ plan, onSelectTask, onAsk }: { plan: Outlook; onSelectTask?: (id: string) => void; onAsk: (text: string) => void }) {
+export function Blueprint({ plan, titleOf, onSelectTask, onAsk }: { plan: Outlook; titleOf: (id: string) => string; onSelectTask?: (id: string) => void; onAsk: (text: string) => void }) {
   const t = useT();
   const text = useDayText();
   const ledger = useLedger();
   const { goals, unknown, small, finished } = plan;
+  // What nothing is known of is asked about below as it is.
+  const whole = plan.whole.filter((w) => !unknown.some((u) => u.id === w.id));
   const drifts = useMemo(() => {
     const changes = [...(ledger?.today ? [ledger.today] : []), ...(ledger?.past ?? [])];
     return new Map(goals.map((g) => [g.id, drift(g.id, g.end, changes, plan.day - DRIFT_DAYS * DAY_MS)]));
@@ -91,6 +93,20 @@ export function Blueprint({ plan, onSelectTask, onAsk }: { plan: Outlook; onSele
             {dated.length > 0 && <span className="flex items-center gap-1.5"><Diamond />{t('blueprint.key.due')}</span>}
             {moved && <span className="flex items-center gap-1.5"><span className="relative h-4 w-8"><Drift from={6} to={94} marks={[6, 45]} /></span>{t('blueprint.key.was')}</span>}
           </div>
+        </div>
+      )}
+      {whole.length > 0 && (
+        <div data-whole className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <p className="min-w-0 text-label [overflow-wrap:anywhere]">
+            <span className="text-[var(--color-fg-dim)]">{t('blueprint.whole')}</span>
+            {whole.slice(0, 8).map((w, i) => (
+              <span key={w.id}>{i > 0 && t('desk.comma')}<button type="button" className="text-left hover:underline" onClick={() => onSelectTask?.(w.id)}>{titleOf(w.id)}</button></span>
+            ))}
+            {whole.length > 8 && ` ${t('blueprint.andMore', { n: whole.length - 8 })}`}
+          </p>
+          <button type="button" className={button} onClick={() => onAsk(t('blueprint.whole.say', { x: whole.slice(0, 8).map((w) => `「${titleOf(w.id)}」`).join('') }))}>
+            <CircleHelp size={ICON.md} />{t('blueprint.whole.ask')}
+          </button>
         </div>
       )}
       {unknown.length > 0 && (

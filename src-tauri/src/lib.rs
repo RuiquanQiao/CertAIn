@@ -1,4 +1,5 @@
 mod claude;
+mod folders;
 mod library_git;
 mod linked;
 mod library;
@@ -25,6 +26,10 @@ pub fn run() {
       library::library_write,
       library::library_browse,
       library::library_home,
+      library::inbox_list,
+      library::inbox_done,
+      folders::folder_list,
+      folders::folder_read,
       linked::linked_read,
       library_git::library_repo,
       library_git::library_commit,

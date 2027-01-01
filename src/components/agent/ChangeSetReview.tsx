@@ -8,6 +8,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  FolderOpen,
   Layers,
   LayoutGrid,
   ListChecks,
@@ -249,6 +250,7 @@ export function ChangeSetReview({
     setup: 'text-[var(--color-accent)]',
     today: 'text-[var(--color-accent)]',
     change: 'text-[var(--color-accent)]',
+    folder: 'text-[var(--color-accent)]',
     stack: 'text-[var(--color-accent)]',
   } as const;
   const VerbIcon = {
@@ -262,6 +264,7 @@ export function ChangeSetReview({
     stack: Layers,
     today: CalendarCheck,
     change: Sprout,
+    folder: FolderOpen,
   } as const;
 
   const tick = (on: boolean, onClick: () => void, tipText: string) =>
@@ -536,7 +539,7 @@ export function ChangeSetReview({
                           {titleOf(target.ref)}
                         </button>
                       ) : (
-                        <span className="leading-snug">{d.text}</span>
+                        <span className="min-w-0 leading-snug [overflow-wrap:anywhere]">{d.text}</span>
                       )}
                     </div>
                     {!isOff && <Why text={op.why} indent={applied === null ? 36 : 20} />}

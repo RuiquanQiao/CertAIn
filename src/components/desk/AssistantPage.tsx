@@ -21,7 +21,9 @@ import { ChatMark, NewsDot } from '../marks';
 import { Attention } from './BlueprintPage';
 import { Changes } from './Blueprint';
 import { Brief } from './Brief';
+import { Places } from './Places';
 import { Sources } from './Sources';
+import { Told } from './Told';
 import { Day, TaskLink, act, button, dim, head } from './parts';
 
 /** `look` is reached through its portrait, the rest are listed. */
@@ -99,7 +101,8 @@ export function AssistantPage({ section, onSection, chat, profile, tasks, blocks
                   : section === 'notes' ? <div className="space-y-9">
                     {/* For whoever has the blueprint switched off, this is where it is asked and told. */}
                     {!views.includes('desk') && <><Attention tasks={tasks} blocks={blocks} onSelectTask={onSelectTask} onChange={onChange} /><Changes tasks={tasks} onSelectTask={onSelectTask} onChange={onChange} /></>}
-                    <Self /><Notes tasks={tasks} onSelectTask={onSelectTask} onChange={onChange} /></div>
+                    <Told tasks={tasks} onSelectTask={onSelectTask} onTalk={() => onSection('talk')} onProfile={() => onSection('you')} />
+                    <Notes tasks={tasks} onSelectTask={onSelectTask} onChange={onChange} /><Places /><Self /></div>
                   : section === 'you' ? profile
                   : section === 'sources' ? <Sources tasks={tasks} onSelectTask={onSelectTask} />
                   : section === 'how' ? <HowItWorks views={orderViews(views, prefs.sidebarOrder)} onView={onView} full />

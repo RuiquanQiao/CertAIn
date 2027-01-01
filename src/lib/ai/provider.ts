@@ -171,6 +171,8 @@ export interface ChatMessage {
   chosen?: string;
   /** Passages the user quoted (user messages only). */
   quotes?: string[];
+  /** Passed on by another tool, and which (agent/inbox.ts; user messages only). */
+  via?: string;
   mentions?: ChatMention[];
   /** Assistant messages: what it did before answering, how long it took, and
    *  which model answered. */

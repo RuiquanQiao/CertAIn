@@ -133,6 +133,7 @@ export const Message = memo(function Message({
         {!!m.attachments?.length && (
           <div className="flex max-w-[85%] flex-wrap justify-end gap-1.5"><FileChips files={m.attachments} /></div>
         )}
+        {m.via !== undefined && <span data-via className="text-caption text-[var(--color-fg-dim)]">{t(m.via ? 'chat.via' : 'chat.via.other', { x: m.via })}</span>}
         {editing !== null ? (
           <div className="w-full rounded-2xl border border-[var(--color-accent)] bg-[var(--color-bg-elev)] p-3">
             <textarea

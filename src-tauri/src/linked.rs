@@ -27,6 +27,11 @@ pub fn linked_read(path: String) -> Result<Document, String> {
   if !p.is_absolute() || !readable(p) {
     return Err("notADocument".into());
   }
+  document(p)
+}
+
+/// What is at `p`, if it is a document.
+pub fn document(p: &Path) -> Result<Document, String> {
   // Where it really is counts, not only what the link to it is called.
   let real = fs::canonicalize(p).map_err(|e| e.to_string())?;
   if !readable(&real) {

@@ -5,6 +5,7 @@
  * a person would.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { misfits } from './fit';
 import type { TaskStore } from '../src/db/store';
 
 const LONG = '完成一份非常长的任务标题用于检查换行是否正确并且不会撑破容器'.repeat(3) + 'https://example.com/' + 'a'.repeat(160);
@@ -207,3 +208,21 @@ for (const [name, size, lang, theme] of [
     await page.screenshot({ path: `.cache/playwright/today-done-${name.replace(/ /g, '-')}.png` });
   });
 }
+
+test('what takes weeks and has no steps is on no day; the page says so and offers to work it out', async ({ page }) => {
+  await open(page, ['today', 'desk'], { lang: 'en', size: [1200, 900] });
+  await page.evaluate(async () => {
+    const { store } = (await import(/* @vite-ignore */ '/src/db/index.ts' as string)) as { store: TaskStore };
+    await store.createTask({ title: 'Play the whole sonata', status: 'doing', estimateMinutes: 2400 });
+  });
+  await page.reload();
+  await expect(picks(page)).toHaveCount(2);
+  await expect(page.locator('[data-today-pick], [data-ahead-day]').filter({ hasText: 'sonata' })).toHaveCount(0);
+  await expect(page.locator('[data-today-whole]')).toBeVisible();
+  await page.screenshot({ path: '.cache/playwright/today-whole.png', fullPage: true });
+  expect(await misfits(page)).toEqual([]);
+  await page.locator('[data-view=desk]').click();
+  await expect(page.locator('[data-whole]')).toContainText('Play the whole sonata');
+  await page.screenshot({ path: '.cache/playwright/blueprint-whole.png' });
+  expect(await misfits(page)).toEqual([]);
+});

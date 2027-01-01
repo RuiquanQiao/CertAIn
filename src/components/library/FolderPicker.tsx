@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowUp, BookOpen, FileText, Folder } from 'lucide-react';
 import { browseFolder, type FolderList } from '@/lib/library/native';
+import { canLink } from '@/lib/agent/linked';
 import { useT } from '@/lib/i18n';
 import { tip } from '@/components/ui/tip';
 import { Modal } from '@/components/ui/Modal';
@@ -10,14 +11,14 @@ const btn =
   'whitespace-nowrap rounded-md px-3 py-1.5 text-label font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40';
 
 /** The app's own chooser. `library` picks a folder that holds a library;
- *  `place` picks where one should be put; `file` picks a document. */
+ *  `place` picks where one should be put; `file` picks a document, `folder` any folder. */
 export function FolderPicker({
   mode,
   start,
   onPick,
   onClose,
 }: {
-  mode: 'library' | 'place' | 'file';
+  mode: 'library' | 'place' | 'file' | 'folder';
   start: string;
   onPick: (dir: string) => void;
   onClose: () => void;
@@ -57,9 +58,9 @@ export function FolderPicker({
 
   const [file, setFile] = useState('');
   useEffect(() => setFile(''), [list]);
-  const ok = mode === 'file' ? !!file : !!list?.path && (mode !== 'library' || list.library);
+  const ok = mode === 'file' ? !!file : mode === 'folder' ? !!list && canLink(list.path) : !!list?.path && (mode !== 'library' || list.library);
   return (
-    <Modal open title={t(mode === 'file' ? 'linked.pick' : mode === 'library' ? 'library.pick.open' : 'library.pick.place')} onClose={onClose} widthClass="w-[520px]">
+    <Modal open title={t(mode === 'file' ? 'linked.pick' : mode === 'folder' ? 'linked.pick.folder' : mode === 'library' ? 'library.pick.open' : 'library.pick.place')} onClose={onClose} widthClass="w-[520px]">
       <div className="flex flex-col gap-2 p-4" data-folder-picker>
         <div className="flex gap-1.5">
           <button
@@ -128,7 +129,7 @@ export function FolderPicker({
             onClick={() => onPick(mode === 'file' ? file : list!.path)}
             className={`${btn} bg-[var(--color-accent-fill)] text-[var(--color-on-accent)] hover:opacity-90`}
           >
-            {t(mode === 'file' ? 'linked.add' : mode === 'library' ? 'library.open' : 'library.pick.use')}
+            {t(mode === 'file' ? 'linked.add' : mode === 'folder' ? 'linked.pick.allow' : mode === 'library' ? 'library.open' : 'library.pick.use')}
           </button>
         </div>
       </div>

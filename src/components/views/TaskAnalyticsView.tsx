@@ -1,5 +1,6 @@
 import { projectOf } from '@/lib/projects';
 import { DayBreakdown } from '@/components/analytics/DayBreakdown';
+import { GoalDays } from '@/components/analytics/GoalDays';
 import { Dot } from '@/components/ui/Dot';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -128,6 +129,7 @@ type BlockKind =
   | 'paceCards'
   | 'typeBreakdown'
   | 'goalBreakdown'
+  | 'goalDays'
   | 'dayBreakdown'
   | 'timeHistory'
   | 'completionHistory'
@@ -372,6 +374,7 @@ const col1 = (block: AnalyticsBlock): AnalyticsRow => [{ id: `col-${block.id}`, 
 const DEFAULT_ROWS: AnalyticsRow[] = [
   // What happened, from one day to months; then what to learn from it. What is
   // still to come is on the blueprint (docs/views/analytics.md).
+  col1({ id: 'goalDays-default', kind: 'goalDays' }),
   col1({ id: 'day-default', kind: 'dayBreakdown' }),
   col1({ id: 'timeHistory-default', kind: 'timeHistory', historyGroup: 'goal' }),
   col1({ id: 'completionHistory-default', kind: 'completionHistory', completionFilter: 'all' }),
@@ -499,6 +502,7 @@ function ensureBlock(rows: AnalyticsRow[], kind: BlockKind, id: string): Analyti
  *  bookkeeping (below) and the fill loop can never drift apart. */
 const FORWARD_FILL: ReadonlyArray<readonly [BlockKind, string]> = [
   ['goals', 'goals-default'],
+  ['goalDays', 'goalDays-default'],
   ['paceTrend', 'paceTrend-default'],
   ['accuracyTrend', 'accuracyTrend-default'],
   ['goalBreakdown', 'goalBreakdown-default'],
@@ -1521,6 +1525,7 @@ function MenuInsert({ onSelect }: { onSelect: (kind: BlockKind) => void }) {
     { kind: 'accuracyTrend', labelKey: 'analytics.block.accuracyTrend' },
     { kind: 'typeBreakdown', labelKey: 'analytics.block.typeBreakdown' },
     { kind: 'goalBreakdown', labelKey: 'analytics.block.goalBreakdown' },
+    { kind: 'goalDays', labelKey: 'analytics.block.goalDays' },
     { kind: 'dayBreakdown', labelKey: 'analytics.block.dayBreakdown' },
     { kind: 'timeHistory', labelKey: 'analytics.block.timeHistory' },
     { kind: 'completionHistory', labelKey: 'analytics.block.completionHistory' },
@@ -1794,6 +1799,8 @@ function renderBlock(
       return (
         <GoalBreakdownBlock ctx={ctx} variant={blk.breakdownVariant ?? 'bar'} />
       );
+    case 'goalDays':
+      return <GoalDays tasks={[...ctx.tasksById.values()]} index={ctx.index} blocks={ctx.blocks} now={ctx.now} onSelectTask={ctx.onSelectTask} />;
     case 'dayBreakdown':
       return <DayBreakdown blocks={ctx.blocks} tasksById={ctx.tasksById} index={ctx.index} now={ctx.now} dayStartMs={ctx.dayStartMs} onSelectTask={ctx.onSelectTask} />;
     case 'timeHistory':

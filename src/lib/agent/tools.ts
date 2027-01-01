@@ -23,7 +23,7 @@ import { fetchUrl, webSearch } from './webTools';
 import { addNote, closeNote, dropNote, editNote, noteLine, theNotes, type NotePatch } from './notebook';
 import { follow, loadSources, sourcesNote, theSources, unfollow } from './sources';
 import { FEATURE_KEYS, describeModules, featureInfo, isFeatureKey, type FeatureKey } from '@/lib/modules';
-import { readLinkedByName } from './linked';
+import { canLink, linkedAt, loadLinked, lookInFolder, noteHow, noteWhat, readLinkedByName } from './linked';
 import { setRhythm } from './rhythm';
 import { outlook, roomToSpare } from '@/lib/blueprint';
 import { projectNames, projectOf, tidyProject } from '@/lib/projects';
@@ -86,6 +86,8 @@ export const DEFAULT_TOOL_TUNING: ToolTuning = {
 };
 
 /** Mutable per-run context the tools read from and write proposals into. */
+const OPENED = '错误：本轮已打开过用户自己的文件，不能再上网，以免其中的内容外传。先据现有信息回答；还需要查的，告诉用户，下一轮先查再看文件';
+
 export interface ToolContext {
   tasks: Task[];
   index: TaskTreeIndex;
@@ -125,6 +127,9 @@ export interface ToolContext {
   /** How often it has written to its own notebook or memory this turn: done at
    *  once, so there is no proposal to show for it. */
   wrote: number;
+  /** One of the user's own files has been read in this run: from here on it
+   *  does not go online, so nothing in a file can send the rest anywhere. */
+  opened: boolean;
   /** What the user wrote in this conversation: a locked date may be changed
    *  only on words found here (lib/lockedDates.ts). */
   said: readonly string[];
@@ -197,6 +202,7 @@ export function createToolContext(init: {
     now: init.now ?? (() => Date.now()),
     replies: [],
     wrote: 0,
+    opened: false,
     said: init.said ?? [],
     dateAsked: init.dateAsked,
     memo: {},
@@ -673,6 +679,36 @@ export const TOOL_DEFS: ToolDef[] = [
     parameters: { type: 'object', properties: { name: { type: 'string', description: '文件名，见「用户关联的本机文件」' } }, required: ['name'], additionalProperties: false },
   },
   {
+    name: 'look_in_folder',
+    description:
+      '查看用户允许你查看的本机文件夹，只读：path 为空或是目录时列出其中的内容、最近改动和提交记录；是文档时读取全文。了解他的项目、学习进度、作品的真实情况时使用，先看目录再打开说明文件。每次查阅都会记下来供他核对。打开过文件之后，本轮不能再上网，需要上网的先查。',
+    parameters: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: '文件夹名，见「你可以查看的文件夹」' },
+        path: { type: 'string', description: '从该文件夹起的相对路径，如 "garden-app/README.md"；留空为最上一层' },
+      },
+      required: ['name'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'link_folder',
+    description:
+      '用户在对话里提到存放他的项目、学习资料或作品的文件夹路径时，提议允许你查看（只读），他同意后生效。对已经可以查看的文件夹，用来写下或更新 what（里面是什么）与 how（你今后按什么顺序查看），立即生效。',
+    parameters: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: '完整路径，照他说的写' },
+        what: { type: 'string', description: '里面是什么，一句话，用用户的语言' },
+        how: { type: 'string', description: '查看方法：要了解进展先看哪里、再看哪里。查看过之后再写' },
+        why: WHY,
+      },
+      required: ['path'],
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'update_rule',
     description:
       '提议增加、改写或删除一条「用户的要求」：用户希望你**以后一直**怎么做（怎么拆任务、怎么说话、怎么安排一天等）。它优先于你的默认做法，每轮都会带给你。只记他自己在对话里说的长期要求，一次一条；只针对眼前这件事的话不记。',
@@ -962,6 +998,7 @@ function aheadJson(ctx: ToolContext, day: number) {
   const text = (d: number) => new Date(d).toISOString().slice(0, 10);
   return {
     comingDays: [1, 2, 3, 4, 5, 6].map((n) => day + n * 86_400_000).map((d) => ({ date: text(d), tasks: (plan.days.get(d) ?? []).slice(0, 8).map((x) => ({ title: title.get(x.id), minutes: r0(x.min), ...(x.pinned ? { chosenByUser: true } : {}) })) })),
+    ...(plan.whole.length ? { toBreakDown: { note: '量大而尚未拆分，不排进任何一天；先和他商量怎样推进，再拆', tasks: plan.whole.slice(0, 8).map((x) => ({ id: x.id, title: title.get(x.id), hoursLeft: Math.round(x.leftMin / 60) })) } } : {}),
     effects: plan.goals.slice(0, 8).map((g) => ({
       goal: g.title, ifDone: text(g.end), ifNotToday: text(idle.get(g.id) ?? g.end),
       ...(g.due !== undefined ? { due: text(g.due), daysOffLeft: Math.max(0, room.get(g.id) ?? 0), ...(room.get(g.id) === -1 ? { late: true } : {}) } : {}),
@@ -1454,7 +1491,29 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
       return said;
     }
     case 'read_linked_file':
+      ctx.opened = true;
       return readLinkedByName(String(a.name ?? ''));
+    case 'look_in_folder':
+      ctx.opened = true;
+      return lookInFolder(String(a.name ?? ''), String(a.path ?? ''), ctx.now());
+    case 'link_folder': {
+      const path = String(a.path ?? '').trim();
+      const what = String(a.what ?? '').replace(/\s+/g, ' ').trim().slice(0, 200) || undefined;
+      const how = String(a.how ?? '').trim() || undefined;
+      await loadLinked();
+      const had = linkedAt(path);
+      if (had) {
+        if (what) await noteWhat(had.id, what);
+        if (how) await noteHow(had.id, how);
+        ctx.wrote++;
+        return `「${had.name}」已经可以查看${what || how ? '，说明已更新' : ''}`;
+      }
+      if (!canLink(path)) return '错误：需要文件夹的完整路径，且不能是整个磁盘';
+      const plain = (s: string) => s.replace(/[\\/]+/g, '/').toLowerCase();
+      if (!ctx.said.some((s) => plain(s).includes(plain(path).replace(/\/$/, '')))) return '错误：只能提议他自己说过的路径，先问他放在哪里';
+      if (!ctx.ops.some((o) => o.kind === 'linkFolder' && plain(o.path) === plain(path))) ctx.ops.push({ kind: 'linkFolder', path, ...(what ? { what } : {}), ...(how ? { how } : {}), ...why });
+      return '已加入提议。他同意后，应用会叫你去看一遍，本轮还看不到其中的内容';
+    }
     case 'update_rule': {
       const text = String(a.text ?? '').replace(/\s+/g, ' ').trim();
       const { rules } = ctx;
@@ -1895,6 +1954,7 @@ underwayWithoutDoneWhen: { hint: '进行中或今天要做、但没写完成标�
       }).join('\n');
     }
     case 'web_search': {
+      if (ctx.opened) return OPENED;
       const query = String(a.query ?? '').trim();
       if (!query) return '错误：query 不能为空';
       const limit = typeof a.limit === 'number' && a.limit > 0 ? Math.round(a.limit) : 5;
@@ -1903,6 +1963,7 @@ underwayWithoutDoneWhen: { hint: '进行中或今天要做、但没写完成标�
       return found;
     }
     case 'fetch_url': {
+      if (ctx.opened) return OPENED;
       const url = String(a.url ?? '').trim();
       if (!url) return '错误：url 不能为空';
       const maxChars =

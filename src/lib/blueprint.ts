@@ -3,7 +3,7 @@ import { STATUS_DOING, STATUS_ONHOLD, isOutOfPlay, isTerminalStatus } from '@/ty
 import { atLocalMinute, fromDayKey } from '@/lib/calendarDays';
 import { dateLocked } from '@/lib/lockedDates';
 import { UNSIZED_MIN, dayCapacity } from '@/lib/replan';
-import { planDayOf } from '@/lib/today';
+import { LONG_PICK_MIN, planDayOf } from '@/lib/today';
 import type { TaskTreeIndex } from '@/lib/taskTree';
 
 /**
@@ -54,8 +54,11 @@ export interface Outlook {
   finished: { id: string; title: string; at: number }[];
   /** The likely day of every open task, containers included. */
   ends: ReadonlyMap<string, number>;
-  /** What each day would hold, in the order to do it. Containers are not in it. */
+  /** What each day would hold, in the order to do it: work of a few hours at
+   *  most. Neither containers nor what is still to be broken down are in it. */
   days: ReadonlyMap<number, DayShare[]>;
+  /** Too big to be a day's work, and no steps under it yet, the most pressing first. */
+  whole: { id: string; leftMin: number }[];
 }
 /** A day's part of a task. */
 export interface DayShare {
@@ -139,7 +142,7 @@ export function outlook(o: BlueprintInput): Outlook {
     return on.length ? Math.min(...on) : undefined;
   };
   const byPin = (a?: number, b?: number) => (a === b ? 0 : (a ?? Infinity) < (b ?? Infinity) ? -1 : 1);
-  const queue = [...[...sized.values()].flat(), ...[...guessed].map((id) => byId.get(id)!)].map((t, i) => {
+  const all = [...[...sized.values()].flat(), ...[...guessed].map((id) => byId.get(id)!)].map((t, i) => {
     let key = t.deadline === undefined ? Infinity : planDayOf(t.deadline, 0);
     const seen = new Set([t.id]);
     for (let p = index.parentOf.get(t.id); p && !seen.has(p); p = index.parentOf.get(p)) {
@@ -152,68 +155,87 @@ export function outlook(o: BlueprintInput): Outlook {
     const begunOnce = t.status === STATUS_DOING || !!t.plannedFor?.length;
     return { t, i, key, pin, before: undefined as number | undefined, begunOnce };
   });
-  const waiting = new Set(queue.map((x) => x.t.id));
-  const held = (t: Task) => (index.predecessorsOf.get(t.id) ?? []).some((p) => waiting.has(p));
-  // Put on a day, a task has that day, not every day until it is finished: the
-  // rest of it goes by the dates like everything else.
-  const left = new Map<number, number>();
-  const kept = new Map<string, [number, number]>();
-  for (const x of queue.filter((q) => q.pin !== undefined).sort((a, b) => a.pin! - b.pin! || a.i - b.i)) {
-    if (held(x.t)) {
-      x.before = x.pin;
-      continue;
-    }
-    const d = Math.max(first, x.pin!);
-    const m = Math.min(need(x.t), left.get(d) ?? perDayMin);
-    if (m < 1) continue;
-    left.set(d, (left.get(d) ?? perDayMin) - m);
-    kept.set(x.t.id, [d, m]);
-  }
-  // What something waits for is as pressing as the thing itself.
-  const inQueue = new Map(queue.map((x) => [x.t.id, x] as const));
-  const press = [...queue];
-  while (press.length) {
-    const x = press.pop()!;
-    for (const id of index.predecessorsOf.get(x.t.id) ?? []) {
-      const p = inQueue.get(id);
-      if (!p || (p.key <= x.key && (p.before ?? Infinity) <= (x.before ?? Infinity))) continue;
-      p.key = Math.min(p.key, x.key);
-      if (x.before !== undefined) p.before = Math.min(p.before ?? Infinity, x.before);
-      press.push(p);
-    }
-  }
-  queue.sort((a, b) => byPin(a.before, b.before) || (a.key === b.key ? 0 : a.key < b.key ? -1 : 1) || Number(b.begunOnce) - Number(a.begunOnce) || a.i - b.i);
+  // More than one sitting, with nothing said of how: that is an aim, not
+  // something to do on a day (docs/views/today.md D3).
+  const tooBig = (t: Task) => !holdsOpen(t) && need(t) > LONG_PICK_MIN;
   const ends = new Map<string, number>();
-  const days = new Map<number, DayShare[]>();
-  while (queue.length) {
-    const at = Math.max(0, queue.findIndex((x) => !(index.predecessorsOf.get(x.t.id) ?? []).some((p) => waiting.has(p))));
-    const { t, pin } = queue.splice(at, 1)[0]!;
-    waiting.delete(t.id);
-    let d = Math.max(first, pin ?? first);
-    for (const p of index.predecessorsOf.get(t.id) ?? []) d = Math.max(d, ends.get(p) ?? day);
-    let rest = need(t);
-    const shares: [number, DayShare][] = [];
-    const own = kept.get(t.id);
-    if (own) {
-      d = own[0];
-      rest -= own[1];
-      shares.push([d, { id: t.id, min: own[1], last: false, ...(pin === d ? { pinned: true as const } : {}) }]);
-      if (rest >= 1) d += DAY_MS;
-    }
-    for (const stop = d + HORIZON_DAYS * DAY_MS; d < stop && rest >= 1; ) {
-      // No five minutes of it on one day and the rest on another: a little over
-      // the day's measure is still that day, a little under it is the next.
-      const room = Math.max(0, left.get(d) ?? perDayMin);
-      const m = room >= 1 && rest - room <= SCRAP_MIN ? rest : room < Math.min(SCRAP_MIN, perDayMin) ? 0 : Math.min(rest, room);
+  /** Lay `queue` out from the first day on. `settled`: when what is not in the
+   *  queue would be done, for whatever waits for it. */
+  const lay = (queue: typeof all, settled?: ReadonlyMap<string, number>) => {
+    const waiting = new Set(queue.map((x) => x.t.id));
+    const mine = new Set(waiting);
+    const held = (t: Task) => (index.predecessorsOf.get(t.id) ?? []).some((p) => waiting.has(p) || (settled?.has(p) && !mine.has(p)));
+    // Put on a day, a task has that day, not every day until it is finished: the
+    // rest of it goes by the dates like everything else.
+    const left = new Map<number, number>();
+    const kept = new Map<string, [number, number]>();
+    for (const x of queue.filter((q) => q.pin !== undefined).sort((a, b) => a.pin! - b.pin! || a.i - b.i)) {
+      if (held(x.t)) {
+        x.before = x.pin;
+        continue;
+      }
+      const d = Math.max(first, x.pin!);
+      const m = Math.min(need(x.t), left.get(d) ?? perDayMin);
+      if (m < 1) continue;
       left.set(d, (left.get(d) ?? perDayMin) - m);
-      rest -= m;
-      if (m >= 1) shares.push([d, { id: t.id, min: m, last: false, ...(pin === d ? { pinned: true as const } : pin !== undefined && !shares.length && d > pin && pin > day ? { wanted: pin } : {}) }]);
-      if (rest >= 1) d += DAY_MS;
+      kept.set(x.t.id, [d, m]);
     }
-    if (shares.length) shares.at(-1)![1].last = true;
-    if (!holdsOpen(t)) for (const [on, x] of shares) days.set(on, [...(days.get(on) ?? []), x]);
-    ends.set(t.id, d);
-  }
+    // What something waits for is as pressing as the thing itself.
+    const inQueue = new Map(queue.map((x) => [x.t.id, x] as const));
+    const press = [...queue];
+    while (press.length) {
+      const x = press.pop()!;
+      for (const id of index.predecessorsOf.get(x.t.id) ?? []) {
+        const p = inQueue.get(id);
+        if (!p || (p.key <= x.key && (p.before ?? Infinity) <= (x.before ?? Infinity))) continue;
+        p.key = Math.min(p.key, x.key);
+        if (x.before !== undefined) p.before = Math.min(p.before ?? Infinity, x.before);
+        press.push(p);
+      }
+    }
+    queue.sort((a, b) => byPin(a.before, b.before) || (a.key === b.key ? 0 : a.key < b.key ? -1 : 1) || Number(b.begunOnce) - Number(a.begunOnce) || a.i - b.i);
+    const ends = new Map<string, number>();
+    const days = new Map<number, DayShare[]>();
+    while (queue.length) {
+      const at = Math.max(0, queue.findIndex((x) => !(index.predecessorsOf.get(x.t.id) ?? []).some((p) => waiting.has(p))));
+      const { t, pin } = queue.splice(at, 1)[0]!;
+      waiting.delete(t.id);
+      let d = Math.max(first, pin ?? first);
+      for (const p of index.predecessorsOf.get(t.id) ?? []) d = Math.max(d, ends.get(p) ?? settled?.get(p) ?? day);
+      let rest = need(t);
+      const shares: [number, DayShare][] = [];
+      const own = kept.get(t.id);
+      if (own) {
+        d = own[0];
+        rest -= own[1];
+        shares.push([d, { id: t.id, min: own[1], last: false, ...(pin === d ? { pinned: true as const } : {}) }]);
+        if (rest >= 1) d += DAY_MS;
+      }
+      for (const stop = d + HORIZON_DAYS * DAY_MS; d < stop && rest >= 1; ) {
+        // No five minutes of it on one day and the rest on another: a little over
+        // the day's measure is still that day, a little under it is the next.
+        const room = Math.max(0, left.get(d) ?? perDayMin);
+        const m = room >= 1 && rest - room <= SCRAP_MIN ? rest : room < Math.min(SCRAP_MIN, perDayMin) ? 0 : Math.min(rest, room);
+        left.set(d, (left.get(d) ?? perDayMin) - m);
+        rest -= m;
+        if (m >= 1) shares.push([d, { id: t.id, min: m, last: false, ...(pin === d ? { pinned: true as const } : pin !== undefined && !shares.length && d > pin && pin > day ? { wanted: pin } : {}) }]);
+        if (rest >= 1) d += DAY_MS;
+      }
+      if (shares.length) shares.at(-1)![1].last = true;
+      if (!holdsOpen(t)) for (const [on, x] of shares) days.set(on, [...(days.get(on) ?? []), x]);
+      ends.set(t.id, d);
+    }
+    return { ends, days };
+  };
+  const copy = () => all.map((x) => ({ ...x }));
+  // When things would be finished counts everything; what a day holds, only
+  // what can be done on a day, or the big ones would crowd it out unseen.
+  const whole = all.filter((x) => tooBig(x.t)).sort((a, b) => (a.key === b.key ? a.i - b.i : a.key < b.key ? -1 : 1));
+  const full = lay(copy());
+  for (const [id, d] of full.ends) ends.set(id, d);
+  // One the user has put on a day stays where it was put.
+  const aside = new Set(whole.filter((x) => x.pin === undefined).map((x) => x.t.id));
+  const days = aside.size ? lay(copy().filter((x) => !aside.has(x.t.id)), full.ends).days : full.days;
 
   const goals: GoalOutlook[] = [];
   const small = { n: 0, leftMin: 0 };
@@ -249,7 +271,7 @@ export function outlook(o: BlueprintInput): Outlook {
     if (!t || !isTerminalStatus(t.status) || t.completedAt === undefined || t.completedAt < now - 14 * DAY_MS) return [];
     return (index.childrenOf.get(id)?.length ?? 0) > 0 || (t.estimateMinutes ?? 0) >= GOAL_MIN || (spent.get(id) ?? 0) >= GOAL_MIN ? [{ id, title: t.title, at: t.completedAt }] : [];
   }).sort((a, b) => b.at - a.at);
-  return { day, perDayMin, measured: worked.size >= 5, goals, unknown, small, finished, ends, days };
+  return { day, perDayMin, measured: worked.size >= 5, goals, unknown, small, finished, ends, days, whole: whole.map((x) => ({ id: x.t.id, leftMin: need(x.t) })) };
 }
 
 /** Days past its date; negative = to spare; undefined = no date. */

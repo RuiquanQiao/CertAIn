@@ -83,6 +83,47 @@ pub fn library_write(dir: String, files: BTreeMap<String, String>) -> Result<(),
   Ok(())
 }
 
+/// Messages other tools have left for the assistant (src/lib/agent/inbox.ts):
+/// text files in `inbox/`, the oldest name first.
+#[tauri::command(async)]
+pub fn inbox_list(dir: String) -> Result<Vec<Message>, String> {
+  let at = absolute(&dir)?.join("inbox");
+  let mut out = Vec::new();
+  for e in fs::read_dir(&at).into_iter().flatten().flatten() {
+    let name = e.file_name().to_string_lossy().to_string();
+    let Ok(m) = e.metadata() else { continue };
+    // Still being written, perhaps.
+    let fresh = m.modified().ok().and_then(|t| t.elapsed().ok()).is_some_and(|d| d.as_secs() < 2);
+    if !message(&name) || !m.is_file() || m.len() > 200_000 || fresh {
+      continue;
+    }
+    if let Ok(text) = fs::read_to_string(e.path()) {
+      out.push(Message { name, text });
+    }
+  }
+  out.sort_by(|a, b| a.name.cmp(&b.name));
+  Ok(out)
+}
+
+/// It is in the conversation now, and the file is no longer needed.
+#[tauri::command(async)]
+pub fn inbox_done(dir: String, name: String) -> Result<(), String> {
+  if !message(&name) {
+    return Err("notAMessage".into());
+  }
+  fs::remove_file(absolute(&dir)?.join("inbox").join(name)).map_err(err)
+}
+
+fn message(name: &str) -> bool {
+  !name.starts_with('.') && !name.contains(['/', '\\', ':']) && (name.ends_with(".md") || name.ends_with(".txt"))
+}
+
+#[derive(Serialize)]
+pub struct Message {
+  name: String,
+  text: String,
+}
+
 #[derive(Serialize)]
 pub struct FolderEntry {
   name: String,
@@ -148,12 +189,12 @@ pub fn library_browse(path: String) -> Result<FolderList, String> {
 }
 
 #[cfg(windows)]
-fn is_hidden(e: &fs::DirEntry) -> bool {
+pub fn is_hidden(e: &fs::DirEntry) -> bool {
   use std::os::windows::fs::MetadataExt;
   e.metadata().map(|m| m.file_attributes() & 0x6 != 0).unwrap_or(true)
 }
 #[cfg(not(windows))]
-fn is_hidden(_: &fs::DirEntry) -> bool {
+pub fn is_hidden(_: &fs::DirEntry) -> bool {
   false
 }
 
@@ -179,6 +220,23 @@ mod tests {
     for bad in ["", "x.exe", "../library.json", "data/../../x.jsonl", "/library.json", "C:/data/x.jsonl", "data\\..\\x.jsonl", "data/a/b.jsonl", "data/x.jsonl:ads", "data/x.txt"] {
       assert!(!allowed(bad), "{bad}");
     }
+  }
+
+  #[test]
+  fn only_messages_are_taken_from_the_inbox() {
+    for bad in ["../library.json", "a/b.md", "a\\b.md", "C:x.md", "x.json", ".md"] {
+      assert!(!message(bad) && inbox_done("C:\\".into(), bad.into()).is_err(), "{bad}");
+    }
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("target").join("inbox-test");
+    fs::create_dir_all(dir.join("inbox")).unwrap();
+    fs::write(dir.join("inbox/2.md"), "乙").unwrap();
+    fs::write(dir.join("inbox/1.md"), "甲").unwrap();
+    let d = dir.to_string_lossy().to_string();
+    assert!(inbox_list(d.clone()).unwrap().is_empty());
+    std::thread::sleep(std::time::Duration::from_millis(2100));
+    assert_eq!(inbox_list(d.clone()).unwrap().iter().map(|m| m.text.as_str()).collect::<String>(), "甲乙");
+    inbox_done(d.clone(), "1.md".into()).unwrap();
+    assert_eq!(inbox_list(d).unwrap().len(), 1);
   }
 
   #[test]

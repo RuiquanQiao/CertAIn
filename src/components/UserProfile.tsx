@@ -19,7 +19,6 @@ import { useAiSource } from '@/lib/ai/source';
 import { consolidateMemory, withFact } from '@/lib/agent/memory';
 import { loadLearned, unlearn, useLearned } from '@/lib/agent/learn';
 import { localDateString } from '@/lib/calendarDays';
-import { LinkedFiles } from './LinkedFiles';
 import { tip } from '@/components/ui/tip';
 import { ICON } from '@/lib/iconSize';
 
@@ -130,7 +129,6 @@ export function UserProfile({
         </div>
 
         <LearnedList memory={memory} />
-        <LinkedFiles />
 
         {/* Headline counts */}
         <div className="grid grid-cols-3 gap-3">
