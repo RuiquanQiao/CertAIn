@@ -15,7 +15,7 @@ export function TellAssistant({ className }: { className?: string }) {
     <div data-tell-assistant className={clsx('flex w-full max-w-md flex-col items-center gap-3 text-center', className)}>
       <Avatar size="3.5rem" />
       <p className="text-body leading-relaxed">{t('tell.body', { name })}</p>
-      <button type="button" className={button} onClick={openAssistant}>{t('tell.go', { name })}</button>
+      <button type="button" className={button} onClick={() => openAssistant()}>{t('tell.go', { name })}</button>
     </div>
   );
 }

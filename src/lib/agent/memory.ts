@@ -19,7 +19,7 @@ export const MEMORY_EVENT = 'certain:memory';
 /** The headings the assistant files facts under: what is needed to treat this
  *  one person well, not a questionnaire. 志向 comes first: what all of it is for,
  *  in his own words, of which the goals are only the means. Others the user wrote stay as they are. */
-export const MEMORY_SECTIONS = ['志向', '处境', '目标', '能力与基础', '作息与节奏', '脾性与相处方式', '在办的事', '其他应用里管理的事'] as const;
+export const MEMORY_SECTIONS = ['志向', '处境', '目标', '能力与基础', '作息与节奏', '脾性', '在办的事', '其他应用里管理的事'] as const;
 
 export function getMemory(): string {
   if (typeof window === 'undefined') return '';

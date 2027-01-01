@@ -35,12 +35,12 @@ describe("the user's own requirements", () => {
 
   it('one that is gone by the time of approval is added, not lost, and nothing else is taken away', () => {
     const r = (...t: string[]) => t.map((text) => ({ text }));
-    expect(changeRule(r('a', 'b'), { old: 'a', text: 'c' }, 9)).toEqual(r('c', 'b'));
-    expect(changeRule(r('b'), { old: 'a', text: 'c' }, 9)).toEqual(r('b', 'c'));
+    expect(changeRule(r('a', 'b'), { old: 'a', text: 'c' }, 9)).toEqual([{ text: 'c', at: 9 }, { text: 'b' }]);
+    expect(changeRule(r('b'), { old: 'a', text: 'c' }, 9)).toEqual([{ text: 'b' }, { text: 'c', at: 9 }]);
     expect(changeRule(r('b'), { old: 'a' }, 9)).toEqual(r('b'));
     expect(changeRule(r('a', 'b'), { old: 'a' }, 9)).toEqual(r('b'));
     // Reworded: still the same choice, made when it was made.
-    expect(changeRule([{ text: 'a', over: 'three', since: 1 }], { old: 'a', text: 'b', over: 'three' }, 9)).toEqual([{ text: 'b', over: 'three', since: 1 }]);
+    expect(changeRule([{ text: 'a', over: 'three', since: 1 }], { old: 'a', text: 'b', over: 'three' }, 9)).toMatchObject([{ text: 'b', over: 'three', since: 1 }]);
   });
 
   it('proposed in conversation, in force only once approved, and can be taken back', async () => {
@@ -52,7 +52,7 @@ describe("the user's own requirements", () => {
     expect(await executeTool(call({ text: 'x', replaces: 9 }), c)).toContain('错误');
     expect(getRules()).toEqual([{ text: '每天最多一件事' }]);
     const { undo } = await applyChangeSetWithUndo(c.ops);
-    expect(getRules()).toEqual([{ text: '每天最多两件事' }, { text: '学习任务按章节拆分', over: 'results', since: expect.any(Number) }]);
+    expect(getRules()).toMatchObject([{ text: '每天最多两件事' }, { text: '学习任务按章节拆分', over: 'results', since: expect.any(Number) }]);
     await undoChangeSet(undo);
     expect(getRules()).toEqual([{ text: '每天最多一件事' }]);
   });

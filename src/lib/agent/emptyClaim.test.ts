@@ -32,14 +32,14 @@ describe('saying it was done without doing it', () => {
     const seen: string[] = [];
     const replies = [
       { content: '记下了。', toolCalls: [] },
-      { content: '', toolCalls: [{ id: '1', name: 'remember', arguments: { text: '不喜欢被追问细节', section: '脾性与相处方式' } }] },
+      { content: '', toolCalls: [{ id: '1', name: 'remember', arguments: { text: '不喜欢被追问细节', section: '脾性' } }] },
       { content: '记下了，以后只说大方向。', toolCalls: [] },
     ];
     const provider = { isAvailable: () => true, describe: () => 'fake', chat: async (o: { messages: { content: string }[] }) => (seen.push(o.messages.at(-1)!.content), replies.shift()!) } as unknown as AIProvider;
     const ctx = createToolContext({ tasks: [], index: buildTaskTreeIndex([], []), blocks: [], typeOptions: [], loadJournals: async () => [], loadScheduleLogs: async () => [] });
     const r = await runAgent({ provider, ctx, messages: [{ role: 'user', content: '别老问细节' }] });
     expect(r.ops).toEqual([]);
-    expect(getMemory()).toBe('## 脾性与相处方式\n- 不喜欢被追问细节');
+    expect(getMemory()).toBe('## 脾性\n- 不喜欢被追问细节');
     expect(r.text).toBe('记下了，以后只说大方向。');
     expect(seen[1]).toMatch(/没有调用任何写工具/);
   });

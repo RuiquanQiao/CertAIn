@@ -75,7 +75,10 @@ export function readEngagements(raw: unknown, may?: { urls: ReadonlyMap<string, 
 let loading: Promise<void> | null = null;
 export function loadAgenda(): Promise<void> {
   loading ??= store.getKV<Partial<Saved>>(KEY).then((raw) => {
-    data = { day: typeof raw?.day === 'number' ? raw.day : 0, items: readEngagements(raw?.items) };
+    const items = readEngagements(raw?.items);
+    // Nothing of it holds any more (each belonged to no task): the day is to be drawn up again.
+    const gone = Array.isArray(raw?.items) && raw.items.length > 0 && !items.length;
+    data = { day: typeof raw?.day === 'number' && !gone ? raw.day : 0, items };
     ready = true;
     for (const l of listeners) l();
   });

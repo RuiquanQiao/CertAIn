@@ -12,7 +12,7 @@ const walk = (dir: string, ok: RegExp): string[] =>
     return e.isDirectory() ? (/node_modules|target|gen$/.test(e.name) ? [] : walk(p, ok)) : ok.test(e.name) ? [p] : [];
   });
 const read = (p: string) => fs.readFileSync(path.join(ROOT, p), 'utf8').replace(/\r\n/g, '\n');
-const DOCS = [...['README', 'users', 'ai-agent', 'ai-runtime', 'ui-chrome', 'looks', 'library'].map((n) => `docs/${n}.md`), ...walk('docs/views', /\.md$/)];
+const DOCS = [...['README', 'users', 'ai-agent', 'ai-runtime', 'ui-chrome', 'looks', 'library', 'information-flow'].map((n) => `docs/${n}.md`), ...walk('docs/views', /\.md$/)];
 const byName = new Map(DOCS.map((d) => [d.replace(/^docs\//, ''), read(d)] as const));
 
 /** Numbers a doc defines: `### 3.3 …`, `## P0 · …`, `## P1 推论`. */

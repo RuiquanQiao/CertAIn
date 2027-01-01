@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { FIRST_REPLY, open, READY } from './fakeClaude';
 import { misfits } from './fit';
 
-const SECTIONS = ['talk', 'brief', 'notes', 'you', 'sources', 'how'];
+const SECTIONS = ['talk', 'brief', 'notes', 'you', 'ways', 'sources', 'how'];
 async function start(page: Page, lang: 'zh' | 'en', onboarded: boolean, more: object = {}) {
   await page.addInitScript(([lang, onboarded, more]) => {
     localStorage.getItem('certain.appPrefs.v1') ?? localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded, language: lang, theme: 'light', look: 'pi', modules: { views: ['today', 'table', 'graph', 'agent'] }, ...(more as object) }));

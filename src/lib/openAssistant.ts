@@ -1,7 +1,10 @@
-/** Opens the assistant's page, on the conversation, from anywhere. */
+import type { Section } from '@/components/desk/AssistantPage';
+
+/** Opens the assistant's page from anywhere, on the conversation or another part of it. */
 const EVENT = 'certain:assistant';
-export const openAssistant = (): void => void window.dispatchEvent(new Event(EVENT));
-export function onOpenAssistant(open: () => void): () => void {
-  window.addEventListener(EVENT, open);
-  return () => window.removeEventListener(EVENT, open);
+export const openAssistant = (section?: Section): void => void window.dispatchEvent(new CustomEvent(EVENT, { detail: section }));
+export function onOpenAssistant(open: (section?: Section) => void): () => void {
+  const on = (e: Event) => open((e as CustomEvent<Section | undefined>).detail ?? undefined);
+  window.addEventListener(EVENT, on);
+  return () => window.removeEventListener(EVENT, on);
 }

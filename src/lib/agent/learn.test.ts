@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AIProvider, ChatMessage } from '@/lib/ai/provider';
-import { learn, loadLearned, readChanges, resetLearnedForTest, review, theLearned, toReview, unlearn } from './learn';
+import { learn, loadLearned, readApart, readChanges, readWays, resetLearnedForTest, tellApart, review, theLearned, toReview, unlearn } from './learn';
 import { kv } from './memory.testdata';
+import { getRules, setRules } from './rules';
+import { addNote, theNotes } from './notebook';
 import { factsOf, getMemory, setMemory, withFact } from './memory';
 
 vi.mock('@/db', () => import('./memory.testdata'));
@@ -44,7 +46,7 @@ describe('what is let through', () => {
   it('only what the user has said, on facts that are there', () => {
     expect(readChanges([
       { n: 2, text: '市集摊位已确认', said: '摊位定下来了' },
-      { text: '他很焦虑', section: '脾性与相处方式', said: '我很焦虑' },
+      { text: '他很焦虑', section: '脾性', said: '我很焦虑' },
       { text: '没有依据' },
       { n: 9, text: '不存在', said: '摊位定下来了' },
       { n: 1, text: '' },
@@ -96,5 +98,44 @@ describe('reading a conversation again', () => {
     setMemory(MEM);
     expect(await unlearn(x!.id)).toBe(false);
     expect(getMemory()).toBe(MEM);
+  });
+});
+
+describe('who he is and how he wants to be worked with are kept apart', () => {
+  beforeEach(() => setRules([{ text: '先给结论' }, { text: '每周排四天', over: 'three', since: NOW }]));
+  const said = '以后别绕弯子，把理由放后面。';
+  it('a way of working is taken from his own words, and one agreed on after an argument is left alone', () => {
+    expect(readWays([
+      { n: 1, text: '先给结论，再说理由', about: 'talk', said: '把理由放后面' },
+      { n: 2, text: '', said: '别绕弯子' },
+      { text: '多用表格', about: 'talk', said: '我喜欢表格' },
+      { text: '不绕弯子', about: '不存在', said: '别绕弯子' },
+    ], getRules(), said)).toEqual([
+      { way: true, was: '先给结论', now: '先给结论，再说理由', about: 'talk', said: '把理由放后面' },
+      { way: true, was: undefined, now: '不绕弯子', about: undefined, said: '别绕弯子' },
+    ]);
+  });
+  it('is written to the requirements, not to what is known of him, and can be undone', async () => {
+    await learn([{ way: true, was: '先给结论', now: '先给结论，再说理由', about: 'talk', said }], NOW);
+    expect(getMemory()).toBe(MEM);
+    expect(getRules()[0]).toMatchObject({ text: '先给结论，再说理由', about: 'talk', said, at: NOW });
+    expect(await unlearn(theLearned()[0]!.id)).toBe(true);
+    expect(getRules().map((x) => x.text)).toEqual(['先给结论', '每周排四天']);
+  });
+  it('what was mixed up before is told apart once: merged, moved, nothing lost', async () => {
+    setMemory(`${MEM}\n\n## 脾性与相处方式\n- 说话直接，先说结论\n- 怕吵，喜欢先听结论`);
+    await addNote({ text: '今后都先说结论' });
+    await addNote({ text: '问烤箱修好没有' });
+    const ai = { chat: async () => ({ content: JSON.stringify({ methods: [{ text: '先给结论，再说理由', about: 'talk', from: ['R1', 'M4', 'M5', 'N1', 'N2', 'X9'] }, { text: '没有出处', from: [] }], rest: [{ m: 'M5', text: '怕吵' }] }) }) } as unknown as AIProvider;
+    const order = theNotes().filter((x) => !x.doneAt).map((x) => x.text);
+    await tellApart(ai, NOW);
+    expect(getRules().map((x) => x.text)).toEqual(['每周排四天', '先给结论，再说理由']);
+    expect(getMemory()).toBe(`${MEM}\n\n## 脾性\n- 怕吵`);
+    expect(order).toHaveLength(2);
+    expect(await tellApart({ chat: async () => { throw new Error('asked twice'); } } as unknown as AIProvider)).toEqual([]);
+  });
+  it('a requirement the answer forgot stays', () => {
+    const r = readApart({ methods: [{ text: '甲乙', from: ['R1'] }] }, { rules: [{ text: '甲' }, { text: '丙' }], facts: [], notes: 0 });
+    expect(r.rules.map((x) => x.text)).toEqual(['甲乙', '丙']);
   });
 });

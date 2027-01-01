@@ -29,6 +29,7 @@ docs/*
 !docs/README.md
 !docs/ai-agent.md
 !docs/ai-runtime.md
+!docs/information-flow.md
 !docs/library.md
 !docs/looks.md
 !docs/ui-chrome.md

@@ -9,7 +9,8 @@ import { loadTopics, useTopics, type Topic } from '@/lib/agent/topics';
 import { useT } from '@/lib/i18n';
 import { ICON } from '@/lib/iconSize';
 import { tip } from '../ui/tip';
-import { Day, TaskLink, act, button, dim, head } from './parts';
+import { Modal } from '../ui/Modal';
+import { Day, TaskLink, act, button, dim } from '../desk/parts';
 
 const PAGE = 6;
 interface Matter {
@@ -18,13 +19,33 @@ interface Matter {
   /** Last spoken of. */
   last: number;
 }
+/** All of them, or the one of this id. */
+export type Shown = 'all' | (string & {});
 /**
  * What the user has told it (docs/ai-agent.md 4.6), by matter: how each is
  * understood, what came of it, and behind that every single thing said, in his
  * own words. One look tells whether he was understood; opening one tells
- * whether anything was missed.
+ * whether anything was missed. Opened from the contents of the conversation,
+ * which is where the matters are.
  */
-export function Told({ tasks, onSelectTask, onTalk, onProfile, onDiscuss }: { tasks: Task[]; onSelectTask?: (id: string) => void; onTalk: () => void; onProfile: () => void; onDiscuss: (quote: string) => void }) {
+export function Matters({ show, tasks, onClose, onSelectTask, onProfile, onWays, onDiscuss }: {
+  show: Shown | null; tasks: Task[]; onClose: () => void; onSelectTask?: (id: string) => void; onProfile: () => void; onWays: () => void; onDiscuss: (quote: string) => void;
+}) {
+  const t = useT();
+  const topics = useTopics();
+  const one = show && show !== 'all' ? topics.find((x) => x.id === show) : undefined;
+  const leave = (then?: () => void) => () => (onClose(), then?.());
+  return (
+    <Modal open={show === 'all' || !!one} title={one?.title ?? t('heard.title')} onClose={onClose} widthClass="w-[720px]">
+      <div className="min-h-0 overflow-y-auto px-5 pb-6 pt-4">
+        {(show === 'all' || one) && <Told only={one?.id} tasks={tasks} onSelectTask={onSelectTask && ((id) => (onClose(), onSelectTask(id)))} onTalk={leave()} onProfile={leave(onProfile)} onWays={leave(onWays)} onDiscuss={(q) => (onClose(), onDiscuss(q))} />}
+      </div>
+    </Modal>
+  );
+}
+interface Ways { tasks: Task[]; onSelectTask?: (id: string) => void; onTalk: () => void; onProfile: () => void; onWays: () => void; onDiscuss: (quote: string) => void }
+function Told({ only, ...ways }: Ways & { only?: string }) {
+  const { tasks } = ways;
   const t = useT();
   const heard = useHeard();
   const topics = useTopics();
@@ -41,7 +62,7 @@ export function Told({ tasks, onSelectTask, onTalk, onProfile, onDiscuss }: { ta
     const o = { tasks: new Set(tasks.map((x) => x.id)), notes: new Set(notes.map((x) => x.id)), messages };
     const known = new Map(topics.map((x) => [x.id, x]));
     const by = new Map<string, Matter>();
-    for (const x of topics) if (x.gist) by.set(x.id, { topic: x, items: [], last: x.points.reduce((n, p) => Math.max(n, p.at), 0) });
+    for (const x of topics) by.set(x.id, { topic: x, items: [], last: x.points.reduce((n, p) => Math.max(n, p.at), 0) });
     for (const x of heard) {
       const topic = x.topic ? known.get(x.topic) : undefined;
       const key = topic?.id ?? '';
@@ -53,11 +74,14 @@ export function Told({ tasks, onSelectTask, onTalk, onProfile, onDiscuss }: { ta
     const all = [...by.values()].sort((a, b) => b.last - a.last);
     return { now: all.filter((m) => m.topic && !m.topic.over), over: all.filter((m) => m.topic?.over), loose: by.get('') };
   }, [heard, topics, tasks, notes, messages]);
-  const one = (m: Matter) => <MatterRow key={m.topic?.id ?? ''} m={m} topics={topics} tasks={tasks} onSelectTask={onSelectTask} onTalk={onTalk} onProfile={onProfile} onDiscuss={onDiscuss} />;
+  const one = (m: Matter) => <MatterRow key={m.topic?.id ?? ''} m={m} topics={topics} alone={!!only} {...ways} />;
+  if (only) {
+    const m = [...now, ...over].find((x) => x.topic!.id === only);
+    return <section data-heard>{m ? one(m) : <p className={dim}>{t('heard.none')}</p>}</section>;
+  }
   return (
     <section data-heard>
-      <h3 className={head}>{t('heard.title')}</h3>
-      <p className={clsx(dim, 'mt-1')}>{t('heard.hint')}</p>
+      <p className={dim}>{t('heard.hint')}</p>
       {!now.length && !over.length && !loose ? <p className={clsx(dim, 'mt-3')}>{t('heard.none')}</p> : (
         <div className="mt-3 divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
           {now.slice(0, shown).map(one)}
@@ -77,9 +101,9 @@ export function Told({ tasks, onSelectTask, onTalk, onProfile, onDiscuss }: { ta
   );
 }
 
-function MatterRow({ m, topics, tasks, onSelectTask, onTalk, onProfile, onDiscuss }: { m: Matter; topics: readonly Topic[]; tasks: Task[]; onSelectTask?: (id: string) => void; onTalk: () => void; onProfile: () => void; onDiscuss: (quote: string) => void }) {
+function MatterRow({ m, topics, alone, tasks, onSelectTask, onTalk, onProfile, onWays, onDiscuss }: Ways & { m: Matter; topics: readonly Topic[]; /** Under a title that is its own. */ alone: boolean }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(alone);
   const { topic, items } = m;
   const title = topic?.title ?? t('heard.loose');
   const instead = topic?.over?.by ? topics.find((x) => x.id === topic.over!.by) : undefined;
@@ -92,11 +116,11 @@ function MatterRow({ m, topics, tasks, onSelectTask, onTalk, onProfile, onDiscus
   }, [items, tasks]);
   const go = 'text-left text-label text-[var(--color-accent)] hover:underline';
   return (
-    <article data-matter-of={topic?.id ?? ''} className="py-4 [overflow-wrap:anywhere]">
-      <div className="flex items-baseline justify-between gap-4">
+    <article data-matter-of={topic?.id ?? ''} className={clsx(!alone && 'py-4', '[overflow-wrap:anywhere]')}>
+      {!alone && <div className="flex items-baseline justify-between gap-4">
         <h4 className="min-w-0 text-prose font-medium">{title}</h4>
         {m.last > 0 && <span className={clsx(dim, 'shrink-0 whitespace-nowrap')}><Day at={m.last} /></span>}
-      </div>
+      </div>}
       {topic?.over && (
         <p data-over className="mt-1 flex flex-wrap items-baseline gap-x-1.5 text-body">
           {instead ? <><ArrowRight size={ICON.md} className="shrink-0 self-center text-[var(--color-fg-dim)]" />{t('heard.turned', { x: instead.title })}</> : t('heard.ended')}
@@ -137,6 +161,7 @@ function MatterRow({ m, topics, tasks, onSelectTask, onTalk, onProfile, onDiscus
                   {at.kind === 'task' ? <span className="flex min-w-0 items-baseline"><span className="shrink-0 whitespace-pre text-[var(--color-fg-dim)]">{t('heard.to.task')}</span><TaskLink id={at.id} tasks={tasks} onSelectTask={onSelectTask} /></span>
                     : at.kind === 'waiting' ? <button type="button" className={go} onClick={onTalk}>{t('heard.to.waiting')}</button>
                       : at.kind === 'known' ? <button type="button" className={go} onClick={onProfile}>{t('heard.to.known')}</button>
+                      : at.kind === 'way' ? <button type="button" className={go} onClick={onWays}>{t('heard.to.way')}</button>
                         : <span className="text-[var(--color-fg-dim)]">{t(`heard.to.${at.kind}`)}</span>}
                 </div>
               </div>

@@ -1,7 +1,7 @@
 import { dateLocked, saidByUser, typeLocks } from '@/lib/lockedDates';
 import { learn } from './learn';
 import { MEMORY_SECTIONS, factsOf, getMemory } from './memory';
-import { PRINCIPLES, type Principle, type Rule } from './rules';
+import { PRINCIPLES, type Principle, type Rule, ASPECTS, isAspect } from './rules';
 import { addDays, startOfDay } from 'date-fns';
 import { fromDayKey, localDateString, toDayKey } from '@/lib/calendarDays';
 import type {
@@ -27,7 +27,7 @@ import { canLink, linkedAt, loadLinked, lookInFolder, noteHow, noteWhat, readLin
 import { setRhythm } from './rhythm';
 import { RECORD_TOOLS, isRecordTool, runRecordTool } from './recordTools';
 import { outlook, roomToSpare } from '@/lib/blueprint';
-import { projectNames, projectOf, tidyProject, setProjectAim } from '@/lib/projects';
+import { hasAim, loadProjects, projectNames, projectOf, setProjectAim, tidyProject } from '@/lib/projects';
 import { computeDayDigest, computeMorningBrief, goalOf, type DayDigest } from '@/lib/daily';
 import { LONG_PICK_MIN, MAX_PICKS, carriedOver, dayResult, isPicked, picksOf, planDayOf } from '@/lib/today';
 import { planCascade } from '@/lib/cascade';
@@ -649,7 +649,7 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: 'remember',
     description:
-      '更新你对用户的认识（长期记忆，每轮都会带给你），立即生效，无需批准，他可以在「用户画像」里查看和撤销。他透露了**持久的**信息就记：最终想要什么、处境、目标、作息、约束、脾性、怎样相处他才舒服。现有某条变了、说得不准或已办妥时，用 replaces 改写那一条，不要另加一条互相矛盾的。他对你做法的要求用 update_rule。一次性琐事不记。',
+      '更新你对用户的认识（长期记忆，每轮都会带给你），立即生效，无需批准，他可以在「用户画像」里查看和撤销。他透露了**持久的**信息就记：最终想要什么、处境、目标、作息、约束、脾性。现有某条变了、说得不准或已办妥时，用 replaces 改写那一条，不要另加一条互相矛盾的。他要你以后怎样做事，用 update_rule，不记在这里。一次性琐事不记。',
     parameters: {
       type: 'object',
       properties: {
@@ -728,11 +728,13 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: 'update_rule',
     description:
-      '提议增加、改写或删除一条「用户的要求」：用户希望你**以后一直**怎么做（怎么拆任务、怎么说话、怎么安排一天等）。它优先于你的默认做法，每轮都会带给你。只记他自己在对话里说的长期要求，一次一条；只针对眼前这件事的话不记。',
+      '提议增加、改写或删除一条「用户的要求」：用户希望你**以后一直**怎么做（怎么拆任务、怎么说话、怎么安排一天等）。它优先于你的默认做法，每轮都会带给你。只记他自己在对话里说的长期要求，一次一条。**只记做事的方法**：换一件事、换一个目标，这一条照样适用；只关乎某一件事的（某个目标是什么、某件事先商量），是任务的内容，不记在这里。',
     parameters: {
       type: 'object',
       properties: {
         text: { type: 'string', description: '要求的内容，一句能照着做的话，写清适用范围，用用户的语言。删除时留空' },
+        about: { type: 'string', enum: Object.keys(ASPECTS), description: Object.entries(ASPECTS).map(([k, v]) => `${k}=${v}`).join('；') },
+        said: { type: 'string', description: '依据：他的原话，摘一小段' },
         replaces: { type: 'number', description: '改写或删除「用户的要求」一节里的第几条；新增时不填' },
         over: { type: 'string', enum: Object.keys(PRINCIPLES), description: `这条要求放弃了哪一条理念，你劝过而他坚持时填：${Object.entries(PRINCIPLES).map(([k, v]) => `${k}=${v}`).join('；')}。只是偏好时不填` },
         why: WHY,
@@ -1383,9 +1385,11 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
       if (!name) return '错误：name 不能为空';
       const by = parseDeadline(a.byIso);
       if (Number.isNaN(by)) return `错误：byIso 无法解析（${a.byIso}）`;
+      await loadProjects();
+      const had = hasAim(name);
       await setProjectAim(name, { aim: String(a.aim ?? ''), ...(by ? { by: toDayKey(by) } : {}) });
       ctx.wrote++;
-      return `已写明项目「${name}」`;
+      return !String(a.aim ?? '').trim() ? `已删除项目「${name}」的长远结果` : had ? `已改写项目「${name}」的长远结果` : `已新建项目「${name}」并写明长远结果（向用户说明时，写明是这次新建的）`;
     }
     case 'outline_plan': {
       // No state change — the value is forcing the model to articulate the
@@ -1602,7 +1606,7 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
       // The same one again this turn replaces the earlier proposal.
       const at = ctx.ops.findIndex((o) => o.kind === 'setRule' && (old !== undefined ? o.old === old : o.text === text));
       if (at >= 0) ctx.ops.splice(at, 1);
-      ctx.ops.push({ kind: 'setRule', ...(text ? { text } : {}), ...(old !== undefined ? { old } : {}), ...(text && over ? { over } : {}), ...why });
+      ctx.ops.push({ kind: 'setRule', ...(text ? { text } : {}), ...(old !== undefined ? { old } : {}), ...(text && over ? { over } : {}), ...(text && isAspect(a.about) ? { about: a.about } : {}), ...(text && typeof a.said === 'string' && a.said.trim() ? { said: a.said.trim().slice(0, 200) } : {}), ...why });
       return `已加入提议：${text ? `以后「${text}」` : `删除要求「${old}」`}。本轮就按它做`;
     }
     case 'propose_change': {
@@ -1877,7 +1881,9 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
       const leaf = (t: Task) => open(t) && kids(t.id).every((k) => !open(byId.get(k)!));
       const planDay = planDayOf(t0, ctx.tuning.dayStartHour);
       const noDoneWhen = ctx.tasks.filter((t) => leaf(t) && !t.doneWhen && (t.status === 'doing' || isPicked(t, planDay)));
-      const tooLong = ctx.tasks.filter((t) => leaf(t) && (t.estimateMinutes ?? 0) > LONG_PICK_MIN);
+      const used = new Map<string, number>();
+      for (const b of ctx.blocks) used.set(b.taskId, (used.get(b.taskId) ?? 0) + ((b.endedAt ?? t0) - b.startedAt) / 60_000);
+      const tooLong = ctx.tasks.filter((t) => leaf(t) && (t.estimateMinutes ?? 0) - (used.get(t.id) ?? 0) > LONG_PICK_MIN);
       const leavesNoEstimate = ctx.tasks.filter(
         (t) => open(t) && kids(t.id).every((k) => !open(byId.get(k)!)) && !(t.estimateMinutes && t.estimateMinutes > 0) && rollupSum(t.id, ctx.ownEstimate, ctx.index) === 0,
       );

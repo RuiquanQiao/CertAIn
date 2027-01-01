@@ -48,6 +48,15 @@ export function toLayOut(tasks: Task[], day: number, shares: readonly DayShare[]
   const goals = [...new Set(ids.map(goalOf))];
   return goals.flatMap((g) => ids.filter((id) => goalOf(id) === g));
 }
+/** What the app put on the day that no longer belongs there: split since, so
+ *  that its parts stand for it, or more than a day can hold (`whole`). */
+export function givesWay(tasks: Task[], day: number, index: TaskTreeIndex, whole: readonly { id: string }[]): string[] {
+  const open = new Set(tasks.filter((t) => !isOutOfPlay(t)).map((t) => t.id));
+  const big = new Set(whole.map((w) => w.id));
+  return picksOf(tasks, day)
+    .filter((t) => t.plannedFor!.some((p) => p.day === day && p.auto) && (big.has(t.id) || (index.childrenOf.get(t.id) ?? []).some((c) => open.has(c))))
+    .map((t) => t.id);
+}
 /** What the app has put on a day so far, and the day. */
 export interface LaidOut {
   day: number;

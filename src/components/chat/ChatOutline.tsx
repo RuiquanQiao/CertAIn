@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
-import { ArrowRight, ListTree, Pencil, Trash2, Undo2 } from 'lucide-react';
+import { ArrowRight, FileText, ListTree, Pencil, Trash2, Undo2 } from 'lucide-react';
 import { format, isSameDay } from 'date-fns';
 import clsx from 'clsx';
 import type { ChatMessage } from '@/lib/ai/provider';
 import { DEMO } from '@/demo/demo';
 import { contents, dropTopic, loadTopics, readingAt, renameTopic, takeUpTopic, useTopics, type Point, type Topic } from '@/lib/agent/topics';
+import type { Shown } from './Matters';
 import { ContextMenu } from '@/components/ui/ContextMenu';
 import { Popover } from '@/components/ui/Popover';
 import { tip } from '@/components/ui/tip';
@@ -31,6 +32,9 @@ export interface Outline {
   /** Moves the conversation over by what the contents need; none when it stays in the middle. */
   inset?: CSSProperties;
   column: CSSProperties;
+  /** The matter laid open in full (Matters.tsx), if any. */
+  shown: Shown | null;
+  show: (x: Shown | null) => void;
   onScroll: () => void;
   /** Gone to from here: it is the one being read for as long as it is in sight. */
   go: (p: Point) => void;
@@ -47,6 +51,7 @@ export function useOutline({ root, scroller, content, messages, on, onPick, onLe
   const topics = useTopics();
   const list = useMemo(() => contents(topics, messages), [topics, messages]);
   const [width, setWidth] = useState(0);
+  const [shown, show] = useState<Shown | null>(null);
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
@@ -111,7 +116,7 @@ export function useOutline({ root, scroller, content, messages, on, onPick, onLe
     };
   }, [picked, content, leave]);
   return {
-    list, room, beside, onScroll: look,
+    list, room, beside, shown, show, onScroll: look,
     picked,
     go: (p) => {
       gone.current = null;
@@ -126,7 +131,7 @@ export function useOutline({ root, scroller, content, messages, on, onPick, onLe
   };
 }
 
-function Topics({ outline: { list, reading, picked, go }, onPicked }: { outline: Outline; onPicked?: () => void }) {
+function Topics({ outline: { list, reading, picked, go, show }, onPicked }: { outline: Outline; onPicked?: () => void }) {
   const t = useT();
   const { locale } = useDateFmt();
   const box = useRef<HTMLOListElement | null>(null);
@@ -137,6 +142,7 @@ function Topics({ outline: { list, reading, picked, go }, onPicked }: { outline:
   }, [reading, picked, list.length]);
   // The year only where the day alone could be taken for another.
   const pick = (p: Point) => (onPicked?.(), go(p));
+  const open = (x: Shown) => (onPicked?.(), show(x));
   // The one selected, or whatever is said where the reader is.
   const isOn = (p: Point) => (picked ? p === picked : p.at === reading);
   const where = new Map(list.map((x) => [x.id, x]));
@@ -168,14 +174,25 @@ function Topics({ outline: { list, reading, picked, go }, onPicked }: { outline:
                 className="w-full rounded-md border border-[var(--color-accent)] bg-[var(--color-bg)] px-2 py-1 text-label font-medium outline-none"
               />
             ) : (
+              <div className="group/topic flex items-start gap-0.5">
               <button
                 type="button"
                 onClick={() => pick(x.points.at(-1)!)}
-                className={clsx('block w-full rounded-md px-2 py-1 text-left text-label font-medium transition-colors [overflow-wrap:anywhere] hover:bg-[var(--color-bg-hover)]', !here && 'text-[var(--color-fg-dim)]')}
+                className={clsx('block min-w-0 flex-1 rounded-md px-2 py-1 text-left text-label font-medium transition-colors [overflow-wrap:anywhere] hover:bg-[var(--color-bg-hover)]', !here && 'text-[var(--color-fg-dim)]')}
               >
                 {x.title}
                 {x.over && !instead && <span className="ml-1.5 font-normal text-[var(--color-fg-dim)]">{t('chat.outline.over')}</span>}
               </button>
+              <button
+                type="button"
+                data-open-matter={x.id}
+                onClick={() => open(x.id)}
+                className={clsx('flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] focus-visible:opacity-100 group-hover/topic:opacity-100', !here && 'opacity-0')}
+                {...tip(t('chat.outline.details'))}
+              >
+                <FileText size={ICON.md} />
+              </button>
+              </div>
             )}
             {instead && (
               <button type="button" data-instead={instead.id} onClick={() => pick(instead.points.at(-1)!)} className="flex w-full items-baseline gap-1.5 rounded-md px-2 pb-1 text-left text-caption hover:underline">
@@ -206,12 +223,16 @@ function Topics({ outline: { list, reading, picked, go }, onPicked }: { outline:
           </li>
         );
       })}
+      <li>
+        <button type="button" data-open-matters onClick={() => open('all')} className="mt-2 w-full rounded-md px-2 py-1 text-left text-label text-[var(--color-fg-dim)] transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]">{t('chat.outline.all')}</button>
+      </li>
       {menu && (
         <ContextMenu
           x={menu.x}
           y={menu.y}
           onClose={() => setMenu(null)}
           entries={[
+            { key: 'details', label: t('chat.outline.details'), icon: FileText, onSelect: () => open(menu.id) },
             { key: 'rename', label: t('chat.outline.rename'), icon: Pencil, onSelect: () => setNaming(menu.id) },
             ...(where.get(menu.id)?.over ? [{ key: 'again', label: t('chat.outline.again'), icon: Undo2, onSelect: () => void takeUpTopic(menu.id) }] : []),
             { key: 'drop', label: t('chat.outline.drop'), icon: Trash2, onSelect: () => void dropTopic(menu.id) },

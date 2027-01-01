@@ -48,6 +48,7 @@ let aims: Record<string, ProjectAim> = {};
 let ready = false;
 const listeners = new Set<() => void>();
 const theAims = () => aims;
+export const hasAim = (name: string): boolean => name in aims;
 export const useProjectAims = () => useSyncExternalStore((l) => (listeners.add(l), () => void listeners.delete(l)), theAims);
 let loading: Promise<void> | null = null;
 export function loadProjects(): Promise<void> {

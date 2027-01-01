@@ -1,4 +1,5 @@
 import { providers } from '@/lib/ai/api';
+import { openAssistant } from '@/lib/openAssistant';
 import { openSettings } from '@/lib/openSettings';
 import { DEMO } from '@/demo/demo';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -28,6 +29,7 @@ import { leftOut } from '@/lib/agent/approval';
 import { TrustOffer } from '../chat/ApprovalModes';
 import { ChangeSetReview } from '../agent/ChangeSetReview';
 import { ChatOutline, OutlineButton, useOutline } from '../chat/ChatOutline';
+import { Matters } from '../chat/Matters';
 import { ChatSearch } from '../chat/ChatSearch';
 import { HowItWorks } from '../chat/HowItWorks';
 import { Avatar, useAssistantName } from '../chat/Avatar';
@@ -437,6 +439,15 @@ export function TaskAgentView({
 
       <div className="relative min-h-0 flex-1">
         {outline.beside && <ChatOutline outline={outline} />}
+        <Matters
+          show={outline.shown}
+          tasks={tasks}
+          onClose={() => outline.show(null)}
+          onSelectTask={onSelectTask}
+          onProfile={() => openAssistant('you')}
+          onWays={() => openAssistant('ways')}
+          onDiscuss={(q) => (setDraft({ quotes: [...theDraft().quotes, q] }), focusInput())}
+        />
         <div ref={scroller} onScroll={onScroll} className="h-full overflow-y-auto [overflow-anchor:none]">
           <div ref={content} style={outline.inset} className="mx-auto flex min-h-full w-full max-w-[46rem] flex-col gap-5 px-4 pb-6 pt-6 @2xl:px-6">
             {empty && (

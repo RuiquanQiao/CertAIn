@@ -231,7 +231,7 @@ for (const look of LOOKS) {
       const errors = await open(page, setUp({ look, theme }), [1000, 700]);
       expect(await faults(page)).toEqual([]);
       await page.locator('[data-open-settings]').click();
-      for (const p of ['features', 'looks', 'assistant', 'rules', 'ai', 'time', 'data']) {
+      for (const p of ['features', 'looks', 'assistant', 'ai', 'time', 'data']) {
         await page.locator(`[data-settings-page=${p}]`).click();
         expect(await faults(page, '[data-settings]'), p).toEqual([]);
       }

@@ -14,8 +14,10 @@ export type Landed =
   | { kind: 'note'; id: string }
   /** Among the proposals of the message written at `at`. */
   | { kind: 'proposal'; at: number }
-  /** Part of what is known of the user, or of how he wants things done. */
+  /** Part of what is known of the user. */
   | { kind: 'known' }
+  /** Part of how he wants to be worked with (rules.ts). */
+  | { kind: 'way' }
   /** Dealt with in the reply itself. */
   | { kind: 'said' };
 export interface Heard {
@@ -75,7 +77,7 @@ export async function unhear(id: string): Promise<void> {
 }
 
 /** Where it stands now: a proposal has been answered since, a task finished. */
-export type Standing = { kind: 'task'; id: string } | { kind: 'note'; id: string } | { kind: 'waiting' | 'declined' | 'gone' | 'known' | 'said' };
+export type Standing = { kind: 'task'; id: string } | { kind: 'note'; id: string } | { kind: 'waiting' | 'declined' | 'gone' | 'known' | 'way' | 'said' };
 export function standingOf(x: Heard, o: { tasks: ReadonlySet<string>; notes: ReadonlySet<string>; messages: readonly ChatMessage[] }): Standing {
   const { to } = x;
   if (to.kind === 'task') return o.tasks.has(to.id) ? to : { kind: 'gone' };

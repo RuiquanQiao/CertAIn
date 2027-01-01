@@ -15,7 +15,7 @@ import { loadTitleHeightCache } from '@/lib/graphTitleHeightCache';
 import { placeProposal, withPlacement } from './placement';
 import { applyRecord, describeRecord, isRecord, isRecordUndo, recordRefs, undoRecord, type RecordOp, type RecordUndo } from './records';
 import { appendMemoryFact, getMemory, setMemory } from './memory';
-import { PRINCIPLES, changeRule, getRules, setRules, type Principle, type Rule } from './rules';
+import { PRINCIPLES, changeRule, getRules, setRules, type Aspect, type Principle, type Rule } from './rules';
 
 /** Deadline ms → review-card label; 0 / undefined reads as "cleared". */
 function fmtDeadline(ms: number | undefined): string {
@@ -132,6 +132,9 @@ export type ChangeOp = (
       old?: string;
       /** The principle it sets aside, against advice. */
       over?: Principle;
+      about?: Aspect;
+      /** The user's own words. */
+      said?: string;
     }
   | {
       kind: 'remember';

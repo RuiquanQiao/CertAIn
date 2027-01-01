@@ -56,6 +56,12 @@ describe('engagements', () => {
     expect(await drawUp({ ...o, picks: [task('t')] })).toBe(true);
     expect(theAgenda().items.map((e) => [e.title, e.task])).toEqual([['甲', 't']]);
   });
+  it('a day whose engagements belonged to no task is drawn up again', async () => {
+    kv.set('certain.agenda.v1', { day: now, items: [{ id: 'o', kind: 'visit', title: '旧', question: '?', minutes: 10 }] });
+    const provider = { chat: async () => ({ content: JSON.stringify({ items: [{ kind: 'inspect', title: '新', question: '?', minutes: 10, task: 't' }] }) }) } as unknown as AIProvider;
+    expect(await drawUp({ provider, day: now, tasks: [task('t')], picks: [task('t')], sources: [], received: [], memory: '', rules: [], language: 'zh', now })).toBe(true);
+    expect(theAgenda().items.map((x) => x.title)).toEqual(['新']);
+  });
   it('one asked for brings its task onto today\'s list; for no task there is none', async () => {
     db.tasks = [task('t')];
     const x = { kind: 'decide', title: '定下封面', question: '用哪一张？', minutes: 10 };

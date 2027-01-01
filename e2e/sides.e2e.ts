@@ -91,11 +91,14 @@ test('what was told stands by matter: how it is understood, what came of it, and
       { at, text: 'A new oven', said: 'I need a new oven', to: { kind: 'proposal', at: 5 }, topic: '' },
       { at, text: 'Shifts at the cafe', said: 'I could do shifts at the cafe', to: { kind: 'said' }, topic: 'cafe' },
     ]);
-    await store.setKV('certain.topics.v1', { v: 3, readTo: at, topics: [
-      { id: 'show', title: 'A small exhibition', gist: 'To show twenty pieces before autumn, so that the work is seen by people who might commission some. The place is settled; the lighting is not.', points: [] },
+    const spoke = at - 1000;
+    const d = new Date(spoke);
+    await store.setKV(`certain.talk.v1:${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, [{ role: 'user', content: 'before autumn I want to show them', at: spoke }]);
+    await store.setKV('certain.topics.v1', { v: 4, readTo: at, topics: [
+      { id: 'show', title: 'A small exhibition', gist: 'To show twenty pieces before autumn, so that the work is seen by people who might commission some. The place is settled; the lighting is not.', points: [{ at: spoke, text: 'Before autumn' }] },
       { id: 'own', title: 'A studio of their own', gist: long, points: [] },
-      { id: 'cafe', title: 'Part-time work at a cafe', gist: 'Income while the studio is being set up.', over: { at, by: 'teach', why: 'Teaching brings in the same and builds a name.' }, points: [] },
-      { id: 'teach', title: 'Teaching a beginners’ class', gist: 'Two evenings a week, ten students.', points: [] },
+      { id: 'cafe', title: 'Part-time work at a cafe', gist: 'Income while the studio is being set up.', over: { at, by: 'teach', why: 'Teaching brings in the same and builds a name.' }, points: [{ at: spoke, text: 'Three days a week' }] },
+      { id: 'teach', title: 'Teaching a beginners’ class', gist: 'Two evenings a week, ten students.', points: [{ at: spoke, text: 'Two evenings a week' }] },
     ] });
     await store.setKV('certain.self.v1', { aims: [], passed: [], trials: [], log: [
       { day: 2, at, looked: ['Which galleries nearby take unsolicited proposals?'], headline: 'Two galleries take proposals in March', found: ['The Harbour Gallery answers within three weeks', long], did: 'x', next: 'Ask for the size of the rooms' },
@@ -114,8 +117,21 @@ const { lookOver } = await import(/* @vite-ignore */ '/src/lib/agent/noticed.ts'
   });
   await page.reload();
   await page.locator('[data-chat-toggle], [data-view=agent]').first().click();
-  await page.locator('[data-assistant-tab=notes]').click();
+  // One matter, from its name in the contents; then all of them.
   const told = page.locator('[data-heard]');
+  const openAll = async () => {
+    if (!(await page.locator('[data-open-matters]').count())) await page.locator('[data-outline-button]').click();
+    await page.locator('[data-open-matters]').click();
+  };
+  if (!(await page.locator('[data-open-matters]').count())) await page.locator('[data-outline-button]').click();
+  await page.locator('[data-topic=show]').hover();
+  await page.locator('[data-open-matter=show]').click();
+  await expect(told.locator('[data-matter-of]')).toHaveCount(1);
+  await expect(told.locator('[data-heard-to=task]')).toBeVisible();
+  await page.screenshot({ path: '.cache/playwright/matter.png' });
+  await page.keyboard.press('Escape');
+  await expect(told).toHaveCount(0);
+  await openAll();
   await expect(told.locator('[data-matter-of]')).toHaveCount(4);
   const show = told.locator('[data-matter-of=show]');
   await expect(show.locator('[data-gist]')).toContainText('The place is settled');
@@ -128,6 +144,21 @@ const { lookOver } = await import(/* @vite-ignore */ '/src/lib/agent/noticed.ts'
   await expect(told.locator('[data-heard-to]')).toHaveCount(5);
   await expect(told.locator('[data-heard-to=task]')).toContainText('Task: Hold a small exhibition');
   await expect(told.locator('[data-heard-to=gone]')).toHaveCount(1);
+  await page.screenshot({ path: '.cache/playwright/told.png' });
+  for (const width of [1200, 520]) {
+    await page.setViewportSize({ width, height: 1000 });
+    expect(await misfits(page)).toEqual([]);
+    expect(await misaligned(page)).toEqual([]);
+  }
+  await page.setViewportSize({ width: 1200, height: 1000 });
+  await told.locator('[data-heard-to=known]').getByRole('button').first().click();
+  await expect(page.locator('[data-user-profile]')).toBeVisible();
+  // Wrong about it: taken to the conversation, to be put right.
+  await page.locator('[data-assistant-tab=talk]').click();
+  await openAll();
+  await show.locator('[data-correct]').click();
+  await expect(page.locator('[data-chat-composer]')).toContainText('A small exhibition');
+  await page.locator('[data-assistant-tab=notes]').click();
   // The last day is open, the one before a line; an old entry is taken apart by its sentences.
   const log = page.locator('[data-work-day]');
   await expect(log.nth(0).locator('[data-found] li')).toHaveCount(2);
@@ -135,9 +166,6 @@ const { lookOver } = await import(/* @vite-ignore */ '/src/lib/agent/noticed.ts'
   await log.nth(1).getByRole('button').click();
   await expect(log.nth(1).locator('[data-found] li')).toHaveText(['Electric ones cost 20.5% less to run.', 'None fits the room yet.']);
   await expect(page.locator('[data-taken-in]')).toContainText('status To do → Doing');
-  await told.scrollIntoViewIfNeeded();
-  await told.locator('h3').evaluate((e) => e.scrollIntoView());
-  await page.screenshot({ path: '.cache/playwright/told.png' });
   await page.locator('[data-work-log]').scrollIntoViewIfNeeded();
   await page.screenshot({ path: '.cache/playwright/worklog.png' });
   for (const width of [1200, 520]) {
@@ -145,12 +173,6 @@ const { lookOver } = await import(/* @vite-ignore */ '/src/lib/agent/noticed.ts'
     expect(await misfits(page)).toEqual([]);
     expect(await misaligned(page)).toEqual([]);
   }
-  await told.locator('[data-heard-to=known]').getByRole('button').first().click();
-  await expect(page.locator('[data-user-profile]')).toBeVisible();
-  // Wrong about it: taken to the conversation, to be put right.
-  await page.locator('[data-assistant-tab=notes]').click();
-  await show.locator('[data-correct]').click();
-  await expect(page.locator('[data-chat-composer]')).toContainText('A small exhibition');
 });
 
 test('what another tool leaves in the inbox becomes a message, once', async ({ page }) => {

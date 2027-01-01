@@ -15,7 +15,7 @@ const MEM = [
   '## 志向', '- 靠手作陶器养活自己，让人记住「青禾」这个名字',
   '## 目标', '- 春季市集前烧出三十件成品', '- 一月底前拿到面包店的长期合同',
   '## 作息与节奏', '- 早上五点到十一点在面包店上班，下午做陶',
-  '## 脾性与相处方式', '- 不喜欢被追问细节',
+  '## 脾性', '- 不喜欢被追问细节',
   '## 在办的事', '- 等春季市集组委会回复摊位申请',
 ].join('\n');
 const now = Date.now();
@@ -40,7 +40,7 @@ describe.runIf(process.env.LIVE_AI === '1')('what it knows of the user follows w
     const r = await after('市集那边回了，给了我 12 号摊位。对了你说话别那么客气，有问题直接骂醒我就行，我吃这一套。');
     expect(r.memory).toMatch(/12\s*号/);
     expect(r.memory).not.toContain('等春季市集组委会回复');
-    expect(r.memory.split('## 脾性与相处方式')[1]).toMatch(/直/);
+    expect(r.memory.split('## 脾性')[1]).toMatch(/直/);
   }, 120_000);
   it('a mood, an errand and somebody else’s words change nothing', async () => {
     const r = await after('今天好累，什么都不想干。下午记得提醒我买胶带。我朋友说他想去考公务员，笑死。');

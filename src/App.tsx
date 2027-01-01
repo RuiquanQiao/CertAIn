@@ -159,7 +159,7 @@ export function App() {
     setSection(s);
     openView('agent');
   }, [openView]);
-  useEffect(() => onOpenAssistant(() => openAssistant()), [openAssistant]);
+  useEffect(() => onOpenAssistant(openAssistant), [openAssistant]);
   const { tasks, relations, index, refresh, loading } = useTasks();
   const { prefs: timerPrefs } = useTimerPrefs();
   const { blocks: allTimeBlocks, ownElapsedByTaskId } = useTimeBlocks(timeBlocksVersion);
@@ -173,7 +173,7 @@ export function App() {
     startHour: appPrefs.dayStartHour,
     ready: !loading,
     auto: appPrefs.autoFill,
-    plan: () => outlookOf({ tasks, index, blocks: allTimeBlocks, now: Date.now(), prefs: appPrefs }),
+    plan: (tasks) => outlookOf({ tasks, index, blocks: allTimeBlocks, now: Date.now(), prefs: appPrefs }),
     refresh,
   });
   // ── Current / archive ─────────────────────────────────────────────────────

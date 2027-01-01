@@ -357,7 +357,7 @@ function PickRow({
               {goal && <span className="flex min-w-0 items-baseline gap-1.5"><GoalMark color={color} /><span className="min-w-0 [overflow-wrap:anywhere]">{t('today.for', { goal })}</span></span>}
               {last && !ended && <span data-last-day className="text-[var(--color-blocked-text)]">{t('outcome.none')}</span>}
               <Spent estimateMin={estimateMin} spentMs={spentMs} since={runningSince} />
-              {!ended && estimateMin > LONG_PICK_MIN && (onSplit ? <button type="button" onClick={onSplit} className="text-left text-[var(--color-doing)] underline-offset-2 hover:underline">{t('today.longAsk')}</button> : <span className="text-[var(--color-doing)]">{t('today.long')}</span>)}
+              {!ended && estimateMin - spentMs / 60_000 > LONG_PICK_MIN && (onSplit ? <button type="button" onClick={onSplit} className="text-left text-[var(--color-doing)] underline-offset-2 hover:underline">{t('today.longAsk')}</button> : <span className="text-[var(--color-doing)]">{t('today.long')}</span>)}
             </div>
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-1">

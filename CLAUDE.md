@@ -67,16 +67,23 @@ Tauri 2 + React + Vite + Dexie(IndexedDB)桌面应用。各视图 / Agent / UI �
 - 标题栏是自己画的(U12,`e2e/titlebar.e2e.ts`);真实窗口在测试副本上用 `.cache/bench-app/titlebar.ps1` 查(只发窗口消息)。
 - vitest 跑在 jsdom 里,所有宽度都是 0,这类问题单元测试看不见,只能靠这里拦。
 - **改了界面就跑一遍;每修一个"看得见"的界面 bug,就往里加一个场景,并且先确认它在修之前的代码上会失败**(用 `git worktree` 检出旧提交到 `.cache/` 下跑,`node_modules` 用 junction 链过去;删 worktree 前先 `rmdir` 掉 junction,否则会顺着链删掉真的 `node_modules`)。
-- `e2e/controls.e2e.ts`：开关、数字框、下拉框的大小与内容相称（U18）。`e2e/rules.e2e.ts`：设置里的 AI 规则。
+- `e2e/controls.e2e.ts`：开关、数字框、下拉框的大小与内容相称（U18）。`e2e/rules.e2e.ts`：助手的「协作方式」。
 - 平移画布、有意裁切的容器加 `data-layout-viewport`,滚动容器自动视为视口。
 
 ## 字号(2026-12-28 定)
 
 - 所有字号只写在 `src/styles.css` 开头的 `@theme` 表里,按用途命名(`text-micro/caption/label/body/prose/heading/title/display`)。新界面按"这段字是干什么用的"选名字,**不准写死像素,也不准用 Tailwind 的 `text-xs/sm/…`**(已关闭);`src/lib/typeScale.test.ts` 会拦。细则 `docs/ui-chrome.md` U9。
 
-## AI 规则分两层(2026-12-30 定)
+## 信息流动有规格,由测试证明(2027-01-02 定)
 
-- 自带的提示词是**默认做法**,用户自己的要求(`src/lib/agent/rules.ts`,随资料库保存)优先于它。改默认做法时同步设置页「AI 规则」里的说明;新增会提议或写入内容的提示词时带上 `rulesNote(getRules())`。细则 `docs/ai-agent.md` 4.2。
+- `src/lib/flow/spec.ts` 写明每项保存的事实、每个页面回答的问题、每个自动步骤改动什么;`flow.test.ts` 从源代码读出实际情况逐条比对。**新增保存的键或字段、页面、自动运行的功能,先在规格中写下它**,再写代码;然后 `FLOW_WRITE=1 npx vitest run src/lib/flow` 重新生成 `docs/information-flow.md`。
+- **宣称完成之前用真实规模的资料走一遍**:`e2e/walk/`(`WALK_LIBRARY` 指向资料库,`WALK_OUT` 指向会话临时目录)把副本放进临时浏览器,只读不写回;`WALK_LIVE=<秒>` 让助手用本机的 Claude Code 自行运行一段。截图和结果用完即删。
+
+## 通用与个性化分两层(2026-12-30 定)
+
+- 换一位用户仍成立的写进代码和默认提示词;因人而异的只存在资料库中。用户的要求只写方法,具体的事在任务和对话目录。
+
+- 自带的提示词是**默认做法**,用户自己的要求(`src/lib/agent/rules.ts`,随资料库保存)优先于它。改默认做法时同步助手「协作方式」页的说明;新增会提议或写入内容的提示词时带上 `rulesNote(getRules())`。细则 `docs/ai-agent.md` 4.2。
 
 ## 只有一段对话,应用主动告知的内容也写在其中(2026-12-30 定)
 
@@ -97,7 +104,7 @@ Tauri 2 + React + Vite + Dexie(IndexedDB)桌面应用。各视图 / Agent / UI �
 
 ## 每天知道做什么，以及做与不做的后果(2026-12-31 定)
 
-- 这是应用的目的，新增、合并或删除页面与功能之前，先对照 `docs/views/principles.md`「各页的分工」的五个条件和三张表：每个问题恰有一页回答，每项事实只存一份，每个操作都落到事实上；会自动运行的功能先补上「什么引起什么」一行。
+- 这是应用的目的，新增、合并或删除页面与功能之前，先对照 `docs/views/principles.md`「各页的分工」的五个条件：每个问题恰有一页回答，每项事实只存一份，每个操作都落到事实上；会自动运行的功能先写进 `src/lib/flow/spec.ts`。
 - **今天与各目标的预计同在「今天」页**，没有单独的蓝图页。**任何计时都属于一个任务**，不得给没有归属的清单加计时。
 - **助手建立的任务一律有日期**，由代码要求(`create_task`)。
 - **用户在任何页面的修改，助手都要得知**(`noticed.ts`)：比较前后得出，一次完整的修改算一处。新增任务字段时考虑是否加入 `Known`。细则 `docs/ai-agent.md` 4.9。

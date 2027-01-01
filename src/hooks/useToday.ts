@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Task } from '@/types/domain';
 import { isOutOfPlay } from '@/types/domain';
 import { store } from '@/db';
-import { isPicked, picksOf, planDayOf, stillOurs, toLayOut, withPick, withoutPick, type LaidOut } from '@/lib/today';
+import { givesWay, isPicked, picksOf, planDayOf, stillOurs, toLayOut, withPick, withoutPick, type LaidOut } from '@/lib/today';
 import { goalOf } from '@/lib/daily';
 import type { TaskTreeIndex } from '@/lib/taskTree';
 import type { Outlook } from '@/lib/blueprint';
@@ -23,7 +23,7 @@ const LAID_OUT = 'certain.today.laidOut';
  *  menu read and write the same one. The app sees to it until the user first
  *  changes it or finishes something, and from then on leaves it alone
  *  (docs/views/today.md D1). */
-export function useToday(o: { tasks: Task[]; index: TaskTreeIndex; startHour: number; ready: boolean; auto: boolean; plan: () => Outlook; refresh: () => Promise<void> | void }): TodayControl {
+export function useToday(o: { tasks: Task[]; index: TaskTreeIndex; startHour: number; ready: boolean; auto: boolean; plan: (tasks: Task[]) => Outlook; refresh: () => Promise<void> | void }): TodayControl {
   const { tasks, startHour, ready, auto, refresh } = o;
   const [day, setDay] = useState(() => planDayOf(Date.now(), startHour));
   useEffect(() => {
@@ -47,16 +47,16 @@ export function useToday(o: { tasks: Task[]; index: TaskTreeIndex; startHour: nu
         const begun = was?.day === day;
         if (begun && !stillOurs(now, was)) return;
         const at = Date.now();
-        // One that has since been split gives way to its parts.
-        const split = picksOf(now, day).filter((t) => t.plannedFor!.some((p) => p.day === day && p.auto) && (index.childrenOf.get(t.id) ?? []).some((c) => now.some((x) => x.id === c && !isOutOfPlay(x))));
-        const next = now.map((t) => (split.includes(t) ? { ...t, plannedFor: withoutPick(t, day) } : t));
-        const ids = toLayOut(next, day, plan().days.get(day), (id) => goalOf(id, index));
-        if (begun && !ids.length && !split.length) return;
+        // One that has since been split, or has turned out too big for a day, gives way.
+        const out = givesWay(now, day, index, plan(now).whole);
+        const next = now.map((t) => (out.includes(t.id) ? { ...t, plannedFor: withoutPick(t, day) } : t));
+        const ids = toLayOut(next, day, plan(next).days.get(day), (id) => goalOf(id, index));
+        if (begun && !ids.length && !out.length) return;
         const byId = new Map(next.map((t) => [t.id, t] as const));
-        for (const t of split) await store.updateTask(t.id, { plannedFor: byId.get(t.id)!.plannedFor });
+        for (const id of out) await store.updateTask(id, { plannedFor: byId.get(id)!.plannedFor });
         for (const [i, id] of ids.entries()) await store.updateTask(id, { plannedFor: withPick(byId.get(id)!, day, at + i, true) });
-        await store.setKV(LAID_OUT, { day, ids: [...(begun ? was.ids.filter((id) => !split.some((t) => t.id === id)) : []), ...ids] } satisfies LaidOut);
-        if (ids.length || split.length) await latest.current.refresh();
+        await store.setKV(LAID_OUT, { day, ids: [...(begun ? was.ids.filter((id) => !out.includes(id)) : []), ...ids] } satisfies LaidOut);
+        if (ids.length || out.length) await latest.current.refresh();
       } finally {
         doing.current = false;
       }

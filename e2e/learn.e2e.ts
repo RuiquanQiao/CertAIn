@@ -15,7 +15,7 @@ async function start(page: Page, lang: 'zh' | 'en') {
     (window as any).script = (asked: string) => {
       const mine = asked.includes('你现在对他的认识');
       if (mine) (window as any).reviews = ((window as any).reviews ?? 0) + 1;
-      return { text: mine ? JSON.stringify({ changes: [{ n: 2, text: long, section: '目标', said: '合同我不签了' }, { text: '讨厌客套', section: '脾性与相处方式', said: '说话别客气' }, { text: '他很焦虑', said: '我很焦虑' }] }) : '{"tasks":[]}' };
+      return { text: mine ? JSON.stringify({ changes: [{ n: 2, text: long, section: '目标', said: '合同我不签了' }, { text: '讨厌客套', section: '脾性', said: '说话别客气' }, { text: '他很焦虑', said: '我很焦虑' }] }) : '{"tasks":[]}' };
     };
   }, { mem: MEM, long: LONG });
   await page.addInitScript((language) => {
@@ -41,7 +41,7 @@ for (const lang of ['zh', 'en'] as const)
     await page.setViewportSize({ width: 1200, height: 900 });
     await start(page, lang);
     await expect.poll(() => memory(page), { timeout: 60_000 }).toContain('讨厌客套');
-    expect(await memory(page)).toBe(`## 志向\n- 让自己的陶器有人记住\n\n## 目标\n- ${LONG}\n\n## 脾性与相处方式\n- 讨厌客套`);
+    expect(await memory(page)).toBe(`## 志向\n- 让自己的陶器有人记住\n\n## 目标\n- ${LONG}\n\n## 脾性\n- 讨厌客套`);
     // On the assistant's own page, by a name that says whose it is, and nowhere else.
     await expect(page.getByRole('button', { name: /^(用户画像|Profile|User profile)$/ })).toHaveCount(0);
     await page.locator('[data-view=agent], [data-chat-toggle]').first().click();

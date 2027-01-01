@@ -9,10 +9,11 @@ import { sortSources } from '@/lib/agent/sources';
 import { chatsReady, passOn, theMessages, theRun, wake } from '@/lib/agent/chats';
 import { nextPassed, passedOn } from '@/lib/agent/inbox';
 import { SURVEY, loadLinked, markSurveyed, toSurvey } from '@/lib/agent/linked';
-import { loadLearned, review, toReview } from '@/lib/agent/learn';
+import { loadLearned, review, tellApart, toReview, toTellApart } from '@/lib/agent/learn';
 import { AFTER_CHANGES, lookOver, lookedOver, worthALook } from '@/lib/agent/noticed';
+import { MEND, gaps, mended, toMend } from '@/lib/agent/structure';
 import { watchLineage } from '@/lib/agent/lineage';
-import { languageOf, loadStanding, watchAgenda, watchBlueprint, watchDates, watchLate, watchNotebook, watchOverruns, watchSources, watchWorld, worldDue, type StandingInput } from '@/lib/standing';
+import { languageOf, loadStanding, outlookOf, watchAgenda, watchBlueprint, watchDates, watchLate, watchNotebook, watchOverruns, watchSources, watchWorld, worldDue, type StandingInput } from '@/lib/standing';
 import { indexTalk } from '@/lib/agent/topics';
 import { learnFrom } from '@/lib/agent/craft';
 import { hereToday, watchPresence } from '@/lib/presence';
@@ -70,6 +71,7 @@ export function useStandingBy(o: Input): void {
     let learnAfter = 0;
     let surveyFrom = 0;
     let craftFrom = 0;
+    let mendFrom = 0;
     let indexFrom = 0;
     let drawFrom = Date.now() + SOURCES_AFTER_MS;
     let drawing = false;
@@ -119,9 +121,22 @@ export function useStandingBy(o: Input): void {
             else surveyFrom = Date.now() + RETRY_MS;
           }
         }
+        // Whether the plan holds together: what leads nowhere, what no day can hold (2.6).
+        if (ai && on && Date.now() >= mendFrom && chatsReady() && !theRun()) {
+          const i = await read();
+          const found = await toMend(gaps(i.tasks, i.index, outlookOf(i)), theMessages(), i.now);
+          if (found.length) {
+            if (await wake(MEND(found), 'structure')) await mended(found, i.now);
+            else mendFrom = Date.now() + RETRY_MS;
+          }
+        }
         // What the user has said about themselves since the last look (2.21).
         if (ai && Date.now() >= learnAfter && chatsReady() && !theRun()) {
           await loadLearned();
+          if (toTellApart()) await tellApart(ai).catch((e: unknown) => {
+            learnAfter = Date.now() + RETRY_MS;
+            console.warn('[learn]', e);
+          });
           const said = toReview(theMessages(), Date.now());
           if (said.length) await review(ai, said, await store.listTasks()).catch((e: unknown) => {
             learnAfter = Date.now() + RETRY_MS;

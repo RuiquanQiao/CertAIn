@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Circle, CircleCheck, CircleHelp, ImageUp, ListPlus, MessageSquareText, Newspaper, NotebookPen, Plus, Rss, Trash2, Undo2, UserCircle2 } from 'lucide-react';
+import { Check, Circle, CircleCheck, CircleHelp, Handshake, ImageUp, ListPlus, MessageSquareText, Newspaper, NotebookPen, Plus, Rss, Trash2, Undo2, UserCircle2 } from 'lucide-react';
 import clsx from 'clsx';
 import { store } from '@/db';
 import type { Task, TimeBlock, ViewKey } from '@/types/domain';
@@ -8,7 +8,7 @@ import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { addNote, closeNote, dropNote, editNote, loadNotebook, reopenNote, useNotebook, type NotebookEntry } from '@/lib/agent/notebook';
 import { loadSources } from '@/lib/agent/sources';
 import { dropAim, dropTrial, loadSelf, takeUp, useSelf } from '@/lib/agent/self';
-import { loadCraft, strike, useHabits } from '@/lib/agent/craft';
+import { loadCraft } from '@/lib/agent/craft';
 import { planDayOf } from '@/lib/today';
 import { DateTimePicker } from '@/components/ui/DateTimePicker';
 import { tip } from '@/components/ui/tip';
@@ -24,14 +24,14 @@ import { Changes } from './Blueprint';
 import { Brief } from './Brief';
 import { Places } from './Places';
 import { Sources } from './Sources';
-import { Told } from './Told';
+import { Ways } from './Ways';
 import { TakenIn, WorkLog } from './WorkLog';
 import { Day, TaskLink, act, button, dim, head } from './parts';
 
 /** `look` is reached through its portrait, the rest are listed. */
-const LISTED = ['talk', 'brief', 'notes', 'you', 'sources', 'how'] as const;
+const LISTED = ['talk', 'brief', 'notes', 'you', 'ways', 'sources', 'how'] as const;
 export type Section = (typeof LISTED)[number] | 'look';
-const ICONS = { talk: MessageSquareText, brief: Newspaper, notes: NotebookPen, you: UserCircle2, sources: Rss, how: CircleHelp };
+const ICONS = { talk: MessageSquareText, brief: Newspaper, notes: NotebookPen, you: UserCircle2, ways: Handshake, sources: Rss, how: CircleHelp };
 const field =
   'field-sizing-content block w-full min-w-0 resize-none bg-transparent text-body outline-none placeholder:text-[var(--color-fg-dim)]';
 /**
@@ -104,12 +104,12 @@ export function AssistantPage({ section, onSection, chat, profile, tasks, blocks
                   : section === 'notes' ? <div className="space-y-9">
                     {/* For whoever has Today switched off, this is where it is asked and told. */}
                     {!views.includes('today') && <><Attention tasks={tasks} blocks={blocks} onSelectTask={onSelectTask} onChange={onChange} /><Changes tasks={tasks} onSelectTask={onSelectTask} onChange={onChange} /></>}
-                    <Told tasks={tasks} onSelectTask={onSelectTask} onTalk={() => onSection('talk')} onProfile={() => onSection('you')} onDiscuss={onDiscuss} />
                     <WorkLog />
                     <Notes tasks={tasks} onSelectTask={onSelectTask} onChange={onChange} />
                     <TakenIn onSelectTask={onSelectTask} has={(id) => tasks.some((x) => x.id === id)} />
-                    <Habits /><Places /><Self /></div>
+                    <Places /><Self /></div>
                   : section === 'you' ? profile
+                  : section === 'ways' ? <Ways />
                   : section === 'sources' ? <Sources tasks={tasks} onSelectTask={onSelectTask} />
                   : section === 'how' ? <HowItWorks views={orderViews(views, prefs.sidebarOrder)} onView={onView} full />
                   : <Looks />}
@@ -146,31 +146,6 @@ function Presence({ name, onLook, looking }: { name: string; onLook: () => void;
         {t(mood === 'calm' ? `assistant.invite.${Math.floor(n) % INVITES}` : `assistant.mood.${mood}`)}
       </p>
     </div>
-  );
-}
-
-// ── How it has learned to work for the user ──────────────────────────────
-function Habits() {
-  const t = useT();
-  const habits = useHabits();
-  return (
-    <section data-habits>
-      <h3 className={head}>{t('craft.title')}</h3>
-      <p className={clsx(dim, 'mt-1')}>{t(habits.length ? 'craft.hint' : 'craft.none')}</p>
-      {habits.length > 0 && (
-        <ul className="mt-3 divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
-          {habits.map((h) => (
-            <li key={h.id} className="flex items-start gap-1 py-2">
-              <div className="min-w-0 flex-1 py-1 [overflow-wrap:anywhere]">
-                <p className="text-body">{h.text}</p>
-                {h.from && <p className={dim}>{t('craft.from', { x: h.from })}</p>}
-              </div>
-              <button type="button" className={act} onClick={() => void strike(h.id)} {...tip(t('craft.strike'))}><Trash2 size={ICON.md} /></button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
   );
 }
 

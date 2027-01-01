@@ -71,6 +71,24 @@ describe('how matters are understood', () => {
     const was: Topic[] = [{ id: 'a', title: '展览', points: [{ at: 1, text: '旧' }, { at: 9, text: '不在此次' }] }];
     expect(withPoints(was, [{ m: 1, topic: 'T1', text: '新', said: '场地定在社区中心' }], list)[0]!.points.map((p) => p.text)).toEqual(['不在此次', '新']);
   });
+  it('read over again, the same sentence quoted a little longer does not stand twice', () => {
+    const was: Topic[] = [{ id: 'a', title: '展览', points: [{ at: 1, text: '场地', said: '场地定在社区中心' }, { at: 2, text: '不在此次', said: '好' }] }];
+    const out = withPoints(was, [{ m: 1, topic: 'T1', text: '场地已定', said: '场地定在 社区中心，改为' }], list)[0]!;
+    expect(out.points.map((p) => p.text)).toEqual(['不在此次', '场地已定']);
+  });
+  it('doubles kept by an earlier version are gone once it is read, and the understanding is written anew', async () => {
+    kv.set('certain.topics.v1', { v: 3, readTo: NOW, topics: [{ id: 'a', title: '展览', gist: '旧的理解', points: [
+      { at: 1, text: '场地已定', said: '场地定在社区中心' }, { at: 1, text: '场地', said: '好，场地定在社区中心' }, { at: 1, text: '招生', said: '兼职不找了，改为招学员' },
+    ] }] });
+    await loadTopics();
+    let asked = '';
+    const ai = { chat: async ({ messages: m }: { messages: ChatMessage[] }) => ((asked = m.map((x) => x.content).join('\n')), { content: JSON.stringify({ points: [], matters: [{ topic: 'T1', gist: '新的理解' }] }) }) } as unknown as AIProvider;
+    await indexTalk(ai, [msg(1, '场地定在社区中心')], NOW + 60 * MIN);
+    expect(asked).toContain('须重写');
+    expect(saved().topics[0]!.points.map((p) => p.text)).toEqual(['场地', '招生']);
+    expect(saved().topics[0]).toMatchObject({ gist: '新的理解' });
+    expect(saved().topics[0]!.stale).toBeUndefined();
+  });
   it('one matter turns into another, never both ways; taken up again it is over no more', () => {
     const t = (id: string, title: string): Topic => ({ id, title, points: [] });
     const out = withMatters([t('a', '兼职'), t('b', '招生')], [{ topic: 'T1', gist: '增加收入', over: true, by: '招生', why: '收入相当' }, { topic: 'T2', over: true, by: 'T1' }], 5);

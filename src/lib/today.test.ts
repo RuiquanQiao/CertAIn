@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Task, TaskRelation } from '@/types/domain';
 import { buildTaskTreeIndex, isGoalTask } from './taskTree';
-import { carriedOver, dayResult, donePatch, finishedByGoal, picksOf, planDayOf, stillOurs, toLayOut, withPick, withoutPick } from './today';
+import { carriedOver, dayResult, donePatch, finishedByGoal, givesWay, picksOf, planDayOf, stillOurs, toLayOut, withPick, withoutPick } from './today';
 
 const at = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m).getTime();
 const day = (d: number) => planDayOf(at(d, 12), 5);
@@ -52,6 +52,13 @@ describe('Today', () => {
     tasks[4] = task('p', { plannedFor: on(28) });
     expect(toLayOut(tasks, day(28), shares, (id) => id[0]!)).toHaveLength(2);
     expect(toLayOut(tasks, day(28), undefined, (id) => id)).toEqual([]);
+  });
+
+  it('what the app put there gives way once split or too big for a day; what the user put there stays', () => {
+    const auto = (id: string, o: Partial<Task> = {}) => task(id, { plannedFor: [{ day: day(28), at: 1, auto: true }], ...o });
+    const tasks = [auto('split'), task('part'), auto('big'), auto('fine'), task('mine', { plannedFor: on(28) })];
+    const index = buildTaskTreeIndex(tasks, [{ id: 'r', type: 'contains', fromTaskId: 'split', toTaskId: 'part', createdAt: 0 }]);
+    expect(givesWay(tasks, day(28), index, [{ id: 'big' }, { id: 'mine' }])).toEqual(['split', 'big']);
   });
 
   it('the app sees to the day until the user has touched it', () => {
