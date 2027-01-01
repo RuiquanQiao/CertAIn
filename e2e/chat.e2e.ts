@@ -23,7 +23,7 @@ const script = (page: Page, s: { text?: string; wait?: boolean; search?: string[
     w.asked = [];
     w.script = (asked: string) => (w.asked.push(asked), { text: s.text ?? `回复 ${w.asked.length}`, wait: s.wait, search: s.search });
   }, s);
-const finish = (page: Page) => page.waitForFunction(() => ((window as any).finish ? ((window as any).finish(), true) : false));
+const finish = (page: Page) => page.waitForFunction(() => ((window as any).finish ? ((window as any).finish(), true) : false), undefined, FIRST_REPLY);
 /** A page of a PDF with one line on it. */
 function pdf(line: string): Buffer {
   const text = `BT /F1 18 Tf 40 100 Td (${line}) Tj ET`;
