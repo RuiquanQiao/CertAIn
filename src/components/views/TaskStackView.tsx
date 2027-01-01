@@ -1157,11 +1157,7 @@ export function TaskStackView({
               updatePrefs({ stackTuning: { dailyWindowDays } });
             }}
             onPage={(delta) => setDayPage((p) => Math.max(0, p + delta))}
-            onAdoptAverage={() =>
-              updatePrefs({
-                stackTuning: { dailyHours: Math.max(0.5, Number(dailyStackAvgH.toFixed(1))) },
-              })
-            }
+            onUseAverage={set ? () => updatePrefs({ stackTuning: { dailyHours: 0 } }) : undefined}
             fmtDay={fmtDay}
             t={t}
           />
@@ -1310,7 +1306,7 @@ function DailyInputBars({
   avgStackH,
   onWindow,
   onPage,
-  onAdoptAverage,
+  onUseAverage,
   fmtDay,
   t,
 }: {
@@ -1321,7 +1317,8 @@ function DailyInputBars({
   avgStackH: number;
   onWindow: (n: number) => void;
   onPage: (delta: number) => void;
-  onAdoptAverage: () => void;
+  /** Only when the hours a day are the user's own number. */
+  onUseAverage?: () => void;
   fmtDay: (ms: number) => string;
   t: (key: string, vars?: Record<string, string | number>) => string;
 }) {
@@ -1511,13 +1508,12 @@ function DailyInputBars({
           <span {...tip(t('stack.dailyAvgTip'))}>
             {t('stack.dailyAvg', { h: avgStackH.toFixed(1), assumed: Number(dailyHours.toFixed(1)) })}
           </span>
-          {Math.abs(avgStackH - dailyHours) >= 0.2 && avgStackH > 0 && (
+          {onUseAverage && (
             <button
-              onClick={onAdoptAverage}
-              {...tip(t('stack.dailyAdoptTip'))}
+              onClick={onUseAverage}
               className="rounded border border-[var(--color-border)] px-1.5 py-0.5 text-micro transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]"
             >
-              {t('stack.dailyAdopt', { h: avgStackH.toFixed(1) })}
+              {t('stack.knob.dailyHoursBack')}
             </button>
           )}
         </span>
