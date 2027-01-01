@@ -113,7 +113,7 @@ test('in the settings: tidying is switched off, the recogniser removed; what it 
   });
   await page.reload();
   await toAgent(page);
-  await page.locator('[data-assistant-tab=notes]').click();
+  await page.locator('[data-assistant-tab=ways]').click();
   const habits = page.locator('[data-habits]');
   await expect(habits.locator('li')).toHaveCount(2);
   await habits.scrollIntoViewIfNeeded();

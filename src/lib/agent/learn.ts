@@ -292,7 +292,9 @@ export const toTellApart = () => ready && !data.apart;
 export async function tellApart(ai: AIProvider, at = Date.now()): Promise<Learned[]> {
   await Promise.all([loadLearned(), loadNotebook()]);
   if (data.apart) return [];
-  setMemory(getMemory().replace(/^(#{1,6}\s+)脾性与相处方式\s*$/m, '$1脾性'));
+  const was = getMemory();
+  const now = was.replace(/^(#{1,6}\s+)脾性与相处方式\s*$/m, '$1脾性');
+  if (now !== was) setMemory(now);
   const rules = getRules().filter((r) => !r.over);
   const facts = factsOf(getMemory());
   const notes = theNotes().filter((n) => !n.doneAt && n.due === undefined && !n.taskId);
