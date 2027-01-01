@@ -117,7 +117,7 @@ test('news from outside: on the page, only what cannot wait in the conversation,
     };
   });
   await page.getByRole('button', { name: '设置' }).first().click();
-  await page.getByRole('button', { name: '日期与时间' }).click();
+  await page.locator('[data-settings-page=assistant]').click();
   await shot(page, 'settings');
   expect(await misfits(page)).toEqual([]);
   await page.locator('[data-world-now]').click();

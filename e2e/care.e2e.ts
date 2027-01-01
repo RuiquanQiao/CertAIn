@@ -138,7 +138,7 @@ test('switched off in Settings, nothing is touched', async ({ page }) => {
   await page.waitForTimeout(1500);
   expect(await tasks(page)).toMatchObject({ a: { in: -1 } });
   await page.locator('[data-open-settings]').click();
-  await page.getByRole('button', { name: '日期与时间' }).click();
+  await page.locator('[data-settings-page=assistant]').click();
   await expect(page.getByText('自动补全与排期', { exact: true })).toBeVisible();
   await page.screenshot({ path: '.cache/people/care-settings.png' });
 });

@@ -1,5 +1,5 @@
 /** Opens Settings on one of its pages, from anywhere. */
-export type SettingsPage = 'features' | 'looks' | 'rules' | 'ai' | 'time' | 'data';
+export type SettingsPage = 'features' | 'looks' | 'assistant' | 'rules' | 'ai' | 'time' | 'data';
 
 const EVENT = 'certain:settings';
 export const openSettings = (page: SettingsPage): void => {

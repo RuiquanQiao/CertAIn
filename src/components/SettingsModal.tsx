@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
-import { Blocks, Clock, Coffee, Database, Leaf, ListChecks, Monitor, Moon, Palette, Search, Sparkles, Sun, type LucideIcon } from 'lucide-react';
+import { Blocks, Clock, Coffee, Database, Leaf, ListChecks, Monitor, Moon, Palette, Search, Sparkles, Sun, UserRound, type LucideIcon } from 'lucide-react';
 import {
   FEATURE_GROUPS, featureInfo, featuresOf, modulePitch, switchFeatures, type FeatureKey,
 } from '@/lib/modules';
@@ -31,6 +31,7 @@ import { ICON } from '@/lib/iconSize';
 const PAGES: { key: SettingsPage; icon: LucideIcon }[] = [
   { key: 'features', icon: Blocks },
   { key: 'looks', icon: Palette },
+  { key: 'assistant', icon: UserRound },
   { key: 'rules', icon: ListChecks },
   { key: 'ai', icon: Sparkles },
   { key: 'time', icon: Clock },
@@ -95,6 +96,7 @@ export function SettingsModal({ page, onPage, onClose, ...props }: SettingsProps
           <div ref={body} className="min-h-0 min-w-0 flex-1 overflow-y-auto px-6 pb-8 pt-5">
             {page === 'features' && <Features {...props} />}
             {page === 'looks' && <Looks {...props} />}
+            {page === 'assistant' && <Assistant {...props} />}
             {page === 'rules' && <RulesSection />}
             {page === 'ai' && <AiSection />}
             {page === 'time' && <Time {...props} />}
@@ -340,11 +342,22 @@ function Time({ prefs, onChange }: SettingsProps) {
           options={Array.from({ length: 13 }, (_, h) => ({ value: h, label: `${String(h).padStart(2, '0')}:00` }))}
         />
       </Row>
-      <Row label={t('settings.autoFill')} hint={t('settings.autoFill.hint')}>
-        <Switch on={prefs.autoFill} onChange={(v) => onChange({ autoFill: v })} label={t('settings.autoFill')} />
-      </Row>
+    </div>
+  );
+}
+
+// ── The assistant ──────────────────────────────────────────────────────────
+
+/** What it may do by itself, and how it listens and looks about. */
+function Assistant({ prefs, onChange }: SettingsProps) {
+  const t = useT();
+  return (
+    <div className="space-y-5">
       <Row label={t('approval')} hint={t('settings.approval.hint')}>
         <Select<'ask' | 'auto'> fit value={prefs.approval} onChange={(approval) => onChange({ approval })} options={(['ask', 'auto'] as const).map((v) => ({ value: v, label: t(`approval.${v}`) }))} />
+      </Row>
+      <Row label={t('settings.autoFill')} hint={t('settings.autoFill.hint')}>
+        <Switch on={prefs.autoFill} onChange={(v) => onChange({ autoFill: v })} label={t('settings.autoFill')} />
       </Row>
       {!DEMO && <VoiceRows tidy={prefs.voiceTidy} onTidy={(voiceTidy) => onChange({ voiceTidy })} />}
       {!DEMO && <WorldWatch days={prefs.worldWatch} onChange={(worldWatch) => onChange({ worldWatch })} />}
@@ -441,7 +454,6 @@ function Data({ onReset }: SettingsProps) {
 // ── Parts ──────────────────────────────────────────────────────────────────
 
 /** A setting: its name and what it means, and the control beside or below. */
-/** How often the assistant looks at the world outside, and doing it now. */
 /** The recogniser on this computer, and what is done with its text. */
 function VoiceRows({ tidy, onTidy }: { tidy: boolean; onTidy: (on: boolean) => void }) {
   const t = useT();
@@ -468,6 +480,7 @@ function VoiceRows({ tidy, onTidy }: { tidy: boolean; onTidy: (on: boolean) => v
   );
 }
 
+/** How often the assistant looks at the world outside, and doing it now. */
 function WorldWatch({ days, onChange }: { days: number; onChange: (days: number) => void }) {
   const t = useT();
   const { lastAt, failedAt, searching } = useWorldState();

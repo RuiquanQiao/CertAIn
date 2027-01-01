@@ -100,3 +100,32 @@ test('the diary is written as heard: no model is sent it', async ({ page }) => {
   expect(await page.evaluate(() => (window as any).sent.slice().map((m: unknown) => JSON.stringify(m)).filter((s: string) => s.includes('桃艺展')).length)).toBe(0);
   expect(before).toBeGreaterThanOrEqual(0);
 });
+
+test('in the settings: tidying is switched off, the recogniser removed; what it learned is listed', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 1100 });
+  await start(page, true);
+  await page.evaluate(async () => {
+    const { store } = await import(/* @vite-ignore */ '/src/db/index.ts' as string);
+    await store.setKV('certain.craft.v1', { struck: [], readTo: 0, habits: [
+      { id: 'a', text: '一周的内容合成一件任务，标题写到哪里为止。', from: '12 月 30 日去掉了按小节拆分的五件任务，保留合并后的一件', at: Date.now() },
+      { id: 'b', text: '英文名称保留原文，不译成中文。'.repeat(6), from: '', at: Date.now() },
+    ] });
+  });
+  await page.reload();
+  await toAgent(page);
+  await page.locator('[data-assistant-tab=notes]').click();
+  const habits = page.locator('[data-habits]');
+  await expect(habits.locator('li')).toHaveCount(2);
+  await habits.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: '.cache/playwright/voice-habits.png' });
+  expect(await misfits(page)).toEqual([]);
+  await habits.locator('li').first().getByRole('button').click();
+  await expect(habits.locator('li')).toHaveCount(1);
+  await page.evaluate(async () => (await import(/* @vite-ignore */ '/src/lib/openSettings.ts' as string)).openSettings('assistant'));
+  const tidying = page.getByRole('switch', { name: '整理语音文字' });
+  await tidying.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: '.cache/playwright/voice-settings.png' });
+  expect(await misfits(page)).toEqual([]);
+  await tidying.click();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('certain.appPrefs.v1')!).voiceTidy)).toBe(false);
+});

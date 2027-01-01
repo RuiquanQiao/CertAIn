@@ -60,17 +60,19 @@ for (const language of ['zh', 'en'])
       await page.goto('/');
       await page.locator('[data-open-settings]').click();
       const found: string[] = [];
-      for (const key of ['features', 'looks', 'ai', 'time', 'data']) {
+      for (const key of ['features', 'looks', 'assistant', 'ai', 'time', 'data']) {
         await page.locator(`[data-settings-page=${key}]`).click();
         await page.mouse.move(0, 0);
         await page.waitForTimeout(250);
         for (const f of [...(await wrong(page)), ...(await misfits(page)), ...(await misaligned(page))]) found.push(`[${key}] ${f}`);
         await page.screenshot({ path: `.cache/people/set-${language}-${look}-${key}.png` });
-        if (key === 'time') {
-          const s = page.getByRole('switch');
+        if (key === 'assistant') {
+          const s = page.getByRole('switch').first();
           await expect(s).toHaveAttribute('aria-checked', 'true');
           await s.click();
           await expect(s).toHaveAttribute('aria-checked', 'false');
+        }
+        if (key === 'time') {
           // Choosing another value does not change the width.
           const box = page.locator('[data-setting] [role=combobox]').first();
           const before = (await box.boundingBox())!.width;

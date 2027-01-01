@@ -405,6 +405,7 @@ export const DICT: Record<string, Entry> = {
   'feature.usage': { zh: 'AI 用量', en: 'AI usage' },
   'settings.page.features': { zh: '功能', en: 'Features' },
   'settings.page.looks': { zh: '外观', en: 'Appearance' },
+  'settings.page.assistant': { zh: '助手', en: 'Assistant' },
   'settings.page.rules': { zh: 'AI 规则', en: 'AI rules' },
   'rules.mine': { zh: '我的要求', en: 'Your requirements' },
   'rules.mine.hint': { zh: 'AI 每次回答、规划和补全任务时都会遵守，更换 AI 服务后依然有效。也可在对话中直接提出，确认后自动记入此处。', en: 'Followed in every answer, plan and filled-in task, whichever AI service is in use. You can also state one in the conversation; once you approve it, it is added here.' },
