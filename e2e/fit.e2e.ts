@@ -270,3 +270,11 @@ test('ranked climb in a half-width column: a game is one line, activity and type
   await page.screenshot({ path: '.cache/playwright/rank-half.png' });
   expect(await misfits(page)).toEqual([]);
 });
+
+test('the swimlane axis may end a day or two into a month', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await page.clock.install({ time: new Date(2027, 0, 1, 18, 30) });
+  await start(page, { language: 'en', typeface: 'mono', fontSize: 'lg', look: 'certain', modules: { views: ['swimlane', 'agent'] } });
+  expect(await misfits(page)).toEqual([]);
+  await expect(page.locator('main').getByText('Feb 2027')).toBeVisible();
+});

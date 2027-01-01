@@ -1080,10 +1080,11 @@ export function TaskSwimlaneView({
                 {monthSpans.map((m) => (
                   <div
                     key={m.startIdx}
-                    className="overflow-hidden whitespace-nowrap border-r border-[var(--color-border)]/40 px-1 text-micro leading-5 text-[var(--color-fg-dim)]"
+                    className="@container overflow-hidden whitespace-nowrap border-r border-[var(--color-border)]/40 px-1 text-micro leading-5 text-[var(--color-fg-dim)]"
                     style={{ width: m.len * dayW }}
                   >
-                    {m.label}
+                    {/* A month of which only a few days show goes unnamed rather than cut. */}
+                    <span className="hidden @min-[6em]:inline">{m.label}</span>
                   </div>
                 ))}
               </div>

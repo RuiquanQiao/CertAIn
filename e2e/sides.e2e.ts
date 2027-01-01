@@ -113,6 +113,7 @@ test('each thing told is listed with where it went', async ({ page }) => {
 });
 
 test('what another tool leaves in the inbox becomes a message, once', async ({ page }) => {
+  test.setTimeout(120_000); // The app looks once a minute.
   await page.setViewportSize({ width: 1200, height: 900 });
   await page.addInitScript(() => {
     const r = { active: 'main', list: [{ id: 'main', name: 'Mine', db: 'certain', dir: 'D:\\Docs\\Mine' }] };
