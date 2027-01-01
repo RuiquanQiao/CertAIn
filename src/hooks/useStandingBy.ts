@@ -10,6 +10,7 @@ import { chatsReady, passOn, theMessages, theRun, wake } from '@/lib/agent/chats
 import { nextPassed, passedOn } from '@/lib/agent/inbox';
 import { SURVEY, loadLinked, markSurveyed, toSurvey } from '@/lib/agent/linked';
 import { loadLearned, review, toReview } from '@/lib/agent/learn';
+import { AFTER_CHANGES, lookOver, lookedOver, worthALook } from '@/lib/agent/noticed';
 import { watchLineage } from '@/lib/agent/lineage';
 import { languageOf, loadStanding, watchAgenda, watchBlueprint, watchDates, watchLate, watchNotebook, watchOverruns, watchSources, watchWorld, worldDue, type StandingInput } from '@/lib/standing';
 import { indexTalk } from '@/lib/agent/topics';
@@ -94,6 +95,16 @@ export function useStandingBy(o: Input): void {
           await watchBlueprint(await read());
           await watchNotebook(await read(), ai);
         }
+        // What the user has changed by hand (4.9): on record once finished, and
+        // gone over when they have left off.
+        {
+          const i = await read();
+          await lookOver(i.tasks, i.index, i.now);
+          if (ai && on && worthALook(i.now) && chatsReady() && !theRun()) {
+            await lookedOver(i.now);
+            await wake(AFTER_CHANGES, 'noticed');
+          }
+        }
         // What another tool has passed on (docs/ai-agent.md 6.2).
         if (ai && chatsReady() && !theRun()) {
           const p = await nextPassed().catch(() => null);
@@ -119,7 +130,7 @@ export function useStandingBy(o: Input): void {
         }
         // The contents of the conversation (6.2).
         if (ai && Date.now() >= indexFrom && chatsReady() && !theRun()) {
-          await indexTalk(lightAi(), theMessages(), Date.now()).catch((e: unknown) => {
+          await indexTalk(ai, theMessages(), Date.now()).catch((e: unknown) => {
             indexFrom = Date.now() + RETRY_MS;
             console.warn('[contents]', e);
           });
@@ -131,10 +142,10 @@ export function useStandingBy(o: Input): void {
             console.warn('[craft]', e);
           });
         }
-        if (ai && Date.now() >= agendaFrom && (await watchAgenda(await read(), ai).catch((e: unknown) => {
+        if (ai && Date.now() >= agendaFrom) await watchAgenda(await read(), ai).catch((e: unknown) => {
           agendaFrom = Date.now() + RETRY_MS;
           console.warn('[agenda]', e);
-        }))) await latest!.onChange();
+        });
         // How a field came to be what it is: minutes of reading, not waited for (5.6).
         if (ai && !drawing && Date.now() >= drawFrom && latest!.prefs.worldWatch > 0) {
           drawing = true;

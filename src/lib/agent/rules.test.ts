@@ -59,7 +59,7 @@ describe("the user's own requirements", () => {
 
   it('a long title is sent back once, and put right on the same line of the card', async () => {
     const c = ctx();
-    const make = (title: string, ref: string) => executeTool({ id: '1', name: 'create_task', arguments: { title, ref } }, c);
+    const make = (title: string, ref: string) => executeTool({ id: '1', name: 'create_task', arguments: { deadlineIso: '2030-01-31', title, ref } }, c);
     expect(await make('补完第一周的课', 'a')).not.toContain('过长');
     expect(await make('Submit the operating systems report', 'b')).not.toContain('过长');
     expect(await make('第2章：读完并手推感知机收敛性定理的证明', 'c')).toContain('过长');
@@ -82,7 +82,7 @@ describe("the user's own requirements", () => {
     const replies = [['第1章 概论', '第2章 感知机', '第3章 k近邻法'], ['啃完前两章']];
     const provider = {
       run: async (o: { messages: ChatMessage[]; callTool: (c: unknown) => Promise<string> }) => {
-        for (const title of replies[o.messages.length > 1 ? 1 : 0]!) await o.callTool({ id: title, name: 'create_task', arguments: { title } });
+        for (const title of replies[o.messages.length > 1 ? 1 : 0]!) await o.callTool({ id: title, name: 'create_task', arguments: { deadlineIso: '2030-01-31', title } });
         return { text: String(o.messages.length) };
       },
     } as unknown as AIProvider;

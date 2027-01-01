@@ -38,6 +38,7 @@ export type GraphWriteSource =
   | 'manual-drop'
   | 'manual-resize'
   | 'manual-add-child'
+  | 'manual-connect'
   | 'manual-detach';
 
 export interface GraphLogEntry {

@@ -1153,7 +1153,8 @@ export function TaskGraphView({
     const k = 1;
     setTransform({
       x: viewport.width / 2 - colCentreX * k,
-      y: TIME_AXIS_HEADER_H + 24,
+      // Clear of the toolbar, with room for the project written above a goal.
+      y: TIME_AXIS_HEADER_H + 86,
       k,
     });
   }, [viewport.width, viewport.height, timeAxis.currentWeekCol, timeAxis.weeks]);
@@ -1966,7 +1967,7 @@ export function TaskGraphView({
             rail = { railDx: t.x - s.x, railDy: t.y - s.y };
           }
           void (async () => {
-            await store.createRelation({
+            const made = await store.createRelation({
               fromTaskId: op.fromId,
               toTaskId: op.targetId!,
               type: 'precedes',
@@ -1974,6 +1975,14 @@ export function TaskGraphView({
               ...(toSide ? { toSide } : {}),
               ...(rail ?? {}),
             });
+            // Whatever the new line would run through makes way for it (P1).
+            const relations = [...relationsRef.current.filter((x) => x.id !== made.id), made];
+            const index = buildTaskTreeIndex(tasksRef.current, relations);
+            const { rels, fill } = withRailFallback(tasksRef.current, indexRef.current, relations, heightsRef.current, titleHeightsRef.current);
+            const { positions, railRebases } = resolveOverlaps(tasksRef.current, index, op.fromId, heightsRef.current, titleHeightsRef.current, { relations: rels, deform: 'none' });
+            recordGraphWrites('manual-connect', tasksRef.current, positions, index, op.fromId);
+            for (const [id, p] of positions) await store.updateTask(id, p);
+            for (const [id, v] of [...fill, ...railRebases]) await store.updateRelation(id, v);
             await onChange();
           })();
         }
@@ -1981,7 +1990,7 @@ export function TaskGraphView({
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
     },
-    [setOp, screenToWorld, isValidConnect, onChange],
+    [setOp, screenToWorld, isValidConnect, onChange, withRailFallback],
   );
 
   // ── Create child / delete edge ──────────────────────────────────────────
@@ -4260,6 +4269,12 @@ const NodeView = memo(function NodeView({
     },
   } as const;
 
+  // Which project a goal is a stage of (docs/ai-agent.md 2.6): above the box, in
+  // the gap every goal has there, so that nothing is laid out differently for it.
+  const caption = depth === 0 && task.project ? (
+    <span data-graph-project className="pointer-events-none absolute -top-5 left-0.5 max-w-full truncate text-caption leading-4 text-[var(--color-fg-dim)]">{task.project}</span>
+  ) : null;
+
   if (isContainer) {
     return (
       <div
@@ -4310,6 +4325,7 @@ const NodeView = memo(function NodeView({
         <span className="absolute bottom-2 right-3 text-micro leading-none">{metrics}</span>
         {showHandles && resizeHandles}
         {addChildBtn}
+        {caption}
         {ports}
       </div>
     );
@@ -4369,6 +4385,7 @@ const NodeView = memo(function NodeView({
       </div>
       {showHandles && resizeHandles}
       {addChildBtn}
+      {caption}
       {ports}
     </div>
   );

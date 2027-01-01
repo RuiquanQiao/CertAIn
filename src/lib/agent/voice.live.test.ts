@@ -46,7 +46,7 @@ describe.runIf(LIVE)('how it speaks and what it is after, live', () => {
     };
     const item = (url: string, title: string, from: string) => ({ id: url, title, summary: pages[url]!, url, at: now - 3_600_000, from, foundAt: now, tier: 'read' as const });
     const [calm, door] = await Promise.all([
-      workDay({ ...o, provider: liveProvider(), items: [item('https://claymonthly.com/1', '三种灰釉的配方与烧成曲线', '陶艺月刊')], outlook: '按目前的投入推算：\n- 春季市集前烧出三十件成品：预计晚 6 天\n今天的变动（蓝图上已画出，不必告知）：「春季市集前烧出三十件成品」推迟 6 天。' }),
+      workDay({ ...o, provider: liveProvider(), items: [item('https://claymonthly.com/1', '三种灰釉的配方与烧成曲线', '陶艺月刊')], outlook: '按目前的投入推算：\n- 春季市集前烧出三十件成品：预计晚 6 天\n今天的变动（「今天」页上已画出，不必告知）：「春季市集前烧出三十件成品」推迟 6 天。' }),
       workDay({ ...o, provider: liveProvider(), items: [item('https://springfair.org/notice', '春季市集摊位报名截止时间提前至明日 18:00', '春季市集组委会')], outlook: '' }),
     ]);
     console.log(JSON.stringify([calm, door], null, 1));

@@ -9,13 +9,13 @@ import { open, READY } from './fakeClaude';
 
 const DAY = 86_400_000;
 const shot = (page: Page, name: string) => page.screenshot({ path: `.cache/playwright/blueprint-${name}.png` });
-const at = (page: Page) => page.locator('main [data-blueprint-page]');
+const at = (page: Page) => page.locator('main [data-today-view]');
 const own = (page: Page) => page.locator('[data-assistant-page]');
 async function brief(page: Page) {
   await page.locator('[data-chat-toggle]').click();
   await page.locator('[data-assistant-tab=brief]').click();
 }
-const ALL = ['today', 'checklist', 'table', 'calendar', 'kanban', 'graph', 'stack', 'swimlane', 'timeline', 'timeBlocks', 'schedule', 'diary', 'analytics', 'desk', 'agent'];
+const ALL = ['today', 'checklist', 'table', 'calendar', 'kanban', 'graph', 'stack', 'swimlane', 'timeline', 'timeBlocks', 'schedule', 'diary', 'analytics', 'agent'];
 const prefs = (page: Page, p: object) => page.addInitScript((p) => localStorage.getItem('certain.appPrefs.v1') || localStorage.setItem('certain.appPrefs.v1', JSON.stringify(p)), { onboarded: true, language: 'zh', theme: 'light', autoFill: false, chat: { open: false }, ...p });
 
 /** Three goals, one of them late; two hours a day on record; yesterday the
@@ -83,21 +83,21 @@ async function seed(page: Page, lang: 'zh' | 'en', long = false) {
   }, { DAY, en: lang === 'en', long });
 }
 async function start(page: Page, lang: 'zh' | 'en', more: object = {}, long = false) {
-  await prefs(page, { language: lang, modules: { views: ['today', 'table', 'graph', 'desk', 'agent'] }, ...more });
+  await prefs(page, { language: lang, modules: { views: ['today', 'table', 'graph', 'agent'] }, ...more });
   await open(page, READY, lang);
   await seed(page, lang, long);
   await page.reload();
-  await page.locator('[data-view=desk]').click();
+  await page.locator('[data-view=today]').click();
   await expect(at(page).locator('[data-goal]')).toHaveCount(3);
 }
 
 test('which goals will be late, what caused it, and what to read first', async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 1300 });
   await start(page, 'zh');
-  await expect(at(page).locator('[data-verdict]')).toHaveText('3 个目标中，1 个预计晚于期限完成');
+  await expect(at(page).locator('[data-to-goals]')).toHaveText('3 个目标中，1 个预计晚于期限完成');
   await expect(at(page).locator('[data-late]')).toHaveCount(1);
   await expect(at(page).locator('[data-unknown]')).toContainText('学会游泳');
-  await expect(at(page).locator('[data-finished]')).toContainText('整理毕业照片');
+  await expect(at(page).locator('[data-today-week]')).toContainText('整理毕业照片');
   // The record of changes is brought up to date by the first round.
   const change = at(page).locator('[data-change-day]');
   await expect(change).toHaveCount(3, { timeout: 30_000 });
@@ -111,6 +111,9 @@ test('which goals will be late, what caused it, and what to read first', async (
   // A plan that moves is not a message.
   await expect(page.locator('[data-message]')).toHaveCount(0);
   await shot(page, 'zh');
+  await page.locator('[data-to-goals]').click();
+  await page.waitForTimeout(700);
+  await shot(page, 'zh-goals');
   expect(await misfits(page)).toEqual([]);
   expect(await misaligned(page)).toEqual([]);
   // The brief of the day before, and back.
@@ -132,7 +135,7 @@ test('which goals will be late, what caused it, and what to read first', async (
   await own(page).getByRole('button', { name: '恢复显示' }).click();
   await expect(own(page).locator('[data-less-list]')).toHaveCount(0);
   // A goal leads to its task; one without an estimate, to the conversation.
-  await page.locator('[data-view=desk]').click();
+  await page.locator('[data-view=today]').click();
   await at(page).getByRole('button', { name: '与助手一同理清' }).click();
   await expect(page.locator('[data-chat-composer]')).toContainText('学会游泳');
 });

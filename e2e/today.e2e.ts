@@ -91,10 +91,15 @@ const drag = async (page: Page, from: Locator, to: Locator) => {
 };
 
 test('what today changes is said for both cases; work is moved to another day by hand or by menu, and the rest makes room', async ({ page }) => {
-  await open(page, ['today', 'desk'], { size: [1400, 1200] });
-  await expect(page.locator('[data-outcome-goal]')).toHaveCount(1);
-  await expect(page.locator('[data-outcome]')).toContainText('通过机器学习期末考试');
-  await expect(page.locator('[data-outcome]')).toContainText(/照此进行预计 .+ 完成今天不做预计 .+ 完成/);
+  await open(page, ['today'], { size: [1400, 1200] });
+  const goal = page.locator('[data-blueprint] [data-goal]');
+  await expect(goal).toHaveCount(1);
+  await expect(goal).toContainText('通过机器学习期末考试');
+  await expect(goal).toContainText(/提前 \d+ 天/);
+  // Days to spare are not said twice over.
+  await expect(goal.locator('[data-skip]')).toHaveCount(0);
+  // One colour for it on the list and in the days to come.
+  await expect(picks(page).first().locator('[data-goal-mark]')).toHaveCount(1);
   await expect(page.locator('[data-ahead-day]')).toHaveCount(6);
   // Dragged off today onto the third day to come: there, and only there.
   const report = picks(page).filter({ hasText: '交实验报告' });
@@ -210,7 +215,7 @@ for (const [name, size, lang, theme] of [
 }
 
 test('what takes weeks and has no steps is on no day; the page says so and offers to work it out', async ({ page }) => {
-  await open(page, ['today', 'desk'], { lang: 'en', size: [1200, 900] });
+  await open(page, ['today'], { lang: 'en', size: [1200, 900] });
   await page.evaluate(async () => {
     const { store } = (await import(/* @vite-ignore */ '/src/db/index.ts' as string)) as { store: TaskStore };
     await store.createTask({ title: 'Play the whole sonata', status: 'doing', estimateMinutes: 2400 });
@@ -221,8 +226,5 @@ test('what takes weeks and has no steps is on no day; the page says so and offer
   await expect(page.locator('[data-today-whole]')).toBeVisible();
   await page.screenshot({ path: '.cache/playwright/today-whole.png', fullPage: true });
   expect(await misfits(page)).toEqual([]);
-  await page.locator('[data-view=desk]').click();
-  await expect(page.locator('[data-whole]')).toContainText('Play the whole sonata');
-  await page.screenshot({ path: '.cache/playwright/blueprint-whole.png' });
-  expect(await misfits(page)).toEqual([]);
+  await expect(page.locator('[data-goal]').filter({ hasText: 'Play the whole sonata' })).toContainText('not broken into steps');
 });

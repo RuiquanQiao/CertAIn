@@ -86,8 +86,8 @@ describe('LangGraph agent matches the hand-written loop', () => {
       {
         content: '',
         toolCalls: [
-          call('b', 'create_task', { title: '刷 LangGraph 文档', parentRef: 'goal', estimateMinutes: 120 }),
-          call('c', 'create_task', { title: '写一个 demo', parentRef: 'goal', estimateMinutes: 180 }),
+          call('b', 'create_task', { deadlineIso: '2030-01-31', title: '刷 LangGraph 文档', parentRef: 'goal', estimateMinutes: 120 }),
+          call('c', 'create_task', { deadlineIso: '2030-01-31', title: '写一个 demo', parentRef: 'goal', estimateMinutes: 180 }),
           call('d', 'link_precedes', { fromRef: 'tmp_1', toRef: 'tmp_2' }),
         ],
         usage: { prompt: 160, completion: 40, total: 200, cached: 96 },

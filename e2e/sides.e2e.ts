@@ -73,7 +73,7 @@ for (const lang of ['zh', 'en'] as const)
     await expect(linked.locator('[data-place]')).toHaveCount(1);
   });
 
-test('each thing told is listed with where it went', async ({ page }) => {
+test('what was told stands by matter: how it is understood, what came of it, and behind that each thing said', async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 1000 });
   await open(page, READY, 'en');
   await page.evaluate(async () => {
@@ -85,24 +85,59 @@ test('each thing told is listed with where it went', async ({ page }) => {
     const at = Date.now();
     const long = 'a studio of their own with room for twelve students and two kilns '.repeat(4).trim();
     await hear([
-      { at, text: 'An exhibition before autumn', said: 'before autumn I want to show them', to: { kind: 'task', id: task.id } },
-      { at, text: 'The kiln is being repaired', said: 'the kiln broke again', to: { kind: 'note', id: note.id } },
-      { at, text: long, said: long, to: { kind: 'known' } },
-      { at, text: 'A new oven', said: 'I need a new oven', to: { kind: 'proposal', at: 5 } },
-      ...Array.from({ length: 9 }, (_, i) => ({ at, text: `Matter ${i}`, said: `words ${i}`, to: { kind: 'said' } })),
+      { at, text: 'An exhibition before autumn', said: 'before autumn I want to show them', to: { kind: 'task', id: task.id }, topic: 'show' },
+      { at, text: 'The kiln is being repaired', said: 'the kiln broke again', to: { kind: 'note', id: note.id }, topic: '' },
+      { at, text: long, said: long, to: { kind: 'known' }, topic: 'own' },
+      { at, text: 'A new oven', said: 'I need a new oven', to: { kind: 'proposal', at: 5 }, topic: '' },
+      { at, text: 'Shifts at the cafe', said: 'I could do shifts at the cafe', to: { kind: 'said' }, topic: 'cafe' },
     ]);
+    await store.setKV('certain.topics.v1', { v: 2, readTo: at, topics: [
+      { id: 'show', title: 'A small exhibition', gist: 'To show twenty pieces before autumn, so that the work is seen by people who might commission some. The place is settled; the lighting is not.', points: [] },
+      { id: 'own', title: 'A studio of their own', gist: long, points: [] },
+      { id: 'cafe', title: 'Part-time work at a cafe', gist: 'Income while the studio is being set up.', over: { at, by: 'teach', why: 'Teaching brings in the same and builds a name.' }, points: [] },
+      { id: 'teach', title: 'Teaching a beginners’ class', gist: 'Two evenings a week, ten students.', points: [] },
+    ] });
+    await store.setKV('certain.self.v1', { aims: [], passed: [], trials: [], log: [
+      { day: 2, at, looked: ['Which galleries nearby take unsolicited proposals?'], headline: 'Two galleries take proposals in March', found: ['The Harbour Gallery answers within three weeks', long], did: 'x', next: 'Ask for the size of the rooms' },
+      { day: 1, at: at - 86_400_000, looked: [], did: 'Read three reports on kilns. Electric ones cost 20.5% less to run. None fits the room yet.', next: '' },
+    ] });
+const { lookOver } = await import(/* @vite-ignore */ '/src/lib/agent/noticed.ts' as string);
+    const { buildTaskTreeIndex } = await import(/* @vite-ignore */ '/src/lib/taskTree.ts' as string);
+    const look = async (ms: number) => { const tasks = await store.listTasks(); await lookOver(tasks, buildTaskTreeIndex(tasks, await store.listRelations()), ms); };
+    await look(at);
+    await store.updateTask(task.id, { deadline: at + 3 * 86_400_000, status: 'doing', description: 'rooms to ask for' });
+    await store.createTask({ title: long, status: 'todo' });
+    await look(at + 1000);
+    await look(at + 120_000);
   });
   await page.reload();
   await page.locator('[data-chat-toggle], [data-view=agent]').first().click();
   await page.locator('[data-assistant-tab=notes]').click();
   const told = page.locator('[data-heard]');
-  await expect(told.locator('li')).toHaveCount(8);
-  await told.getByRole('button', { name: /Show earlier \(5\)/ }).click();
-  await expect(told.locator('li')).toHaveCount(13);
+  await expect(told.locator('[data-matter-of]')).toHaveCount(4);
+  const show = told.locator('[data-matter-of=show]');
+  await expect(show.locator('[data-gist]')).toContainText('The place is settled');
+  await expect(show.getByRole('button', { name: 'Hold a small exhibition' })).toBeVisible();
+  // What was given up is kept apart, with what it has turned into; that one says what it grew out of.
+  await expect(told.locator('[data-matter-of=teach] [data-before]')).toHaveText('Grew out of: Part-time work at a cafe');
+  await told.getByRole('button', { name: 'Finished or changed course (1)' }).click();
+  await expect(told.locator('[data-matter-of=cafe] [data-over]')).toContainText('Teaching a beginners’ class');
+  for (const b of await told.locator('[data-heard-items]').all()) await b.click();
+  await expect(told.locator('[data-heard-to]')).toHaveCount(5);
   await expect(told.locator('[data-heard-to=task]')).toContainText('Task: Hold a small exhibition');
   await expect(told.locator('[data-heard-to=gone]')).toHaveCount(1);
-  await told.locator('[data-heard-to=task]').scrollIntoViewIfNeeded();
+  // The last day is open, the one before a line; an old entry is taken apart by its sentences.
+  const log = page.locator('[data-work-day]');
+  await expect(log.nth(0).locator('[data-found] li')).toHaveCount(2);
+  await expect(log.nth(1).locator('[data-found]')).toHaveCount(0);
+  await log.nth(1).getByRole('button').click();
+  await expect(log.nth(1).locator('[data-found] li')).toHaveText(['Electric ones cost 20.5% less to run.', 'None fits the room yet.']);
+  await expect(page.locator('[data-taken-in]')).toContainText('status To do → Doing');
+  await told.scrollIntoViewIfNeeded();
+  await told.locator('h3').evaluate((e) => e.scrollIntoView());
   await page.screenshot({ path: '.cache/playwright/told.png' });
+  await page.locator('[data-work-log]').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: '.cache/playwright/worklog.png' });
   for (const width of [1200, 520]) {
     await page.setViewportSize({ width, height: 1000 });
     expect(await misfits(page)).toEqual([]);
@@ -110,6 +145,10 @@ test('each thing told is listed with where it went', async ({ page }) => {
   }
   await told.locator('[data-heard-to=known]').getByRole('button').first().click();
   await expect(page.locator('[data-user-profile]')).toBeVisible();
+  // Wrong about it: taken to the conversation, to be put right.
+  await page.locator('[data-assistant-tab=notes]').click();
+  await show.locator('[data-correct]').click();
+  await expect(page.locator('[data-chat-composer]')).toContainText('A small exhibition');
 });
 
 test('what another tool leaves in the inbox becomes a message, once', async ({ page }) => {

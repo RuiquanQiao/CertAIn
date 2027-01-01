@@ -104,7 +104,7 @@ Every view looks at the same tasks from a different angle.
 
 | View | What it answers |
 |---|---|
-| ☀️ **Today** | The day already laid out across your goals, with what changes if you do it and if you do not. Drag work to another day and the rest makes room |
+| ☀️ **Today** | The day already laid out across your goals, the six days after it, and when each goal will be done at that pace. Drag work to another day and the rest makes room |
 | ✅ **Checklist** | What to tick off — big things with their small things nested, in the order to do them |
 | 🕸️ **Graph** | What contains what, and which must come before which, laid out on a time axis |
 | 📋 **Table** | Every task with estimate, actual time, deadline and status; tree rows that fold |
@@ -117,15 +117,15 @@ Every view looks at the same tasks from a different angle.
 | 📈 **Analytics** | Pace, time per goal and type, estimate accuracy, AI token usage, daily reviews |
 | 📓 **Diary** | Encrypt single entries or all of it, and unlock with Windows Hello; the AI makes a chronicle of it and names the problems that keep coming back |
 
-### The blueprint, and an assistant that stands by
+### Today and where it leads, and an assistant that stands by
 
-<img src=".github/assets/blueprint.png" alt="The Blueprint page: for each goal a bar from its start to the day it is likely to be done, with a marker at its date and an arrow showing how that day has moved" width="100%" />
+<img src=".github/assets/blueprint.png" alt="The Today page: today's tasks with timers, the coming days, and for each goal a bar from its start to the day it is likely to be done" width="100%" />
 
-While the app is open, the assistant keeps watch. What it finds waits on the Blueprint and on its own page until you look; only what cannot wait goes into the conversation. Nothing pops up, nothing nags, and no tasks are added behind your back. There is one conversation, not a list of chats: it is one assistant, with a name and a face, that goes on where you left off.
+While the app is open, the assistant keeps watch. What it finds waits on Today and on its own page until you look; only what cannot wait goes into the conversation. Nothing pops up, nothing nags, and no tasks are added behind your back. There is one conversation, not a list of chats: it is one assistant, with a name and a face, that goes on where you left off.
 
 - **It keeps its own notebook**: what it promised to ask about later, it does ask. Notes about a task show with that task, and any note can become one.
 
-- **The blueprint**: when each goal is likely to be done at the pace you really work, how far that is from its date, and day by day what moved it. Earlier forecasts stay drawn under each bar; a plan that moves is never a notification.
+- **Where the goals are heading**: when each goal is likely to be done at the pace you really work, how far that is from its date, and day by day what moved it. Earlier forecasts stay drawn under each bar; a plan that moves is never a notification.
 - **Adjusted without asking**: when work runs over or cannot meet a date you set yourself, the assistant changes the estimate or the date, says why, and lets you put it back. It asks only when it cannot tell. The first estimate stays visible.
 - **A daily brief**: as long as the day deserves. A quiet day gets a sentence; a big one gets an article, so that you need not open the original. The assistant has aims and a work log of its own, and decides each day what to look into. It draws on sources the assistant sets up by itself from your goals and tasks: official announcements, change logs, blogs, releases. They are checked every three hours without any AI, and only what is new is judged. Once a week it also searches, for what speaks against a goal too. Add sources yourself, or import an OPML list.
 - **Mission deadlines are yours alone.** The AI cannot move them unless you say so.

@@ -5,7 +5,7 @@ import { store } from '@/db';
 import { buildTaskTreeIndex, type TaskTreeIndex } from '@/lib/taskTree';
 import { aiProvider } from '@/lib/ai';
 import { toFill } from '@/lib/agent/autofill';
-import { fillMissing, loadCare, replan, type CareInput } from '@/lib/care';
+import { dateContainers, fillMissing, loadCare, replan, type CareInput } from '@/lib/care';
 
 /** Quiet for this long before new tasks are filled in: several are often typed in a row. */
 const SETTLE_MS = 12_000;
@@ -36,7 +36,7 @@ export function useTaskCare(o: { tasks: Task[]; index: TaskTreeIndex; prefs: App
   });
 
   useEffect(() => {
-    if (on && !loading) void run.current(replan);
+    if (on && !loading) void run.current(async (i) => (await replan(i)) + (await dateContainers(i)));
   }, [on, loading, tasks, day]);
 
   const waiting = on && !loading && toFill(tasks, o.index).length > 0;

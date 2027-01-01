@@ -65,7 +65,7 @@ export function Rhythm() {
       <ul className="mt-2 divide-y divide-[var(--color-border)] border-y border-[var(--color-border)] @2xl:hidden">
         {segments.map((s) => (
           <li key={s.id} className={clsx('flex gap-3 px-1 py-1.5 text-label', s.kind !== 'desk' && 'text-[var(--color-fg-dim)]', at >= s.startMin && at < s.endMin && 'bg-[var(--color-accent)]/10')}>
-            <span className="w-28 shrink-0 whitespace-nowrap tabular-nums">{clock(s.startMin)} – {clock(s.endMin)}</span>
+            <span className="min-w-28 shrink-0 whitespace-nowrap tabular-nums">{clock(s.startMin)} – {clock(s.endMin)}</span>
             <span className="min-w-0 truncate">{paceSegmentLabel(s, t) || t('schedule.unnamed')}</span>
           </li>
         ))}

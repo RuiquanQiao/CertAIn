@@ -26,6 +26,9 @@ export interface Heard {
   /** The user's own words. */
   said: string;
   to: Landed;
+  /** The matter it belongs to (topics.ts). Empty: to none of them; absent: not
+   *  sorted yet. */
+  topic?: string;
 }
 const KEY = 'certain.heard.v1';
 const KEEP = 400;
@@ -54,9 +57,17 @@ async function save(next: Heard[]): Promise<void> {
 export async function hear(list: Omit<Heard, 'id'>[]): Promise<void> {
   await loadHeard();
   if (!list.length) return;
-  const fresh = list.map((x) => ({ ...x, id: crypto.randomUUID().slice(0, 8) }));
+  const fresh = list.map((x) => {
+    const before = data.find((y) => y.text === x.text)?.topic;
+    return { ...x, id: crypto.randomUUID().slice(0, 8), ...(before ? { topic: before } : {}) };
+  });
   const again = (x: Heard) => fresh.some((f) => f.text === x.text);
   await save([...fresh.reverse(), ...data.filter((x) => !again(x))]);
+}
+/** Which matter each belongs to, as the contents were written. */
+export async function sortHeard(to: ReadonlyMap<string, string>): Promise<void> {
+  await loadHeard();
+  if (to.size) await save(data.map((x) => (to.has(x.id) ? { ...x, topic: to.get(x.id)! } : x)));
 }
 export async function unhear(id: string): Promise<void> {
   await loadHeard();

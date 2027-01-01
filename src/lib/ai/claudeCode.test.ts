@@ -38,8 +38,8 @@ describe('Claude Code as the assistant', () => {
     const { log, provider } = fake((m, emit) => {
       if (m.type === 'user') {
         // Both at once: the second points at the task the first proposes.
-        emit(rpc(1, 'tools/call', { name: 'create_task', arguments: { title: '目标', ref: 'g', why: 'x' } }));
-        emit(rpc(2, 'tools/call', { name: 'create_task', arguments: { title: '步骤', parentRef: 'g', why: 'x' } }));
+        emit(rpc(1, 'tools/call', { name: 'create_task', arguments: { deadlineIso: '2030-01-31', title: '目标', ref: 'g', why: 'x' } }));
+        emit(rpc(2, 'tools/call', { name: 'create_task', arguments: { deadlineIso: '2030-01-31', title: '步骤', parentRef: 'g', why: 'x' } }));
         emit(rpc(3, 'tools/call', { name: 'create_task', arguments: {} }));
       }
       if (m.type === 'control_response') {

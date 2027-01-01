@@ -152,7 +152,7 @@ async function simulate(mode: Mode) {
       // Told how things stand, it need not look them up first.
       ...(naive ? [{ name: 'list_tasks', arguments: { expandDone: true } }] : []),
       { name: 'get_task', arguments: { taskId: 'g5' } },
-      { name: 'create_task', arguments: { title: '准备 agent 岗面试', parentRef: 'g5' } },
+      { name: 'create_task', arguments: { deadlineIso: '2030-01-31', title: '准备 agent 岗面试', parentRef: 'g5' } },
     ];
     for (let i = 0; i <= script.length; i++) {
       const keys = msgs.map(wireKey);

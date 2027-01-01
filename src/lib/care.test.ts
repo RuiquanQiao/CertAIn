@@ -23,7 +23,7 @@ vi.mock('@/db', () => ({
     listAllDelays: async () => [],
   },
 }));
-const { careNote, careState, fillMissing, loadCare, replan, undoPlan, saveChange } = await import('./care');
+const { careNote, careState, dateContainers, fillMissing, loadCare, replan, undoPlan, saveChange } = await import('./care');
 const { applyChangeSetWithUndo, undoChangeSet } = await import('./agent/changeset');
 const { NO_CHANGE } = await import('./habits');
 const { DEFAULT_APP_PREFS } = await import('@/types/prefs');
@@ -47,6 +47,22 @@ beforeEach(async () => {
 });
 
 describe('what the app looks after by itself', () => {
+  it('a task with steps ends with the last of them, keeps up with them, and a date taken away stays away', async () => {
+    put('goal');
+    put('a', { deadline: due(3) });
+    const go = () => {
+      const tasks = [...db.tasks.values()];
+      return dateContainers({ ...input(), tasks, index: buildTaskTreeIndex(tasks, tasks.filter((t) => t.id !== 'goal').map((t) => ({ id: t.id, type: 'contains' as const, fromTaskId: 'goal', toTaskId: t.id, createdAt: 0 }))) });
+    };
+    expect(await go()).toBe(1);
+    expect(db.tasks.get('goal')).toMatchObject({ deadline: due(3), auto: { deadline: true } });
+    expect(await go()).toBe(0);
+    put('b', { deadline: due(8) });
+    await go();
+    expect(db.tasks.get('goal')!.deadline).toBe(due(8));
+    db.tasks.set('goal', { ...db.tasks.get('goal')!, deadline: undefined, auto: { parts: true } });
+    expect(await go()).toBe(0);
+  });
   it('moves planned dates once, keeps fixed ones, and puts them back as fixed', async () => {
     put('a', { deadline: due(-1), estimateMinutes: 60, auto: { deadline: true } });
     put('exam', { deadline: due(-1), estimateMinutes: 60 });

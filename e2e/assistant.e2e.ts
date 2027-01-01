@@ -30,7 +30,7 @@ async function start(page: Page, lang: 'zh' | 'en' = 'zh') {
 
 test('beside another page, its picture leads to its own', async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
-  await page.addInitScript(() => localStorage.getItem('certain.appPrefs.v1') || localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded: true, language: 'zh', theme: 'dark', modules: { views: ['table', 'desk', 'agent'] } })));
+  await page.addInitScript(() => localStorage.getItem('certain.appPrefs.v1') || localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded: true, language: 'zh', theme: 'dark', modules: { views: ['today', 'table', 'agent'] } })));
   await open(page, READY);
   await toAgent(page);
   await page.getByRole('button', { name: '在其他视图旁显示' }).click();

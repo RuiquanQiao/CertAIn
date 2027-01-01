@@ -19,12 +19,13 @@ import { orderViews } from '@/lib/modules';
 import { FaceOf, useAssistantName, type Mood } from '../chat/Avatar';
 import { HowItWorks } from '../chat/HowItWorks';
 import { ChatMark, NewsDot } from '../marks';
-import { Attention } from './BlueprintPage';
+import { Attention } from './Attention';
 import { Changes } from './Blueprint';
 import { Brief } from './Brief';
 import { Places } from './Places';
 import { Sources } from './Sources';
 import { Told } from './Told';
+import { TakenIn, WorkLog } from './WorkLog';
 import { Day, TaskLink, act, button, dim, head } from './parts';
 
 /** `look` is reached through its portrait, the rest are listed. */
@@ -101,10 +102,13 @@ export function AssistantPage({ section, onSection, chat, profile, tasks, blocks
               <div className="mx-auto w-full max-w-[46rem] px-4 pb-10 pt-6 @2xl:px-6">
                 {section === 'brief' ? <Brief tasks={tasks} onSelectTask={onSelectTask} onDiscuss={onDiscuss} onSources={() => onSection('sources')} />
                   : section === 'notes' ? <div className="space-y-9">
-                    {/* For whoever has the blueprint switched off, this is where it is asked and told. */}
-                    {!views.includes('desk') && <><Attention tasks={tasks} blocks={blocks} onSelectTask={onSelectTask} onChange={onChange} /><Changes tasks={tasks} onSelectTask={onSelectTask} onChange={onChange} /></>}
-                    <Told tasks={tasks} onSelectTask={onSelectTask} onTalk={() => onSection('talk')} onProfile={() => onSection('you')} />
-                    <Notes tasks={tasks} onSelectTask={onSelectTask} onChange={onChange} /><Habits /><Places /><Self /></div>
+                    {/* For whoever has Today switched off, this is where it is asked and told. */}
+                    {!views.includes('today') && <><Attention tasks={tasks} blocks={blocks} onSelectTask={onSelectTask} onChange={onChange} /><Changes tasks={tasks} onSelectTask={onSelectTask} onChange={onChange} /></>}
+                    <Told tasks={tasks} onSelectTask={onSelectTask} onTalk={() => onSection('talk')} onProfile={() => onSection('you')} onDiscuss={onDiscuss} />
+                    <WorkLog />
+                    <Notes tasks={tasks} onSelectTask={onSelectTask} onChange={onChange} />
+                    <TakenIn onSelectTask={onSelectTask} has={(id) => tasks.some((x) => x.id === id)} />
+                    <Habits /><Places /><Self /></div>
                   : section === 'you' ? profile
                   : section === 'sources' ? <Sources tasks={tasks} onSelectTask={onSelectTask} />
                   : section === 'how' ? <HowItWorks views={orderViews(views, prefs.sidebarOrder)} onView={onView} full />
@@ -170,13 +174,11 @@ function Habits() {
   );
 }
 
-// ── What it is after, and what it has done about it ───────────────────────
-const LOG_PAGE = 5;
+// ── What it is after, and what it keeps an eye on ─────────────────────────
 function Self() {
   const t = useT();
-  const { aims, log, passed, trials } = useSelf();
+  const { aims, passed, trials } = useSelf();
   const watching = trials.filter((x) => !x.stoodAt);
-  const [shown, setShown] = useState(LOG_PAGE);
   const line = 'flex items-start gap-1 py-2';
   return (
     <>
@@ -194,22 +196,6 @@ function Self() {
           </ul>
         ) : <p className={clsx(dim, 'mt-3')}>{t('self.aims.none')}</p>}
       </section>
-      {log.length > 0 && (
-        <section data-work-log>
-          <h3 className={head}>{t('self.log')}</h3>
-          <ol className="mt-3 divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
-            {log.slice(0, shown).map((w) => (
-              <li key={w.day} className="py-3 [overflow-wrap:anywhere]">
-                <p className={dim}><Day at={w.at} time /></p>
-                <p className="mt-0.5 text-body">{w.did}</p>
-                {w.looked.length > 0 && <ul className="mt-1 text-label text-[var(--color-fg-dim)]">{w.looked.map((x) => <li key={x}>{t('self.log.looked', { x })}</li>)}</ul>}
-                {w.next && <p className="mt-1 text-label text-[var(--color-fg-dim)]">{t('self.log.next', { x: w.next })}</p>}
-              </li>
-            ))}
-          </ol>
-          {log.length > shown && <button type="button" className={clsx(button, 'mt-2')} onClick={() => setShown((n) => n + 10)}>{t('self.log.more')}</button>}
-        </section>
-      )}
       {watching.length > 0 && (
         <section data-trials>
           <h3 className={head}>{t('self.trials')}</h3>

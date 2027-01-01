@@ -23,7 +23,7 @@ async function seed(page: Page, lang: 'zh' | 'en', every = 5) {
     for (const k of new Set(messages.map((m) => key(m.at)))) await store.setKV(k, messages.filter((m) => key(m.at) === k));
     await store.setKV('certain.talkState.v1', { summary: '', summarized: 0, seenAt: Date.now() });
     const marks = messages.filter((_, i) => i % every === 0);
-    await store.setKV('certain.topics.v1', { readTo: Date.now(), topics: titles.map((title, n) => ({ id: `t${n}`, title, points: marks.filter((_, i) => i % titles.length === n).map((m, i) => ({ at: m.at, text: points[i % 2] })) })) });
+    await store.setKV('certain.topics.v1', { v: 2, readTo: Date.now(), topics: titles.map((title, n) => ({ id: `t${n}`, title, points: marks.filter((_, i) => i % titles.length === n).map((m, i) => ({ at: m.at, text: points[i % 2] })) })) });
     return marks.map((m) => m.at);
   }, { titles: TITLES[lang], points: POINTS[lang], every });
   await page.reload();
@@ -67,6 +67,68 @@ for (const lang of ['zh', 'en'] as const)
     }
     await shot(page, `${lang}-old`);
   });
+
+const marked = (page: Page) => page.evaluate(() => [...((CSS as any).highlights.get('chat-passage') ?? [])].map(String).join('|'));
+test('an entry marks the very words it stands for, for as long as it is selected; what a matter turned into is said', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  const at = await seed(page, 'zh');
+  await page.evaluate(async (at) => {
+    const { store } = await import(/* @vite-ignore */ '/src/db/index.ts' as string);
+    const d = new Date(at);
+    const key = `certain.talk.v1:${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const list = await store.getKV(key);
+    const long = '这一段与目录无关，只是说明当时的情形。'.repeat(30);
+    await store.setKV(key, list.map((m: any) => (m.at === at ? { ...m, content: `${long}\n\n想在咖啡馆找一份兼职，每周三天。\n\n${long}\n\n兼职不找了，改为招收陶艺学员。` } : m)));
+    await store.setKV('certain.topics.v1', { v: 2, readTo: Date.now(), topics: [
+      { id: 'job', title: '咖啡馆兼职', over: { at, by: 'class', why: '改为招收学员' }, points: [{ at, text: '每周三天', said: '想在咖啡馆找一份兼职，每周三天' }] },
+      { id: 'class', title: '陶艺课招生', points: [{ at, text: '取代兼职', said: '兼职不找了，改为招收陶艺学员' }, { at, text: '原文已改动', said: '对不上的原话' }] },
+    ] });
+  }, at[6]!);
+  await page.reload();
+  await toAgent(page, /AI/);
+  const entry = (text: string) => beside(page).locator('[data-point]').filter({ hasText: text });
+  const seen = () => page.evaluate(() => {
+    const r = [...(CSS as any).highlights.get('chat-passage')][0].getBoundingClientRect();
+    const b = document.querySelector('[data-chat]')!.getBoundingClientRect();
+    return r.top > b.top && r.bottom < b.bottom;
+  });
+  await entry('每周三天').click();
+  await expect.poll(() => marked(page)).toBe('想在咖啡馆找一份兼职，每周三天');
+  expect(await seen()).toBe(true);
+  await expect(beside(page).locator('[data-picked]')).toHaveCount(1);
+  await shot(page, 'passage');
+  // Another part of the same message: those words, and that entry alone.
+  await entry('取代兼职').click();
+  await expect.poll(() => marked(page)).toBe('兼职不找了，改为招收陶艺学员');
+  expect(await seen()).toBe(true);
+  await expect(beside(page).locator('[aria-current]')).toHaveCount(1);
+  await page.waitForTimeout(2600);
+  expect(await marked(page)).not.toBe('');
+  // The words are not to be found: the message as a whole.
+  await entry('原文已改动').click();
+  await expect(page.locator('[data-chat] .chat-meant')).toHaveCount(1);
+  expect(await marked(page)).toBe('');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.chat-meant')).toHaveCount(0);
+  await expect(beside(page).locator('[data-picked]')).toHaveCount(0);
+  await beside(page).locator('[data-instead=class]').click();
+  await expect(beside(page).locator('[data-picked]')).toContainText('原文已改动');
+  expect(await misfits(page)).toEqual([]);
+});
+
+test('quoted words are found across the layout they were given, and only where they are', async ({ page }) => {
+  await open(page, READY, 'zh');
+  const found = await page.evaluate(async () => {
+    const { findPassage } = await import(/* @vite-ignore */ '/src/lib/passage.ts' as string);
+    const box = (html: string) => Object.assign(document.createElement('div'), { innerHTML: html });
+    const find = (html: string, said: string) => findPassage(box(html), said)?.toString() ?? null;
+    return [
+      find('<p>先说<strong>场地</strong>：定在社区活动中心。</p><ul><li>九月第二周，免费三天</li></ul>', '**场地**：定在社区活动中心。\n- 九月第二周'),
+      find('Half days at the Bakery, from May', 'half days at the bakery'), find('a 𝒳 İx b', 'x b'), find('一段话', '另一段'), find('一段话', '……'),
+    ];
+  });
+  expect(found).toEqual(['场地：定在社区活动中心。九月第二周', 'Half days at the Bakery', 'x b', null, null]);
+});
 
 test('named and taken out by the user; hidden for good', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });

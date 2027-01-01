@@ -40,16 +40,16 @@ const task = (page: Page, title: string) =>
 const chat = (page: Page) => page.locator('[data-chat-toggle]');
 const notes = (page: Page) => page.locator('[data-chat] [data-message=assistant]');
 
-const desk = (page: Page) => page.locator('main [data-blueprint-page]');
+const desk = (page: Page) => page.locator('main [data-today-view]');
 const own = (page: Page) => page.locator('[data-assistant-page]');
-const DESK = { onboarded: true, language: 'zh', theme: 'light', chat: { open: false }, modules: { views: ['table', 'desk', 'agent'] } };
+const DESK = { onboarded: true, language: 'zh', theme: 'light', chat: { open: false }, modules: { views: ['today', 'table', 'agent'] } };
 const withDesk = (page: Page, more = {}) => page.addInitScript((p) => localStorage.getItem('certain.appPrefs.v1') || localStorage.setItem('certain.appPrefs.v1', JSON.stringify(p)), { ...DESK, ...more });
 
 test('work that ran over: no message, one question at a time on the blueprint, and the answer changes the estimate', async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await withDesk(page);
   await start(page, [{ title: '调试登录', est: 60, spent: 95 }, { title: LONG, est: 30, spent: 80 }]);
-  await page.locator('[data-view=desk]').click();
+  await page.locator('[data-view=today]').click();
   const rows = desk(page).locator('[data-matter=over]');
   await expect(rows).toHaveCount(1, { timeout: 60_000 });
   await expect(desk(page).locator('[data-attention]')).toContainText('此后另有 1 项');
@@ -74,7 +74,7 @@ test('work that ran over: no message, one question at a time on the blueprint, a
   if (await rows.count()) await rows.getByRole('button', { name: '不再询问' }).click();
   await expect(desk(page).locator('[data-attention]')).toHaveCount(0);
   await page.reload();
-  await page.locator('[data-view=desk]').click();
+  await page.locator('[data-view=today]').click();
   await expect(desk(page).locator('[data-blueprint]')).toBeVisible();
   await expect(desk(page).locator('[data-attention]')).toHaveCount(0);
 });
@@ -83,7 +83,7 @@ test('a corrected estimate is not reported, only listed with its reason, and can
   await page.setViewportSize({ width: 1400, height: 900 });
   await withDesk(page);
   await start(page, [{ title: '写报告', est: 60, spent: 90 }], JSON.stringify({ tasks: [{ id: '$id', moreMin: 40, why: '三节中还有一节' }] }));
-  await page.locator('[data-view=desk]').click();
+  await page.locator('[data-view=today]').click();
   const row = desk(page).locator('[data-adjusted]');
   await expect(row).toContainText('助手已直接调整 1 处', { timeout: 80_000 });
   await row.locator('[aria-expanded]').click();

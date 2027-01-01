@@ -140,6 +140,8 @@ export interface Task {
     doneWhen?: boolean;
     project?: boolean;
     deadline?: boolean;
+    /** Its date comes from the steps under it. */
+    parts?: boolean;
     /** When it was looked at, and the title it then had. */
     at?: number;
     title?: string;
@@ -568,5 +570,4 @@ export type ViewKey =
   | 'schedule'
   | 'diary'
   | 'analytics'
-  | 'desk'
   | 'agent';

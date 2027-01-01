@@ -1,3 +1,4 @@
+import { absorb } from './noticed';
 import { link, linkedAt, loadLinked, noteHow, unlink } from './linked';
 import { format } from 'date-fns';
 import { store } from '@/db';
@@ -302,7 +303,7 @@ export async function applyChangeSetWithUndo(
   // set does NOT cover still get the offer.
   const covered = ops.some((o) => o.kind === 'updateTask' && o.cascadeOf);
   const placed = await place(ops);
-  return covered ? suppressDeadlineEvents(() => applyOps(placed)) : applyOps(placed);
+  return absorb(() => (covered ? suppressDeadlineEvents(() => applyOps(placed)) : applyOps(placed)));
 }
 
 /** New tasks go where the graph's preview shows them, wherever they were

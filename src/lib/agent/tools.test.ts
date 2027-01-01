@@ -150,10 +150,15 @@ describe('list_tasks folds finished subtrees', () => {
 /** `ref` lets one model call build a whole tree: later calls in the same
  *  batch point at a task by the name the model gave it (2026-10-22). */
 describe('create_task ref', () => {
+  it('no task without a date: it is sent back, with what to do about it', async () => {
+    const ctx = fixture();
+    expect(await executeTool({ id: '1', name: 'create_task', arguments: { title: '调整作息' } }, ctx)).toMatch(/截止日期.*flexible/);
+    expect(ctx.ops).toEqual([]);
+  });
   it('uses the model-chosen ref as the tempId so later calls can point at it', async () => {
     const ctx = fixture();
-    await executeTool({ id: '1', name: 'create_task', arguments: { title: '学 LangGraph', ref: 'lg', parentRef: 'goal' } }, ctx);
-    await executeTool({ id: '2', name: 'create_task', arguments: { title: '读文档', ref: 'docs', parentRef: 'lg' } }, ctx);
+    await executeTool({ id: '1', name: 'create_task', arguments: { deadlineIso: '2030-01-31', title: '学 LangGraph', ref: 'lg', parentRef: 'goal' } }, ctx);
+    await executeTool({ id: '2', name: 'create_task', arguments: { deadlineIso: '2030-01-31', title: '读文档', ref: 'docs', parentRef: 'lg' } }, ctx);
     await executeTool({ id: '3', name: 'link_precedes', arguments: { fromRef: 'docs', toRef: 'lg' } }, ctx);
     expect(ctx.ops[0]).toMatchObject({ kind: 'createTask', tempId: 'lg' });
     expect(ctx.ops[1]).toMatchObject({ kind: 'createTask', tempId: 'docs', parentRef: 'lg' });
@@ -161,9 +166,9 @@ describe('create_task ref', () => {
 
   it('falls back to tmp_N when the ref is taken by a real task or an earlier ref', async () => {
     const ctx = fixture();
-    const a = await executeTool({ id: '1', name: 'create_task', arguments: { title: 'A', ref: 'c1' } }, ctx);
-    await executeTool({ id: '2', name: 'create_task', arguments: { title: 'B', ref: 'x' } }, ctx);
-    const c = await executeTool({ id: '3', name: 'create_task', arguments: { title: 'C', ref: 'x' } }, ctx);
+    const a = await executeTool({ id: '1', name: 'create_task', arguments: { deadlineIso: '2030-01-31', title: 'A', ref: 'c1' } }, ctx);
+    await executeTool({ id: '2', name: 'create_task', arguments: { deadlineIso: '2030-01-31', title: 'B', ref: 'x' } }, ctx);
+    const c = await executeTool({ id: '3', name: 'create_task', arguments: { deadlineIso: '2030-01-31', title: 'C', ref: 'x' } }, ctx);
     expect(a).toContain('tempId=tmp_1');
     expect(c).toContain('tempId=tmp_2');
   });

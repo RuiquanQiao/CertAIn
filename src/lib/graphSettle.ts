@@ -151,7 +151,9 @@ export function settleGraphPositions(
     relations,
     deform: 'none',
   });
-  const cur = apply(afterSep, sib.positions);
+  // A box that went down inside its group may have made the group taller.
+  const shoved = apply(afterSep, sib.positions);
+  const cur = sib.positions.size ? apply(shoved, separateGroups(shoved, index, heights, titleHeights)) : shoved;
 
   const finalPos = new Map(cur.map((t) => [t.id, { x: t.graphX ?? 0, y: t.graphY ?? 0 }] as const));
   const writes = new Map<string, { graphX: number; graphY: number }>();

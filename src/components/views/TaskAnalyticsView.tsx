@@ -2649,7 +2649,7 @@ function TimeHistoryBlock({
                 const pct = windowMs > 0 ? (s.total / windowMs) * 100 : 0;
                 const isOther = s.id === '__other__';
                 return (
-                  <li key={s.id} className="flex items-start gap-2 text-body">
+                  <li key={s.id} className="flex flex-wrap items-start gap-x-2 text-body">
                     <span
                       className="mt-1.5 data-swatch shrink-0"
                       style={{
@@ -2670,13 +2670,13 @@ function TimeHistoryBlock({
                       </button>
                     ) : (
                       <span
-                        className="min-w-0 flex-1 break-words"
+                        className="min-w-24 flex-1 break-words"
                         style={{ color: s.titleColor }}
                       >
                         {s.label}
                       </span>
                     )}
-                    <span className="text-[var(--color-fg-dim)] tabular-nums shrink-0">
+                    <span className="ml-auto shrink-0 text-[var(--color-fg-dim)] tabular-nums">
                       {formatDurationMs(s.total)} · <Percent of={pct} />
                     </span>
                   </li>
@@ -4545,7 +4545,7 @@ function RankActivityGrid({
         {/* Legend spells out BOTH absolute channels: which hue means what, and
             where the strength ramp starts and tops out. */}
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap">
-          <span className="flex items-center gap-1">
+          <span className="flex flex-wrap items-center gap-1">
             {t('analytics.rank.lossDay')}
             <span
               className="data-swatch shrink-0"

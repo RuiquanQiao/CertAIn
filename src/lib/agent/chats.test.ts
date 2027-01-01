@@ -255,7 +255,7 @@ describe('replies', () => {
     answer = async (o) => {
       o.onStreamReset?.();
       o.onStreamDelta?.('先看一看。');
-      await o.callTool({ id: '1', name: 'create_task', arguments: { title: '写周报', why: 'x' } });
+      await o.callTool({ id: '1', name: 'create_task', arguments: { deadlineIso: '2030-01-31', title: '写周报', why: 'x' } });
       o.onStreamReset?.();
       o.onStreamDelta?.('已提议。');
       return { text: '已提议。', model: 'claude-opus' };

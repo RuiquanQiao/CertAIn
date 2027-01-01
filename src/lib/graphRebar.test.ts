@@ -660,21 +660,25 @@ describe('rebar: chain-in-container resize keeps the chain rigid (user regressio
     expect(railViolations(after, railRels, hAfter)).toEqual([]);
   });
 
-  it('DIAMOND a→b→c + a→c (fork/merge): resizing a — harness reports any residual', () => {
-    // A cross-link makes c doubly-constrained (a→c direct AND a→b→c). Docs call
-    // this a known limit. The harness surfaces exactly which line drifts.
+  it('DIAMOND a→b→c + a→c: b goes down out of the line a→c, and the lines it is on are written anew', () => {
     const tasks = [
       T('P', { graphX: 0, graphY: 0 }),
-      T('a', { graphX: 0, graphY: 0, graphW: 160 }),
-      T('b', { graphX: 220, graphY: 0, graphW: 160 }),
-      T('c', { graphX: 440, graphY: 0, graphW: 160 }),
+      T('a', { graphX: 0, graphY: 0, graphW: 360 }),
+      T('b', { graphX: 420, graphY: 0, graphW: 160 }),
+      T('c', { graphX: 640, graphY: 0, graphW: 160 }),
     ];
     const rels = [
       R('pa', 'P', 'a', 'contains'), R('pb', 'P', 'b', 'contains'), R('pc', 'P', 'c', 'contains'),
       R('ab', 'a', 'b', 'precedes'), R('bc', 'b', 'c', 'precedes'), R('ac', 'a', 'c', 'precedes'),
     ];
-    const { tasks: after, rels: railRels } = replayResize(tasks, rels, 'a', 200);
-    expect(railViolations(after, railRels)).toEqual([]); // if this FAILS, the residual is named
+    const index = buildTaskTreeIndex(tasks, rels);
+    const fill = captureRebarVectors(tasks, index, rels);
+    const railRels = rels.map((r) => ({ ...r, ...fill.get(r.id) }));
+    const { positions, railRebases } = resolveOverlaps(tasks, index, 'a', undefined, undefined, { relations: railRels, deform: 'none' });
+    expect([...positions.keys()]).toEqual(['b']);
+    expect([...railRebases.keys()].sort()).toEqual(['ab', 'bc']);
+    const after = tasks.map((t) => ({ ...t, ...positions.get(t.id) }));
+    expect(railViolations(after, railRels.map((r) => ({ ...r, ...railRebases.get(r.id) })))).toEqual([]);
   });
 
   it('resize middle c2 across a WIDTH SWEEP — chain rigid at every width (live-jump repro)', () => {

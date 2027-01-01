@@ -27,7 +27,7 @@ import { canLink, linkedAt, loadLinked, lookInFolder, noteHow, noteWhat, readLin
 import { setRhythm } from './rhythm';
 import { RECORD_TOOLS, isRecordTool, runRecordTool } from './recordTools';
 import { outlook, roomToSpare } from '@/lib/blueprint';
-import { projectNames, projectOf, tidyProject } from '@/lib/projects';
+import { projectNames, projectOf, tidyProject, setProjectAim } from '@/lib/projects';
 import { computeDayDigest, computeMorningBrief, goalOf, type DayDigest } from '@/lib/daily';
 import { LONG_PICK_MIN, MAX_PICKS, carriedOver, dayResult, isPicked, picksOf, planDayOf } from '@/lib/today';
 import { planCascade } from '@/lib/cascade';
@@ -459,7 +459,7 @@ export const TOOL_DEFS: ToolDef[] = [
         },
         deadlineIso: {
           type: 'string',
-          description: '截止时间，ISO 8601（如 2026-06-15 或 2026-06-15T09:00）。可空。',
+          description: '必填。截止时间，ISO 8601（如 2026-06-15 或 2026-06-15T09:00）。外界没有定日期的，由你按先后和他的速度定一个，并加 flexible=true。',
         },
         flexible: {
           type: 'boolean',
@@ -478,7 +478,21 @@ export const TOOL_DEFS: ToolDef[] = [
         },
         why: WHY,
       },
-      required: ['title'],
+      required: ['title', 'deadlineIso'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'set_project',
+    description: '写明一个长期项目最终要达到的结果，立即生效。项目不是任务：它的各个阶段才建成任务，并填同名的 project。',
+    parameters: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: '与任务上的 project 一致' },
+        aim: { type: 'string', description: '最终的结果，可检验，如「月活跃用户过万」；空字符串为删除' },
+        byIso: { type: 'string', description: '希望哪天前达到，可空' },
+      },
+      required: ['name', 'aim'],
       additionalProperties: false,
     },
   },
@@ -1001,7 +1015,7 @@ export const TOOL_DEFS: ToolDef[] = [
   },
   {
     name: 'engagements',
-    description: '今天页的「今日行程」：由他主持的走访、例会、听取汇报、视察、裁定，每一场都是某个任务的一步。他要添加一场、取消一场，或说已经看过、听过某一场时用。',
+    description: '今天页的「今日行程」：由他主持的走访、例会、听取汇报、视察、裁定，每一场都是今天某个任务的一步，列在该任务之下。他要添加一场、取消一场，或说已经看过、听过某一场时用。',
     parameters: {
       type: 'object',
       properties: {
@@ -1012,7 +1026,7 @@ export const TOOL_DEFS: ToolDef[] = [
         question: { type: 'string', description: '到场要弄清或定下的一个问题，与他的目标有关' },
         minutes: { type: 'number' },
         url: { type: 'string', description: '他给出的，或本次查到的网址' },
-        task: { type: 'string', description: 'add 必填：它是哪个任务的一步（任务 id）。没有合适的任务，先 create_task 设一个一两周内做得完的，再用返回的编号' },
+        task: { type: 'string', description: 'add 必填：它是哪个已有任务的一步（任务 id）；该任务随之列入今天' },
       },
       required: ['action'],
       additionalProperties: false,
@@ -1346,6 +1360,7 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
           : undefined;
       const deadline = parseDeadline(a.deadlineIso);
       if (Number.isNaN(deadline)) return `错误：deadlineIso 无法解析（${a.deadlineIso}）`;
+      if (!deadline) return `错误：「${title}」没有截止日期，未加入提议。每个任务都要有 deadlineIso；外界没有规定的，由你定一个并加 flexible=true，再重新调用`;
       ctx.ops.push({
         kind: 'createTask',
         tempId,
@@ -1353,7 +1368,7 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
         status,
         type: labelToTypeId(a.type),
         estimateMinutes,
-        deadline: deadline && deadline > 0 ? deadline : undefined,
+        deadline,
         ...(a.flexible === true ? { flexible: true } : {}),
         parentRef: typeof a.parentRef === 'string' ? a.parentRef : undefined,
         description: typeof a.description === 'string' ? a.description : undefined,
@@ -1362,6 +1377,15 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
         ...why,
       });
       return `已加入提议：新建「${title}」(tempId=${tempId})${titleWidth(title) > LONG_TITLE ? `。标题过长：把细节移进 doneWhen，用 update_task(taskId=${tempId}, title, doneWhen) 改短；用户指定要这个标题时除外` : ''}`;
+    }
+    case 'set_project': {
+      const name = tidyProject(String(a.name ?? ''), projectNames(ctx.tasks));
+      if (!name) return '错误：name 不能为空';
+      const by = parseDeadline(a.byIso);
+      if (Number.isNaN(by)) return `错误：byIso 无法解析（${a.byIso}）`;
+      await setProjectAim(name, { aim: String(a.aim ?? ''), ...(by ? { by: toDayKey(by) } : {}) });
+      ctx.wrote++;
+      return `已写明项目「${name}」`;
     }
     case 'outline_plan': {
       // No state change — the value is forcing the model to articulate the
@@ -2005,10 +2029,8 @@ underwayWithoutDoneWhen: { hint: '进行中或今天要做、但没写完成标�
       const items = agenda.theAgenda().day === day ? agenda.theAgenda().items : [];
       if (a.action === 'list') return items.map((x) => `- [${x.id}] ${x.doneAt ? '（已出席）' : ''}${x.title}：${x.question}`).join('\n') || '今天没有行程';
       if (a.action === 'add') {
-        // A task proposed in this very reply has no id yet: the day makes it, or finds it by its title.
-        const made = ctx.ops.find((o) => o.kind === 'createTask' && o.tempId === a.task);
-        if (!made && !ctx.byId.has(String(a.task))) return '错误：task 须是已有的任务，或本轮 create_task 返回的编号';
-        const added = await agenda.arrange(day, made?.kind === 'createTask' ? { ...a, task: undefined, stage: { title: made.title, doneWhen: made.doneWhen ?? a.question, minutes: made.estimateMinutes } } : a);
+        if (!ctx.byId.has(String(a.task))) return '错误：task 须是已有的任务；本轮新提议的，等他采纳后再安排';
+        const added = await agenda.arrange(day, a);
         if (!added) return '错误：kind、title、question 都要写明';
         ctx.wrote++;
         return '已列入今日行程';

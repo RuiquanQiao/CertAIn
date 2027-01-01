@@ -148,15 +148,6 @@ export const MODULES: ModuleInfo[] = [
     forWhom: '习惯用数据回顾的人。',
   },
   {
-    key: 'desk',
-    labelKey: 'view.desk',
-    pitch: {
-      zh: '计划的全貌：各目标预计何时完成，哪些变化使日期提前或推迟。',
-      en: 'The plan as a whole: when each goal is likely to be done, and what moved those days.',
-    },
-    forWhom: '想知道照现在的进度各目标哪天能完成、延期会影响什么的人。',
-  },
-  {
     key: 'agent',
     labelKey: 'view.agent',
     pitch: {
@@ -247,7 +238,7 @@ export const ASKED_FOR: ReadonlySet<ExtraKey> = new Set<ExtraKey>(['preside', 'g
  *  (docs/views/principles.md) — what to do and where it leads, how the tasks hang
  *  together, what happened, and what to learn from it. */
 export const FEATURE_GROUPS: { labelKey: string; keys: FeatureKey[] }[] = [
-  { labelKey: 'features.group.ahead', keys: ['today', 'desk'] },
+  { labelKey: 'features.group.ahead', keys: ['today'] },
   { labelKey: 'features.group.plan', keys: ['table', 'graph', 'checklist', 'kanban', 'calendar', 'swimlane', 'stack'] },
   { labelKey: 'features.group.time', keys: ['timer', 'timeBlocks', 'timeline', 'schedule', 'pace', 'diary'] },
   { labelKey: 'features.group.review', keys: ['analytics', 'estimate', 'journal'] },
@@ -301,11 +292,11 @@ export const ALWAYS_ON: ReadonlySet<ViewKey> = new Set<ViewKey>(['agent']);
 
 /** What is there the first time the app opens (docs/users.md §3): enough to
  *  start working at once, few enough to take in at a glance. */
-export const BASIC_VIEWS: ViewKey[] = ['today', 'table', 'graph', 'desk', 'agent'];
+export const BASIC_VIEWS: ViewKey[] = ['today', 'table', 'graph', 'agent'];
 /** What stays in the bar for someone who has had every page since before pages
  *  could be chosen, and so never chose. The other pages are for particular
  *  needs: kept in the app, a click away, and out of sight until asked for. */
-export const EVERYDAY_VIEWS: ViewKey[] = ['today', 'table', 'graph', 'timeBlocks', 'diary', 'analytics', 'desk', 'agent'];
+export const EVERYDAY_VIEWS: ViewKey[] = ['today', 'table', 'graph', 'timeBlocks', 'diary', 'analytics', 'agent'];
 
 export function isViewKey(v: unknown): v is ViewKey {
   return typeof v === 'string' && (ALL_VIEWS as string[]).includes(v);

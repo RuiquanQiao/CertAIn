@@ -19,7 +19,7 @@ async function start(page: Page, lang: 'zh' | 'en') {
     };
   }, { mem: MEM, long: LONG });
   await page.addInitScript((language) => {
-    localStorage.getItem('certain.appPrefs.v1') ?? localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded: true, language, modules: { views: ['table', 'desk', 'agent'] } }));
+    localStorage.getItem('certain.appPrefs.v1') ?? localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded: true, language, modules: { views: ['today', 'table', 'agent'] } }));
   }, lang);
   await open(page, READY, lang);
   await page.evaluate(async () => {

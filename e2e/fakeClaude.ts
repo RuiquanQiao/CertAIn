@@ -133,7 +133,7 @@ export async function open(page: Page, status: Status, lang: 'zh' | 'en' = 'zh')
           else end();
         } else if (m.type === 'user') {
           say('先看一看。');
-          if (!w.hang) rpc(1, 'tools/call', { name: 'create_task', arguments: { title: '写周报', why: '用户要求' } });
+          if (!w.hang) rpc(1, 'tools/call', { name: 'create_task', arguments: { deadlineIso: '2030-01-31', title: '写周报', why: '用户要求' } });
         } else if (m.response?.request_id === 'r1') {
           say('已提议新建「写周报」。');
           emit({ type: 'result', subtype: 'success', is_error: false, result: '已提议新建「写周报」。', usage: { input_tokens: 10, cache_read_input_tokens: 90, output_tokens: 5 } });

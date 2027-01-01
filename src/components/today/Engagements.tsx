@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
-import { Check, ExternalLink, Eye, Gavel, Globe, Headphones, MessageSquareText, Newspaper, Play, Plus, X, type LucideIcon } from 'lucide-react';
+import { useEffect } from 'react';
+import { Check, ExternalLink, Eye, Gavel, Globe, Headphones, MessageSquareText, Newspaper, X, type LucideIcon } from 'lucide-react';
 import clsx from 'clsx';
-import { attend, callOff, loadAgenda, taskOf, useAgenda, type Engagement, type EngagementKind } from '@/lib/agent/agenda';
+import { attend, callOff, loadAgenda, useAgenda, type Engagement, type EngagementKind } from '@/lib/agent/agenda';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { featureOn } from '@/lib/modules';
 import { openExternal } from '@/lib/openExternal';
@@ -9,7 +9,6 @@ import { useT } from '@/lib/i18n';
 import { ICON } from '@/lib/iconSize';
 import { tip } from '../ui/tip';
 import { act, dim } from '../desk/parts';
-import type { Timing } from './StartTimer';
 
 const ICONS: Record<EngagementKind, LucideIcon> = { visit: Globe, meeting: Headphones, report: Newspaper, inspect: Eye, decide: Gavel };
 
@@ -63,51 +62,5 @@ export function Steps({ items, onConclude }: { items: Engagement[]; onConclude?:
         );
       })}
     </ul>
-  );
-}
-
-/** Engagements whose task is not made yet, by that task. */
-export function byStage(items: Engagement[]): Array<{ title: string; doneWhen: string; items: Engagement[] }> {
-  const out = new Map<string, { title: string; doneWhen: string; items: Engagement[] }>();
-  for (const x of items) {
-    const s = x.stage ?? { title: x.title, doneWhen: x.question };
-    const at = out.get(s.title);
-    if (at) at.items.push(x);
-    else out.set(s.title, { title: s.title, doneWhen: s.doneWhen, items: [x] });
-  }
-  return [...out.values()];
-}
-
-/** A task proposed for the day's engagements. Starting on it makes it. */
-export function Proposed({ title, doneWhen, items, timing, onMade, onConclude }: { title: string; doneWhen: string; items: Engagement[]; timing: Timing; onMade: () => Promise<void> | void; onConclude?: (text: string) => void }) {
-  const t = useT();
-  const timer = useAppPrefs().prefs.extras.includes('timer');
-  const [busy, setBusy] = useState(false);
-  const make = async () => {
-    setBusy(true);
-    try {
-      const id = await taskOf(items[0]!.id);
-      await onMade();
-      if (id && timer) await timing.onStart(id);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const Icon = timer ? Play : Plus;
-  return (
-    <div data-proposed className="rounded-lg border border-dashed border-[var(--color-border)] px-4 py-3">
-      <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
-        <div className="min-w-0 flex-1 basis-56 [overflow-wrap:anywhere]">
-          <p className="text-heading font-medium">{title}</p>
-          <p className="mt-0.5 text-body">{t('today.doneWhenIs', { v: doneWhen })}</p>
-          <p className="mt-1 text-caption text-[var(--color-fg-dim)]">{t('preside.proposed')}</p>
-        </div>
-        <button type="button" disabled={busy} onClick={() => void make()} className="ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--color-accent)]/50 px-3 text-label font-medium text-[var(--color-accent)] transition-colors hover:bg-[var(--color-accent)]/12 disabled:opacity-40">
-          <Icon size={ICON.sm} {...(timer ? { fill: 'currentColor' } : {})} />
-          {t(timer ? 'today.start' : 'preside.make')}
-        </button>
-      </div>
-      <Steps items={items} onConclude={onConclude} />
-    </div>
   );
 }

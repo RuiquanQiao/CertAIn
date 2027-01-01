@@ -661,8 +661,18 @@ export function resolveOverlaps(
   // ③), while a box the enforcement placed keeps its lines rigid.
   const afterEnforce = new Map([...pos].map(([id, p]) => [id, { x: p.x, y: p.y }] as const));
 
+  // Pass 3's own bookkeeping. `freed`: a pinned root it has lowered (pinned in
+  // X, by its week) gives way downwards from then on. What cannot be got clear
+  // is put back as it was and left: trying again must come to the same.
+  const held3 = typeof anchor === 'string' ? chain : new Set<string>();
+  const freed = new Set<string>();
+  const lowered = new Map<string, number>();
+  const leave = new Set<string>();
+  let before3: Map<string, { x: number; y: number }> | undefined;
+  const isChained = (id: string) => chain.has(id) && !freed.has(id);
+
   let settledLayout: GraphLayout | undefined;
-  for (let iter = 0; iter < maxIter; iter++) {
+  for (let iter = 0, last = maxIter; iter < last; iter++) {
     const layout = computeLayout(tasks, index, heights, titleHeights, pos);
     let moved = false;
 
@@ -795,7 +805,7 @@ export function resolveOverlaps(
           const sameBody = aRoot && bRoot && comp.get(ai) === comp.get(bi);
           const movesAlone = (isRoot: boolean) => !isRoot || sameBody;
           const held = (id: string, isRoot: boolean): boolean =>
-            movesAlone(isRoot) ? chain.has(id) : (comp.get(id) ?? [id]).some((m) => chain.has(m));
+            movesAlone(isRoot) ? isChained(id) : (comp.get(id) ?? [id]).some(isChained);
           const aIn = held(ai, aRoot);
           const bIn = held(bi, bRoot);
           if (aIn && bIn) continue; // both hold the operated node — leave it
@@ -813,7 +823,7 @@ export function resolveOverlaps(
           // Tie / shallower vertical overlap → push DOWN. Horizontal is only
           // taken when the boxes are genuinely side-by-side (a much shallower
           // horizontal overlap); pure height growth always lands as vertical.
-          const vertical = penY <= penX;
+          const vertical = penY <= penX || freed.has(ai) || freed.has(bi);
 
           // Mover = an anchored box never moves; otherwise the box on the
           // trailing edge gives way (lower one for a vertical split, righter
@@ -875,10 +885,50 @@ export function resolveOverlaps(
         }
       }
     }
+    if (moved) continue;
+
+    // ── Pass 3: no line through a task it has nothing to do with ──────────
+    // Nothing overlaps any more. A box a line runs through goes down until the
+    // line is clear of it; its own lines are re-read below (P0 way ③).
+    const restart = before3 === undefined;
+    if (restart) before3 = new Map(pos);
+    for (const { from, to, id } of crossedBoxes(layout, index)) {
+      if (leave.has(id) || held3.has(id)) continue;
+      const A = layout.byId.get(from)!;
+      const B = layout.byId.get(to)!;
+      const N = layout.byId.get(id)!;
+      const n = (lowered.get(id) ?? 0) + 1;
+      if (n > LOWER_MOST) {
+        leave.add(id);
+        pos.clear();
+        for (const [k, p] of before3!) pos.set(k, { ...p });
+        lowered.clear();
+        freed.clear();
+        last = iter + maxIter;
+        moved = true;
+        if (leave.size > LEAVE_MOST) for (const t of tasks) leave.add(t.id);
+        break;
+      }
+      const dy = clearBelow(A, B, N) - N.y;
+      if (dy <= 0) continue;
+      const isRoot = !index.parentOf.has(id);
+      const body = isRoot && comp.get(id) !== comp.get(rootOf(from, index)) ? (comp.get(id) ?? [id]) : [id];
+      if (body.some((m) => held3.has(m))) continue;
+      for (const m of body) {
+        const p = pos.get(m);
+        if (!p) continue;
+        pos.set(m, { x: p.x, y: p.y + dy });
+        if (isRoot) freed.add(m);
+      }
+      lowered.set(id, n);
+      moved = true;
+      break; // the others are looked at again with this one out of the way
+    }
     if (!moved) {
       settledLayout = layout; // laid out from exactly the final positions
       break;
     }
+    last = Math.max(last, iter + maxIter);
   }
 
   const out = new Map<string, { graphX: number; graphY: number }>();
@@ -1104,8 +1154,9 @@ function precedenceAnchors(a: Box, b: Box) {
 /**
  * Draw a precedence arrow from box `a` to box `b`: always predecessor.right →
  * successor.left (THE PRECEDENCE PORT LAW), a direct perpendicular cubic. The
- * line is a fixed rebar — NEVER auto-reshaped to dodge obstacles; crossings are
- * avoided only by moving whole groups apart (`separateGroups`).
+ * line is a fixed rebar — NEVER auto-reshaped to dodge obstacles; what is in its
+ * way moves instead: whole groups apart (`separateGroups`), and within one group
+ * the box it would run through (`resolveOverlaps`, pass 3).
  */
 export function routePrecedence(
   a: Box,
@@ -1129,6 +1180,60 @@ export function routePrecedence(
       h: Math.max(s.y, c1.y, c2.y, t.y) - y0,
     },
   };
+}
+
+/** How near a line may pass a box before it counts as running through it, and
+ *  how far clear of the line the box is put. */
+const LINE_NEAR = 4;
+const LINE_CLEAR = 12;
+/** A box lowered more often than this cannot be got clear of its lines. */
+const LOWER_MOST = 8;
+const LEAVE_MOST = 8;
+/** The drawn line, a point at least every ten pixels. */
+function linePoints(a: Box, b: Box): { x: number; y: number }[] {
+  const { s, c1, c2, t } = precedenceAnchors(a, b);
+  const n = Math.min(400, Math.max(8, Math.ceil((Math.abs(t.x - s.x) + Math.abs(t.y - s.y) + Math.abs(c1.x - s.x) * 2) / 10)));
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const k = i / n;
+    const [w0, w1, w2, w3] = [(1 - k) ** 3, 3 * k * (1 - k) ** 2, 3 * k * k * (1 - k), k ** 3];
+    return { x: w0 * s.x + w1 * c1.x + w2 * c2.x + w3 * t.x, y: w0 * s.y + w1 * c1.y + w2 * c2.y + w3 * t.y };
+  });
+}
+/** Every box some precedence line runs through without having to: not one of its
+ *  ends, what holds them or what they hold. Only the outermost box is named. */
+export function crossedBoxes(layout: GraphLayout, index: TaskTreeIndex): { from: string; to: string; id: string }[] {
+  const out: { from: string; to: string; id: string }[] = [];
+  for (const [from, succs] of index.successorsOf) {
+    const A = layout.byId.get(from);
+    if (!A) continue;
+    const upA = ancestorsOf(from, index);
+    for (const to of succs) {
+      const B = layout.byId.get(to);
+      if (!B) continue;
+      const { bounds } = routePrecedence(A, B);
+      const up = new Set([...upA, ...ancestorsOf(to, index)]);
+      let line: { x: number; y: number }[] | undefined;
+      for (const level of [index.rootIds, ...[...up].map((id) => index.childrenOf.get(id) ?? [])]) {
+        for (const id of level) {
+          if (id === from || id === to || up.has(id)) continue;
+          const N = layout.byId.get(id);
+          if (!N || N.x > bounds.x + bounds.w + LINE_NEAR || N.x + N.w < bounds.x - LINE_NEAR || N.y > bounds.y + bounds.h + LINE_NEAR || N.y + N.h < bounds.y - LINE_NEAR) continue;
+          line ??= linePoints(A, B);
+          if (line.some((p) => p.x > N.x - LINE_NEAR && p.x < N.x + N.w + LINE_NEAR && p.y > N.y - LINE_NEAR && p.y < N.y + N.h + LINE_NEAR)) out.push({ from, to, id });
+        }
+      }
+    }
+  }
+  return out;
+}
+/** Where the top of `n` has to be to lie below the line, and below its two ends
+ *  where it would otherwise come to lie on them. */
+function clearBelow(a: Box, b: Box, n: Box): number {
+  const over = (o: { x: number; w: number }) => o.x < n.x + n.w + LINE_NEAR && o.x + o.w > n.x - LINE_NEAR;
+  return Math.max(
+    ...linePoints(a, b).filter((p) => p.x > n.x - LINE_CLEAR && p.x < n.x + n.w + LINE_CLEAR).map((p) => p.y + LINE_CLEAR),
+    ...[a, b].filter(over).map((o) => o.y + o.h + OVERLAP_PUSH_Y),
+  );
 }
 
 /** The RESOLVED endpoint ports of a precedence arrow a→b — exactly the points

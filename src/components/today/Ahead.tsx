@@ -16,10 +16,11 @@ import { tip } from '../ui/tip';
 import { Popover } from '../ui/Popover';
 import { dim, head } from '../desk/parts';
 import { TimerCell } from '../TimerCell';
+import { GoalMark, LoadBar } from './LoadBar';
 import type { Timing } from './StartTimer';
 
 const DAY_MS = 86_400_000;
-/** The days to come that are laid out on the page; further off, the blueprint. */
+/** The days to come that are laid out on the page; further off, the goals below. */
 export const AHEAD_DAYS = 6;
 const SHOWN = 5;
 export const dayDrop = (day: number) => `day:${day}`;
@@ -33,7 +34,8 @@ export function useDayName(): (day: number, long?: true) => string {
 
 /** What the coming days would hold, worked out from the tasks each time. A card
  *  moved to another day stays there; the rest arranges itself around it. */
-export function Ahead({ plan, tasks, goalTitle, timing, onPut, onSelect }: {
+export function Ahead({ plan, tasks, goalTitle, color, timing, onPut, onSelect }: {
+  color: (id: string) => string | undefined;
   timing: Timing;
   plan: Outlook;
   tasks: Task[];
@@ -61,14 +63,16 @@ export function Ahead({ plan, tasks, goalTitle, timing, onPut, onSelect }: {
       </div>
       <div className="mt-3 grid grid-cols-1 divide-y divide-[var(--color-border)] border-y border-[var(--color-border)] @3xl:grid-cols-6 @3xl:divide-x @3xl:divide-y-0">
         {days.map((d) => (
-          <DayColumn key={d} day={d} today={plan.day} before={new Set((plan.days.get(d - DAY_MS) ?? []).map((x) => x.id))} shares={(plan.days.get(d) ?? []).filter((x) => byId.has(x.id))} due={due.get(d) ?? []} ends={plan.ends} byId={byId} goalTitle={goalTitle} timing={timing} onPut={onPut} onSelect={onSelect} />
+          <DayColumn key={d} day={d} today={plan.day} before={new Set((plan.days.get(d - DAY_MS) ?? []).map((x) => x.id))} shares={(plan.days.get(d) ?? []).filter((x) => byId.has(x.id))} due={due.get(d) ?? []} ends={plan.ends} byId={byId} goalTitle={goalTitle} color={color} perDayMin={plan.perDayMin} timing={timing} onPut={onPut} onSelect={onSelect} />
         ))}
       </div>
     </section>
   );
 }
 
-function DayColumn({ day, today, before, shares, due, ends, byId, goalTitle, timing, onPut, onSelect }: {
+function DayColumn({ day, today, before, shares, due, ends, byId, goalTitle, color, perDayMin, timing, onPut, onSelect }: {
+  color: (id: string) => string | undefined;
+  perDayMin: number;
   timing: Timing;
   day: number;
   today: number;
@@ -92,6 +96,7 @@ function DayColumn({ day, today, before, shares, due, ends, byId, goalTitle, tim
       <div className="w-24 shrink-0 @3xl:w-auto">
         <div className="whitespace-nowrap text-label font-medium tabular-nums">{name(day)}</div>
         <div className="whitespace-nowrap text-caption tabular-nums text-[var(--color-fg-dim)]">{min >= 1 ? spoken(t, min) : t('ahead.free')}</div>
+        <LoadBar shares={shares} perDayMin={perDayMin} color={color} label={min >= 1 ? spoken(t, min) : t('ahead.free')} className="mt-1.5 h-1.5" />
       </div>
       <div className="min-w-0 flex-1 space-y-1">
         {due.map((x) => {
@@ -104,7 +109,7 @@ function DayColumn({ day, today, before, shares, due, ends, byId, goalTitle, tim
           );
         })}
         {(all ? shares : shares.slice(0, SHOWN)).map((x) => (
-          <Card key={x.id} share={x} day={day} today={today} task={byId.get(x.id)!} goal={goalTitle(x.id)} more={!x.pinned && before.has(x.id)} timing={timing} onPut={onPut} onSelect={onSelect} />
+          <Card key={x.id} share={x} day={day} today={today} task={byId.get(x.id)!} goal={goalTitle(x.id)} color={color(x.id)} more={!x.pinned && before.has(x.id)} timing={timing} onPut={onPut} onSelect={onSelect} />
         ))}
         {!all && shares.length > SHOWN && (
           <button type="button" onClick={() => setAll(true)} className="rounded px-1.5 py-0.5 text-caption text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]">
@@ -116,7 +121,8 @@ function DayColumn({ day, today, before, shares, due, ends, byId, goalTitle, tim
   );
 }
 
-function Card({ share, day, today, task, goal, more, timing, onPut, onSelect }: {
+function Card({ share, day, today, task, goal, color, more, timing, onPut, onSelect }: {
+  color?: string;
   timing: Timing;
   share: DayShare;
   /** Already on the day before: the same task going on, said in a line. */
@@ -141,7 +147,7 @@ function Card({ share, day, today, task, goal, more, timing, onPut, onSelect }: 
     >
       <button type="button" onClick={() => onSelect(task.id)} className="block w-full text-left" {...tip(task.title)}>
         <span className={clsx('text-label [overflow-wrap:anywhere]', more ? 'line-clamp-1 text-[var(--color-fg-dim)]' : 'line-clamp-2')}>{more ? t('ahead.goesOn', { x: task.title }) : task.title}</span>
-        {goal && !more && <span className="block truncate text-caption text-[var(--color-fg-dim)]">{goal}</span>}
+        {goal && !more && <span className="flex min-w-0 items-center gap-1.5 text-caption text-[var(--color-fg-dim)]"><GoalMark color={color} /><span className="truncate">{goal}</span></span>}
         {share.wanted !== undefined && <span className="block text-caption text-[var(--color-doing)]">{t('ahead.waits', { d: name(share.wanted) })}</span>}
       </button>
       <div className="flex flex-wrap items-center">

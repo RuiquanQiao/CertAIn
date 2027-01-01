@@ -171,7 +171,9 @@ export interface Work {
   fields: string[];
   aims: string[];
   looked: string[];
+  /** The day's work in a sentence, and what it found out. */
   did: string;
+  found: string[];
   next: string;
   passed: Passed[];
   /** Newly noticed, to be told only if it lasts. */
@@ -335,7 +337,7 @@ export async function workDay(o: WorkInput): Promise<Work> {
           '- **像一个有见识、有热情的熟人在说话**，不像审计报告：先说结论，再说来龙去脉，用平常的词，句子长短错落。不写「不予采信」「无法核实」「一手来源」「本轮」「线索」这类话。',
           ...(o.presiding ? ['- 他希望自己是拿主意的人：把简报写成呈给负责人的报告，先结论与影响，再依据；有事需要他定时，写明要定什么。平实郑重，不吹捧。'] : []),
           '- **放进脉络里讲。** 讲一样新东西，先问它站在哪条线上：在它之前人们怎样做，它解决了什么，取代了谁，同一个问题上还有哪几条路，凭什么更划算（成本、速度、效果，用数字）；并写明依据现有的证据，它更像会留下来的，还是又一阵浪潮。附有「领域脉络」时以它为底稿，说清这条消息是否改变了其中哪一环；读完应当明白来龙去脉，而不只是知道发生了什么。',
-          '- **不谈你自己的工作过程**：工具出错、没有查到、来源不可靠、问题还没查完，只写进 did，不出现在 headline、overview、stories。不可信的消息直接略去，不必说明。今天什么也没有得到，就按 quiet 写一句「今天没有与你正在做的事有关的变化」，到此为止：不列举查了哪几件事、哪几件没有结果，也不逐个点名他的目标；stories 为空。连口径都说不清的消息，不是「先放着看」，而是不写。',
+          '- **不谈你自己的工作过程**：工具出错、没有查到、来源不可靠、问题还没查完，一概不写；没查完的写进 next。这些都不出现在 headline、overview、stories。不可信的消息直接略去，不必说明。今天什么也没有得到，就按 quiet 写一句「今天没有与你正在做的事有关的变化」，到此为止：不列举查了哪几件事、哪几件没有结果，也不逐个点名他的目标；stories 为空。连口径都说不清的消息，不是「先放着看」，而是不写。',
           '- 只写事实、影响和你自己的判断（写明是判断），不布置任务，不叫他去学什么，不催促。',
           '- 他看过的不重复，有新进展才写，并从新进展说起。',
           '- **热度不是分量。** 新工具、新产品、新话题大多几个月后就无人再提，错过并不可惜；浪潮退去仍在用的才值得他花时间。动笔前先问：半年后内行还会用它、谈它吗？答不上来的，不写进 stories，记入 trial 继续观察。例外只有三种：有期限的机会、正在影响他手上这件事的故障或规则变化、当天的主角。',
@@ -344,10 +346,10 @@ export async function workDay(o: WorkInput): Promise<Work> {
           '- passed：由此决定今后不再跟进的话题，没有则为空。topic 为话题名称；why 为一句话的理由，依据查到的事实；back 为出现什么情况才值得重新提起（例如「成为多数同类产品共用的基础设施」）。写进 passed 的，今天的 headline、overview、stories 里就一个字也不提，也不拿来作对比或教训。只因他没看，不足以放下；要紧的事他没看，仍然要讲。',
           '- trial：今天新注意到、正在走红而尚不知能否留下来的事物，至多 3 项，没有则为空。topic 用其通用名称，what 一句话说明是什么、为何受关注。记入 trial 的今天不讲。已在观察之列的不重复列出。',
           `- stands：正在观察之列（注明起始日期）、已满 ${LASTING_MS / 86_400_000} 天、并且调查笔记证实仍有大量实际使用的，列入这里；what 写它现在是什么、对他有什么用。证据不足就继续观察，热度已过的写进 passed。`,
-          '- say：现在就发一条消息给他。绝大多数日子是空字符串；**但三条同时满足时必须写，简报里写过也要写，因为他不一定及时翻到**：他多半还不知道；知道之后，他今天或明天要做的事会不同；晚一两天知道就会错过机会或蒙受损失。例如他要参加的活动明天截止报名、他正在用的服务明天停用。已在对话中告诉过他的不再说。计划日期与估时的变动（蓝图上看得到）、你做了什么、简报写好了、值得一读的文章，都不算。写时像熟人发消息，一至三句，第一句就说是哪件事。',
-          '- did：你今天做了什么、得出什么结论，记进自己的工作日志，两三句。next：打算接着查什么，没有则为空。',
+          '- say：现在就发一条消息给他。绝大多数日子是空字符串；**但三条同时满足时必须写，简报里写过也要写，因为他不一定及时翻到**：他多半还不知道；知道之后，他今天或明天要做的事会不同；晚一两天知道就会错过机会或蒙受损失。例如他要参加的活动明天截止报名、他正在用的服务明天停用。已在对话中告诉过他的不再说。计划日期与估时的变动（「今天」页上看得到）、你做了什么、简报写好了、值得一读的文章，都不算。写时像熟人发消息，一至三句，第一句就说是哪件事。',
+          '- did：今天的工作得出了什么，写进你的工作日志，一句话，不超过 40 字，写结论而不是过程。found：查明的事，一条一件，写明数字和出处，至多 4 条，每条不超过 60 字；没有查明什么则为空数组。用户会看这份日志：只写他看得懂的话。next：打算接着查什么，没有则为空。',
           `所有文字用${o.language === 'zh' ? '中文' : '英文，句子要短，用词要简单'}，正式、书面，不夸张。`,
-          '只输出 JSON：{"weight":"usual","headline":"…","overview":"…","stories":[{"size":"story","kind":"method","title":"…","text":"…","topic":"…","refs":[1],"id":null}],"did":"…","next":"…","passed":[{"topic":"…","why":"…","back":"…"}],"trial":[{"topic":"…","what":"…"}],"stands":[{"topic":"…","what":"…"}],"say":""}',
+          '只输出 JSON：{"weight":"usual","headline":"…","overview":"…","stories":[{"size":"story","kind":"method","title":"…","text":"…","topic":"…","refs":[1],"id":null}],"did":"…","found":["…"],"next":"…","passed":[{"topic":"…","why":"…","back":"…"}],"trial":[{"topic":"…","what":"…"}],"stands":[{"topic":"…","what":"…"}],"say":""}',
           ...(o.rules?.length ? ['', rulesNote(o.rules), '（输出格式仍为上面规定的 JSON。）'] : []),
         ].join('\n'),
       },
@@ -396,7 +398,7 @@ export async function workDay(o: WorkInput): Promise<Work> {
     edition: {
       at: o.now, weight: WEIGHTS.find((w) => w === raw.weight) ?? 'usual', headline: str(raw.headline, 200), overview, stories, total: o.total,
     },
-    fields, aims, looked: look, did: str(raw.did, 1000) || overview, next: str(raw.next, 400),
+    fields, aims, looked: look, did: str(raw.did, 200) || overview.split('\n')[0]!.slice(0, 200), found: (Array.isArray(raw.found) ? raw.found : []).map((x) => str(x, 300)).filter(Boolean).slice(0, 4), next: str(raw.next, 400),
     passed, fresh, stands,
     say: typeof raw.say === 'string' ? raw.say.trim().slice(0, 500) : '',
   };

@@ -1,55 +1,150 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { ArrowRight, ChevronRight, CircleDot, MessageSquareText, Trash2 } from 'lucide-react';
 import clsx from 'clsx';
-import type { Task } from '@/types/domain';
+import { isTerminalStatus, type Task } from '@/types/domain';
 import { theMessages, useChats } from '@/lib/agent/chats';
-import { loadHeard, standingOf, unhear, useHeard } from '@/lib/agent/heard';
+import { loadHeard, standingOf, unhear, useHeard, type Heard, type Standing } from '@/lib/agent/heard';
 import { useNotebook } from '@/lib/agent/notebook';
+import { loadTopics, useTopics, type Topic } from '@/lib/agent/topics';
 import { useT } from '@/lib/i18n';
 import { ICON } from '@/lib/iconSize';
 import { tip } from '../ui/tip';
 import { Day, TaskLink, act, button, dim, head } from './parts';
 
-const PAGE = 8;
-/** Everything the user said that calls for something, and where it went
- *  (docs/ai-agent.md 4.6): one look tells whether anything was missed. */
-export function Told({ tasks, onSelectTask, onTalk, onProfile }: { tasks: Task[]; onSelectTask?: (id: string) => void; onTalk: () => void; onProfile: () => void }) {
+const PAGE = 6;
+interface Matter {
+  topic?: Topic;
+  items: { x: Heard; at: Standing }[];
+  /** Last spoken of. */
+  last: number;
+}
+/**
+ * What the user has told it (docs/ai-agent.md 4.6), by matter: how each is
+ * understood, what came of it, and behind that every single thing said, in his
+ * own words. One look tells whether he was understood; opening one tells
+ * whether anything was missed.
+ */
+export function Told({ tasks, onSelectTask, onTalk, onProfile, onDiscuss }: { tasks: Task[]; onSelectTask?: (id: string) => void; onTalk: () => void; onProfile: () => void; onDiscuss: (quote: string) => void }) {
   const t = useT();
-  const all = useHeard();
+  const heard = useHeard();
+  const topics = useTopics();
   const notes = useNotebook();
   useChats();
   const messages = theMessages();
   const [shown, setShown] = useState(PAGE);
-  useEffect(() => void loadHeard().catch(() => {}), []);
-  const o = useMemo(() => ({ tasks: new Set(tasks.map((x) => x.id)), notes: new Set(notes.map((x) => x.id)), messages }), [tasks, notes, messages]);
-  const go = 'text-left text-label text-[var(--color-accent)] hover:underline';
+  const [past, setPast] = useState(false);
+  useEffect(() => {
+    void loadHeard().catch(() => {});
+    void loadTopics().catch(() => {});
+  }, []);
+  const { now, over, loose } = useMemo(() => {
+    const o = { tasks: new Set(tasks.map((x) => x.id)), notes: new Set(notes.map((x) => x.id)), messages };
+    const known = new Map(topics.map((x) => [x.id, x]));
+    const by = new Map<string, Matter>();
+    for (const x of topics) if (x.gist) by.set(x.id, { topic: x, items: [], last: x.points.reduce((n, p) => Math.max(n, p.at), 0) });
+    for (const x of heard) {
+      const topic = x.topic ? known.get(x.topic) : undefined;
+      const key = topic?.id ?? '';
+      const m = by.get(key) ?? { topic, items: [], last: 0 };
+      m.items.push({ x, at: standingOf(x, o) });
+      m.last = Math.max(m.last, x.at);
+      by.set(key, m);
+    }
+    const all = [...by.values()].sort((a, b) => b.last - a.last);
+    return { now: all.filter((m) => m.topic && !m.topic.over), over: all.filter((m) => m.topic?.over), loose: by.get('') };
+  }, [heard, topics, tasks, notes, messages]);
+  const one = (m: Matter) => <MatterRow key={m.topic?.id ?? ''} m={m} topics={topics} tasks={tasks} onSelectTask={onSelectTask} onTalk={onTalk} onProfile={onProfile} onDiscuss={onDiscuss} />;
   return (
     <section data-heard>
       <h3 className={head}>{t('heard.title')}</h3>
       <p className={clsx(dim, 'mt-1')}>{t('heard.hint')}</p>
-      {all.length === 0 ? <p className={clsx(dim, 'mt-3')}>{t('heard.none')}</p> : (
-        <ul className="mt-3 divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
-          {all.slice(0, shown).map((x) => {
-            const at = standingOf(x, o);
-            return (
-              <li key={x.id} data-heard-to={at.kind} className="flex items-start gap-1 py-2">
-                <div className="min-w-0 flex-1 py-1 [overflow-wrap:anywhere]">
-                  <p className="text-body">{x.text}</p>
-                  <p className={dim}><Day at={x.at} /> “{x.said}”</p>
-                  <div className="mt-0.5 flex min-w-0 items-baseline text-label">
-                    {at.kind === 'task' ? <><span className="shrink-0 whitespace-pre text-[var(--color-fg-dim)]">{t('heard.to.task')}</span><TaskLink id={at.id} tasks={tasks} onSelectTask={onSelectTask} /></>
-                      : at.kind === 'waiting' ? <button type="button" className={go} onClick={onTalk}>{t('heard.to.waiting')}</button>
-                        : at.kind === 'known' ? <button type="button" className={go} onClick={onProfile}>{t('heard.to.known')}</button>
-                          : <span className="text-[var(--color-fg-dim)]">{t(`heard.to.${at.kind}`)}</span>}
-                  </div>
-                </div>
-                <button type="button" className={act} onClick={() => void unhear(x.id)} {...tip(t('common.delete'))}><Trash2 size={ICON.md} /></button>
-              </li>
-            );
-          })}
+      {!now.length && !over.length && !loose ? <p className={clsx(dim, 'mt-3')}>{t('heard.none')}</p> : (
+        <div className="mt-3 divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
+          {now.slice(0, shown).map(one)}
+          {shown >= now.length && loose && one(loose)}
+        </div>
+      )}
+      {now.length > shown && <button type="button" className={clsx(button, 'mt-3')} onClick={() => setShown(now.length)}>{t('heard.more', { n: now.length - shown })}</button>}
+      {over.length > 0 && (
+        <div data-heard-over className="mt-3">
+          <button type="button" aria-expanded={past} className={button} onClick={() => setPast((v) => !v)}>
+            <ChevronRight size={ICON.md} className={clsx('transition-transform', past && 'rotate-90')} />{t('heard.over', { n: over.length })}
+          </button>
+          {past && <div className="mt-3 divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">{over.map(one)}</div>}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function MatterRow({ m, topics, tasks, onSelectTask, onTalk, onProfile, onDiscuss }: { m: Matter; topics: readonly Topic[]; tasks: Task[]; onSelectTask?: (id: string) => void; onTalk: () => void; onProfile: () => void; onDiscuss: (quote: string) => void }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const { topic, items } = m;
+  const title = topic?.title ?? t('heard.loose');
+  const instead = topic?.over?.by ? topics.find((x) => x.id === topic.over!.by) : undefined;
+  const before = topic ? topics.filter((x) => x.over?.by === topic.id) : [];
+  const waiting = items.filter((i) => i.at.kind === 'waiting').length;
+  // What it has come to: each task once, the open ones first.
+  const made = useMemo(() => {
+    const ids = new Set(items.flatMap((i) => (i.at.kind === 'task' ? [i.at.id] : [])));
+    return tasks.filter((x) => ids.has(x.id)).sort((a, b) => Number(isTerminalStatus(a.status)) - Number(isTerminalStatus(b.status)));
+  }, [items, tasks]);
+  const go = 'text-left text-label text-[var(--color-accent)] hover:underline';
+  return (
+    <article data-matter-of={topic?.id ?? ''} className="py-4 [overflow-wrap:anywhere]">
+      <div className="flex items-baseline justify-between gap-4">
+        <h4 className="min-w-0 text-prose font-medium">{title}</h4>
+        {m.last > 0 && <span className={clsx(dim, 'shrink-0 whitespace-nowrap')}><Day at={m.last} /></span>}
+      </div>
+      {topic?.over && (
+        <p data-over className="mt-1 flex flex-wrap items-baseline gap-x-1.5 text-body">
+          {instead ? <><ArrowRight size={ICON.md} className="shrink-0 self-center text-[var(--color-fg-dim)]" />{t('heard.turned', { x: instead.title })}</> : t('heard.ended')}
+          {topic.over.why && <span className="text-[var(--color-fg-dim)]">{topic.over.why}</span>}
+        </p>
+      )}
+      {before.length > 0 && <p data-before className="mt-1 text-body text-[var(--color-fg-dim)]">{t('heard.before', { x: before.map((x) => x.title).join(t('desk.comma')) })}</p>}
+      {topic?.gist && <p data-gist className="mt-1.5 max-w-[42rem] text-body leading-relaxed">{topic.gist}</p>}
+      {made.length > 0 && (
+        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+          {made.slice(0, 5).map((x) => (
+            <li key={x.id} className="flex min-w-0 max-w-full items-center gap-1.5">
+              <CircleDot size={ICON.sm} className={clsx('shrink-0', isTerminalStatus(x.status) ? 'text-[var(--color-done)]' : 'text-[var(--color-fg-dim)]')} />
+              <TaskLink id={x.id} tasks={tasks} onSelectTask={onSelectTask} />
+            </li>
+          ))}
+          {made.length > 5 && <li className={dim}>{t('blueprint.andMore', { n: made.length - 5 })}</li>}
         </ul>
       )}
-      {all.length > shown && <button type="button" className={clsx(button, 'mt-2')} onClick={() => setShown((n) => n + 20)}>{t('heard.more', { n: all.length - shown })}</button>}
-    </section>
+      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+        {items.length > 0 && (
+          <button type="button" data-heard-items aria-expanded={open} className={button} onClick={() => setOpen((v) => !v)}>
+            <ChevronRight size={ICON.md} className={clsx('transition-transform', open && 'rotate-90')} />{t('heard.items', { n: items.length })}
+          </button>
+        )}
+        {waiting > 0 && <button type="button" className={clsx(button, 'border-[var(--color-accent)]/50 text-[var(--color-accent)]')} onClick={onTalk}>{t('heard.waiting', { n: waiting })}</button>}
+        {topic?.gist && <button type="button" data-correct className={button} onClick={() => onDiscuss(`${title}：${topic.gist}`)}><MessageSquareText size={ICON.md} />{t('heard.correct')}</button>}
+      </div>
+      {open && (
+        <ul className="mt-3 space-y-3">
+          {items.map(({ x, at }) => (
+            <li key={x.id} data-heard-to={at.kind} className="flex items-start gap-1 rounded-lg bg-[var(--color-fg)]/4 py-2 pl-3.5 pr-1.5">
+              <div className="min-w-0 flex-1 py-0.5">
+                <p className="text-body">{x.text}</p>
+                <p className="mt-0.5 text-body text-[var(--color-fg-dim)]">“{x.said}”</p>
+                <div className="mt-1 flex min-w-0 items-baseline gap-x-3 text-label">
+                  <span className="shrink-0 text-[var(--color-fg-dim)]"><Day at={x.at} /></span>
+                  {at.kind === 'task' ? <span className="flex min-w-0 items-baseline"><span className="shrink-0 whitespace-pre text-[var(--color-fg-dim)]">{t('heard.to.task')}</span><TaskLink id={at.id} tasks={tasks} onSelectTask={onSelectTask} /></span>
+                    : at.kind === 'waiting' ? <button type="button" className={go} onClick={onTalk}>{t('heard.to.waiting')}</button>
+                      : at.kind === 'known' ? <button type="button" className={go} onClick={onProfile}>{t('heard.to.known')}</button>
+                        : <span className="text-[var(--color-fg-dim)]">{t(`heard.to.${at.kind}`)}</span>}
+                </div>
+              </div>
+              <button type="button" className={act} onClick={() => void unhear(x.id)} {...tip(t('common.delete'))}><Trash2 size={ICON.md} /></button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </article>
   );
 }

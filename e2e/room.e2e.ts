@@ -7,7 +7,7 @@ import { misfits } from './fit';
 const SECTIONS = ['talk', 'brief', 'notes', 'you', 'sources', 'how'];
 async function start(page: Page, lang: 'zh' | 'en', onboarded: boolean, more: object = {}) {
   await page.addInitScript(([lang, onboarded, more]) => {
-    localStorage.getItem('certain.appPrefs.v1') ?? localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded, language: lang, theme: 'light', look: 'pi', modules: { views: ['today', 'table', 'graph', 'desk', 'agent'] }, ...(more as object) }));
+    localStorage.getItem('certain.appPrefs.v1') ?? localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded, language: lang, theme: 'light', look: 'pi', modules: { views: ['today', 'table', 'graph', 'agent'] }, ...(more as object) }));
   }, [lang, onboarded, more] as const);
   await open(page, READY, lang);
 }
@@ -21,7 +21,7 @@ for (const lang of ['zh', 'en'] as const) {
     const invite = page.locator('[data-invite]');
     await expect(invite).toBeVisible();
     await expect(page.locator('[data-chat-welcome] [data-how] li')).toHaveCount(3);
-    await expect(page.locator('nav[data-views] [data-view]')).toHaveCount(4);
+    await expect(page.locator('nav[data-views] [data-view]')).toHaveCount(3);
     await page.waitForTimeout(300);
     await shot(page, `first-${lang}`);
     expect(await misfits(page)).toEqual([]);
@@ -50,8 +50,8 @@ for (const lang of ['zh', 'en'] as const) {
     }
     // From the instructions to one of the pages they name.
     await page.locator('[data-assistant-tab=how]').click();
-    await page.locator('[data-how-view=desk]').click();
-    await expect(page.locator('main [data-blueprint-page]')).toBeVisible();
+    await page.locator('[data-how-view=today]').click();
+    await expect(page.locator('main [data-today-view]')).toBeVisible();
     await page.setViewportSize({ width: 1280, height: 832 });
     await shot(page, `plan-${lang}`);
   });

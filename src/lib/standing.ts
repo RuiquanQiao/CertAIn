@@ -178,7 +178,7 @@ export const outlookOf = (o: Parameters<typeof blueprintInput>[0]): Outlook => o
 function outlookNote(o: CareInput): string {
   const { goals } = outlookOf(o);
   const moved = theLedger()?.today?.effects.map((e) => `「${e.title}」${slipDays(e) > 0 ? '推迟' : '提前'} ${Math.abs(slipDays(e))} 天`) ?? [];
-  return goals.length ? `按目前的进度估计：\n${goals.map((g) => `- 「${g.title}」：剩余约 ${Math.round(g.leftMin / 60)} 小时，预计 ${dayText(g.end)} 完成${g.due !== undefined ? `，期限 ${dayText(g.due)}` : ''}`).join('\n')}${moved.length ? `\n今天的变动（蓝图上已画出，不必告知）：${moved.join('，')}。` : ''}` : '';
+  return goals.length ? `按目前的进度估计：\n${goals.map((g) => `- 「${g.title}」：剩余约 ${Math.round(g.leftMin / 60)} 小时，预计 ${dayText(g.end)} 完成${g.due !== undefined ? `，期限 ${dayText(g.due)}` : ''}`).join('\n')}${moved.length ? `\n今天的变动（「今天」页上已画出，不必告知）：${moved.join('，')}。` : ''}` : '';
 }
 
 /** A date set by hand that will not hold. The user's own aim moves to the day
@@ -386,7 +386,8 @@ export async function watchSources(o: StandingInput, provider: AIProvider | null
     await letGo(work.passed);
     await tryTopics({ fresh: work.fresh, checked: trials.map((x) => x.topic), stands: work.stands }, o.now);
     const off = await retire(o.now, (id) => o.tasks.some((x) => x.id === id && !isTerminalStatus(x.status) && x.archivedAt === undefined));
-    await logDay(work.aims, { day, at: o.now, looked: work.looked, did: [work.did, off.length ? o.t('self.retired', { x: off.join(o.t('desk.comma')) }) : ''].filter(Boolean).join(' '), next: work.next });
+const found = [...work.found, ...(off.length ? [o.t('self.retired', { x: off.join(o.t('desk.comma')) })] : [])];
+    await logDay(work.aims, { day, at: o.now, looked: work.looked, headline: work.did, found, did: [work.did, ...found].join(' '), next: work.next });
   } finally {
     sifting = false;
     tell();
@@ -398,14 +399,12 @@ const ORIGIN = { official: '发布者本人', maker: '亲历者', researcher: '�
 const STAKE = { own: '介绍自家产品或成果', independent: '立场独立', mixed: '多方说法' };
 const natures = () =>
   new Map(theSources().flatMap((s) => (s.tags?.origin || s.tags?.stake ? [[s.name, [s.tags.origin && ORIGIN[s.tags.origin], s.tags.stake && STAKE[s.tags.stake]].filter(Boolean).join('，')] as const] : [])));
-/** The day's engagements, for someone who wants them (5.7). True when there
- *  may be new tasks. */
-export async function watchAgenda(o: StandingInput, provider: AIProvider | null): Promise<boolean> {
-  if (!provider || !featureOn(o.prefs, 'preside')) return false;
+/** The day's engagements, for someone who wants them (5.7). */
+export async function watchAgenda(o: StandingInput, provider: AIProvider | null): Promise<void> {
+  if (!provider || !featureOn(o.prefs, 'preside')) return;
   await loadSources();
   const day = planDayOf(o.now, o.prefs.dayStartHour);
-  const auto = o.prefs.approval === 'auto';
-  return (await drawUp({ provider, auto, day, tasks: o.tasks, picks: picksOf(o.tasks, day), sources: theSources(), received: theReceived(), memory: o.memory, rules: getRules(), language: languageOf(o), now: o.now })) && auto;
+  await drawUp({ provider, day, tasks: o.tasks, picks: picksOf(o.tasks, day), sources: theSources(), received: theReceived(), memory: o.memory, rules: getRules(), language: languageOf(o), now: o.now });
 }
 export const languageOf = (o: Pick<StandingInput, 'prefs'>) => (o.prefs.language === 'en' ? ('en' as const) : ('zh' as const));
 

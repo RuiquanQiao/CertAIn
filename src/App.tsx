@@ -21,7 +21,6 @@ import { TaskChecklistView } from '@/components/views/TaskChecklistView';
 import { AgentFloatingDock } from '@/components/agent/AgentFloatingDock';
 import { TaskAgentView } from '@/components/views/TaskAgentView';
 import { AssistantPage, type Section } from '@/components/desk/AssistantPage';
-import { BlueprintPage } from '@/components/desk/BlueprintPage';
 import { TimerWidget, playCompletionBell } from '@/components/TimerWidget';
 import { useTasks } from '@/hooks/useTasks';
 import { ScopeBar } from '@/components/ScopeBar';
@@ -155,7 +154,6 @@ export function App() {
     setCoverOpen(false);
     setView(v);
   }, []);
-  const openPlan = useCallback(() => openView('desk'), [openView]);
   const openAssistant = useCallback((s: Section = 'talk') => {
     setBeside(false);
     setSection(s);
@@ -618,7 +616,6 @@ export function App() {
                     <TodayView
                       tasks={tasks}
                       onAskAgent={aiProvider.isAvailable() ? askAgentNow : undefined}
-                      onOpenPlan={enabledViews.includes('desk') ? openPlan : undefined}
                       onConclude={aiProvider.isAvailable() ? askAgent : undefined}
                       index={index}
                       blocks={allTimeBlocks}
@@ -629,13 +626,6 @@ export function App() {
                       onStartTimer={startTimer}
                       onStopTimer={stopTimer}
                     />
-                  </ErrorBoundary>
-                </Activity>
-              )}
-              {visitedViews.has('desk') && (
-                <Activity mode={view === 'desk' ? 'visible' : 'hidden'}>
-                  <ErrorBoundary name={t('view.desk')}>
-                    <BlueprintPage tasks={tasks} index={index} blocks={allTimeBlocks} onChange={refresh} onSelectTask={setSelectedId} onAsk={askAgent} />
                   </ErrorBoundary>
                 </Activity>
               )}

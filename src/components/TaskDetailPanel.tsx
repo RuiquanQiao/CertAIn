@@ -28,7 +28,7 @@ import type { TodayControl } from '@/hooks/useToday';
 import { AddToCalendar } from './AddToCalendar';
 import { ProjectInput } from './ProjectInput';
 import { projectNames, projectOf } from '@/lib/projects';
-import { DoneWhenInput } from './views/TaskTodayView';
+import { DoneWhenInput } from './today/DoneWhenInput';
 import { MarkdownLink } from './MarkdownLink';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';

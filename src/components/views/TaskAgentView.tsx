@@ -22,6 +22,7 @@ import { applyChangeSetWithUndo, topLevelCreated, undoChangeSet, type ChangeOp }
 import { canSpeak, setSpeaksReplies, useSpeaksReplies } from '@/lib/speech';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { useT } from '@/lib/i18n';
+import { findPassage, markPassage } from '@/lib/passage';
 import { ClaudeAccess } from '../ClaudeAccess';
 import { leftOut } from '@/lib/agent/approval';
 import { TrustOffer } from '../chat/ApprovalModes';
@@ -108,8 +109,11 @@ export function TaskAgentView({
   const onboarding = !prefs.onboarded;
   const [notice, setNotice] = useState<string | null>(null);
   const [applying, setApplying] = useState(false);
-  /** A message gone to from the search. */
-  const [sought, setSought] = useState<number | null>(null);
+  /** Gone to: from the search, marked for a moment; from the contents, with the
+   *  words meant, for as long as that entry is the one selected. */
+  const [sought, setSought] = useState<{ at: number; said?: string; stays?: true } | null>(null);
+  /** The words could not be made out: the whole message is marked. */
+  const [whole, setWhole] = useState(false);
   const [image, setImage] = useState<string | null>(null);
   const [more, setMore] = useState<{ x: number; y: number } | null>(null);
   const [count, setCount] = useState(PAGE);
@@ -176,22 +180,33 @@ export function TaskAgentView({
     keep.current = null;
   }, [count]);
 
-  const seek = (at: number) => {
+  const seek = (at: number, said?: string, stays?: true) => {
     const idx = messages.findIndex((m) => m.at === at);
     if (idx < 0) return;
     follow.current = false;
     setCount((n) => Math.max(n, messages.length - idx + 5));
-    setSought(at);
+    setSought({ at, said, stays });
   };
-  useEffect(() => {
-    if (sought === null) return;
+  useLayoutEffect(() => {
+    if (!sought) return;
     follow.current = false;
-    const el = content.current?.querySelector(`[data-at="${sought}"]`);
+    const box = scroller.current;
+    const el = content.current?.querySelector(`[data-at="${sought.at}"]`);
+    if (!box || !el) return;
+    const range = sought.said ? [...el.querySelectorAll('[data-chat-text]')].reduce<Range | null>((r, x) => r ?? findPassage(x, sought.said!), null) ?? findPassage(el, sought.said) : null;
+    setWhole(!range);
+    markPassage(range);
+    const r = (range ?? el).getBoundingClientRect();
+    const view = box.getBoundingClientRect();
     // A long one is read from its beginning.
-    el?.scrollIntoView({ block: el.clientHeight > (scroller.current?.clientHeight ?? 0) * 0.6 ? 'start' : 'center' });
-    const timer = setTimeout(() => setSought(null), 2400);
-    return () => clearTimeout(timer);
+    box.scrollTop += r.top - view.top - (r.height > view.height * 0.6 ? 16 : (view.height - r.height) / 2);
+    const timer = sought.stays ? undefined : setTimeout(() => setSought(null), 2400);
+    return () => {
+      clearTimeout(timer);
+      markPassage(null);
+    };
   }, [sought]);
+  const unseek = useCallback(() => setSought((x) => (x?.stays ? null : x)), []);
 
   // ── Selected text ───────────────────────────────────────────────────────
   const [picked, setPicked] = useState<{ text: string; x: number; y: number } | null>(null);
@@ -224,7 +239,7 @@ export function TaskAgentView({
     };
   }, [readSelection]);
   const root = useRef<HTMLDivElement | null>(null);
-  const outline = useOutline({ root, scroller, content, messages, on: prefs.chat.outline && !empty, onPick: seek });
+  const outline = useOutline({ root, scroller, content, messages, on: prefs.chat.outline && !empty, onPick: (p) => seek(p.at, p.said, true), onLeave: unseek });
   const focusInput = () => root.current?.querySelector<HTMLElement>('[data-chat-input]')?.focus();
   const endSelection = () => {
     window.getSelection()?.removeAllRanges();
@@ -389,7 +404,7 @@ export function TaskAgentView({
           {run && <span data-chat-typing className="min-w-0 self-center truncate pl-1 text-label text-[var(--color-fg-dim)]">{t('chat.typing')}</span>}
         </div>
         {!empty && <OutlineButton outline={outline} shown={prefs.chat.outline} onShown={(v) => update({ chat: { outline: v } })} className={bar} />}
-        <ChatSearch className={bar} onPick={seek} />
+        <ChatSearch className={bar} onPick={(at) => seek(at)} />
         <button
           type="button"
           className={bar}
@@ -474,7 +489,7 @@ export function TaskAgentView({
               // Its face beside the first of a row, not beside every one.
               const face = m.role === 'assistant' && (prev?.role !== 'assistant' || paused || isNew);
               return (
-                <div key={m.at ?? `i${idx}`} data-at={m.at} className={clsx('flex flex-col gap-5', m.at !== undefined && m.at === sought && 'chat-sought')}>
+                <div key={m.at ?? `i${idx}`} data-at={m.at} className={clsx('flex flex-col gap-5', m.at !== undefined && m.at === sought?.at && whole && (sought.stays ? 'chat-meant' : 'chat-sought'))}>
                   {paused && <When at={m.at!} day={day} />}
                   {isNew && <NewLine />}
                   <Message m={m} idx={idx} last={idx === lastIdx} running={!!run} face={face} act={act}>
@@ -524,7 +539,7 @@ export function TaskAgentView({
           <button
             type="button"
             onClick={() => toEnd(true)}
-            className="absolute bottom-3 left-1/2 flex h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--color-bg-elev)] text-[var(--color-fg-dim)] shadow-md hover:text-[var(--color-fg)]"
+            className="absolute bottom-3 right-4 flex h-8 w-8 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--color-bg-elev)] text-[var(--color-fg-dim)] shadow-md hover:text-[var(--color-fg)]"
             {...tip(t('chat.toEnd'))}
           >
             <ArrowDown size={ICON.lg} />

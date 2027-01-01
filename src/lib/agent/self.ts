@@ -14,7 +14,11 @@ export interface WorkDay {
   at: number;
   /** What it set itself to find out. */
   looked: string[];
-  /** What came of it. */
+  /** The day in a sentence; absent in entries from before there was one. */
+  headline?: string;
+  /** What it found out, one to a line. */
+  found?: string[];
+  /** What came of it, as running text: for the assistant itself to read. */
   did: string;
   /** What it means to go on with. */
   next: string;
@@ -90,7 +94,7 @@ export function loadSelf(): Promise<void> {
     data = {
       aims: list(raw?.aims, 200, AIMS),
       log: (Array.isArray(raw?.log) ? raw.log : []).filter((x) => typeof x?.day === 'number' && typeof x.at === 'number')
-        .map((x) => ({ day: x.day, at: x.at, looked: list(x.looked, 200, 5), did: words(x.did, 1200), next: words(x.next, 400) })),
+        .map((x) => ({ day: x.day, at: x.at, looked: list(x.looked, 200, 5), did: words(x.did, 1200), next: words(x.next, 400), ...(words(x.headline, 120) ? { headline: words(x.headline, 120) } : {}), ...(Array.isArray(x.found) ? { found: list(x.found, 300, 6) } : {}) })),
       passed: (Array.isArray(raw?.passed) ? raw.passed : []).flatMap(readPassed),
       trials: (Array.isArray(raw?.trials) ? raw.trials : []).flatMap(readTrial),
     };
@@ -106,6 +110,13 @@ async function save(next: Saved): Promise<void> {
   data = next;
   for (const l of listeners) l();
   await store.setKV(KEY, data);
+}
+/** An entry to be read: what the day came to, and what was found. One from
+ *  before these were written apart is taken apart by its sentences. */
+export function readable(w: WorkDay): { headline: string; found: string[] } {
+  if (w.headline) return { headline: w.headline, found: w.found ?? [] };
+  const all = w.did.match(/[^。！？；]+?(?:[。！？；]|[.!?;](?=\s|$)|$)/g)?.map((x) => x.trim()).filter(Boolean) ?? [];
+  return { headline: all[0] ?? '', found: all.slice(1) };
 }
 /** The day's work goes on record; worked again, it takes the place of the first. */
 export async function logDay(aims: string[], w: WorkDay): Promise<void> {

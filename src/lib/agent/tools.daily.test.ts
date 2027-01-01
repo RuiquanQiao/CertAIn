@@ -126,7 +126,7 @@ describe('daily-loop tools', () => {
 
   it('update_today takes new tasks and other days, warns past three, and refuses finished ones', async () => {
     const { ctx, tasks } = setup();
-    await executeTool(call('create_task', { title: '交实验报告', ref: 'lab', doneWhen: '已提交并收到回执' }), ctx);
+    await executeTool(call('create_task', { deadlineIso: '2030-01-31', title: '交实验报告', ref: 'lab', doneWhen: '已提交并收到回执' }), ctx);
     expect(ctx.ops[0]).toMatchObject({ kind: 'createTask', doneWhen: '已提交并收到回执' });
     expect(await executeTool(call('update_today', { add: ['lab', 'g1'] }), ctx)).toContain('交实验报告');
     expect(await executeTool(call('update_today', { add: ['g2', 'g3'] }), ctx)).toContain('多于默认的 3 件');
@@ -141,7 +141,7 @@ describe('daily-loop tools', () => {
   it('a task carries the project it belongs to, written as it already is; its parts go with it', async () => {
     const { ctx, tasks } = setup();
     tasks.find((t) => t.id === 'G')!.project = 'Moss';
-    await executeTool(call('create_task', { title: '重做首页', project: ' moss ' }), ctx);
+    await executeTool(call('create_task', { deadlineIso: '2030-01-31', title: '重做首页', project: ' moss ' }), ctx);
     expect(ctx.ops.at(-1)).toMatchObject({ kind: 'createTask', project: 'Moss' });
     expect(await executeTool(call('get_task', { taskId: 'g1' }), ctx)).toContain('"project":"Moss"');
   });
@@ -174,7 +174,7 @@ describe('daily-loop tools', () => {
 
   it('write tools carry the why; suggest_replies and update_stack land on the context', async () => {
     const { ctx } = setup();
-    await executeTool(call('create_task', { title: '第四章', parentRef: 'G', why: '大纲里还有一章' }), ctx);
+    await executeTool(call('create_task', { deadlineIso: '2030-01-31', title: '第四章', parentRef: 'G', why: '大纲里还有一章' }), ctx);
     expect(ctx.ops[0]).toMatchObject({ kind: 'createTask', why: '大纲里还有一章' });
     await executeTool(call('suggest_replies', { options: ['补任务', '挪截止', '砍范围'] }), ctx);
     expect(ctx.replies).toEqual(['补任务', '挪截止', '砍范围']);
