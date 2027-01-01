@@ -24,6 +24,15 @@ const script = (page: Page, s: { text?: string; wait?: boolean; search?: string[
     w.script = (asked: string) => (w.asked.push(asked), { text: s.text ?? `回复 ${w.asked.length}`, wait: s.wait, search: s.search });
   }, s);
 const finish = (page: Page) => page.waitForFunction(() => ((window as any).finish ? ((window as any).finish(), true) : false));
+/** A page of a PDF with one line on it. */
+function pdf(line: string): Buffer {
+  const text = `BT /F1 18 Tf 40 100 Td (${line}) Tj ET`;
+  const parts = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 200] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>', `<< /Length ${text.length} >>\nstream\n${text}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  let out = '%PDF-1.4\n';
+  const at = parts.map((p, i) => { const o = out.length; out += `${i + 1} 0 obj\n${p}\nendobj\n`; return o; });
+  const x = out.length;
+  return Buffer.from(`${out}xref\n0 6\n0000000000 65535 f \n${at.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`, 'latin1');
+}
 async function start(page: Page, s?: Parameters<typeof script>[1]) {
   await open(page, READY);
   await toAgent(page, /AI/);
@@ -341,3 +350,11 @@ for (const lang of ['zh', 'en'] as const)
     await expect(page.locator('[data-message=user]')).toHaveCount(2);
     await expect(offers).toHaveCount(0);
   });
+
+test('the words of an attached PDF reach the assistant', async ({ page }) => {
+  await start(page);
+  await page.locator('[data-composer-bar] input[type=file]').setInputFiles({ name: 'lease.pdf', mimeType: 'application/pdf', buffer: pdf('Rent is due on the fifth') });
+  await expect(page.getByText('lease.pdf').first()).toBeVisible();
+  await say(page, '读一下这份文件');
+  await expect.poll(() => page.evaluate(() => (window as any).asked.join('\n'))).toContain('Rent is due on the fifth');
+});

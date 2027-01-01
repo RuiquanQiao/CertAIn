@@ -1,5 +1,6 @@
 /**
- * `npm run flow`: measure again what every page tells, and draw it.
+ * Nobody has to run this: the job `map` of .github/workflows/tests.yml does it for
+ * every push. By hand, `npm run flow`: measure again what every page tells, and draw it.
  * Makes every change of e2e/shows on the app in a browser (about five minutes),
  * puts the result in src/lib/flow/measured.json, then writes
  * docs/information-flow.md and docs/information-flow.html from it.

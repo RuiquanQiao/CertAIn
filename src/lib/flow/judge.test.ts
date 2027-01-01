@@ -19,11 +19,11 @@ describe('the judge of a set of pages', () => {
     expect(answered(one, 'today').length).toBe(answered(SEPARATE, 'today').length + overlap(SEPARATE, 'desk', 'today').only.length);
   });
 
-  it('finds nothing the matter with the app as it is', () => {
+  it.runIf(!process.env.GITHUB_ACTIONS || process.env.FLOW_WRITE)('finds nothing the matter with the app as it is', () => {
     expect(problems(NOW)).toEqual([]);
   });
 
-  it('draws the line well between pages known to be alike and pages known not to be', () => {
+  it.runIf(!process.env.GITHUB_ACTIONS || process.env.FLOW_WRITE)('draws the line well between pages known to be alike and pages known not to be', () => {
     const shares = (m: Model) => m.pages.filter((p) => !p.another && answered(m, p.id).length).flatMap((p) => m.pages.filter((o) => !o.another && o.id !== p.id && answered(m, o.id).length >= answered(m, p.id).length).map((o) => ({ pair: `${p.id} ${o.id}`, share: overlap(m, p.id, o.id).share })));
     const alike = shares(SEPARATE).filter((x) => x.pair === 'desk today').map((x) => x.share);
     const apart = [...shares(NOW), ...shares(SEPARATE).filter((x) => x.pair !== 'desk today')].map((x) => x.share);

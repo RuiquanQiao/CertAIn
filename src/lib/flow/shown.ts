@@ -53,6 +53,24 @@ export const SHOWN: Shown[] = (Object.entries(CHANGED) as [FactId, string[]][]).
   const says = [...new Set(on.flatMap((t) => Object.keys(t.says)))] as PageId[];
   return { fact, what, says, looks: [...new Set(on.flatMap((t) => t.looks))].filter((p) => !says.includes(p as PageId)) as PageId[] };
 }));
+/** Stored with a fact that is changed, and not changed itself: every other stored
+ *  field is, or complete.test.ts fails. */
+export const NOT_CHANGED: Record<string, string> = {
+  'EstimateRecord.taskId': '记录属于哪件任务，不会改变',
+  'SessionResult.sessionId': '记录属于哪一段用时，不会改变',
+  'SessionResult.startedAt': '随那一段用时',
+  'SessionResult.ratedAt': '只是写下的时刻',
+  'SessionKda.sessionId': '记录属于哪一段用时，不会改变',
+  'SessionKda.startedAt': '随那一段用时',
+  'ScheduleLog.layout': '记录时所用的课表版式，不会改变',
+  'certain.talk.v1:': '旧版的对话，打开时并入唯一的一段',
+  'certain.agentChats.v1': '旧版的对话，打开时并入唯一的一段',
+  'certain.talkState.v1': '读到哪里，不是内容',
+  'certain.agentSummary.v1': '给模型看的摘要，不显示',
+  'certain.agentDrafts.v1': '尚未发出的文字，由 e2e/chat.e2e.ts 检查',
+  'certain:memory': '用户画像在资料库中的写法，内容同一份',
+  'certain:agent-rules': '协作方式在资料库中的写法，内容同一份',
+};
 /** Facts about the user no change is made to there, and what tells instead. */
 export const ELSEWHERE: Partial<Record<FactId, string>> = {
   drift: '预计日期的变动须隔日才有，由 e2e/blueprint.e2e.ts 检查',

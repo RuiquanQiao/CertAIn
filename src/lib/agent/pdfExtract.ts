@@ -34,9 +34,10 @@ async function getPdfjs(): Promise<PdfjsModule> {
 export async function readPdfText(file: File): Promise<string> {
   const lib = await getPdfjs();
   const buf = await file.arrayBuffer();
-  const doc = await lib.getDocument({ data: new Uint8Array(buf) }).promise;
+  const loading = lib.getDocument({ data: new Uint8Array(buf) });
   const pageTexts: string[] = [];
   try {
+    const doc = await loading.promise;
     for (let i = 1; i <= doc.numPages; i++) {
       const page = await doc.getPage(i);
       const content = await page.getTextContent();
@@ -48,7 +49,7 @@ export async function readPdfText(file: File): Promise<string> {
       pageTexts.push(`--- Page ${i} ---\n${pageText}`);
     }
   } finally {
-    await doc.destroy();
+    await loading.destroy();
   }
   return pageTexts.join('\n\n');
 }

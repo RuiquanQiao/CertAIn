@@ -55,7 +55,7 @@ export function map(writes: Record<string, FactId[]>, reads: Record<string, Fact
   if (loose.length) throw new Error(`in no group of the graph: ${loose.join(', ')}`);
   const data = {
     versions: [
-      { name: '现在', model: NOW, note: '当前版本。应用的代码一改动，自动测试就重新实测并与此图核对。' },
+      { name: '现在', model: NOW, note: '当前版本。每次提交代码后，GitHub 自动重新实测并更新此图。' },
       { name: '合并前（Today 与 Blueprint 并存）', model: SEPARATE, note: '今天（Today）与蓝图（Blueprint）还是两个页面时的版本，以同样的改动实测；当时与任务无关的页面未计入，「各页同步」未测。' },
     ],
     groups: GROUPS.map((g) => ({ ...g, by: (['user', 'assistant', 'app'] as const).filter((b) => g.facts.some((f) => (FACTS[f] as Fact).by.includes(b))) })),

@@ -8,9 +8,10 @@ import { desktop, enter, standStill, still, type Seen } from './measure';
 import { PART, VALUES, VIEWS, WAYS } from './pages';
 import { CHANGES, world, type World } from './world';
 
-/** src/lib/flow/measured.json, held against the screen: each fact is changed in
- *  turn and nothing else, and every page has to answer as it is on record.
- *  `npm run flow` makes the record anew. The app is the real one in a browser;
+/** What src/lib/flow/measured.json is made of: each fact is changed in turn and
+ *  nothing else, and what every page answers is written down. GitHub does so for
+ *  every push (FLOW_RECORD) and puts the new record in place; without that, the
+ *  answers are held against the record there is. The app is the real one in a browser;
  *  only its clock stands still. */
 test.use({ trace: 'off', screenshot: 'off', viewport: { width: 1600, height: 1400 } });
 type Pictures = Record<string, Seen>;

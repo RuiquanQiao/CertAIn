@@ -4,7 +4,7 @@ name: Tests
 
 on:
   push:
-    branches: [main, "ci/**"]
+    branches: [main, "ci/**", "dependabot/**"]
     paths-ignore: ["website/**", "**/*.md"]
   workflow_dispatch:
 
@@ -31,6 +31,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      # Known holes in what is shipped; the low ones left are in the formula renderer.
+      - run: npm audit --omit=dev --audit-level=high
 
   ui:
     name: Interface ${{ matrix.part }}/8
@@ -48,9 +50,46 @@ jobs:
       - run: npm ci
       - run: npx -y @puppeteer/browsers install chrome-headless-shell@$env:CHROME --path "$HOME/.cache/puppeteer"
       - run: npx playwright test --shard=${{ matrix.part }}/8 --workers=2
+        env: { FLOW_RECORD: .cache/flow }
+      - uses: actions/upload-artifact@v4
+        with: { name: "flow-${{ matrix.part }}", path: .cache/flow/, include-hidden-files: true, if-no-files-found: ignore, retention-days: 3 }
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: "interface-${{ matrix.part }}", path: .cache/playwright/, include-hidden-files: true, retention-days: 7 }
+
+  # What the pages were just measured to show becomes the record and the node graph of
+  # docs/information-flow.*, and is judged. Nobody keeps them up to date by hand.
+  map:
+    name: The flow of information, measured and judged
+    needs: ui
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/download-artifact@v4
+        with: { pattern: flow-*, path: .cache/flow, merge-multiple: true }
+      - run: npm ci
+      - run: node scripts/flow.mjs gather
+      # With something the matter, the graph that shows it.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: map, path: docs/information-flow.html, retention-days: 30 }
+      - name: Keep the new record
+        if: github.actor != 'dependabot[bot]'
+        run: |
+          git add src/lib/flow/measured.json docs/information-flow.md docs/information-flow.html
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) { "Nothing the pages show has changed."; exit 0 }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: what the pages show, measured anew for ${{ github.sha }}"
+          git push origin HEAD:${{ github.ref_name }}
+          # A newer push has its own run, which does this again.
+          if ($LASTEXITCODE -ne 0) { "The branch has moved on; its own run takes over." }
+          exit 0
 
   mac:
     name: The native part compiles on macOS

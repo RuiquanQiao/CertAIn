@@ -29,7 +29,7 @@ import { TakenIn, WorkLog } from './WorkLog';
 import { Day, TaskLink, act, button, dim, head } from './parts';
 
 /** `look` is reached through its portrait, the rest are listed. */
-const LISTED = ['talk', 'brief', 'notes', 'you', 'ways', 'sources', 'how'] as const;
+export const LISTED = ['talk', 'brief', 'notes', 'you', 'ways', 'sources', 'how'] as const;
 export type Section = (typeof LISTED)[number] | 'look';
 const ICONS = { talk: MessageSquareText, brief: Newspaper, notes: NotebookPen, you: UserCircle2, ways: Handshake, sources: Rss, how: CircleHelp };
 const field =

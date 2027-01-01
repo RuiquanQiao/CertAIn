@@ -23,7 +23,8 @@ export interface Fact {
   layer: 'person' | 'computer' | 'ledger';
   /** Who puts it there. */
   by: ('user' | 'assistant' | 'app')[];
-  /** Where it is to be seen; or why it is not. */
+  /** Where it has to be seen, or why it is not. It may show in more places: those are
+   *  measured, written into the document by themselves, and weighed by judge.ts. */
   seen: PageId[] | { nowhere: string };
   /** The one file that writes the key. */
   owner?: string;

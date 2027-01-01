@@ -1,18 +1,24 @@
 import { TOO_MUCH } from './judge';
 import { ELSEWHERE, SHOWN } from './shown';
-import { DERIVED, FACTS, PAGES, SAID, STEPS, type Fact, type Page, type PageId } from './spec';
+import { DERIVED, FACTS, PAGES, SAID, STEPS, type Fact, type FactId, type Page, type PageId } from './spec';
 
 /** docs/information-flow.md, written from the specification. */
 const LAYER = { person: '随资料库', computer: '留在本机', ledger: '应用自记' };
 const BY = { user: '用户', assistant: '助手', app: '应用' };
 const table = (head: string[], rows: string[][]) => [`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`, ...rows.map((r) => `| ${r.join(' | ')} |`)].join('\n');
-const facts = Object.values(FACTS) as Fact[];
+const facts = Object.entries(FACTS) as [FactId, Fact][];
+/** Where it was measured to show; for what is not measured, where the specification says. */
+const seenOn = (id: FactId, f: Fact) => {
+  const on = [...new Set(SHOWN.filter((s) => s.fact === id).flatMap((s) => [...s.says, ...s.looks]))].filter((p) => !PAGES[p].another);
+  const said = Array.isArray(f.seen) ? f.seen : [];
+  return Array.isArray(f.seen) ? [...said, ...on.filter((p) => !said.includes(p))].map((p) => PAGES[p].name).join('、') : f.seen.nowhere;
+};
 const pages = Object.values(PAGES) as Page[];
 
 export function document(): string {
   return `# 信息流动
 
-本文件由 \`src/lib/flow/spec.ts\` 生成，不手工修改；重新实测并生成：\`npm run flow\`（约五分钟）；只重新生成：\`npm run flow -- draw\`。
+本文件与节点图不由人维护：每次提交代码后，GitHub 在浏览器中重新实测各页，生成这两个文件并提交回来；发现重合过多、缺漏、矛盾或不同步时测试失败。
 
 **先看图**：[information-flow.html](information-flow.html) 双击即可打开，是同一份内容的节点图。单击一个页面，可以看到它传达哪些事实、与其他页面重合多少；还可以假设去掉或合并某个页面，当场重新判定。
 
@@ -67,7 +73,7 @@ ${table(['改动的事实', '主要页面', '换一种看法的页面'], SHOWN.m
 
 ## 事实
 
-${table(['事实', '写入者', '在哪里看到', '归属'], facts.map((f) => [f.what, f.by.map((b) => BY[b]).join('、') + (f.userOnly ? `（助手不能改：${f.userOnly}）` : ''), Array.isArray(f.seen) ? f.seen.map((s) => PAGES[s].name).join('、') : f.seen.nowhere, LAYER[f.layer]]))}
+${table(['事实', '写入者', '在哪里看到', '归属'], facts.map(([id, f]) => [f.what, f.by.map((b) => BY[b]).join('、') + (f.userOnly ? `（助手不能改：${f.userOnly}）` : ''), seenOn(id, f), LAYER[f.layer]]))}
 
 ## 用户说的话存到哪里
 

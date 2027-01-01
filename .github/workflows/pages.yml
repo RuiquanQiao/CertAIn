@@ -15,10 +15,16 @@ on:
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/pages.yml"
+  # Once the pages are measured, the graph may be a new one.
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -28,6 +34,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -44,7 +51,10 @@ jobs:
       - name: Put the demo under /demo/
         run: cp -r dist-demo website/demo
       - name: Put the map of the flow of information beside it
-        run: cp docs/information-flow.html website/
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          said=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow Tests --branch main --status success --limit 1 --json headSha,updatedAt --jq '.[0] | "按提交 \(.headSha[0:7]) 实测，\(.updatedAt[0:10])"')
+          sed "s|<!--MEASURED-->|<span class=\"dim\">$said</span>|" docs/information-flow.html > website/information-flow.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
