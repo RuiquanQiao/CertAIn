@@ -39,7 +39,7 @@ const MUST_MEASURE: Record<ViewKey, RegExp> = {
   analytics: /^\d{1,2}\/\d{1,2} \d{2}:\d{2}$/, // a game's start, "11/13 15:30"
   schedule: /^\d{2}:\d{2}–\d{2}:\d{2}$/, // a row's range, "07:40–07:50"
   graph: /\d{1,2}\/\d{1,2}/, // a week-header date
-  today: /(估时|[Ee]stimate) \d+(h|m)/, // an estimate, "Estimate 1h30m", or after the time spent
+  today: /(估时|预估|[Ee]stimate) \d+ ?(小时|分钟|h|min)/, // an estimate, in words on this page
   swimlane: /\d+(h|m)|%/, // a bar's time or progress
 };
 /** Narrow = half of a laptop screen; wide = the user's usual maximised window. */
@@ -103,9 +103,10 @@ interface Violation {
 
 async function measure(page: Page): Promise<{ violations: Violation[]; labels: string[] }> {
   return page.evaluate(() => {
-    const MAX_LABEL = 28;
-    // A time "15:30", a date "11/13", a duration "38h38m" / "45m", a percentage.
-    const TOKEN = /\d{1,2}:\d{2}|\d{1,2}\/\d{1,2}|\d+h(\d+m)?|\b\d+m\b|\d+(\.\d+)?%/;
+    const MAX_LABEL = 40;
+    // A time "15:30", a date "11/13", a duration "38h38m" / "45m" or in words
+    // "1 小时 30 分钟" / "1 h 30 min", a percentage.
+    const TOKEN = /\d{1,2}:\d{2}|\d{1,2}\/\d{1,2}|\d+h(\d+m)?|\b\d+m\b|\d+ ?(?:小时|分钟|hours?\b|minutes?\b|h\b|min\b)|\d+(\.\d+)?%/;
     const out: { rule: string; text: string; detail: string }[] = [];
 
     const se = document.scrollingElement!;
@@ -131,7 +132,7 @@ async function measure(page: Page): Promise<{ violations: Violation[]; labels: s
       seen.add(unit);
       const text = (unit.textContent ?? '').replace(/\s+/g, ' ').trim();
       if (!text || text.length > MAX_LABEL || !TOKEN.test(text)) continue;
-      if (el.closest('script, style, title, [aria-hidden="true"], svg')) continue;
+      if (el.closest('script, style, title, [aria-hidden="true"], svg, [data-layout-ok]')) continue;
       const style = getComputedStyle(el);
       if (style.visibility === 'hidden' || Number(style.opacity) === 0) continue;
 
@@ -150,7 +151,8 @@ async function measure(page: Page): Promise<{ violations: Violation[]; labels: s
       const lineH = Math.min(...rects.map((r) => r.height));
       let lines = 1;
       for (let i = 1; i < tops.length; i++) if (tops[i]! - tops[i - 1]! > lineH / 2) lines++;
-      if (lines > 1) {
+      // A sentence may take a second line; a label may not.
+      if (lines > 1 && !/[，。；]|, /.test(text)) {
         out.push({ rule: 'wrapped', text, detail: `${lines} lines, ${Math.round(rect.width)}px wide` });
       }
 

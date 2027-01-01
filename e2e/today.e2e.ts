@@ -162,8 +162,14 @@ test('a task menu in the table adds to today', async ({ page }) => {
   await page.getByText('交实验报告').filter({ visible: true }).first().click({ button: 'right' });
   await page.getByText('移出今天').click();
   // The Today page is kept alive behind the table and may hold this title too.
-  await page.getByText('交实验报告').filter({ visible: true }).first().click({ button: 'right' });
-  await page.getByText('加入今天').filter({ visible: true }).click();
+  // The menu says what held when it was opened, so it is opened again until the removal has come through.
+  const add = page.getByText('加入今天').filter({ visible: true });
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await page.getByText('交实验报告').filter({ visible: true }).first().click({ button: 'right' });
+    await expect(add).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+  await add.click();
   await page.getByText('交实验报告').filter({ visible: true }).first().click({ button: 'right' });
   await expect(page.getByText('移出今天').filter({ visible: true })).toBeVisible();
 });
