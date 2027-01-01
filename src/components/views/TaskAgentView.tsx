@@ -26,6 +26,7 @@ import { ClaudeAccess } from '../ClaudeAccess';
 import { leftOut } from '@/lib/agent/approval';
 import { TrustOffer } from '../chat/ApprovalModes';
 import { ChangeSetReview } from '../agent/ChangeSetReview';
+import { ChatOutline, OutlineButton, useOutline } from '../chat/ChatOutline';
 import { ChatSearch } from '../chat/ChatSearch';
 import { HowItWorks } from '../chat/HowItWorks';
 import { Avatar, useAssistantName } from '../chat/Avatar';
@@ -93,7 +94,7 @@ export function TaskAgentView({
 }) {
   const t = useT();
   const confirm = useConfirm();
-  const { prefs } = useAppPrefs();
+  const { prefs, update } = useAppPrefs();
   const aiSource = useAiSource();
   const available = aiProvider.isAvailable();
   const name = useAssistantName();
@@ -155,6 +156,7 @@ export function TaskAgentView({
   const lastTop = useRef(0);
   const onScroll = () => {
     const el = scroller.current!;
+    outline.onScroll();
     const left = el.scrollHeight - el.scrollTop - el.clientHeight;
     // Text arriving below also moves the end away; only the reader's own
     // scrolling up lets go of it.
@@ -184,7 +186,9 @@ export function TaskAgentView({
   useEffect(() => {
     if (sought === null) return;
     follow.current = false;
-    content.current?.querySelector(`[data-at="${sought}"]`)?.scrollIntoView({ block: 'center' });
+    const el = content.current?.querySelector(`[data-at="${sought}"]`);
+    // A long one is read from its beginning.
+    el?.scrollIntoView({ block: el.clientHeight > (scroller.current?.clientHeight ?? 0) * 0.6 ? 'start' : 'center' });
     const timer = setTimeout(() => setSought(null), 2400);
     return () => clearTimeout(timer);
   }, [sought]);
@@ -220,6 +224,7 @@ export function TaskAgentView({
     };
   }, [readSelection]);
   const root = useRef<HTMLDivElement | null>(null);
+  const outline = useOutline({ root, scroller, content, messages, on: prefs.chat.outline && !empty, onPick: seek });
   const focusInput = () => root.current?.querySelector<HTMLElement>('[data-chat-input]')?.focus();
   const endSelection = () => {
     window.getSelection()?.removeAllRanges();
@@ -383,6 +388,7 @@ export function TaskAgentView({
           </button>}
           {run && <span data-chat-typing className="min-w-0 self-center truncate pl-1 text-label text-[var(--color-fg-dim)]">{t('chat.typing')}</span>}
         </div>
+        {!empty && <OutlineButton outline={outline} shown={prefs.chat.outline} onShown={(v) => update({ chat: { outline: v } })} className={bar} />}
         <ChatSearch className={bar} onPick={seek} />
         <button
           type="button"
@@ -415,8 +421,9 @@ export function TaskAgentView({
       </header>
 
       <div className="relative min-h-0 flex-1">
+        {outline.beside && <ChatOutline outline={outline} />}
         <div ref={scroller} onScroll={onScroll} className="h-full overflow-y-auto [overflow-anchor:none]">
-          <div ref={content} className="mx-auto flex min-h-full w-full max-w-[46rem] flex-col gap-5 px-4 pb-6 pt-6 @2xl:px-6">
+          <div ref={content} style={outline.inset} className="mx-auto flex min-h-full w-full max-w-[46rem] flex-col gap-5 px-4 pb-6 pt-6 @2xl:px-6">
             {empty && (
               // An invitation to talk, not a question to answer (docs/users.md §3).
               <div className="my-auto" data-chat-welcome>
@@ -525,7 +532,7 @@ export function TaskAgentView({
         )}
       </div>
 
-      <div className="mx-auto w-full max-w-[46rem] shrink-0 px-3 pb-3 pt-2 @2xl:px-4 @2xl:pb-4">
+      <div style={outline.inset} className="mx-auto w-full max-w-[46rem] shrink-0 px-3 pb-3 pt-2 @2xl:px-4 @2xl:pb-4">
         {/* Outside the part that scrolls: always whole, whatever is above it. */}
         {!available && <Unavailable source={aiSource} />}
         <Composer

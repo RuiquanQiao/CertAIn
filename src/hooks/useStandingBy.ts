@@ -12,6 +12,7 @@ import { SURVEY, loadLinked, markSurveyed, toSurvey } from '@/lib/agent/linked';
 import { loadLearned, review, toReview } from '@/lib/agent/learn';
 import { watchLineage } from '@/lib/agent/lineage';
 import { languageOf, loadStanding, watchAgenda, watchBlueprint, watchDates, watchLate, watchNotebook, watchOverruns, watchSources, watchWorld, worldDue, type StandingInput } from '@/lib/standing';
+import { indexTalk } from '@/lib/agent/topics';
 import { learnFrom } from '@/lib/agent/craft';
 import { hereToday, watchPresence } from '@/lib/presence';
 import { commitDaily } from '@/lib/library/git';
@@ -68,6 +69,7 @@ export function useStandingBy(o: Input): void {
     let learnAfter = 0;
     let surveyFrom = 0;
     let craftFrom = 0;
+    let indexFrom = 0;
     let drawFrom = Date.now() + SOURCES_AFTER_MS;
     let drawing = false;
     let agendaFrom = 0;
@@ -113,6 +115,13 @@ export function useStandingBy(o: Input): void {
           if (said.length) await review(ai, said, await store.listTasks()).catch((e: unknown) => {
             learnAfter = Date.now() + RETRY_MS;
             console.warn('[learn]', e);
+          });
+        }
+        // The contents of the conversation (6.2).
+        if (ai && Date.now() >= indexFrom && chatsReady() && !theRun()) {
+          await indexTalk(lightAi(), theMessages(), Date.now()).catch((e: unknown) => {
+            indexFrom = Date.now() + RETRY_MS;
+            console.warn('[contents]', e);
           });
         }
         // How they want it done, from what they took and what they left (4.8).

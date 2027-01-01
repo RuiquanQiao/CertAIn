@@ -133,7 +133,8 @@ describe('one conversation', () => {
     resetChatsForTest();
     await loadChats();
     expect(said()).toEqual([]);
-    expect([...kv.keys()].filter((k) => k !== STATE_KEY)).toEqual([]);
+    expect(kv.get('certain.topics.v1')).toMatchObject({ topics: [] });
+    expect([...kv.keys()].filter((k) => k !== STATE_KEY && k !== 'certain.topics.v1')).toEqual([]);
   });
 
   it('finds what was said, newest first', async () => {

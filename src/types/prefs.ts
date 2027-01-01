@@ -563,10 +563,12 @@ export interface ChatPanelPrefs {
   place: 'page' | 'left' | 'right' | 'float';
   /** Pixels, for the two sides. */
   width: number;
+  /** The contents beside the conversation, where there is room. */
+  outline: boolean;
   /** Chosen since there has been a page of its own. */
   paged: true;
 }
-export const DEFAULT_CHAT_PANEL: ChatPanelPrefs = { open: true, place: 'page', width: 380, paged: true };
+export const DEFAULT_CHAT_PANEL: ChatPanelPrefs = { open: true, place: 'page', width: 380, outline: true, paged: true };
 export const CHAT_WIDTH_MIN = 300;
 export function normaliseChatPanel(p: Partial<ChatPanelPrefs> | undefined): ChatPanelPrefs {
   const width = Number(p?.width);
@@ -574,6 +576,7 @@ export function normaliseChatPanel(p: Partial<ChatPanelPrefs> | undefined): Chat
     open: typeof p?.open === 'boolean' ? p.open : DEFAULT_CHAT_PANEL.open,
     // `left` was where it came; only a choice made since then stands.
     place: p?.place === 'right' || p?.place === 'float' || (p?.place === 'left' && p.paged) ? p.place : 'page',
+    outline: p?.outline !== false,
     paged: true,
     width: Number.isFinite(width) && width >= CHAT_WIDTH_MIN ? Math.round(width) : DEFAULT_CHAT_PANEL.width,
   };

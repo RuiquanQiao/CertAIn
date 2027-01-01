@@ -23,6 +23,7 @@ import { approvalNote, decisions, divide } from './approval';
 import { craftNote, loadCraft } from './craft';
 import { assistantName } from '@/lib/assistant';
 import { buildOnboardingPrompt, buildSystemPrompt, runAgent, stampMessageTimes } from './loop';
+import { forgetTopics } from './topics';
 import { summarizeConversation } from './summarize';
 import { createToolContext } from './tools';
 
@@ -309,6 +310,7 @@ export async function clearChat(): Promise<void> {
   newFrom = undefined;
   setMessages([]);
   setState({ summary: '', summarized: 0, seenAt: Date.now() });
+  await forgetTopics();
   for (const base of [OLD_CHAT, OLD_SUMMARY, OLD_LIST])
     for (const { key } of await store.listKV(base)) await store.setKV(key, undefined);
 }
