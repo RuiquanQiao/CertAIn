@@ -1,5 +1,6 @@
 import { projectOf } from '@/lib/projects';
 import { dayCapacity } from '@/lib/replan';
+import { planDayOf } from '@/lib/today';
 import { DayBreakdown } from '@/components/analytics/DayBreakdown';
 import { GoalDays } from '@/components/analytics/GoalDays';
 import { Dot } from '@/components/ui/Dot';
@@ -693,6 +694,13 @@ export function TaskAnalyticsView({
   // ⋮ menu of the chart blocks that use it.
   const { prefs: appPrefs } = useAppPrefs();
   const scheme = appPrefs.analytics;
+  const planDay = planDayOf(Date.now(), appPrefs.dayStartHour);
+  // Once for the page: each block below asks for it.
+  const dailyHours = useMemo(
+    () => dayCapacity(blocks, Date.now(), appPrefs.stackTuning.dailyHours, appPrefs.dayStartHour) / 60,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [blocks, planDay, appPrefs.stackTuning.dailyHours, appPrefs.dayStartHour],
+  );
   const { journals, remove: removeJournal } = useJournals();
   // Ranked-ladder verdicts. Loaded once here rather than inside the block so
   // two `rankClimb` blocks on one dashboard can't hold diverging copies.
@@ -1117,7 +1125,7 @@ export function TaskAnalyticsView({
                             weekStartsOn: appPrefs.weekStartsOn,
                             onSelectTask,
                             blocks,
-                            dailyHours: dayCapacity(blocks, now, appPrefs.stackTuning.dailyHours, appPrefs.dayStartHour) / 60,
+                            dailyHours,
                             tasksById,
                             totalDurMs,
                             now,

@@ -35,9 +35,10 @@ export const dueAt = (day: number): number => {
 export function dayCapacity(blocks: TimeBlock[], now: number, dailyHours: number, startHour: number): number {
   if (dailyHours > 0) return Math.max(30, dailyHours * 60);
   const today = planDayOf(now, startHour);
+  const since = today - 29 * DAY_MS;
   const perDay = new Map<number, number>();
   for (const b of blocks) {
-    if (b.endedAt === undefined || b.endedAt <= b.startedAt) continue;
+    if (b.endedAt === undefined || b.endedAt <= b.startedAt || b.endedAt < since) continue;
     for (const { from, ms } of daySlices(b.startedAt, b.endedAt, startHour)) {
       const d = planDayOf(from, startHour);
       if (d < today && d >= today - 28 * DAY_MS) perDay.set(d, (perDay.get(d) ?? 0) + ms / 60_000);
