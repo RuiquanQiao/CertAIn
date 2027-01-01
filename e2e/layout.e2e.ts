@@ -39,7 +39,7 @@ const MUST_MEASURE: Record<ViewKey, RegExp> = {
   analytics: /^\d{1,2}\/\d{1,2} \d{2}:\d{2}$/, // a game's start, "11/13 15:30"
   schedule: /^\d{2}:\d{2}–\d{2}:\d{2}$/, // a row's range, "07:40–07:50"
   graph: /\d{1,2}\/\d{1,2}/, // a week-header date
-  today: /^(估时|Estimate) \d+(h|m)/, // an estimate, "Estimate 1h30m"
+  today: /(估时|[Ee]stimate) \d+(h|m)/, // an estimate, "Estimate 1h30m", or after the time spent
   swimlane: /\d+(h|m)|%/, // a bar's time or progress
 };
 /** Narrow = half of a laptop screen; wide = the user's usual maximised window. */

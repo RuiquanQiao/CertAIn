@@ -215,7 +215,9 @@ test('the chronicle and the patterns, with their sources, and a step that become
   await page.getByRole('tab', { name: '编年史' }).click();
   await sound(page);
   await page.getByRole('button', { name: '开始整理' }).click();
-  await expect(page.getByRole('alert')).toContainText('整理未完成');
+  // It is tried again twice before it is given up.
+  await expect(page.getByRole('alert')).toContainText('整理未完成', { timeout: 15_000 });
+  expect(asked).toHaveLength(3);
   expect(await rows(page)).not.toContain('diary:chronicle');
   reply = () => ({ json: { choices: [{ message: { content: JSON.stringify(ANSWER) } }] } });
   await page.getByRole('button', { name: '开始整理' }).click();
