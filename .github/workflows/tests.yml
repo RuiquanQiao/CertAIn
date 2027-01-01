@@ -24,8 +24,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: Set-TimeZone -Id "AUS Eastern Standard Time"
       - run: npm ci
@@ -42,8 +42,8 @@ jobs:
       fail-fast: false
       matrix: { part: [1, 2, 3, 4, 5, 6, 7, 8] }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: Set-TimeZone -Id "AUS Eastern Standard Time"
       - run: ./scripts/ci-font.ps1
@@ -51,7 +51,7 @@ jobs:
       - run: npx -y @puppeteer/browsers install chrome-headless-shell@$env:CHROME --path "$HOME/.cache/puppeteer"
       - run: npx playwright test --shard=${{ matrix.part }}/8 --workers=2
         env: { NOT_SHOWS: "1" }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with: { name: "interface-${{ matrix.part }}", path: .cache/playwright/, include-hidden-files: true, retention-days: 7 }
 
@@ -63,8 +63,8 @@ jobs:
       fail-fast: false
       matrix: { part: [1, 2, 3, 4, 5, 6] }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: Set-TimeZone -Id "AUS Eastern Standard Time"
       - run: ./scripts/ci-font.ps1
@@ -72,7 +72,7 @@ jobs:
       - run: npx -y @puppeteer/browsers install chrome-headless-shell@$env:CHROME --path "$HOME/.cache/puppeteer"
       - run: npx playwright test e2e/shows --shard=${{ matrix.part }}/6 --workers=2
         env: { FLOW_RECORD: .cache/flow }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: "flow-${{ matrix.part }}", path: .cache/flow/, include-hidden-files: true, retention-days: 3 }
 
   # What the pages were just measured to show becomes the record and the node graph of
@@ -84,15 +84,15 @@ jobs:
     timeout-minutes: 15
     permissions: { contents: write }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { pattern: flow-*, path: .cache/flow, merge-multiple: true }
       - run: npm ci
       - run: node scripts/flow.mjs gather
       # With something the matter, the graph that shows it.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with: { name: map, path: docs/information-flow.html, retention-days: 30 }
       - name: Keep the new record
@@ -114,7 +114,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: mkdir -p ../dist && cargo check --lib
         working-directory: src-tauri
 
@@ -123,8 +123,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: ./scripts/ci-font.ps1
       - run: npm ci
@@ -140,12 +140,12 @@ jobs:
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}\.cache\window\target
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with: { python-version: "3.13" }
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         id: rust
         with:
           path: |
@@ -157,7 +157,7 @@ jobs:
       - run: npx vite build
       - run: npx tauri build --no-bundle --config e2e/window/tauri.json
       # Kept as soon as it is built: a failing test must not cost the next run six minutes.
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         if: steps.rust.outputs.cache-hit != 'true'
         with:
           path: |
