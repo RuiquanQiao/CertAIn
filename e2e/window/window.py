@@ -65,6 +65,7 @@ def until(what, test, seconds=30):
     if CI:
         ps = "Get-CimInstance Win32_Process | ? { $_.Name -match 'app.exe|webview' } | % { \"$($_.ProcessId) $($_.Name) $($_.CommandLine)\".Substring(0, 400) }"
         print(subprocess.run(["powershell", "-NoProfile", "-Command", ps + "; netstat -ano | findstr LISTENING | findstr 94"], capture_output=True, text=True).stdout)
+    print(log()[-2000:])
     raise SystemExit(f"FAIL  waited {seconds} s for: {what}")
 
 
@@ -177,7 +178,7 @@ try:
     subprocess.run(["node", "e2e/window/page.mjs", str(PORT), "throw"], cwd=ROOT, check=True, timeout=60)
     until("an error on the page to reach the log", lambda: "made to fail" in log(), 10)
     subprocess.run(["node", "e2e/window/page.mjs", str(PORT), "script"], cwd=ROOT, check=True, timeout=60)
-    until("a script from elsewhere to be refused", lambda: "policy script-src" in log(), 10)
+    until("a script from elsewhere to be refused", lambda: "] script-src-elem https://example.org/" in log(), 10)
 
     button("minimise")
     until("minimised by the page's own button", lambda: u.IsIconic(h), 10)
