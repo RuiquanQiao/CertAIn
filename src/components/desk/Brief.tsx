@@ -15,6 +15,7 @@ import { tip } from '@/components/ui/tip';
 import { useT } from '@/lib/i18n';
 import { ICON } from '@/lib/iconSize';
 import type { Task } from '@/types/domain';
+import { Lineage } from './Lineage';
 import { Day, act, button, dim, head, useDayText } from './parts';
 
 const PAGE = 30;
@@ -196,6 +197,7 @@ export function Brief({ tasks, onSelectTask, onDiscuss, onSources }: { tasks: Ta
           {shown > 0 && pile.length > shown && <button type="button" className={clsx(button, 'mt-2')} onClick={() => setShown((n) => n + PAGE)}>{t('assistant.news.more')}</button>}
         </>
       )}
+      <Lineage onDiscuss={onDiscuss} />
       {stood.length > 0 && (
         <section data-stood className="mt-9">
           <h3 className={head}>{t('brief.stood')}</h3>

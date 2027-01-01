@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, Copy, Lock, LockOpen, Mic, MicOff, Pencil, Plus, Settings2, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, Copy, Lock, LockOpen, Pencil, Plus, Settings2, Trash2 } from 'lucide-react';
 import clsx from 'clsx';
 import type { Task, TimeBlock } from '@/types/domain';
 import { STATUS_TODO } from '@/types/domain';
@@ -16,7 +16,8 @@ import {
 } from '@/lib/diary/diary';
 import { PresenceError } from '@/lib/diary/presence';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
-import { speechErrorText, useSpeechRecognition } from '@/hooks/useSpeechRecognition';
+import { MicButton, VoiceLine, useVoice } from '@/hooks/useVoice';
+import { place } from '@/lib/voice';
 import { useT } from '@/lib/i18n';
 import { ICON } from '@/lib/iconSize';
 import { useConfirm } from '../ui/ConfirmProvider';
@@ -167,14 +168,16 @@ function Write() {
   const needsKey = useContext(NeedsKey);
   const { entries, closed, all, unlocked } = useDiary();
   const dates = useDates();
-  const { prefs } = useAppPrefs();
   const [text, setText] = useState('');
   const [locked, setLocked] = useState(false);
   const box = useAutoHeight(text);
-  const heardOnto = useRef('');
-  const mic = useSpeechRecognition({
-    lang: prefs.language === 'en' ? 'en-US' : 'zh-CN',
-    onTranscript: (heard) => change(heardOnto.current ? `${heardOnto.current}\n${heard}` : heard),
+  // Not tidied: no model reads the diary on the way in.
+  const mic = useVoice({
+    tidy: false,
+    onText: (said, was) => {
+      const next = place(now.current.text, said, was, true);
+      if (next !== null) change(next);
+    },
   });
   const change = (s: string, seal = locked) => {
     setText(s);
@@ -196,8 +199,8 @@ function Write() {
     });
   }, [unlocked]);
   const save = async () => {
-    if (!text.trim()) return;
-    if (mic.listening) mic.stop();
+    if (mic.listening) return mic.stop();
+    if (mic.working || !text.trim()) return;
     await addEntry(text, locked && !all);
     change('');
     box.current?.focus();
@@ -230,7 +233,7 @@ function Write() {
           className="max-h-[50vh] min-h-24 w-full resize-none bg-transparent px-1 text-prose outline-none placeholder:text-[var(--color-fg-dim)]"
         />
         <div className="flex items-center justify-end gap-2">
-          {mic.error && <span className="mr-auto text-label text-[var(--color-fg-dim)]">{speechErrorText(mic.error, t)}</span>}
+          <VoiceLine voice={mic} className="mr-auto text-label" />
           {!all && (
             <button
               type="button"
@@ -246,22 +249,7 @@ function Write() {
               {locked ? <Lock size={ICON.lg} /> : <LockOpen size={ICON.lg} />}
             </button>
           )}
-          {mic.supported && (
-            <button
-              type="button"
-              aria-pressed={mic.listening}
-              aria-label={t(mic.listening ? 'agent.voice.stop' : 'agent.voice.start')}
-              {...tip(t(mic.listening ? 'agent.voice.stop' : 'agent.voice.start'))}
-              onClick={() => {
-                if (mic.listening) return mic.stop();
-                heardOnto.current = text;
-                mic.start();
-              }}
-              className={clsx(ICON_BTN, mic.listening && 'text-[var(--color-accent)]')}
-            >
-              {mic.listening ? <MicOff size={ICON.lg} /> : <Mic size={ICON.lg} />}
-            </button>
-          )}
+          {mic.supported && <MicButton voice={mic} className={ICON_BTN} />}
           <button type="button" disabled={!text.trim()} {...tip(t('diary.save.tip'))} aria-label={t('diary.save')} onClick={() => void save()} className={PRIMARY}>
             {t('diary.save')}
           </button>

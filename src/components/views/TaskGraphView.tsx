@@ -54,7 +54,7 @@ import {
   computeTimeAxisLayout,
 } from '@/lib/graphTimeLayout';
 import { planWeekLabels, WEEK_TICK_INSET } from '@/lib/weekAxisLabels';
-import { rootsToPin, settleGraphPositions } from '@/lib/graphSettle';
+import { fittedWidth, rootsToPin, settleGraphPositions } from '@/lib/graphSettle';
 import {
   auditRebarVectors,
   auditRestOverlaps,
@@ -2272,10 +2272,11 @@ export function TaskGraphView({
               }
               return derived;
             },
+            (title) => fittedWidth(title, measureFont),
             titleHeights,
           )
         : null,
-    [pendingProposal, tasks, relations, measureHeights, heights, titleHeights],
+    [pendingProposal, tasks, relations, measureHeights, heights, titleHeights, measureFont],
   );
   const ghostLayout = useMemo(
     () =>

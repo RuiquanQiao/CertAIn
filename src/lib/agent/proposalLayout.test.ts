@@ -15,7 +15,7 @@ const measure = (ts: Task[]) => new Map(ts.map((t) => [t.id, G.LEAF_H] as const)
 const cvBox: Box = { x: 100 + G.PAD, y: 50 + G.TITLE_H + G.PAD, w: G.LEAF_W, h: G.LEAF_H };
 const boxOf = (id: string) => (id === 'cv' ? cvBox : undefined);
 
-const place = (ops: ChangeOp[]) => placeProposal(ops, tasks, relations, measure, undefined, DEFAULT_STYLE);
+const place = (ops: ChangeOp[]) => placeProposal(ops, tasks, relations, measure, () => G.LEAF_W, undefined, DEFAULT_STYLE);
 
 describe('layoutProposal', () => {
   it('draws every new task where placement put it, containers under their children', () => {

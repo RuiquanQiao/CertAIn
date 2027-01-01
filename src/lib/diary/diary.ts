@@ -200,12 +200,16 @@ const put = async (e: DiaryEntry) => {
   set({ entries: [e, ...state.entries.filter((x) => x.id !== e.id)].sort(byTime) });
 };
 const writeChronicle = async (c: Chronicle) => store.setKV(CHRONICLE, await wrap(CHRONICLE, c, sealsChronicle(c)));
+export const diaryOpen = () => state.phase === 'open' && !(state.all && !key);
 const mustBeOpen = () => {
-  if (state.phase !== 'open' || (state.all && !key)) throw new Error('the diary is locked');
+  if (!diaryOpen()) throw new Error('the diary is locked');
 };
-export async function addEntry(text: string, locked = false, at = Date.now()): Promise<void> {
+export async function addEntry(text: string, locked = false, at = Date.now()): Promise<string | undefined> {
   mustBeOpen();
-  if (text.trim()) await put({ id: nanoid(), at, text: text.trim(), ...(locked ? { locked: true as const } : {}) });
+  if (!text.trim()) return undefined;
+  const id = nanoid();
+  await put({ id, at, text: text.trim(), ...(locked ? { locked: true as const } : {}) });
+  return id;
 }
 export async function editEntry(id: string, text: string): Promise<void> {
   mustBeOpen();

@@ -151,6 +151,8 @@ export interface ChatMessage {
   /** Review status of `ops`: null = awaiting the user, then accepted/rejected;
    *  `undone` = accepted, then taken back with the card's undo. */
   opsStatus?: 'accepted' | 'rejected' | 'undone' | null;
+  /** Lines taken off the card before it was accepted (agent/approval.ts). */
+  left?: string[];
   /** Once accepted: real ids of the top-level tasks it created, so the card
    *  can take the user to them in their own view (docs/ai-agent.md X5). */
   createdIds?: string[];

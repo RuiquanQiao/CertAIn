@@ -25,6 +25,7 @@ const rel = (id: string, from: string, to: string, type: TaskRelation['type'], e
 });
 /** Every leaf one line tall. */
 const measure = (ts: Task[]) => new Map(ts.map((t) => [t.id, G.LEAF_H] as const));
+const wide = (title: string) => Math.max(G.LEAF_W, title.length * 14 + G.LEAF_CHROME_W);
 const size = () => ({ w: G.LEAF_W, h: G.LEAF_H });
 
 describe('arrangeSiblings', () => {
@@ -82,7 +83,7 @@ describe('placeProposal', () => {
       { kind: 'createTask', tempId: 'demo', title: '写 demo', parentRef: 'lg' },
       { kind: 'linkPrecedes', fromRef: 'docs', toRef: 'demo' },
     ];
-    const p = placeProposal(ops, tasks, relations, measure, undefined, DEFAULT_STYLE);
+    const p = placeProposal(ops, tasks, relations, measure, wide, undefined, DEFAULT_STYLE);
     // The new box sits below "cv" inside "goal".
     expect(p.coords.get('lg')).toEqual({ x: 0, y: G.LEAF_H + DEFAULT_STYLE.vGap });
     // Inside it, the two steps form a row.
@@ -99,22 +100,37 @@ describe('placeProposal', () => {
       { kind: 'createTask', tempId: 'n', title: '投简历', parentRef: 'goal' },
       { kind: 'linkPrecedes', fromRef: 'cv', toRef: 'n' },
     ];
-    const p = placeProposal(ops, tasks, relations, measure, undefined, DEFAULT_STYLE);
+    const p = placeProposal(ops, tasks, relations, measure, wide, undefined, DEFAULT_STYLE);
     expect(p.coords.get('n')).toEqual({ x: G.LEAF_W + DEFAULT_STYLE.hGap, y: 0 });
   });
 
   it('places new goals to the right of the canvas and writes the coordinates onto the ops', () => {
     const ops: ChangeOp[] = [{ kind: 'createTask', tempId: 'g', title: '发布 CertAIn' }];
-    const p = placeProposal(ops, tasks, relations, measure, undefined, DEFAULT_STYLE);
+    const p = placeProposal(ops, tasks, relations, measure, wide, undefined, DEFAULT_STYLE);
     expect(p.coords.get('g')!.x).toBeGreaterThan(0);
     const stamped = withPlacement(ops, p)[0] as Extract<ChangeOp, { kind: 'createTask' }>;
     expect(stamped.graphX).toBe(Math.round(p.coords.get('g')!.x));
     expect(stamped.graphY).toBe(Math.round(p.coords.get('g')!.y));
   });
 
+  it('makes a task wide enough for its title, and lays the row out by that', () => {
+    const title = '把第一周落下的课程和习题都补上';
+    const ops: ChangeOp[] = [
+      { kind: 'createTask', tempId: 'a', title, parentRef: 'goal' },
+      { kind: 'createTask', tempId: 'b', title: '复习', parentRef: 'goal' },
+      { kind: 'linkPrecedes', fromRef: 'a', toRef: 'b' },
+    ];
+    const p = placeProposal(ops, tasks, relations, measure, wide, undefined, DEFAULT_STYLE);
+    expect(p.boxes.get('a')!.w).toBe(wide(title));
+    expect(p.coords.get('b')!.x).toBe(wide(title) + DEFAULT_STYLE.hGap);
+    const [a, b] = withPlacement(ops, p) as Extract<ChangeOp, { kind: 'createTask' }>[];
+    expect(a!.graphW).toBe(wide(title));
+    expect(b!.graphW).toBeUndefined();
+  });
+
   it('never moves anything that exists', () => {
     const ops: ChangeOp[] = [{ kind: 'createTask', tempId: 'x', title: 'x', parentRef: 'goal' }];
-    const p = placeProposal(ops, tasks, relations, measure, undefined, DEFAULT_STYLE);
+    const p = placeProposal(ops, tasks, relations, measure, wide, undefined, DEFAULT_STYLE);
     expect([...p.coords.keys()]).toEqual(['x']);
   });
 });

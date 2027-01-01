@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { store } from '@/db';
+import { onRecords } from '@/lib/agent/records';
 import type { SessionKda } from '@/types/domain';
 
 /** The three counters, in the order they're written and read. */
@@ -92,7 +93,7 @@ export function useAllSessionKda(): {
   const latest = useRef<Map<string, KdaCounts>>(new Map());
   useEffect(() => {
     let alive = true;
-    void store.listSessionKda().then((rows) => {
+    const read = () => void store.listSessionKda().then((rows) => {
       if (!alive) return;
       const m = new Map(
         rows.map((r) => [r.sessionId, { kills: r.kills, deaths: r.deaths, assists: r.assists }]),
@@ -100,8 +101,11 @@ export function useAllSessionKda(): {
       latest.current = m;
       setById(m);
     });
+    read();
+    const off = onRecords(read);
     return () => {
       alive = false;
+      off();
     };
   }, []);
 

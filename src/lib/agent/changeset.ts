@@ -9,6 +9,10 @@ import { toDayKey } from '@/lib/calendarDays';
 import { withPick, withoutPick } from '@/lib/today';
 import { HABITS, endChange, startChange, type ChangeState, type HabitKey } from '@/lib/habits';
 import { careState, saveChange } from '@/lib/care';
+import { computeLeafHeights, fittedWidth, graphMeasureFont } from '@/lib/graphSettle';
+import { loadTitleHeightCache } from '@/lib/graphTitleHeightCache';
+import { placeProposal, withPlacement } from './placement';
+import { applyRecord, describeRecord, isRecord, isRecordUndo, recordRefs, undoRecord, type RecordOp, type RecordUndo } from './records';
 import { appendMemoryFact, getMemory, setMemory } from './memory';
 import { PRINCIPLES, changeRule, getRules, setRules, type Principle, type Rule } from './rules';
 
@@ -29,6 +33,7 @@ function fmtDeadline(ms: number | undefined): string {
  * prerequisites) in one proposal and we resolve the wiring on apply.
  */
 export type ChangeOp = (
+  | RecordOp
   | {
       kind: 'createTask';
       tempId: string;
@@ -57,6 +62,7 @@ export type ChangeOp = (
        *  (docs/ai-agent.md X6). */
       graphX?: number;
       graphY?: number;
+      graphW?: number;
     }
   | {
       kind: 'updateTask';
@@ -230,6 +236,7 @@ export function registerModulesApplier(fn: typeof modulesApplier): () => void {
  *  new task, both ends of a link, the target of an update. Used to drop the
  *  ops that depend on a task the user chose not to create. */
 export function opRefs(op: ChangeOp): string[] {
+  if (isRecord(op)) return recordRefs(op);
   switch (op.kind) {
     case 'createTask':
       return op.parentRef ? [op.parentRef] : [];
@@ -273,6 +280,7 @@ export async function applyChangeSet(ops: ChangeOp[]): Promise<Map<string, strin
  * was empty before is written as `null` and restored to empty.
  */
 export type UndoStep =
+  | RecordUndo
   | { kind: 'deleteTask'; id: string }
   | { kind: 'deleteRelation'; id: string }
   | { kind: 'restoreTask'; id: string; fields: Record<string, unknown> }
@@ -293,7 +301,17 @@ export async function applyChangeSetWithUndo(
   // must not offer the same chain again (lib/deadlineEvents.ts). Moves the
   // set does NOT cover still get the offer.
   const covered = ops.some((o) => o.kind === 'updateTask' && o.cascadeOf);
-  return covered ? suppressDeadlineEvents(() => applyOps(ops)) : applyOps(ops);
+  const placed = await place(ops);
+  return covered ? suppressDeadlineEvents(() => applyOps(placed)) : applyOps(placed);
+}
+
+/** New tasks go where the graph's preview shows them, wherever they were
+ *  accepted from. */
+async function place(ops: ChangeOp[]): Promise<ChangeOp[]> {
+  if (!ops.some((o) => o.kind === 'createTask' && o.graphX === undefined)) return ops;
+  const [tasks, relations] = await Promise.all([store.listTasks(), store.listRelations()]);
+  const font = graphMeasureFont();
+  return withPlacement(ops, placeProposal(ops, tasks, relations, (arr) => computeLeafHeights(arr, font), (x) => fittedWidth(x, font), loadTitleHeightCache()));
 }
 
 async function applyOps(ops: ChangeOp[]): Promise<{ idMap: Map<string, string>; undo: UndoStep[] }> {
@@ -324,6 +342,7 @@ async function applyOps(ops: ChangeOp[]): Promise<{ idMap: Map<string, string>; 
       ...(op.flexible && op.deadline ? { auto: { deadline: true } } : {}),
       graphX: op.graphX,
       graphY: op.graphY,
+      graphW: op.graphW,
     });
     idMap.set(op.tempId, created.id);
     // Deleting the task also sweeps its relations, estimates and delays.
@@ -344,7 +363,9 @@ async function applyOps(ops: ChangeOp[]): Promise<{ idMap: Map<string, string>; 
   };
 
   for (const op of ops) {
-    if (op.kind === 'createTask') {
+    if (isRecord(op)) {
+      undo.push(...(await applyRecord(op, resolve)));
+    } else if (op.kind === 'createTask') {
       if (op.parentRef) await relate(resolve(op.parentRef), resolve(op.tempId), 'contains');
     } else if (op.kind === 'linkContains') {
       await relate(resolve(op.parentRef), resolve(op.childRef), 'contains');
@@ -468,6 +489,10 @@ export async function undoChangeSet(steps: UndoStep[]): Promise<void> {
   await suppressDeadlineEvents(async () => {
     for (const s of [...steps].reverse()) {
       try {
+        if (isRecordUndo(s)) {
+          await undoRecord(s);
+          continue;
+        }
         switch (s.kind) {
           case 'deleteTask':
             await store.deleteTask(s.id);
@@ -588,7 +613,8 @@ export function opTaskTarget(op: ChangeOp): { ref: string; isExisting: boolean }
 export function describeOp(
   op: ChangeOp,
   titleOf: (ref: string) => string,
-): { verb: 'create' | 'update' | 'link' | 'journal' | 'memory' | 'progress' | 'setup' | 'stack' | 'today' | 'change' | 'folder'; text: string } {
+): { verb: 'create' | 'update' | 'link' | 'journal' | 'memory' | 'progress' | 'setup' | 'stack' | 'today' | 'change' | 'folder' | 'record'; text: string } {
+  if (isRecord(op)) return { verb: 'record', text: describeRecord(op, titleOf) };
   switch (op.kind) {
     case 'linkFolder':
       return { verb: 'folder', text: `允许助手查看文件夹（只读）：${op.path}${op.what ? `（${op.what}）` : ''}` };

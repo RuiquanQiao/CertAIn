@@ -54,8 +54,8 @@ describe('modules', () => {
 
   it('someone from before features existed keeps every one, and the look they know', () => {
     const p = migrateAppPrefs({ theme: 'dark', onboarded: true, modules: { views: ['graph', 'agent'] } });
-    // The game layer is its own switch, off unless they had turned it on.
-    expect(p.extras).toEqual(ALL_EXTRAS.filter((k) => k !== 'game'));
+    // What is only for some stays off until it is asked for.
+    expect(p.extras).toEqual(ALL_EXTRAS.filter((k) => k !== 'game' && k !== 'preside'));
     expect(p.look).toBe('certain');
     expect(p.theme).toBe('dark');
   });

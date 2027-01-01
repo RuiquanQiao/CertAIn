@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUp, Globe2, Mic, MicOff, Paperclip, Pencil, Square, SquareSlash, X } from 'lucide-react';
+import { ArrowUp, Globe2, Paperclip, Pencil, Square, SquareSlash, X } from 'lucide-react';
 import clsx from 'clsx';
 import {
   draftIsEmpty, emptyDraft, send, setDraft, stopReply, theDraft, theMessages, theQueue, theRun, unqueue,
@@ -8,7 +8,8 @@ import { apiPick, shortName } from '@/lib/ai/api';
 import { useAiSource } from '@/lib/ai/source';
 import type { TaskTreeIndex } from '@/lib/taskTree';
 import type { Task } from '@/types/domain';
-import { speechErrorText, useSpeechRecognition } from '@/hooks/useSpeechRecognition';
+import { MicButton, VoiceLine, useVoice } from '@/hooks/useVoice';
+import { place } from '@/lib/voice';
 import { tip } from '@/components/ui/tip';
 import { useT } from '@/lib/i18n';
 import { CHAT_COMMANDS, offered, type ChatCommand } from './commands';
@@ -102,18 +103,20 @@ export function Composer({
   }, [available]);
 
   // Voice: what is heard is added to what was there.
-  const before = useRef('');
-  const mic = useSpeechRecognition({ onTranscript: (heard) => setText(before.current + heard) });
-  const toggleMic = () => {
-    if (mic.listening) return mic.stop();
-    before.current = draft.text ? `${draft.text.trimEnd()} ` : '';
-    mic.start();
-  };
+  const written = useRef(draft.text);
+  written.current = draft.text;
+  const mic = useVoice({
+    onText: (said, was) => {
+      const next = place(written.current, said, was);
+      if (next !== null) setText((written.current = next));
+    },
+  });
 
   const submit = () => {
-    if (draftIsEmpty(draft)) return;
+    // What is being said is read before it is sent.
+    if (mic.listening) return mic.stop();
+    if (mic.working || draftIsEmpty(draft)) return;
     if (!available) return onUnavailable?.();
-    if (mic.listening) mic.stop();
     send(draft);
     setDraft(emptyDraft());
     onSent();
@@ -217,7 +220,7 @@ export function Composer({
   const extras = draft.quotes.length + draft.images.length + draft.attachments.length > 0;
   const apiModel = useAiSource() === 'api' ? apiPick() : null;
   const blind = draft.images.length > 0 && apiModel?.model.images === false;
-  const problem = notice ?? (mic.error ? speechErrorText(mic.error, t) : blind ? t('ai.noImages', { m: shortName(apiModel) }) : null);
+  const problem = notice ?? (blind ? t('ai.noImages', { m: shortName(apiModel) }) : null);
 
   return (
     <div className="relative">
@@ -298,6 +301,7 @@ export function Composer({
           ))}
         </div>
       )}
+      <VoiceLine voice={mic} className="mb-2 px-1 text-label" />
       {problem && <div role="alert" className="mb-2 px-1 text-label text-[var(--color-blocked-text)]">{problem}</div>}
 
       <div
@@ -384,18 +388,7 @@ export function Composer({
           >
             <SquareSlash size={ICON.lg} />
           </button>
-          {mic.supported && (
-            <button
-              type="button"
-              className={clsx(btn, mic.listening && 'bg-[var(--color-blocked)]/12 text-[var(--color-blocked)]')}
-              disabled={!available}
-              aria-pressed={mic.listening}
-              onClick={toggleMic}
-              {...tip(t(mic.listening ? 'agent.voice.stop' : 'agent.voice.start'))}
-            >
-              {mic.listening ? <MicOff size={ICON.lg} /> : <Mic size={ICON.lg} />}
-            </button>
-          )}
+          {mic.supported && <MicButton voice={mic} className={btn} disabled={!available} />}
           {draft.global && (
             <button
               type="button"

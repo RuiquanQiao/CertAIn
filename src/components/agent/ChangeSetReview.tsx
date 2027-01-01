@@ -6,6 +6,7 @@ import {
   Sprout,
   CalendarClock,
   Check,
+  ClipboardCheck,
   ChevronDown,
   ChevronRight,
   FolderOpen,
@@ -252,6 +253,7 @@ export function ChangeSetReview({
     change: 'text-[var(--color-accent)]',
     folder: 'text-[var(--color-accent)]',
     stack: 'text-[var(--color-accent)]',
+    record: 'text-[var(--color-accent)]',
   } as const;
   const VerbIcon = {
     create: Plus,
@@ -265,6 +267,7 @@ export function ChangeSetReview({
     today: CalendarCheck,
     change: Sprout,
     folder: FolderOpen,
+    record: ClipboardCheck,
   } as const;
 
   const tick = (on: boolean, onClick: () => void, tipText: string) =>

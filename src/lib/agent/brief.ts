@@ -155,6 +155,11 @@ export interface WorkInput extends BriefInput {
   before: Edition[];
   /** What of them has not been seen. */
   unread?: Edition[];
+  /** How the fields that matter came to be (lineage.ts), as a note and by name. */
+  lineage?: string;
+  /** The user wants to be the one reported to (agenda.ts). */
+  presiding?: boolean;
+  fields?: string[];
   /** On trial, and due to be looked into again. */
   trials?: Trial[];
   /** All that is on trial. */
@@ -162,6 +167,8 @@ export interface WorkInput extends BriefInput {
 }
 export interface Work {
   edition: Omit<Edition, 'day'>;
+  /** Fields whose development is worth following. */
+  fields: string[];
   aims: string[];
   looked: string[];
   did: string;
@@ -177,7 +184,7 @@ export interface Work {
 
 /** What it sets itself to do today. It knows the user here, so nothing written
  *  by strangers is shown to it: what comes out of this is searched for. */
-async function think(o: WorkInput): Promise<{ aims: string[]; look: string[] }> {
+async function think(o: WorkInput): Promise<{ aims: string[]; look: string[]; fields: string[] }> {
   const raw = await askJson(o.provider, [
       {
         role: 'system',
@@ -188,7 +195,8 @@ async function think(o: WorkInput): Promise<{ aims: string[]; look: string[] }> 
           '- aims：你为他谋求的事，1 至 3 条，每条一句话，具体到事，例如「找到第一批真实用户的来路」。从他最终想要的结果倒推：还缺哪一环，补上哪一环最能让他更进一步，就谋求哪一件；他自己没想到的，正该由你想到。会显示在他能看到的工作区，提到他时称「你」或省去主语。这是你自己的长期目标，不是他的任务清单的复述；情况没有变就原样保留，变了就改。',
           '- look：今天要上网查清的问题，0 至 3 个。先查最可能直接带来结果的（用户、收入、录用、名声、分数，看他要的是哪一种），再查知识性的。只查答案会改变他的做法、或能替他省下大量功夫的问题：同类的人是怎样做成的、哪里有机会和期限、他依据的前提是否仍然成立。日志里查清了的不再查，没查完的可以接着查。想不出值得查的就留空，不凑数。',
           '  问题会直接用于公开搜索：写成任何人都可能去查的样子，不得出现他的姓名、学校、雇主、住处、健康、情绪、收入等任何能认出他或属于他私事的内容。',
-          `用${o.language === 'zh' ? '中文' : '英文'}书写。只输出 JSON：{"aims":["…"],"look":["…"]}`,
+          '- fields：他要做成的事建立在哪些正在快速演变的领域之上？写出最值得长期跟进其来龙去脉的，至多 3 个，写成公开的领域名称（如「大模型应用的记忆机制」「开源小模型」），范围小到能说清先后取代的关系，同样不得透露他的私事。已在跟进的不重复写；他的事不靠追赶前沿就留空。',
+          `用${o.language === 'zh' ? '中文' : '英文'}书写。只输出 JSON：{"aims":["…"],"look":["…"],"fields":["…"]}`,
           ...(o.rules?.length ? ['', rulesNote(o.rules)] : []),
         ].join('\n'),
       },
@@ -196,13 +204,14 @@ async function think(o: WorkInput): Promise<{ aims: string[]; look: string[] }> 
         role: 'user',
         content: [
           about(o), o.outlook, o.self,
+          o.fields?.length ? `已在跟进的领域：${o.fields.join('、')}` : '',
           o.told?.length ? `你已在对话中告诉过他：\n${o.told.map((x) => `- ${x}`).join('\n')}` : '',
           o.said.length ? `他最近说过的话：\n${o.said.map((x) => `- ${x}`).join('\n')}` : '',
         ].filter(Boolean).join('\n\n'),
       },
   ], o.signal);
   const texts = (v: unknown) => (Array.isArray(v) ? v : []).map((x) => str(x, 200)).filter(Boolean).slice(0, 3);
-  return { aims: texts(raw.aims), look: texts(raw.look) };
+  return { aims: texts(raw.aims), look: texts(raw.look), fields: texts(raw.fields) };
 }
 
 const WEB = TOOL_DEFS.filter((d) => d.name === 'web_search' || d.name === 'fetch_url');
@@ -273,7 +282,7 @@ const WAITING = 12;
 export async function workDay(o: WorkInput): Promise<Work> {
   const rank = (i: Received) => (i.verdict ? 0 : i.tier === 'read' ? 1 : 2);
   const items = [...o.items].sort((a, b) => rank(a) - rank(b) || (b.at ?? b.foundAt) - (a.at ?? a.foundAt)).slice(0, ITEMS);
-  const { aims, look } = await think(o);
+  const { aims, look, fields } = await think(o);
   // Never looked at: judged again by what is known now, not told a second time as they were.
   const waiting = (o.unread ?? []).flatMap((e) => e.stories.map((s) => ({ ...s, at: e.at }))).slice(0, WAITING);
   const pages = new Map<string, string>();
@@ -324,6 +333,8 @@ export async function workDay(o: WorkInput): Promise<Work> {
           '  refs：依据的编号。lead 和 story 必须依据附有原文的材料；原文没有的不写，查不确切的写明不确切。只看标题猜不出内容的，略去。',
           '  id：与之有关的目标或任务的 id，没有则为 null。提到任务时写名称，id 不出现在文字里。',
           '- **像一个有见识、有热情的熟人在说话**，不像审计报告：先说结论，再说来龙去脉，用平常的词，句子长短错落。不写「不予采信」「无法核实」「一手来源」「本轮」「线索」这类话。',
+          ...(o.presiding ? ['- 他希望自己是拿主意的人：把简报写成呈给负责人的报告，先结论与影响，再依据；有事需要他定时，写明要定什么。平实郑重，不吹捧。'] : []),
+          '- **放进脉络里讲。** 讲一样新东西，先问它站在哪条线上：在它之前人们怎样做，它解决了什么，取代了谁，同一个问题上还有哪几条路，凭什么更划算（成本、速度、效果，用数字）；并写明依据现有的证据，它更像会留下来的，还是又一阵浪潮。附有「领域脉络」时以它为底稿，说清这条消息是否改变了其中哪一环；读完应当明白来龙去脉，而不只是知道发生了什么。',
           '- **不谈你自己的工作过程**：工具出错、没有查到、来源不可靠、问题还没查完，只写进 did，不出现在 headline、overview、stories。不可信的消息直接略去，不必说明。今天什么也没有得到，就按 quiet 写一句「今天没有与你正在做的事有关的变化」，到此为止：不列举查了哪几件事、哪几件没有结果，也不逐个点名他的目标；stories 为空。连口径都说不清的消息，不是「先放着看」，而是不写。',
           '- 只写事实、影响和你自己的判断（写明是判断），不布置任务，不叫他去学什么，不催促。',
           '- 他看过的不重复，有新进展才写，并从新进展说起。',
@@ -346,6 +357,7 @@ export async function workDay(o: WorkInput): Promise<Work> {
           about(o), o.outlook, o.self,
           `前些天的简报：\n${o.before.slice(0, 14).map((e) => `- ${localDateString(e.at)}【${WEIGHT_NAMES[e.weight]}】${e.headline || e.overview || '（无内容）'}${readState(e)}`).join('\n') || '（这是第一份）'}`,
           look.length ? `你今天要查的问题：\n${look.map((x) => `- ${x}`).join('\n')}` : '',
+          o.lineage ?? '',
           notes ? `你的调查笔记：\n${notes.slice(0, 6000)}` : '',
           stock.length ? `材料：\n\n${stock.map((x, n) => `${n + 1}. ${x.line}${pages.has(x.url) ? `\n原文：\n${pages.get(x.url)!.slice(0, PAGE_CHARS)}\n（原文完）` : ''}${x.old ? `\n当时的文稿：\n${x.old.slice(0, 2000)}` : ''}`).join('\n\n')}` : '今天没有材料。',
         ].filter(Boolean).join('\n\n'),
@@ -384,7 +396,7 @@ export async function workDay(o: WorkInput): Promise<Work> {
     edition: {
       at: o.now, weight: WEIGHTS.find((w) => w === raw.weight) ?? 'usual', headline: str(raw.headline, 200), overview, stories, total: o.total,
     },
-    aims, looked: look, did: str(raw.did, 1000) || overview, next: str(raw.next, 400),
+    fields, aims, looked: look, did: str(raw.did, 1000) || overview, next: str(raw.next, 400),
     passed, fresh, stands,
     say: typeof raw.say === 'string' ? raw.say.trim().slice(0, 500) : '',
   };

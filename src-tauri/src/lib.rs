@@ -7,6 +7,7 @@ mod pointers;
 mod presence;
 mod secrets;
 mod titlebar;
+mod voice;
 
 use tauri::Manager;
 
@@ -44,7 +45,12 @@ pub fn run() {
       claude::claude_send,
       claude::claude_stop,
       titlebar::titlebar_max_button,
-      pointers::window_pointers
+      pointers::window_pointers,
+      voice::voice_status,
+      voice::voice_install,
+      voice::voice_install_stop,
+      voice::voice_remove,
+      voice::voice_text
     ])
     .manage(claude::Runs::default())
     .on_page_load(|webview, payload| {
@@ -59,6 +65,10 @@ pub fn run() {
             .level(log::LevelFilter::Info)
             .build(),
         )?;
+      }
+      #[cfg(windows)]
+      if let Some(main) = app.get_webview_window("main") {
+        voice::may_listen(&main)?;
       }
       Ok(())
     })

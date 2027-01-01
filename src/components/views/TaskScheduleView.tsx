@@ -20,8 +20,6 @@ import {
   Crosshair,
   GripVertical,
   ListTodo,
-  Mic,
-  MicOff,
   Palette,
   Plus,
   RotateCcw,
@@ -69,7 +67,8 @@ import { useNow } from '@/hooks/useNow';
 import { useTaskTypes } from '@/hooks/useTaskTypes';
 import { useTaskStatuses } from '@/hooks/useTaskStatuses';
 import { useScheduleLogs } from '@/hooks/useScheduleLogs';
-import { speechErrorText, useSpeechRecognition } from '@/hooks/useSpeechRecognition';
+import { MicButton, VoiceLine, useVoice } from '@/hooks/useVoice';
+import { place } from '@/lib/voice';
 import { useDateFmt, useT } from '@/lib/i18n';
 import { blockProgressBackground, intensityRangeOf } from '@/lib/colorScheme';
 import { formatDurationMs } from '@/lib/duration';
@@ -1661,7 +1660,7 @@ const ScheduleCell = memo(function ScheduleCell({
  *     Enter 不算（`isComposing`）；
  *   - 失焦保存，但焦点落在编辑器自己的按钮上（麦克风/保存/删除）**不算**失焦——
  *     不然点麦克风会把刚要说的那条存了并关掉；
- *   - 支持语音（`useSpeechRecognition`，浏览器不支持就不出这个按钮）：说出来的
+ *   - 支持语音（`useVoice`，浏览器不支持就不出这个按钮）：说出来的
  *     字接在已有文本后面，随时能改。
  */
 function NoteEditor({
@@ -1691,25 +1690,24 @@ function NoteEditor({
   const [done, setDone] = useState(checked);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const areaRef = useRef<HTMLTextAreaElement | null>(null);
-  // 语音进来的字接在「开口那一刻已有的文本」后面，所以重复的 interim 结果不会
-  // 越接越长。
-  const speechBaseRef = useRef('');
   const savedRef = useRef(false);
   /** 挂载时刻——兜底闸只在这之后的 `FOCUS_THEFT_MS` 毫秒内生效（见 onBlur）。 */
   const mountedAtRef = useRef(performance.now());
 
-  const {
-    supported: micSupported,
-    listening,
-    error: micError,
-    start: startMic,
-    stop: stopMic,
-  } = useSpeechRecognition({
-      onTranscript: (heard) => {
-        const base = speechBaseRef.current;
-        setText(base ? `${base}${base.endsWith('\n') ? '' : ' '}${heard}` : heard);
-      },
-    });
+  const written = useRef(text);
+  written.current = text;
+  const whenWritten = useRef(false);
+  const mic = useVoice({
+    onText: (said, was) => {
+      const next = place(written.current, said, was);
+      if (next !== null) setText((written.current = next));
+    },
+  });
+  const settled = !mic.listening && !mic.working && !mic.status.tidying;
+  useEffect(() => {
+    if (settled && whenWritten.current) commit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the recording is done with
+  }, [settled]);
 
   // 自适应高度：一条记录长什么样由它自己的字数决定，不预设行数。
   useEffect(() => {
@@ -1732,8 +1730,12 @@ function NoteEditor({
 
   const commit = () => {
     if (savedRef.current) return;
+    // What is being said is part of the note: saved once it has been written down.
+    if (mic.listening || mic.working) {
+      whenWritten.current = true;
+      return mic.stop();
+    }
     savedRef.current = true;
-    if (listening) stopMic();
     void onSave(text, todo, done);
   };
 
@@ -1802,7 +1804,6 @@ function NoteEditor({
           if (e.key === 'Escape') {
             e.stopPropagation();
             savedRef.current = true;
-            if (listening) stopMic();
             onCancel();
             return;
           }
@@ -1821,14 +1822,9 @@ function NoteEditor({
       </div>
       <div className="flex items-center justify-between gap-1 px-1 pb-0.5">
         {/* 语音失败就把原因印在提示这一行（不弹窗）：不说，麦克风按钮只会闪一下、像坏了。 */}
-        {micError ? (
-          <div className="min-w-0 text-micro leading-snug text-[var(--color-blocked-text)]">
-            {speechErrorText(micError, t)}
-          </div>
-        ) : (
-          <div className="truncate text-micro text-[var(--color-fg-dim)]/70">
-            {t('schedule.noteHint')}
-          </div>
+        <VoiceLine voice={mic} className="min-w-0 text-micro leading-snug" />
+        {settled && !mic.status.error && !mic.status.heard && (
+          <div className="truncate text-micro text-[var(--color-fg-dim)]/70">{t('schedule.noteHint')}</div>
         )}
         <div className="flex shrink-0 items-center gap-0.5">
           {/* 勾选块 ⇄ 纯文字（Notion 的 "Turn into"）。焦点留在 textarea 里。 */}
@@ -1843,37 +1839,13 @@ function NoteEditor({
           >
             {todo ? <AlignLeft size={ICON.sm} /> : <ListTodo size={ICON.sm} />}
           </button>
-          {micSupported && (
-            <button
-              type="button"
-              // 按下不改焦点：焦点留在 textarea 里，说完可以接着打字。
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                if (listening) {
-                  stopMic();
-                  return;
-                }
-                speechBaseRef.current = text;
-                startMic();
-              }}
-              className={clsx(
-                'rounded p-0.5 transition-colors',
-                listening
-                  ? 'text-[var(--color-accent)]'
-                  : 'text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]',
-              )}
-              {...tip(t(listening ? 'schedule.micStop' : 'schedule.micStart'))}
-            >
-              {listening ? <MicOff size={ICON.sm} /> : <Mic size={ICON.sm} />}
-            </button>
-          )}
+          {mic.supported && <MicButton voice={mic} size={ICON.sm} className="rounded p-0.5 text-[var(--color-fg-dim)] transition-colors hover:text-[var(--color-fg)]" />}
           {onDelete && (
             <button
               type="button"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
                 savedRef.current = true;
-                if (listening) stopMic();
                 void onDelete();
               }}
               className="rounded p-0.5 text-[var(--color-fg-dim)] transition-colors hover:text-[var(--color-blocked)]"

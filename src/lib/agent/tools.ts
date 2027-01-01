@@ -25,6 +25,7 @@ import { follow, loadSources, sourcesNote, theSources, unfollow } from './source
 import { FEATURE_KEYS, describeModules, featureInfo, isFeatureKey, type FeatureKey } from '@/lib/modules';
 import { canLink, linkedAt, loadLinked, lookInFolder, noteHow, noteWhat, readLinkedByName } from './linked';
 import { setRhythm } from './rhythm';
+import { RECORD_TOOLS, isRecordTool, runRecordTool } from './recordTools';
 import { outlook, roomToSpare } from '@/lib/blueprint';
 import { projectNames, projectOf, tidyProject } from '@/lib/projects';
 import { computeDayDigest, computeMorningBrief, goalOf, type DayDigest } from '@/lib/daily';
@@ -380,7 +381,7 @@ export function totalEstimateMin(ctx: ToolContext, taskId: string): number {
 
 /** How a task is named, for every prompt that may name one. */
 export const TITLE_RULE =
-  '短，中文约 12 个字以内，读一眼就懂，并且让人觉得这是一段时间内做得完的一件事。从用户的角度说他要了结的是什么，用他自己的说法，如「补完第一周的课」「交掉操作系统报告」「重做真题错题」。工作量、期限、做到什么程度由估时、日期、doneWhen 表达，不写进标题；不用编号、冒号、括号补充说明，不把几个动作连成一句（反例：「第2章：读完并手推收敛性证明」）。';
+  '短，中文约 12 个字以内，读一眼就懂，让人觉得这是一段时间内做得完的一件事，做完会松一口气。从用户的角度说他要了结的是什么，用他自己的说法，如「赶上第一周的进度」「补完落下的习题」「交掉操作系统报告」。最好带时间感：哪一周、哪一次、到哪个节点为止。工作量、期限、做到什么程度由估时、日期、doneWhen 表达，不写进标题；不用编号、冒号、括号补充说明，不把几个动作连成一句（反例：「第2章：读完并手推收敛性证明」）。';
 /** Wide characters count one, others about half. */
 const titleWidth = (s: string) => [...s].reduce((n, c) => n + (c.charCodeAt(0) > 0x2e80 ? 1 : 0.45), 0);
 const LONG_TITLE = 18;
@@ -982,6 +983,39 @@ export const TOOL_DEFS: ToolDef[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'follow_field',
+    description: '跟进一个领域的来龙去脉：应用查证之后，在简报页画出它怎样一步步演变到今天、什么留了下来、为什么（约需几分钟）。他问「这一行怎么发展到现在的」「哪种技术站住了」，或说想跟上某个前沿时用。list 读出已画好的脉络，据此回答。',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'follow', 'leave'] },
+        name: { type: 'string', description: '领域的公开名称，范围小到能说清先后取代的关系；不得包含他的私事' },
+      },
+      required: ['action'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'engagements',
+    description: '今天页的「今日行程」（需已开启该功能）：由他主持的走访、例会、听取汇报、视察、裁定。他要添加一场、取消一场，或说已经看过、听过某一场时用。',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'add', 'attended', 'call_off'] },
+        id: { type: 'string', description: 'attended、call_off：取自 list' },
+        kind: { type: 'string', enum: ['visit', 'meeting', 'report', 'inspect', 'decide'] },
+        title: { type: 'string', description: '去哪里、听谁讲什么、看哪项工作，不超过 24 字' },
+        question: { type: 'string', description: '到场要弄清或定下的一个问题，与他的目标有关' },
+        minutes: { type: 'number' },
+        url: { type: 'string', description: '他给出的，或本次查到的网址' },
+        task: { type: 'string', description: '相关任务的 id' },
+      },
+      required: ['action'],
+      additionalProperties: false,
+    },
+  },
+  ...RECORD_TOOLS,
 ];
 
 /** Execute a tool call against the context. Read tools return data; write
@@ -1324,6 +1358,7 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
         '1. 有没有一个统领性的父任务（名字就是这个主题本身）？所有步骤都要用 parentRef 挂在它下面。',
         '2. 名字里有没有用前缀（如「【AI Agent】」）假装分组？有就删掉——分组只靠父子层级。',
         '3. 逐个读标题：短吗、一眼能懂吗、像一件做得完的事吗？有没有他没提过、目标也不需要的作业？有就删。粒度对吗？半小时内的小步骤（读一节、写一段）应进父/子任务的 Progress（update_progress），值得独立成行的才 create_task。每个子任务是「做完能检查的结果」吗？如果是章节或知识点，改写成结果，并给 doneWhen（用户坚持按章节拆的除外：保留章节，给每章一个做完能检查的标准）。',
+        '3.1 想象他刚勾掉其中一件：是「总算了结了」，还是「后面还有四个」？后者说明切得太碎：接下来几天要连着做完的内容合成一件，各小节写进它的 doneWhen 或进度清单。',
         '4. 子任务之间该有的先后，都用 link_precedes 串起来了吗？',
         '5. 每个**子任务**给了现实的估时吗？（参考系统提示里的估算校准，别盲目乐观）估时要落在最细的那一层——拆到位了，每个数才好估。',
         '6. 父任务的估时**只写它自己那部分活**了吗？纯统领的父任务（自己没活，全靠子任务完成）应当留空。**别把子任务的时间加进父任务**——合计由 app 自动累加，你不必也不该操这个心。',
@@ -1738,6 +1773,7 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
         notes: mine
           .sort((x, y) => x.startMin - y.startMin)
           .map((l) => ({
+            id: l.id,
             from: minutesToHHMM(l.startMin),
             to: minutesToHHMM(l.endMin),
             text: l.text,
@@ -1944,6 +1980,37 @@ underwayWithoutDoneWhen: { hint: '进行中或今天要做、但没写完成标�
         return { address: '错误：地址无效', unreadable: '无法关注：读不到这个网页，或其中没有可供比较的条目。换用该站点的公告页、博客首页或订阅源', full: '错误：关注的来源已达上限，先停止关注没有价值的' }[r.failed];
       return r.already ? `已经在关注「${r.source.name}」` : `已开始关注「${r.source.name}」（${r.source.feed ? '订阅源' : '比较网页上的链接'}），今后的更新才算新消息`;
     }
+    case 'engagements': {
+      if (!ctx.modules?.includes('preside' as never)) return '错误：「今日行程」没有开启，用 propose_setup 提议开启';
+      const agenda = await import('./agenda');
+      await agenda.loadAgenda();
+      const day = planDayOf(ctx.now?.() ?? Date.now(), ctx.tuning?.dayStartHour ?? 0);
+      const items = agenda.theAgenda().day === day ? agenda.theAgenda().items : [];
+      if (a.action === 'list') return items.map((x) => `- [${x.id}] ${x.doneAt ? '（已出席）' : ''}${x.title}：${x.question}`).join('\n') || '今天没有行程';
+      if (a.action === 'add') {
+        if (a.task && !ctx.byId.has(String(a.task))) return '错误：没有这个任务';
+        const added = await agenda.arrange(day, a);
+        if (!added) return '错误：kind、title、question 都要写明';
+        ctx.wrote++;
+        return '已列入今日行程';
+      }
+      if (!items.some((x) => x.id === a.id)) return '错误：没有这一场，先用 list 查看';
+      if (a.action === 'attended') await agenda.attend(String(a.id), true);
+      else await agenda.callOff(String(a.id));
+      ctx.wrote++;
+      return a.action === 'attended' ? '已标为出席' : '已取消';
+    }
+    case 'follow_field': {
+      const lineage = await import('./lineage');
+      await lineage.loadLineage();
+      if (a.action === 'list') return lineage.lineageNote() || (lineage.theFields().length ? '已在跟进，尚未画好' : '尚未跟进任何领域');
+      const name = String(a.name ?? '').trim();
+      if (!name) return '错误：name 不能为空';
+      if (a.action === 'leave') return (await lineage.leaveField(name)) ? '已不再跟进' : '错误：没有跟进这个领域';
+      const added = await lineage.follow([name], true);
+      if (added.length) ctx.wrote++;
+      return added.length ? '已开始查证，几分钟后显示在简报页的「领域脉络」' : '已在跟进';
+    }
     case 'recall': {
       const { findSaid } = await import('./chats');
       const found = findSaid(String(a.query ?? ''), 12);
@@ -1974,6 +2041,7 @@ underwayWithoutDoneWhen: { hint: '进行中或今天要做、但没写完成标�
       return page || '[fetch_url] empty page';
     }
     default:
+      if (isRecordTool(call.name)) return runRecordTool(call.name, a, ctx);
       return `错误：未知工具 ${call.name}`;
   }
 }

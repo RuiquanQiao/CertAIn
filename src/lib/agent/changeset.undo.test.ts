@@ -24,6 +24,9 @@ vi.mock('@/db', () => {
       async getTask(i: string) {
         return db.tasks.get(i);
       },
+      async listRelations() {
+        return [...db.relations.values()];
+      },
       async listTasks() {
         return [...db.tasks.values()];
       },

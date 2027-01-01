@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { store } from '@/db';
+import { onRecords } from '@/lib/agent/records';
 import type { ScheduleLog, ScheduleLogPatch } from '@/types/domain';
 import { fromDayKey, toDayKey } from '@/lib/calendarDays';
 
@@ -50,6 +51,7 @@ export function useScheduleLogs(): {
 
   useEffect(() => {
     void refresh();
+    return onRecords(() => void refresh());
   }, [refresh]);
 
   const create = useCallback<

@@ -136,7 +136,7 @@ export const MODULES: ModuleInfo[] = [
       zh: '随时写下所想，可用密码加密；AI 从中整理人生编年史，并对照任务记录指出反复出现的问题。',
       en: 'Write down whatever comes to mind, under a password if you like; the AI makes a chronicle of it and, checked against your tasks, names the problems that keep coming back.',
     },
-    forWhom: '想写日记、回顾经历的人。助手读不到也写不进日记，只能由用户自己写；整理由此功能自己进行。',
+    forWhom: '想写日记、回顾经历的人。助手可以按用户说的写入，但读不到已有的日记；整理由此功能自己进行。',
   },
   {
     key: 'analytics',
@@ -171,7 +171,7 @@ export const ALL_VIEWS: ViewKey[] = MODULES.map((m) => m.key);
 
 /** What is not a page of its own. `game` is stored as `AppPrefs.gamification`
  *  (older than this catalog), the rest in `AppPrefs.extras`. */
-export type ExtraKey = 'timer' | 'estimate' | 'pace' | 'journal' | 'game';
+export type ExtraKey = 'timer' | 'estimate' | 'pace' | 'journal' | 'preside' | 'game';
 export type FeatureKey = ViewKey | ExtraKey;
 
 export interface FeatureInfo extends Omit<ModuleInfo, 'key'> {
@@ -220,18 +220,29 @@ export const EXTRAS: (FeatureInfo & { key: ExtraKey })[] = [
     forWhom: '想让助手每天总结做了什么、日后能翻看的人。自己写日记用 diary。',
   },
   {
+    key: 'preside',
+    labelKey: 'feature.preside',
+    pitch: {
+      zh: '每天安排几场由本人主持的活动，显示在今天页：走访公司官网、听访谈、听取前沿人物的动态、视察手上的工作，各附一个与目标有关、需要定下结论的问题。',
+      en: 'A few engagements a day for you to preside over, shown on Today: visit a company site, hear an interview, take reports from people in the field, inspect your own work. Each comes with one question to settle that bears on a goal.',
+    },
+    forWhom: '长期觉得事情不由自己、提不起劲、日子没有分量的人：有场面要主持、有人汇报、有事等他拍板，才有干劲。从他的话里看出来就提议一次，只讲这项功能做什么，不点破他「缺乏力量感」；他不感兴趣就不再提。',
+  },
+  {
     key: 'game',
     labelKey: 'feature.game',
     needs: 'timer',
     pitch: {
-      zh: '将每次专注视为一局，由本人评定胜负，累积为段位；课桌外的活动可作为单独的一局记录，不计时。采用《英雄联盟》的段位与对局时钟。',
-      en: 'Each focus session is a game you mark as won or lost, and the results add up to a rank. Time away from the desk can be added as a game of its own, without a timer. Tiers and match clock follow League of Legends.',
+      zh: '将每次专注视为一局，由本人评定胜负，累积为段位；课桌外的活动可作为单独的一局记录，不计时，告诉助手即可记入。采用《英雄联盟》的段位与对局时钟。',
+      en: 'Each focus session is a game you mark as won or lost, and the results add up to a rank. Time away from the desk can be added as a game of its own, without a timer, by telling the assistant. Tiers and match clock follow League of Legends.',
     },
     forWhom: '喜欢竞技游戏、希望用胜负和段位激励自己的人。没有提到游戏就不要推荐。',
   },
 ];
 
 export const ALL_EXTRAS: ExtraKey[] = EXTRAS.map((x) => x.key);
+/** Off for everyone until asked for, however long they have been here. */
+export const ASKED_FOR: ReadonlySet<ExtraKey> = new Set<ExtraKey>(['preside', 'game']);
 /** The catalog as Settings lays it out: by the question a page answers
  *  (docs/views/principles.md) — what to do and where it leads, how the tasks hang
  *  together, what happened, and what to learn from it. */
@@ -240,7 +251,7 @@ export const FEATURE_GROUPS: { labelKey: string; keys: FeatureKey[] }[] = [
   { labelKey: 'features.group.plan', keys: ['table', 'graph', 'checklist', 'kanban', 'calendar', 'swimlane', 'stack'] },
   { labelKey: 'features.group.time', keys: ['timer', 'timeBlocks', 'timeline', 'schedule', 'pace', 'diary'] },
   { labelKey: 'features.group.review', keys: ['analytics', 'estimate', 'journal'] },
-  { labelKey: 'features.group.personal', keys: ['game'] },
+  { labelKey: 'features.group.personal', keys: ['preside', 'game'] },
 ];
 
 const FEATURES = new Map<FeatureKey, FeatureInfo>([

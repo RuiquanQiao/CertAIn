@@ -431,6 +431,12 @@ export interface AppPrefs {
   /** Fill in missing estimates, criteria and dates, and lay planned dates out
    *  again when a day goes differently (lib/care.ts). */
   autoFill: boolean;
+  /** What is dictated is tidied by a model before it is used (lib/voice.ts). */
+  voiceTidy: boolean;
+  /** Whether what the assistant proposes waits for the user (lib/agent/approval.ts). */
+  approval: 'ask' | 'auto';
+  /** That it may go ahead by itself has been offered once. */
+  approvalOffered: boolean;
   /** Days between looks at what has changed in the world for the goals under
    *  way (lib/standing.ts); 0 = never. */
   worldWatch: number;
@@ -575,6 +581,9 @@ export function normaliseChatPanel(p: Partial<ChatPanelPrefs> | undefined): Chat
 
 export const DEFAULT_APP_PREFS: AppPrefs = {
   autoFill: true,
+  voiceTidy: true,
+  approval: 'ask',
+  approvalOffered: false,
   worldWatch: 7,
   sourcesBy: 'field',
   theme: 'system',

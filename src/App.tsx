@@ -39,6 +39,7 @@ import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { onOpenAssistant } from '@/lib/openAssistant';
 import { onOpenSettings, type SettingsPage } from '@/lib/openSettings';
 import { SettingsModal } from '@/components/SettingsModal';
+import { onRecords, registerDesk } from '@/lib/agent/records';
 import { registerRhythm } from '@/lib/agent/rhythm';
 import { UserProfile } from '@/components/UserProfile';
 import { useT } from '@/lib/i18n';
@@ -367,6 +368,42 @@ export function App() {
     [updateAppPrefs],
   );
   useEffect(() => registerRhythm((paceSegments) => updateAppPrefs({ paceSegments })), [updateAppPrefs]);
+  // What it does on the pages themselves, on being told (docs/ai-agent.md 4.7).
+  const deskRef = useRef<Parameters<typeof registerDesk>[0] | null>(null);
+  deskRef.current = {
+    timer: (id) => (id ? startTimer(id) : stopTimer()),
+    archive: async (id, on) => {
+      const ids = archiveTargets(id, new Map(tasks.map((x) => [x.id, x] as const)), index, on);
+      await store.setArchived(ids, on ? Date.now() : undefined);
+      return ids;
+    },
+    setting: (change) => {
+      const before = Object.fromEntries(Object.keys(change).map((k) => [k, prefsRef.current[k as keyof typeof change]])) as typeof change;
+      updateAppPrefs(change);
+      return before;
+    },
+    open: (v, id) => {
+      if (v === 'agent') openAssistant();
+      else {
+        if (window.innerWidth >= NARROW) showChat(true);
+        openView(v);
+      }
+      if (id) {
+        revealScope(id);
+        setSelectedId(id);
+      }
+    },
+  };
+  useEffect(
+    () => registerDesk({
+      timer: (id) => deskRef.current!.timer(id),
+      archive: (id, on) => deskRef.current!.archive(id, on),
+      setting: (c) => deskRef.current!.setting(c),
+      open: (v, id) => deskRef.current!.open(v, id),
+    }),
+    [],
+  );
+  useEffect(() => onRecords(onTimerMutation), [onTimerMutation]);
   // The assistant's stack proposals go through the one `useStack`.
   const stackRef = useRef(stack);
   stackRef.current = stack;
@@ -462,7 +499,6 @@ export function App() {
     <ErrorBoundary name={t('view.agent')}>
       <TaskAgentView
         tasks={tasks}
-        relations={relations}
         index={index}
         onChange={refresh}
         onSelectTask={(id) => {
@@ -583,6 +619,7 @@ export function App() {
                       tasks={tasks}
                       onAskAgent={aiProvider.isAvailable() ? askAgentNow : undefined}
                       onOpenPlan={enabledViews.includes('desk') ? openPlan : undefined}
+                      onConclude={aiProvider.isAvailable() ? askAgent : undefined}
                       index={index}
                       blocks={allTimeBlocks}
                       today={today}

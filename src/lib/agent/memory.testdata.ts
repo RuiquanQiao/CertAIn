@@ -5,6 +5,7 @@ export const store = {
   getKV: async (k: string) => kv.get(k),
   setKV: async (k: string, v: unknown) => void kv.set(k, v),
   listKV: async () => [],
+  listManualGames: async () => [],
 };
 const kept = new Map<string, string>();
 const page = new EventTarget() as EventTarget & { localStorage?: unknown };

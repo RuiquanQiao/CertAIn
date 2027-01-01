@@ -30,6 +30,9 @@ export const G = {
    * Still: if you change the leaf's title row, re-measure and update this.
    */
   LEAF_CHROME_W: 84,
+  /** How wide a task the assistant makes may be, so that its title stays on one
+   *  line; a longer title wraps at this width. */
+  FIT_MAX_W: 420,
   /** Inner padding of a container box. */
   PAD: 14,
   /**

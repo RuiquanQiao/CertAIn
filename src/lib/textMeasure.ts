@@ -1,8 +1,23 @@
 /** Shared offscreen 2D context for measuring text width. */
-let ctx: CanvasRenderingContext2D | null = null;
-function getCtx(): CanvasRenderingContext2D {
-  if (!ctx) ctx = document.createElement('canvas').getContext('2d');
-  return ctx!;
+type Ruler = Pick<CanvasRenderingContext2D, 'font' | 'measureText'>;
+let ctx: Ruler | null = null;
+/** Where there is no canvas (tests, a worker): full-width letters one em, others half. */
+const roughly: Ruler = {
+  font: '',
+  measureText(text) {
+    const em = Number(/([\d.]+)px/.exec(this.font)?.[1] ?? 14);
+    return { width: [...text].reduce((w, c) => w + (c > '\u2e7f' ? em : em * 0.55), 0) } as TextMetrics;
+  },
+};
+function getCtx(): Ruler {
+  ctx ??= (typeof document !== 'undefined' && document.createElement('canvas').getContext('2d')) || roughly;
+  return ctx;
+}
+/** How wide `text` is on one line. */
+export function textWidth(text: string, font: string): number {
+  const c = getCtx();
+  c.font = font;
+  return c.measureText(text).width;
 }
 
 /**
@@ -20,7 +35,7 @@ export function countWrappedLines(text: string, maxWidth: number, font: string):
 }
 
 function linesForParagraph(
-  c: CanvasRenderingContext2D,
+  c: Ruler,
   text: string,
   maxWidth: number,
 ): number {

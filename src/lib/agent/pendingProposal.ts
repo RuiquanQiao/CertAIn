@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import type { ChatMessage } from '@/lib/ai/provider';
 import { applyChangeSetWithUndo, opRefs, topLevelCreated, type ChangeOp } from './changeset';
+import { store } from '@/db';
+import { leftOut } from './approval';
 import { onChatsChanged, patchMessage, theMessages } from './chats';
 
 /**
@@ -58,7 +60,8 @@ export async function decidePending(status: 'accepted' | 'rejected', chosen?: Ch
   const ops = chosen ?? p.ops;
   const { idMap, undo } = await applyChangeSetWithUndo(ops);
   const createdIds = topLevelCreated(ops, idMap);
-  mark({ opsStatus: status, ...(createdIds.length ? { createdIds } : {}), ...(undo.length ? { undo } : {}) });
+  const left = leftOut(p.ops, ops, await store.listTasks());
+  mark({ opsStatus: status, ...(left.length ? { left } : {}), ...(createdIds.length ? { createdIds } : {}), ...(undo.length ? { undo } : {}) });
   return createdIds;
 }
 

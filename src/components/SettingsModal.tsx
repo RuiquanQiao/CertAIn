@@ -10,6 +10,8 @@ import { aiProvider } from '@/lib/ai';
 import { LOOKS, TYPEFACES, WORLD_WATCH_DAYS, type AppPrefs, type Typeface, type FontSize, type Language, type Look, type ThemeMode, type WeekStartDay } from '@/types/prefs';
 import { resolveTheme, type AppPrefsPatch } from '@/hooks/useAppPrefs';
 import type { SettingsPage } from '@/lib/openSettings';
+import { VoiceSetup } from '@/hooks/useVoice';
+import { ENGINE_MB, checkEngine, removeEngine, useEngine } from '@/lib/voice';
 import { useT } from '@/lib/i18n';
 import { localDateString } from '@/lib/calendarDays';
 import { exportPrefs, importPrefs } from '@/lib/prefsVault';
@@ -341,6 +343,10 @@ function Time({ prefs, onChange }: SettingsProps) {
       <Row label={t('settings.autoFill')} hint={t('settings.autoFill.hint')}>
         <Switch on={prefs.autoFill} onChange={(v) => onChange({ autoFill: v })} label={t('settings.autoFill')} />
       </Row>
+      <Row label={t('approval')} hint={t('settings.approval.hint')}>
+        <Select<'ask' | 'auto'> fit value={prefs.approval} onChange={(approval) => onChange({ approval })} options={(['ask', 'auto'] as const).map((v) => ({ value: v, label: t(`approval.${v}`) }))} />
+      </Row>
+      {!DEMO && <VoiceRows tidy={prefs.voiceTidy} onTidy={(voiceTidy) => onChange({ voiceTidy })} />}
       {!DEMO && <WorldWatch days={prefs.worldWatch} onChange={(worldWatch) => onChange({ worldWatch })} />}
       {/* When the assistant offers to move a goal's deadline (C4 / C5). */}
       {([['deviationDays', 60], ['paceDays', 90]] as const).map(([key, max]) => (
@@ -436,6 +442,32 @@ function Data({ onReset }: SettingsProps) {
 
 /** A setting: its name and what it means, and the control beside or below. */
 /** How often the assistant looks at the world outside, and doing it now. */
+/** The recogniser on this computer, and what is done with its text. */
+function VoiceRows({ tidy, onTidy }: { tidy: boolean; onTidy: (on: boolean) => void }) {
+  const t = useT();
+  const engine = useEngine();
+  const [setup, setSetup] = useState(false);
+  useEffect(() => void checkEngine(), []);
+  return (
+    <>
+      {engine.state !== 'none' && engine.state !== 'unknown' && (
+        <Row label={t('settings.voice')} hint={t('settings.voice.hint')}>
+          <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5" data-voice-engine>
+            <span className="text-caption text-[var(--color-fg-dim)]">{engine.state === 'ready' ? t('settings.voice.ready', { m: ENGINE_MB }) : t('settings.voice.absent')}</span>
+            <button type="button" className={button} onClick={() => (engine.state === 'ready' ? void removeEngine().catch(() => {}) : setSetup(true))}>
+              {t(engine.state === 'ready' ? 'settings.voice.remove' : 'voice.setup.fetch')}
+            </button>
+          </div>
+        </Row>
+      )}
+      <Row label={t('settings.voiceTidy')} hint={t('settings.voiceTidy.hint')}>
+        <Switch on={tidy} onChange={onTidy} label={t('settings.voiceTidy')} />
+      </Row>
+      {setup && <VoiceSetup onClose={() => setSetup(false)} />}
+    </>
+  );
+}
+
 function WorldWatch({ days, onChange }: { days: number; onChange: (days: number) => void }) {
   const t = useT();
   const { lastAt, failedAt, searching } = useWorldState();

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { store } from '@/db';
+import { onRecords } from '@/lib/agent/records';
 import type { SessionResult, SessionVerdictValue } from '@/types/domain';
 
 /**
@@ -32,6 +33,7 @@ export function useSessionResults(): {
 
   useEffect(() => {
     void refresh();
+    return onRecords(() => void refresh());
   }, [refresh]);
 
   const rate = useCallback(

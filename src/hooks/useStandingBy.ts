@@ -10,7 +10,9 @@ import { chatsReady, passOn, theMessages, theRun, wake } from '@/lib/agent/chats
 import { nextPassed, passedOn } from '@/lib/agent/inbox';
 import { SURVEY, loadLinked, markSurveyed, toSurvey } from '@/lib/agent/linked';
 import { loadLearned, review, toReview } from '@/lib/agent/learn';
-import { loadStanding, watchBlueprint, watchDates, watchLate, watchNotebook, watchOverruns, watchSources, watchWorld, worldDue, type StandingInput } from '@/lib/standing';
+import { watchLineage } from '@/lib/agent/lineage';
+import { languageOf, loadStanding, watchAgenda, watchBlueprint, watchDates, watchLate, watchNotebook, watchOverruns, watchSources, watchWorld, worldDue, type StandingInput } from '@/lib/standing';
+import { learnFrom } from '@/lib/agent/craft';
 import { hereToday, watchPresence } from '@/lib/presence';
 import { commitDaily } from '@/lib/library/git';
 
@@ -63,8 +65,12 @@ export function useStandingBy(o: Input): void {
     let wait = RETRY_MS;
     let sourcesFrom = Date.now() + SOURCES_AFTER_MS;
     let datesFrom = 0;
-    let learnFrom = 0;
+    let learnAfter = 0;
     let surveyFrom = 0;
+    let craftFrom = 0;
+    let drawFrom = Date.now() + SOURCES_AFTER_MS;
+    let drawing = false;
+    let agendaFrom = 0;
     let commitAt = Date.now() + TICK_MS;
     const tick = async () => {
       if (busy.current || stop) return;
@@ -101,13 +107,32 @@ export function useStandingBy(o: Input): void {
           }
         }
         // What the user has said about themselves since the last look (2.21).
-        if (ai && Date.now() >= learnFrom && chatsReady() && !theRun()) {
+        if (ai && Date.now() >= learnAfter && chatsReady() && !theRun()) {
           await loadLearned();
           const said = toReview(theMessages(), Date.now());
           if (said.length) await review(ai, said, await store.listTasks()).catch((e: unknown) => {
-            learnFrom = Date.now() + RETRY_MS;
+            learnAfter = Date.now() + RETRY_MS;
             console.warn('[learn]', e);
           });
+        }
+        // How they want it done, from what they took and what they left (4.8).
+        if (ai && Date.now() >= craftFrom && chatsReady() && !theRun()) {
+          await learnFrom(ai, theMessages(), await store.listTasks(), Date.now()).catch((e: unknown) => {
+            craftFrom = Date.now() + RETRY_MS;
+            console.warn('[craft]', e);
+          });
+        }
+        if (ai && Date.now() >= agendaFrom) await watchAgenda(await read(), ai).catch((e: unknown) => {
+          agendaFrom = Date.now() + RETRY_MS;
+          console.warn('[agenda]', e);
+        });
+        // How a field came to be what it is: minutes of reading, not waited for (5.6).
+        if (ai && !drawing && Date.now() >= drawFrom && latest!.prefs.worldWatch > 0) {
+          drawing = true;
+          void watchLineage(ai, languageOf(latest!), Date.now()).catch((e: unknown) => {
+            drawFrom = Date.now() + RETRY_MS;
+            console.warn('[lineage]', e);
+          }).finally(() => (drawing = false));
         }
         // Reading the sources takes a while when many are due: not waited for.
         if (Date.now() >= sourcesFrom) void read().then((i) => watchSources(i, ai && lightAi(), ai)).then(() => (ai ? sortSources(lightAi()) : undefined)).catch((e: unknown) => {

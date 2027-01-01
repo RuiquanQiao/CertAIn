@@ -100,11 +100,13 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
+ "sha2",
  "tauri",
  "tauri-build",
  "tauri-plugin-http",
  "tauri-plugin-log",
  "tauri-plugin-opener",
+ "webview2-com",
  "windows",
 ]
 

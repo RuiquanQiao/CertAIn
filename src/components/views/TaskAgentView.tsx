@@ -9,7 +9,7 @@ import { isSameDay } from 'date-fns';
 import clsx from 'clsx';
 import type { NoteChoice } from '@/lib/ai/provider';
 import { NoteAnswers } from '../chat/NoteAnswers';
-import type { Task, TaskRelation, ViewKey } from '@/types/domain';
+import type { Task, ViewKey } from '@/types/domain';
 import type { TaskTreeIndex } from '@/lib/taskTree';
 import { aiProvider } from '@/lib/ai';
 import { claudeSignIn, claudeState, useAiSource } from '@/lib/ai/source';
@@ -19,13 +19,12 @@ import {
 } from '@/lib/agent/chats';
 import { prettyBytes, readPickedFile } from '@/lib/agent/attachments';
 import { applyChangeSetWithUndo, topLevelCreated, undoChangeSet, type ChangeOp } from '@/lib/agent/changeset';
-import { placeProposal, withPlacement } from '@/lib/agent/placement';
-import { computeLeafHeights, graphMeasureFont } from '@/lib/graphSettle';
-import { loadTitleHeightCache } from '@/lib/graphTitleHeightCache';
 import { canSpeak, setSpeaksReplies, useSpeaksReplies } from '@/lib/speech';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { useT } from '@/lib/i18n';
 import { ClaudeAccess } from '../ClaudeAccess';
+import { leftOut } from '@/lib/agent/approval';
+import { TrustOffer } from '../chat/ApprovalModes';
 import { ChangeSetReview } from '../agent/ChangeSetReview';
 import { ChatSearch } from '../chat/ChatSearch';
 import { HowItWorks } from '../chat/HowItWorks';
@@ -56,7 +55,6 @@ const NEAR_END = 60;
  */
 export function TaskAgentView({
   tasks,
-  relations,
   index,
   onChange,
   onSelectTask,
@@ -70,7 +68,6 @@ export function TaskAgentView({
   reservedRight = 0,
 }: {
   tasks: Task[];
-  relations: TaskRelation[];
   index: TaskTreeIndex;
   onChange: () => Promise<void> | void;
   /** Open a task's detail panel. */
@@ -268,14 +265,10 @@ export function TaskAgentView({
   };
   const accept = (at: number | undefined, ops: ChangeOp[]) =>
     guarded(async () => {
-      // New tasks land where the graph's ghost preview showed them.
-      const placed = withPlacement(
-        ops,
-        placeProposal(ops, tasks, relations, (arr) => computeLeafHeights(arr, graphMeasureFont()), loadTitleHeightCache()),
-      );
-      const { idMap, undo } = await applyChangeSetWithUndo(placed);
-      const createdIds = topLevelCreated(placed, idMap);
-      mark(at, { opsStatus: 'accepted', ...(createdIds.length ? { createdIds } : {}), ...(undo.length ? { undo } : {}) });
+      const { idMap, undo } = await applyChangeSetWithUndo(ops);
+      const createdIds = topLevelCreated(ops, idMap);
+      const left = leftOut(theMessages().find((m) => m.at === at)?.ops ?? ops, ops, tasks);
+      mark(at, { opsStatus: 'accepted', ...(left.length ? { left } : {}), ...(createdIds.length ? { createdIds } : {}), ...(undo.length ? { undo } : {}) });
       await onChange();
     });
   const answer = (at: number, c: NoteChoice) => guarded(() => choose(at, c));
@@ -496,6 +489,7 @@ export function TaskAgentView({
                         onShowTasks={onShowTasks}
                       />
                     )}
+                    {idx === lastIdx && m.opsStatus === 'accepted' && !m.autoApplied && <TrustOffer tasks={tasks} />}
                     {m.key && <NoteAnswers m={m} busy={applying} onPick={(c) => void answer(m.at!, c)} />}
                     {idx === lastIdx && replies.length > 0 && (
                       <div className="flex flex-wrap gap-2">

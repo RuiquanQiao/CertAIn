@@ -45,7 +45,7 @@ import {
 } from '@/lib/schedule';
 import { normalisePaceSegments } from '@/lib/dailySchedule';
 import { loadPersisted, persistPersisted } from '@/lib/persistedPrefs';
-import { ALL_EXTRAS, ALL_VIEWS, BASIC_VIEWS, EVERYDAY_VIEWS, normaliseExtras, normaliseOrder, normaliseViews } from '@/lib/modules';
+import { ALL_EXTRAS, ASKED_FOR, ALL_VIEWS, BASIC_VIEWS, EVERYDAY_VIEWS, normaliseExtras, normaliseOrder, normaliseViews } from '@/lib/modules';
 import { installCursors } from '@/lib/cursors';
 
 const STORAGE_KEY = 'certain.appPrefs.v1';
@@ -191,7 +191,7 @@ export function migrateAppPrefs(stored: unknown): AppPrefs {
     },
     extras: Array.isArray(parsed.extras)
       ? normaliseExtras(parsed.extras)
-      : neverSetUp && !replayed ? [] : normaliseExtras(ALL_EXTRAS),
+      : neverSetUp && !replayed ? [] : normaliseExtras(ALL_EXTRAS.filter((k) => !ASKED_FOR.has(k))),
     look: LOOKS.includes(parsed.look as Look) ? (parsed.look as Look) : 'certain',
     // `font` was from before a style brought its own face, and overrode all of
     // them. It is kept only by someone still on the style of that time.
@@ -327,6 +327,9 @@ export function AppPrefsProvider({ children }: { children: ReactNode }) {
       // The pace plan is the user's day, not appearance.
       paceSegments: prev.paceSegments,
       onboarded: prev.onboarded,
+      // Nor is how far the assistant may go.
+      approval: prev.approval,
+      approvalOffered: prev.approvalOffered,
     }));
   }, []);
 

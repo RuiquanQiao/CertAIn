@@ -17,3 +17,11 @@ CertAIn is not endorsed by Riot Games and does not reflect the views or
 opinions of Riot Games or anyone officially involved in producing or managing
 Riot Games properties. Riot Games and all associated properties are
 trademarks or registered trademarks of Riot Games, Inc.
+
+Voice input (Windows) downloads two components when the user asks for it. They
+are not part of this repository or of the installer:
+
+- sherpa-onnx, by the k2-fsa project, Apache License 2.0
+  (https://github.com/k2-fsa/sherpa-onnx)
+- the SenseVoice speech recognition model, by the FunASR team, under the
+  FunASR Model Open Source License (https://github.com/FunAudioLLM/SenseVoice)

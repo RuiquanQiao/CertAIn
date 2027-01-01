@@ -180,6 +180,8 @@ export interface ProposalPlacement {
   /** Coordinates to store on each new task (relative to its parent's content
    *  origin; absolute for a new top-level task). */
   coords: Map<string, Pos>;
+  /** Widths of the new tasks whose titles need more than the usual one. */
+  widths: Map<string, number>;
   /** Absolute box of each new task, as it will render. */
   boxes: Map<string, Box & { isContainer: boolean }>;
   /** Existing boxes that will grow to hold new children: their future size. */
@@ -189,13 +191,15 @@ export interface ProposalPlacement {
 /**
  * Lay out every task a proposal creates. `measure` gives leaf heights for a
  * list of tasks (the graph's rule: wrapped title, or what was last measured);
- * `titleHeights` are measured container title bars.
+ * `widthOf` the width at which a title need not wrap; `titleHeights` are
+ * measured container title bars.
  */
 export function placeProposal(
   ops: ChangeOp[],
   tasks: Task[],
   relations: TaskRelation[],
   measure: (tasks: Task[]) => Map<string, number>,
+  widthOf: (title: string) => number,
   titleHeights?: Map<string, number>,
   style?: GraphStyle,
 ): ProposalPlacement {
@@ -203,7 +207,8 @@ export function placeProposal(
   const coords = new Map<string, Pos>();
   const boxes = new Map<string, Box & { isContainer: boolean }>();
   const grow = new Map<string, Box>();
-  if (creates.length === 0) return { coords, boxes, grow };
+  const widths = new Map(creates.flatMap((c) => (widthOf(c.title) > G.LEAF_W ? [[c.tempId, widthOf(c.title)] as const] : [])));
+  if (creates.length === 0) return { coords, widths, boxes, grow };
 
   const byId = new Map(tasks.map((t) => [t.id, t] as const));
   const newIds = new Set(creates.map((c) => c.tempId));
@@ -223,7 +228,7 @@ export function placeProposal(
 
   // Leaf heights for the new tasks, by the same rule as everyone else's.
   const now = Date.now();
-  const fakes: Task[] = creates.map((c) => ({ id: c.tempId, title: c.title, status: 'todo', createdAt: now, updatedAt: now }));
+  const fakes: Task[] = creates.map((c) => ({ id: c.tempId, title: c.title, status: 'todo', graphW: widths.get(c.tempId), createdAt: now, updatedAt: now }));
   const newHeights = measure(fakes);
 
   const kidsOf = new Map<string, string[]>();
@@ -263,7 +268,7 @@ export function placeProposal(
     const kids = kidsOf.get(id) ?? [];
     let s: Size;
     if (kids.length === 0) {
-      s = { w: G.LEAF_W, h: newHeights.get(id) ?? G.LEAF_H };
+      s = { w: widths.get(id) ?? G.LEAF_W, h: newHeights.get(id) ?? G.LEAF_H };
     } else {
       const pos = arrangeSiblings(kids, sizeNew, liftedEdges(new Set(kids)), st);
       let maxR = 0;
@@ -276,7 +281,7 @@ export function placeProposal(
         maxB = Math.max(maxB, p.y + ks.h);
       }
       s = {
-        w: Math.max(G.LEAF_W, G.PAD + maxR + G.PAD),
+        w: Math.max(widths.get(id) ?? G.LEAF_W, G.PAD + maxR + G.PAD),
         h: Math.max(G.LEAF_H, titleH + G.PAD + maxB + G.PAD + G.FOOTER_H),
       };
     }
@@ -369,14 +374,15 @@ export function placeProposal(
       emit(k, r);
     }
   }
-  return { coords, boxes, grow };
+  return { coords, widths, boxes, grow };
 }
 
-/** The proposal with each new task's coordinates filled in. */
+/** The proposal with each new task's place and width filled in. */
 export function withPlacement(ops: ChangeOp[], placement: ProposalPlacement): ChangeOp[] {
   return ops.map((o) => {
     if (o.kind !== 'createTask') return o;
     const c = placement.coords.get(o.tempId);
-    return c ? { ...o, graphX: Math.round(c.x), graphY: Math.round(c.y) } : o;
+    const w = placement.widths.get(o.tempId);
+    return c ? { ...o, graphX: Math.round(c.x), graphY: Math.round(c.y), ...(w ? { graphW: w } : {}) } : o;
   });
 }

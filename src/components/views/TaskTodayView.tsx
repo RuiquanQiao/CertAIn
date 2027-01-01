@@ -20,6 +20,7 @@ import { rollupSum, type TaskTreeIndex } from '@/lib/taskTree';
 import { LONG_PICK_MIN, MAX_PICKS, dayResult, donePatch, finishedByGoal, withPick } from '@/lib/today';
 import { Ahead, MoveTo, dayDrop } from '../today/Ahead';
 import { Rhythm } from '../today/Rhythm';
+import { Engagements } from '../today/Engagements';
 import { Outcome } from '../today/Outcome';
 import { CareLines } from '../today/CareLines';
 import { TimerCell } from '../TimerCell';
@@ -44,6 +45,7 @@ export function TaskTodayView({
   onStopTimer,
   onAskAgent,
   onOpenPlan,
+  onConclude,
 }: {
   /** Every task, archived ones included: the week below is a record. */
   tasks: Task[];
@@ -57,6 +59,8 @@ export function TaskTodayView({
   onStopTimer: () => Promise<void> | void;
   onAskAgent?: (text: string) => void;
   onOpenPlan?: () => void;
+  /** Puts words in the composer for the user to finish. */
+  onConclude?: (text: string) => void;
 }) {
   const t = useT();
   const { prefs } = useAppPrefs();
@@ -128,6 +132,8 @@ export function TaskTodayView({
           <div className="mt-1 text-body text-[var(--color-fg-dim)]">
             {complete ? t('today.completeNote') : total > 0 ? (left >= 1 ? t('today.left', { d: spoken(t, left) }) : '') : tasks.length ? t('today.noneNote') : ''}
           </div>
+
+          <Engagements day={day} tasks={tasks} onSelect={onSelect} onAskAgent={onConclude} />
 
           <div className="mt-5 grid items-start gap-x-10 gap-y-8 @4xl:grid-cols-[minmax(0,1fr)_20rem]">
             <TodayList day={day}>

@@ -3,6 +3,7 @@ import { Check, Crosshair, Sparkles, X } from 'lucide-react';
 import clsx from 'clsx';
 import { describeOp, shownOpIndices, type ChangeOp } from '@/lib/agent/changeset';
 import type { ProposalLayout } from '@/lib/agent/proposalLayout';
+import { formatDurationMin } from '@/lib/duration';
 import { localDateString } from '@/lib/calendarDays';
 import { useT } from '@/lib/i18n';
 import { tip } from '@/components/ui/tip';
@@ -127,7 +128,7 @@ export const ProposalGhostLayer = memo(function ProposalGhostLayer({
         if (op?.kind !== 'createTask') return null;
         const isOff = off.has(c.opIndex);
         const bits: string[] = [];
-        if (op.estimateMinutes) bits.push(t('graph.proposal.estimate', { n: String(op.estimateMinutes) }));
+        if (op.estimateMinutes) bits.push(t('graph.proposal.estimate', { d: formatDurationMin(op.estimateMinutes) }));
         if (op.deadline) bits.push(t('graph.proposal.deadline', { d: localDateString(op.deadline) }));
         const badges = badgesFor(op.tempId);
         return (
@@ -138,8 +139,8 @@ export const ProposalGhostLayer = memo(function ProposalGhostLayer({
             onClick={() => onToggle(c.opIndex)}
             {...tip(isOff ? t('graph.proposal.include') : t('graph.proposal.exclude'))}
             className={clsx(
-              'absolute flex cursor-pointer gap-1.5 rounded-md px-3 text-body transition-opacity',
-              c.isContainer ? 'items-start pt-2' : 'items-center shadow-sm',
+              'absolute flex cursor-pointer items-start gap-1.5 rounded-md px-3 text-body transition-opacity',
+              c.isContainer ? 'pt-1.5' : 'pt-2 shadow-sm',
               isOff ? 'opacity-35' : 'opacity-95',
             )}
             style={{
@@ -156,7 +157,7 @@ export const ProposalGhostLayer = memo(function ProposalGhostLayer({
           >
             <span
               className={clsx(
-                'flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border',
+                'mt-[3px] flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border',
                 isOff
                   ? 'border-[var(--color-border)]'
                   : 'border-[var(--color-accent)] bg-[var(--color-accent)]/15 text-[var(--color-accent)]',
@@ -166,22 +167,18 @@ export const ProposalGhostLayer = memo(function ProposalGhostLayer({
             </span>
             <span
               className={clsx(
-                'min-w-0 flex-1 leading-5',
-                c.isContainer ? 'truncate font-medium' : 'line-clamp-3 break-words',
+                'min-w-0 flex-1 break-words font-medium leading-5',
                 isOff && 'line-through',
               )}
             >
               {!op.parentRef && '⭐ '}
               {op.title}
             </span>
-            {bits.length > 0 && (
-              <span className="shrink-0 text-micro tabular-nums text-[var(--color-fg-dim)]">{bits.join(' · ')}</span>
-            )}
-            {badges.map((b) => (
-              <span key={b.i} className="shrink-0 rounded bg-[var(--color-accent)]/15 px-1 text-micro text-[var(--color-accent)]">
-                {b.text}
-              </span>
-            ))}
+            {/* In the corner a real task has its figures in, never beside the title. */}
+            <span className="absolute bottom-2 right-3 flex items-center gap-1.5 whitespace-nowrap text-micro leading-none tabular-nums text-[var(--color-fg-dim)]">
+              {badges.map((b) => <span key={b.i} className="text-[var(--color-accent)]">{b.text}</span>)}
+              {bits.join(' · ')}
+            </span>
           </div>
         );
       })}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { store } from '@/db';
+import { onRecords } from '@/lib/agent/records';
 import type { ManualGame } from '@/types/domain';
 
 /**
@@ -27,6 +28,7 @@ export function useManualGames(): {
 
   useEffect(() => {
     void refresh();
+    return onRecords(() => void refresh());
   }, [refresh]);
 
   const add = useCallback(

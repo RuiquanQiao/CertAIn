@@ -36,7 +36,7 @@ interface Option {
 
 /** One of several, as a group of the app's own radio buttons: Tab reaches the
  *  chosen one, the arrow keys move the choice. */
-function Choice({ label, value, groups, onPick, onCommit, className, item }: {
+export function Choice({ label, value, groups, onPick, onCommit, className, item }: {
   label: string;
   value: string;
   groups: Array<{ id: string; head?: React.ReactNode; options: Option[] }>;

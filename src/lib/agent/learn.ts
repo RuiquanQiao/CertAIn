@@ -142,7 +142,7 @@ function places(list: ChatMessage[], tasks: Task[]): { lines: string[]; at: Map<
   const open = tasks.filter((t) => t.status !== 'archived' && t.status !== 'done').sort((a, b) => b.createdAt - a.createdAt);
   open.slice(0, 150).forEach((t, i) => add(`T${i + 1}`, { kind: 'task', id: t.id }, `任务：${t.title}`));
   theNotes().filter((e) => !e.doneAt).slice(-60).forEach((e, i) => add(`N${i + 1}`, { kind: 'note', id: e.id }, `你的记事：${e.text}`));
-  list.filter((m) => m.ops?.length && m.at !== undefined && !m.autoApplied).forEach((m, i) => {
+  list.filter((m) => m.ops?.length && m.at !== undefined && !(m.autoApplied && m.key)).forEach((m, i) => {
     const titleOf = makeRefTitleResolver(m.ops!, (id) => titles.get(id));
     add(`P${i + 1}`, { kind: 'proposal', at: m.at! }, `你的提议${m.opsStatus === 'accepted' ? '（他已同意）' : m.opsStatus ? '（他未采纳）' : '（等他确认）'}：${m.ops!.slice(0, 30).map((o) => describeOp(o, titleOf).text).join('；').slice(0, 1500)}`);
   });

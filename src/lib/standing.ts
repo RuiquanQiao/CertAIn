@@ -1,3 +1,4 @@
+import { follow as followFields, lineageNote, loadLineage, theFields } from './agent/lineage';
 import { useSyncExternalStore } from 'react';
 import { store } from '@/db';
 import { STATUS_DONE, STATUS_ONHOLD, isOutOfPlay, isTerminalStatus, type Task, type TaskTypeOption } from '@/types/domain';
@@ -6,7 +7,7 @@ import { applyChangeSetWithUndo, undoChangeSet, type ChangeOp, type UndoStep } f
 import { suppressDeadlineEvents } from '@/lib/deadlineEvents';
 import { loadChats, post, theMessages, wake, withdraw } from '@/lib/agent/chats';
 import { closeFinished, closeNote, dueNotes, editNote, noteLine, theNotes } from '@/lib/agent/notebook';
-import { askSources, chosenLast, follow, forBrief, judged, loadSources, publish, receive, retire, theEditions, theLess, theSources, unjudged, unread } from '@/lib/agent/sources';
+import { askSources, chosenLast, follow, forBrief, judged, loadSources, publish, receive, retire, theEditions, theLess, theReceived, theSources, unjudged, unread } from '@/lib/agent/sources';
 import { chooseSources, shouldChoose } from '@/lib/agent/chooseSources';
 import { HEADLINES, triage, urgent, workDay, type BriefInput } from '@/lib/agent/brief';
 import { letGo, loadSelf, logDay, onTrial, passedNote, selfNote, trialsDue, tryTopics } from '@/lib/agent/self';
@@ -18,7 +19,9 @@ import { lateFixed, replan, type CareInput } from '@/lib/care';
 import { localDateString } from '@/lib/calendarDays';
 import { dateLocked } from '@/lib/lockedDates';
 import { dueAt } from '@/lib/replan';
-import { planDayOf } from '@/lib/today';
+import { picksOf, planDayOf } from '@/lib/today';
+import { drawUp } from './agent/agenda';
+import { featureOn } from '@/lib/modules';
 import { outlook, slipDays, type BlueprintInput, type Change, type Outlook } from '@/lib/blueprint';
 import { keepLedger, theLedger } from '@/lib/ledger';
 import { overruns, roundUp } from '@/lib/overrun';
@@ -347,7 +350,7 @@ export async function watchSources(o: StandingInput, provider: AIProvider | null
       }).catch((e: unknown) => void (notChosen = e));
     await askSources(o.now, again ? theSources() : undefined);
     if (!provider || !editor) return;
-    await loadSelf();
+    await Promise.all([loadSelf(), loadLineage()]);
     const base: Omit<BriefInput, 'items'> = {
       provider, passed: passedNote(), goals: goalsToWatch(o.tasks, o.index).slice(0, 12), tasks: o.tasks, index: o.index, memory: o.memory, less: theLess(), nature: natures(), rules: getRules(), language: languageOf(o), now: o.now, signal,
     };
@@ -374,11 +377,12 @@ export async function watchSources(o: StandingInput, provider: AIProvider | null
     const waiting = unread(day);
     const trials = trialsDue(o.now);
     const { edition, ...work } = await workDay({
-      ...base, passed: undefined, provider: editor, items: kept, total, outlook: outlookNote(o), self: selfNote(), before: theEditions().filter((e) => e.day < day), unread: waiting, trials, watching: onTrial(), told: state.world.told.slice(-8),
+      ...base, passed: undefined, provider: editor, items: kept, total, outlook: outlookNote(o), self: selfNote(), before: theEditions().filter((e) => e.day < day), unread: waiting, trials, watching: onTrial(), told: state.world.told.slice(-8), presiding: featureOn(o.prefs, 'preside'), lineage: lineageNote(), fields: theFields().map((f) => f.name),
       said: theMessages().flatMap((m) => (m.role === 'user' && m.content ? [m.content.replace(/\s+/g, ' ').slice(0, 300)] : [])).slice(-12),
     });
     await publish({ ...edition, day });
     if (work.say) await post({ key: `say:${day}`, content: work.say });
+    await followFields(work.fields);
     await letGo(work.passed);
     await tryTopics({ fresh: work.fresh, checked: trials.map((x) => x.topic), stands: work.stands }, o.now);
     const off = await retire(o.now, (id) => o.tasks.some((x) => x.id === id && !isTerminalStatus(x.status) && x.archivedAt === undefined));
@@ -394,7 +398,14 @@ const ORIGIN = { official: '发布者本人', maker: '亲历者', researcher: '�
 const STAKE = { own: '介绍自家产品或成果', independent: '立场独立', mixed: '多方说法' };
 const natures = () =>
   new Map(theSources().flatMap((s) => (s.tags?.origin || s.tags?.stake ? [[s.name, [s.tags.origin && ORIGIN[s.tags.origin], s.tags.stake && STAKE[s.tags.stake]].filter(Boolean).join('，')] as const] : [])));
-const languageOf = (o: StandingInput) => (o.prefs.language === 'en' ? ('en' as const) : ('zh' as const));
+/** The day's engagements, for someone who wants them (5.7). */
+export async function watchAgenda(o: StandingInput, provider: AIProvider | null): Promise<void> {
+  if (!provider || !featureOn(o.prefs, 'preside')) return;
+  await loadSources();
+  const day = planDayOf(o.now, o.prefs.dayStartHour);
+  await drawUp({ provider, day, tasks: o.tasks, picks: picksOf(o.tasks, day), sources: theSources(), received: theReceived(), memory: o.memory, rules: getRules(), language: languageOf(o), now: o.now });
+}
+export const languageOf = (o: Pick<StandingInput, 'prefs'>) => (o.prefs.language === 'en' ? ('en' as const) : ('zh' as const));
 
 // ── The assistant's own notebook ──────────────────────────────────────────
 /** Entries a wake-up deals with at once. */

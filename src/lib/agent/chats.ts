@@ -10,13 +10,17 @@ import type { TaskTreeIndex } from '@/lib/taskTree';
 import type { AppPrefs } from '@/types/prefs';
 import type { StackEvent, Task, TaskStatusOption, TaskTypeOption, TimeBlock } from '@/types/domain';
 import { careNote, declineChange } from '@/lib/care';
-import { applyChangeSetWithUndo } from './changeset';
-import { featureNote, featuresOf } from '@/lib/modules';
+import { applyChangeSetWithUndo, topLevelCreated } from './changeset';
+import { presideNote, loadAgenda } from './agenda';
+import { planDayOf } from '@/lib/today';
+import { featureNote, featureOn, featuresOf } from '@/lib/modules';
 import { getRules } from './rules';
 import { loadNotebook, notebookNote, theNotes } from './notebook';
 import { linkedNote, loadLinked } from './linked';
 import { rhythmNote } from './rhythm';
 import { loadSelf, selfNote } from './self';
+import { approvalNote, decisions, divide } from './approval';
+import { craftNote, loadCraft } from './craft';
 import { assistantName } from '@/lib/assistant';
 import { buildOnboardingPrompt, buildSystemPrompt, runAgent, stampMessageTimes } from './loop';
 import { summarizeConversation } from './summarize';
@@ -596,7 +600,7 @@ async function reply(global: boolean, own?: { matter: string; key: string }): Pr
       }
     }
     // Unread, they can neither be shown nor written to.
-    await Promise.all([loadNotebook(), loadSelf(), loadLinked()]).catch(() => {});
+    await Promise.all([loadNotebook(), loadSelf(), loadLinked(), loadCraft(), loadAgenda()]).catch(() => {});
     const places = await linkedNote().catch(() => '');
     const self = selfNote();
     const care = await careNote({ tasks: e.tasks, index: e.index, blocks: e.blocks, prefs, memory: e.memory, now: Date.now() }).catch(() => '');
@@ -605,9 +609,11 @@ async function reply(global: boolean, own?: { matter: string; key: string }): Pr
       `\n\n${featureNote(featuresOf(prefs), (k) => t(k))}` +
       (prefs.onboarded ? '' : `\n\n${buildOnboardingPrompt()}`) +
       (care && `\n\n${care}`) +
+      (featureOn(prefs, 'preside') ? `\n\n${presideNote(planDayOf(Date.now(), prefs.dayStartHour))}` : '') +
       `\n\n${[rhythmNote(prefs.paceSegments, t), places].filter(Boolean).join('\n')}` +
       `\n\n${notebookNote(theNotes(), Date.now(), (id) => ctx.byId.get(id)?.title)}` +
       (self && `\n\n=== 你自己 ===\n${self}`) +
+      `\n\n${[approvalNote(prefs.approval, decisions(messages, e.tasks)), craftNote()].filter(Boolean).join('\n\n')}` +
       (summary.trim() ? `\n\n=== 你们更早谈过的（摘要；原话用 recall 查） ===\n${summary.trim()}` : '');
     const result = await runAgent({
       provider: ai,
@@ -641,13 +647,19 @@ async function reply(global: boolean, own?: { matter: string; key: string }): Pr
       ...(result.model ?? named ? { model: result.model ?? named } : {}),
       ...(ctx.replies.length ? { replies: [...ctx.replies] } : {}),
     };
-    if (ops.length && global) {
-      // The user asked for this one without a review; the card still shows
-      // what changed and can take it back.
-      const { undo } = await applyChangeSetWithUndo(ops);
+    // What goes ahead without a review (approval.ts): the card still shows what
+    // changed and can take it back. What failed waits on the card instead.
+    const { now, later } = global ? { now: ops, later: [] } : divide(ops, prefs.approval);
+    const did = now.length ? await applyChangeSetWithUndo(now).catch((err: unknown) => (console.warn('[apply]', err), null)) : null;
+    if (did) {
       await env!.onChange();
-      const done = t('agent.reflect.globalApplied', { n: ops.length });
-      finish({ ...extra, content: text ? `${text}\n\n${done}` : done, ops, opsStatus: 'accepted', autoApplied: true, ...(undo.length ? { undo } : {}) });
+      const done = global ? t('agent.reflect.globalApplied', { n: ops.length }) : '';
+      const createdIds = topLevelCreated(now, did.idMap);
+      finish({
+        ...extra, content: [text, done].filter(Boolean).join('\n\n'), ops: now, opsStatus: 'accepted', autoApplied: true,
+        ...(did.undo.length ? { undo: did.undo } : {}), ...(createdIds.length ? { createdIds } : {}),
+      });
+      if (later.length) finish({ ops: later, opsStatus: null, steps: undefined, ms: undefined });
     } else if (text || ops.length) {
       finish({ ...extra, content: text, ...(ops.length ? { ops, opsStatus: null } : {}) });
     } else if (!own) {

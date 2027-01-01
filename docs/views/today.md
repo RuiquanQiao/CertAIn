@@ -1,4 +1,4 @@
-# 今天（today，D0–D7）
+# 今天（today，D0–D8）
 
 代码：`src/lib/today.ts`、`useToday.ts`、`TaskTodayView.tsx`、`src/components/today/`；测试：`src/lib/today.test.ts`、`e2e/today.e2e.ts`。
 
@@ -51,6 +51,10 @@
 ## D7 · 每日作息
 
 用户平常的一天怎样划分，属于用户的桌面，助手可以读取，也由助手在对话中得知后填写（[ai-agent.md](../ai-agent.md) 4.4）。用户可随时修改。仍是出厂值时不显示，因为那不是任何人的作息；开启「工作与休息」功能后始终显示。
+
+## D8 · 今日行程
+
+开启「今日行程」功能后，显示在清单之前：由用户主持的几场活动，各附一个要得出结论的问题（[ai-agent.md](../ai-agent.md) 5.7）。不计入当天的完成数，随当天结束。
 
 ## 单个任务
 

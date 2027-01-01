@@ -12,7 +12,7 @@ import {
   G,
 } from './graphLayout';
 import { computeTimeAxisLayout } from './graphTimeLayout';
-import { countWrappedLines } from './textMeasure';
+import { countWrappedLines, textWidth } from './textMeasure';
 import { loadLeafHeightCache } from './graphTitleHeightCache';
 
 /**
@@ -33,6 +33,10 @@ export function graphMeasureFont(): string {
       : '') || 'sans-serif';
   return `500 ${textPx('body')}px ${family}`;
 }
+
+/** The width at which a title stands on one line (docs/views/graph.md P4.1). */
+export const fittedWidth = (title: string, font: string): number =>
+  Math.min(G.FIT_MAX_W, Math.max(G.LEAF_W, Math.ceil(textWidth(title, font)) + G.LEAF_CHROME_W + 4));
 
 /**
  * Leaf content heights for the off-view settle, which runs with nothing

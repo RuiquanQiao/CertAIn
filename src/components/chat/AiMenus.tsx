@@ -8,6 +8,8 @@ import { onOpenSettings } from '@/lib/openSettings';
 import { ModelSettings, RUN_NAMES, RunModes } from '@/components/AiConfig';
 import { RunIcon } from '@/components/ui/RunIcon';
 import { Popover } from '@/components/ui/Popover';
+import { useAppPrefs } from '@/hooks/useAppPrefs';
+import { APPROVAL_ICONS, ApprovalModes } from './ApprovalModes';
 import { useT } from '@/lib/i18n';
 import { ICON } from '@/lib/iconSize';
 
@@ -40,7 +42,8 @@ function useBarFit(ref: React.RefObject<HTMLElement | null>) {
   }, [fit, ref]);
 }
 
-/** The composer's two buttons for the AI: what runs, and with which model. */
+/** The composer's buttons for the AI: how far it may go by itself, what runs,
+ *  and with which model. */
 export function AiMenus() {
   const t = useT();
   const source = useAiSource();
@@ -56,11 +59,16 @@ export function AiMenus() {
   const effort = claude ? claudeEffort() : apiEffort();
   const known = t(`chat.effort.${effort}`);
   const level = effort && (effort === 'none' ? t('chat.effort.noneLong') : known === `chat.effort.${effort}` ? effort : known);
+  const { prefs } = useAppPrefs();
+  const Mode = APPROVAL_ICONS[prefs.approval];
   const here = useRef<HTMLSpanElement | null>(null);
   useBarFit(here);
   return (
     <>
       <span ref={here} hidden />
+      <Menu id="approval" title={t('approval')} width="w-[min(21rem,calc(100vw-16px))]" now={t(`approval.${prefs.approval}`)} label={<Mode size={ICON.lg} className={prefs.approval === 'auto' ? 'text-[var(--color-accent)]' : undefined} />}>
+        {(close) => <ApprovalModes onPicked={close} />}
+      </Menu>
       {/* Only the desktop app has more than the API to run. */}
       {canUseClaude() && (
         <Menu id="run" title={t('ai.run')} width="w-[min(18rem,calc(100vw-16px))]" now={RUN_NAMES[source]} label={<RunIcon source={source} />}>
@@ -122,7 +130,7 @@ function Menu({ id, title, now, label, width, children }: {
         onClick={() => setOpen((v) => !v)}
         className={clsx(
           'flex h-8 max-w-56 items-center gap-1 rounded-lg px-1.5 text-label text-[var(--color-fg-dim)] group-data-[fit=2]/bar:px-0.5 group-data-[fit=2]/bar:text-caption transition-colors hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]',
-          id === 'run' ? 'shrink-0' : 'min-w-0', // a long model name gives way first
+          id !== 'model' ? 'shrink-0' : 'min-w-0', // a long model name gives way first
           open && 'bg-[var(--color-bg-hover)] text-[var(--color-fg)]',
         )}
       >
