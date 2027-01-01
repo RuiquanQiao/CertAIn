@@ -73,16 +73,21 @@ Step "installer: $($setup.Name)"
 # ── 2. close the running app ────────────────────────────────────────────────
 # Match any installed copy (a stray one inside a package folder included), never the
 # tauri:dev build in src-tauri\target.
-Assert-NoGame
-$running = @(Get-Process app -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\CertAIn\app.exe' })
-$wasRunning = @($running | Where-Object { $_.MainWindowHandle -ne 0 }).Count -gt 0
+function Get-Running { @(Get-Process app -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\CertAIn\app.exe' }) }
+$wasRunning = $false
 # Never in front of the user: while CertAIn is the window in use, wait.
 Add-Type -Namespace CertAIn -Name Front -MemberDefinition @'
 [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
 '@
+# It may be opened again from the desktop while the libraries are being saved: then
+# the database is in use and what was copied is not whole, so all of it is done again.
+foreach ($round in 1..3) {
+Assert-NoGame
+$running = Get-Running
+if (@($running | Where-Object { $_.MainWindowHandle -ne 0 }).Count) { $wasRunning = $true }
 $until = (Get-Date).AddMinutes(8)
-while ($true) {
+while ($running) {
   $front = [uint32]0
   [void][CertAIn.Front]::GetWindowThreadProcessId([CertAIn.Front]::GetForegroundWindow(), [ref]$front)
   if ($running.Id -notcontains $front) { break }
@@ -124,6 +129,7 @@ if ($history -eq 'saved' -and (-not $folderAt -or $dbAt -gt $folderAt.AddMinutes
 $raw = $history -ne 'saved'
 Step "libraries: $history"
 if ($raw) {
+try {
 # A user's data never lives in the source folder. CERTAIN_BACKUP_DIR, or beside it.
 $backups = $env:CERTAIN_BACKUP_DIR
 if (-not $backups) { $backups = Join-Path (Split-Path -Parent $root) 'certain-data\backups' }
@@ -144,6 +150,15 @@ foreach ($it in $items) {
   }
 }
 Step "raw copy verified: $dest"
+} catch {
+  if (-not (Get-Running)) { throw }
+  # Only what this run has just begun to copy.
+  if ($dest -and (Split-Path $dest -Leaf) -eq $stamp -and (Test-Path $dest)) { Remove-Item $dest -Recurse -Force }
+}
+}
+if (-not (Get-Running)) { break }
+if ($round -eq 3) { throw 'CertAIn keeps being opened - nothing installed; run again later' }
+Step 'CertAIn was opened again; waiting until it is not in use'
 }
 
 # ── 4. install ──────────────────────────────────────────────────────────────
