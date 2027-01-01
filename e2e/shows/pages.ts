@@ -1,5 +1,6 @@
 /** How to get to every page of spec.ts, in an order that is quick to go through. */
 import type { Page } from '@playwright/test';
+import { pieces } from '../../src/lib/flow/atoms';
 import type { PageId } from '../../src/lib/flow/spec';
 
 export const VIEWS = ['today', 'graph', 'table', 'analytics', 'diary', 'checklist', 'kanban', 'calendar', 'stack', 'swimlane', 'timeline', 'timeBlocks', 'schedule'] as const satisfies readonly PageId[];
@@ -33,7 +34,7 @@ export const WAYS: Partial<Record<PageId, ((page: Page) => Promise<void>)[]>> = 
   ...Object.fromEntries(VIEWS.map((v) => [v, [open(v)]])),
   graph: [async (page) => { await open('graph')(page); await page.locator('[data-graph-node]').first().waitFor(); }],
   checklist: [checklist],
-  detail: [detail(/^谈(妥|拢)供货$/), menu, detail(/^选定铺面$/), detail(/^开出第一家花店$/)],
+  detail: [detail(/^谈(妥|拢)供货$/), menu, detail(/^选定铺面改?$/), detail(/^开出第一家花店改?$/)],
   talk: [tab('talk')],
   brief: [tab('brief')],
   notes: [tab('notes')],
@@ -47,3 +48,14 @@ export const PART: Partial<Record<PageId, string>> = {
   talk: '[data-chat]', contents: '[data-heard]', detail: '[data-task-detail]',
   ...Object.fromEntries(['brief', 'notes', 'you', 'ways', 'sources'].map((p) => [p, '[role=tabpanel]'])),
 };
+/** Quantities given on several pages, and where each page gives them. */
+const at = (re: RegExp) => (text: string) => { const x = re.exec(text); return x ? pieces(x[1]!, [])[0] ?? x[1]! : undefined; };
+const GOAL = '开出第一家花店改? ¦ ';
+export const VALUES: { what: string; on: Partial<Record<PageId, (text: string) => string | undefined>> }[] = [
+  { what: '平常一天能投入多少', on: { today: at(/每天约可投入 ([\d.]+ 小时)/), stack: at(/推算采用 ([\d.]+ 小时)/) } },
+  { what: '目标连同下级的估时', on: {
+    graph: at(new RegExp(`${GOAL}[^¦]+ ¦ / ¦ ([^¦]+)`)), table: at(new RegExp(`${GOAL}[^¦]+ ¦ ([^¦]+) ¦ ∑`)), checklist: at(new RegExp(`${GOAL}\\d/\\d ¦ ([^¦]+)`)),
+    kanban: at(new RegExp(`${GOAL}预估 ([^¦]+)`)), detail: at(/.*预估时长 ¦ ([^¦]+)/),
+  } },
+  { what: '目标的期限', on: { graph: at(new RegExp(`${GOAL}[^¦]+ ¦ / ¦ [^¦]+ ¦ ([^¦]+)`)), checklist: at(new RegExp(`${GOAL}\\d/\\d ¦ [^¦]+ ¦ ([^¦]+)`)), detail: at(/.*目标结束 ¦ ([^¦]+)/) } },
+];

@@ -1,13 +1,17 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import type { PageId } from '../../src/lib/flow/spec';
-import { SHOWN } from '../../src/lib/flow/shown';
+import { newly, wordsOf } from '../../src/lib/flow/atoms';
+import type { Measured, Told, Value } from '../../src/lib/flow/judge';
+import { MEASURED, factOf } from '../../src/lib/flow/shown';
 import { desktop, enter, standStill, still, type Seen } from './measure';
-import { PART, VIEWS, WAYS } from './pages';
+import { PART, VALUES, VIEWS, WAYS } from './pages';
 import { CHANGES, world, type World } from './world';
 
-/** src/lib/flow/shown.ts, held against the screen: each fact is changed in turn
- *  and nothing else, and the pages that look different have to be the ones it
- *  says. The app is the real one in a browser; only its clock stands still. */
+/** src/lib/flow/measured.json, held against the screen: each fact is changed in
+ *  turn and nothing else, and every page has to answer as it is on record.
+ *  `npm run flow` makes the record anew. The app is the real one in a browser;
+ *  only its clock stands still. */
 test.use({ trace: 'off', screenshot: 'off', viewport: { width: 1600, height: 1400 } });
 type Pictures = Record<string, Seen>;
 const views = [...VIEWS, 'agent'];
@@ -31,12 +35,32 @@ async function pictures(page: Page): Promise<Pictures> {
 }
 const all = async (page: Page, w: World) => (await enter(page, w), pictures(page));
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-const differing = (a: Pictures, b: Pictures) => ({
-  says: Object.keys(a).filter((p) => !same(a[p]!.text, b[p]!.text)).sort(),
-  looks: Object.keys(a).filter((p) => same(a[p]!.text, b[p]!.text) && !same(a[p]!.look, b[p]!.look)).sort(),
-});
+const values = (p: Pictures, when?: string): Value[] => VALUES.map((v) => ({
+  what: v.what,
+  ...(when ? { when } : {}),
+  // A page need not always give it; as things are to begin with, it has to.
+  pages: Object.fromEntries(Object.entries(v.on).map(([id, read]) => [id, read!(p[id]!.text.join(' ¦ ')) ?? (when ? '' : 'not found')]).filter(([, x]) => x)),
+}));
+const clash = (v: Value) => new Set(Object.values(v.pages)).size > 1;
+const told = (c: { what: string; of?: string }, before: Pictures, after: Pictures, w: World): Told => {
+  const [words, ids] = [wordsOf(w), Object.keys(before)];
+  const says = ids.filter((p) => !same(before[p]!.text, after[p]!.text));
+  return {
+    fact: factOf(c.what), what: c.what, ...(c.of ? { of: c.of } : {}),
+    says: Object.fromEntries(says.map((p) => [p, newly(before[p]!.text, after[p]!.text, words)])),
+    looks: ids.filter((p) => !says.includes(p) && !same(before[p]!.look, after[p]!.look)),
+  };
+};
+/** Put on record, or held against it. */
+const RECORD = process.env.FLOW_RECORD;
+const settle = (name: string, now: Partial<Measured>) => {
+  if (RECORD) { mkdirSync(RECORD, { recursive: true }); writeFileSync(`${RECORD}/${name}.json`, JSON.stringify(now)); return; }
+  for (const t of now.told ?? []) expect.soft(t).toEqual(MEASURED.told.find((m) => m.what === t.what && m.of === t.of));
+  for (const v of now.values ?? []) expect.soft(v).toEqual(MEASURED.values.find((m) => m.what === v.what && m.when === v.when) ?? { ...v, pages: 'not on record' });
+  for (const l of now.live ?? []) expect.soft(l).toEqual(MEASURED.live.find((m) => m.act === l.act));
+};
 
-const N = 12;
+const N = 14;
 const groups = [
   ...Array.from({ length: N }, (_, n) => ({ name: `${n + 1} of ${N}`, on: CHANGES.filter((c) => !c.desktop).filter((_, i) => i % N === n) })),
   { name: 'desktop app', on: CHANGES.filter((c) => c.desktop) },
@@ -49,12 +73,17 @@ for (const g of groups) test(`each page tells what it is said to: ${g.name}`, as
   // With nothing changed nothing differs, or the rest would mean nothing.
   const again = await all(page, world(views));
   for (const p of Object.keys(base)) expect({ p, ...again[p] }).toEqual({ p, ...base[p] });
+  const now: Measured = { told: [], values: g === groups[0] ? values(base) : [], live: [] };
   for (const c of g.on) {
     const w = world(views);
     c.do(w);
-    const claim = SHOWN.find((s) => s.what === c.what);
-    expect.soft({ what: c.what, ...differing(base, await all(page, w)) }).toEqual({ what: c.what, says: [...(claim?.says ?? [])].sort(), looks: [...(claim?.looks ?? [])].sort() });
+    const after = await all(page, w);
+    now.told.push(told(c, base, after, w));
+    // Whatever is changed, no two pages may come to disagree.
+    const name = c.of ? `${c.what}（${c.of}）` : c.what;
+    now.values.push(...values(after, name).filter((v, i) => clash(v) && !same(v.pages, values(base)[i]!.pages)));
   }
+  settle(g.name, now);
 });
 
 /** Every length of time written there, in minutes. */
@@ -64,7 +93,7 @@ test('one quantity has one value, whichever page gives it', async ({ page }) => 
   await standStill(page);
   const before = await all(page, world(views));
   const w = world(views);
-  CHANGES.find((c) => c.what === '估时')!.do(w);
+  CHANGES.find((c) => c.what === '估时' && !c.of)!.do(w);
   const now = await all(page, w);
   // 谈妥供货 from 120 to 157 minutes, 45 of them done; 装好冷柜 180; 选定铺面 90.
   const known = new Map([[157, 'the task'], [112, 'left of it'], [427, 'the goal'], [292, 'left of the goal'], [337, 'on the stack'], [142, 'for tomorrow'], [236, 'the task, judging by the past'], [641, 'the goal, judging by the past']]);
@@ -81,11 +110,11 @@ test('one quantity has one value, whichever page gives it', async ({ page }) => 
 });
 
 for (const [name, act] of Object.entries({
-  'ticking a task off': async (page: Page) => {
+  '勾选完成一件任务': async (page: Page) => {
     await WAYS.checklist![0]!(page);
     await page.locator('main [data-task-id="b"] button').nth(1).click();
   },
-  'taking a task off today': async (page: Page) => {
+  '把任务移出今天': async (page: Page) => {
     await WAYS.today![0]!(page);
     await page.locator('main').getByRole('button', { name: '移出今天' }).first().click();
   },
@@ -98,5 +127,6 @@ for (const [name, act] of Object.entries({
   await page.reload();
   await page.locator('nav[data-views]').waitFor();
   const anew = await pictures(page);
-  for (const p of Object.keys(live)) expect.soft({ p, ...live[p] }).toEqual({ p, ...anew[p] });
+  if (!RECORD) for (const p of Object.keys(live)) expect.soft({ p, ...live[p] }).toEqual({ p, ...anew[p] });
+  settle(name, { live: [{ act: name, late: Object.keys(live).filter((p) => !same(live[p], anew[p])) }] });
 });

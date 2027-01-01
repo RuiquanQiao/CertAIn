@@ -8,7 +8,7 @@
 | [ai-agent.md](ai-agent.md) | 助手：做什么，何时出声，能改什么，怎样取得同意 | 改助手、提示词、工具或对话界面之前 |
 | [ai-runtime.md](ai-runtime.md) | 模型服务、执行循环、上下文与用量 | 改模型接口、工具循环或上下文长度之前 |
 | [views/](views/) | 各个视图的规则；`principles.md` 适用于全部视图 | 改任何视图之前，先读 `principles.md`，再读该视图的一份 |
-| [information-flow.md](information-flow.md) | 每项事实由谁写入、各页传达什么，什么会自动发生；由规格生成，与代码和实际画面一致由测试保证 | 增加会保存、显示或自动运行的内容之前 |
+| [information-flow.md](information-flow.md) | 每项事实由谁写入、各页传达什么，什么会自动发生；由规格与实测生成，与代码和实际画面一致由测试保证；[节点图](information-flow.html)双击打开 | 增加会保存、显示或自动运行的内容之前 |
 | [ui-chrome.md](ui-chrome.md) | 控件、弹窗、字号、标题栏等全应用通用的界面规则 | 改任何界面之前 |
 | [looks.md](looks.md) | 界面风格与字体 | 改配色、字体或新增风格之前 |
 | [library.md](library.md) | 资料库：用户数据的格式、保存与备份 | 改数据结构、保存或导入导出之前 |

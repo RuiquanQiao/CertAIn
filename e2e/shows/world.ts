@@ -70,13 +70,21 @@ export function world(views: string[]): World {
 }
 
 /** A fact, in the grain a person would name it, and the smallest change to it. */
-export interface Change { /** As in shown.ts. */ what: string; /** Only the desktop app has it. */ desktop?: true; do: (w: World) => void }
+export interface Change { /** As in shown.ts. */ what: string;
+  /** Which of several, where what is told of one is not told of all. */
+  of?: string; /** Only the desktop app has it. */ desktop?: true; do: (w: World) => void }
 const row = (w: World, table: string, id: string) => w[table]!.find((r) => r.id === id || r.sessionId === id)!;
 const kvOf = (w: World, key: string) => w.kv!.find((r) => r.key === key)!;
 const prefOf = (w: World, key: string, f: (raw: string) => string) => { const r = kvOf(w, `prefs:${key}`); r.value.raw = f(r.value.raw); };
 const set = (id: string, o: Row) => (w: World) => void Object.assign(row(w, 'tasks', id), o);
 export const CHANGES: Change[] = [
   { what: '标题', do: set('b', { title: '谈拢供货' }) },
+  ...([['g', '目标'], ['a', '做完的任务'], ['c', '排在后面的任务'], ['s', '独立的任务']] as const).flatMap(([id, of]): Change[] => [
+    { what: '标题', of, do: (w) => void (row(w, 'tasks', id).title += '改') },
+    ...(id === 'g' ? [] : [{ what: '估时', of, do: set(id, { estimateMinutes: 217 }) }, { what: '状态', of, do: set(id, id === 'a' ? { status: 'cancelled' } : { status: 'onhold' }) }]),
+    ...(id === 'c' || id === 's' ? [{ what: '任务的日期', of, do: set(id, { deadline: at(9, 18) }) }] : []),
+  ]),
+  { what: '用时', of: '做完的任务', do: (w) => void (row(w, 'timeBlocks', 'k1').endedAt = at(-1, 11.5)) },
   { what: '状态', do: set('b', { status: 'onhold' }) },
   { what: '类型', do: set('b', { type: 'life' }) },
   { what: '说明', do: set('b', { description: '先问城南的批发商' }) },

@@ -6,6 +6,8 @@ import { KEYED, extract, reach, type Extract } from './extract';
 import { DERIVED, FACTS, PAGES, PLUMBING, SAID, STEPS, type Fact, type FactId, type PageId } from './spec';
 import { ELSEWHERE, SHOWN } from './shown';
 import { document } from './document';
+import { problems } from './judge';
+import { NOW, map } from './map';
 
 /** The proof of spec.ts: what it claims, against what the source does. */
 const ROOT = path.resolve(__dirname, '../../..');
@@ -67,9 +69,7 @@ describe('the flow of information', () => {
     expect(facts.flatMap(([id, f]) => (Array.isArray(f.seen) && !measured.has(id) ? f.seen.filter((p) => !shows.get(p)!.has(id)).map((p) => `${id} is not on ${p}`) : []))).toEqual([]);
   });
 
-  // What follows is about the screen: shown.ts is held against it by e2e/shows.
-  const tells = (p: PageId) => new Set(SHOWN.flatMap((s) => (s.says.includes(p) || s.looks?.includes(p) ? [s.what] : [])));
-
+  // What follows is about the screen: measured.json is held against it by e2e/shows.
   it('what a fact is said to be seen on is where the screen shows it', () => {
     const onScreen = (id: FactId) => new Set(SHOWN.filter((s) => s.fact === id).flatMap((s) => [...s.says, ...(s.looks ?? [])]));
     const wrong = facts.flatMap(([id, f]) => {
@@ -88,10 +88,8 @@ describe('the flow of information', () => {
     expect(SHOWN.filter((s) => ![...s.says, ...(s.looks ?? [])].some((p) => !PAGES[p].another)).map((s) => s.what).filter((w) => !own.has(w))).toEqual([]);
   });
 
-  it('nothing is superfluous: no main page tells only what another tells', () => {
-    const main = pages.filter(([id, p]) => !p.another && tells(id).size).map(([id]) => id);
-    const within = main.flatMap((a) => main.filter((b) => a !== b && [...tells(a)].every((w) => tells(b).has(w))).map((b) => `${a} is contained in ${b}`));
-    expect(within).toEqual([]);
+  it('the pages neither overlap without need, nor contradict, nor leave anything out', () => {
+    expect(problems(NOW)).toEqual([]);
   });
 
   it('one question, one page; another way of seeing it is marked as such', () => {
@@ -161,9 +159,13 @@ describe('the flow of information', () => {
     expect(wrong).toEqual([]);
   });
 
-  it('the document says the same', () => {
-    const now = document();
-    if (process.env.FLOW_WRITE) fs.writeFileSync(DOC, now);
-    expect(fs.readFileSync(DOC, 'utf8').replace(/\r\n/g, '\n')).toBe(now);
+  it('the document and the graph say the same', () => {
+    const writes = Object.fromEntries(pages.map(([id, p]) => [id, [...factsOf(reach(x, p.from, aside).writes)]]));
+    const reads = Object.fromEntries(DERIVED.map((d) => [d.fn, [...factsOf(reach(x, [d.fn], aside).reads)]]));
+    for (const [file, now] of [[DOC, document()], [DOC.replace('.md', '.html'), map(writes, reads)]] as const) {
+      if (process.env.FLOW_WRITE) fs.writeFileSync(file, now);
+      // Not toBe: a page of scripts compared line by line is no help to anyone.
+      expect([file, fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n') === now]).toEqual([file, true]);
+    }
   });
 });

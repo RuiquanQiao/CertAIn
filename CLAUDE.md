@@ -76,8 +76,8 @@ Tauri 2 + React + Vite + Dexie(IndexedDB)桌面应用。各视图 / Agent / UI �
 
 ## 信息流动有规格,由测试证明(2027-01-02 定)
 
-- `src/lib/flow/spec.ts` 写明每项保存的事实、每个页面回答的问题、每个自动步骤改动什么;`flow.test.ts` 从源代码读出实际情况逐条比对。**新增保存的键或字段、页面、自动运行的功能,先在规格中写下它**,再写代码;然后 `FLOW_WRITE=1 npx vitest run src/lib/flow` 重新生成 `docs/information-flow.md`。
-- **页面传达什么，以画面为准**：`src/lib/flow/shown.ts` 写明每项事实改动后哪些页面的画面会变，`e2e/shows/` 逐项改动、逐页比较，并检查同一个量各页数值相同、在一页改动后其他页面随之更新。新增事实时在 `e2e/shows/world.ts` 加上它和对它的一处改动。多个页面用到的数字只由一个函数算出；每天能投入多少一律用 `dayCapacity`。
+- `src/lib/flow/spec.ts` 写明每项保存的事实、每个页面回答的问题、每个自动步骤改动什么;`flow.test.ts` 从源代码读出实际情况逐条比对。**新增保存的键或字段、页面、自动运行的功能,先在规格中写下它**,再写代码;然后 `npm run flow -- draw` 重新生成 `docs/information-flow.md` 与节点图 `docs/information-flow.html`。
+- **页面传达什么，以画面为准**：`npm run flow` 在浏览器中逐项改动、逐页比较，把结果写进 `src/lib/flow/measured.json`（约五分钟，运行期间不得修改源文件），`e2e/shows/` 据此核对；`judge.ts` 判定重合、缺漏、矛盾、不同步，判出重合达到界限的两页应当合并。新增事实时在 `e2e/shows/world.ts` 加上它和对它的一处改动。多个页面用到的数字只由一个函数算出；每天能投入多少一律用 `dayCapacity`。
 - **宣称完成之前用真实规模的资料走一遍**:`e2e/walk/`(`WALK_LIBRARY` 指向资料库,`WALK_OUT` 指向会话临时目录)把副本放进临时浏览器,只读不写回;`WALK_LIVE=<秒>` 让助手用本机的 Claude Code 自行运行一段。截图和结果用完即删。
 
 ## 通用与个性化分两层(2026-12-30 定)

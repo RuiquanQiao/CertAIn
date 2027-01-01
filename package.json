@@ -17,6 +17,7 @@
     "test:layout": "playwright test",
     "test:perf": "playwright test --config playwright.perf.config.ts",
     "test:window": "python e2e/window/window.py",
+    "flow": "node scripts/flow.mjs",
     "people": "node scripts/make-people.mjs"
   },
   "dependencies": {

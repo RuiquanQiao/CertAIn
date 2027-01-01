@@ -9,6 +9,7 @@ on:
     paths:
       - "website/**"
       - "src/**"
+      - "docs/information-flow.html"
       - "index.html"
       - "vite.config.ts"
       - "package.json"
@@ -42,6 +43,8 @@ jobs:
         run: npm run build:demo
       - name: Put the demo under /demo/
         run: cp -r dist-demo website/demo
+      - name: Put the map of the flow of information beside it
+        run: cp docs/information-flow.html website/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

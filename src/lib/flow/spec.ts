@@ -34,8 +34,8 @@ export interface Fact {
 }
 
 export const FACTS = {
-  task: { what: '任务的标题、状态、说明、完成标准', holds: ['Task.title', 'Task.status', 'Task.description', 'Task.doneWhen', 'Task.completedAt', 'Task.completionNote', 'Task.type'], layer: 'person', by: ['user', 'assistant', 'app'], seen: ['today', 'graph', 'table', 'analytics', 'detail', 'contents', 'you'] },
-  time: { what: '任务的估时、日期与可行性判断', holds: ['Task.estimateMinutes', 'Task.estimateWas', 'Task.deadline', 'Task.goalFeasibility', 'Task.planStartAt'], layer: 'person', by: ['user', 'assistant', 'app'], seen: ['today', 'graph', 'table', 'detail'] },
+  task: { what: '任务的标题、状态、说明、完成标准', holds: ['Task.title', 'Task.status', 'Task.description', 'Task.doneWhen', 'Task.completedAt', 'Task.completionNote', 'Task.type'], layer: 'person', by: ['user', 'assistant', 'app'], seen: ['today', 'graph', 'table', 'analytics', 'detail', 'contents', 'you', 'sources'] },
+  time: { what: '任务的估时、日期与可行性判断', holds: ['Task.estimateMinutes', 'Task.estimateWas', 'Task.deadline', 'Task.goalFeasibility', 'Task.planStartAt'], layer: 'person', by: ['user', 'assistant', 'app'], seen: ['today', 'graph', 'table', 'detail', 'analytics', 'you'] },
   filled: { what: '哪些字段由应用代填', holds: ['Task.auto'], layer: 'person', by: ['app'], seen: ['today', 'detail'] },
   order: { what: '包含与先后', holds: ['TaskRelation.type', 'TaskRelation.fromTaskId', 'TaskRelation.toTaskId'], layer: 'person', by: ['user', 'assistant'], seen: ['today', 'graph', 'table', 'analytics', 'detail'] },
   project: { what: '任务属于哪个长远的项目', holds: ['Task.project'], layer: 'person', by: ['user', 'assistant', 'app'], seen: ['today', 'graph', 'detail'] },

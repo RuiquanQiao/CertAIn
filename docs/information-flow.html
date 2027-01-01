@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertAIn 信息流动图</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #17181b; --dot: #2a2c31; --node: #26282d; --head: #30333a; --line: #3d4149; --hover: #373b43;
+  --text: #eceef1; --dim: #a9aeb8; --accent: #e0a54a;
+  --bad: #ff7a6b; --good: #5fc58a;
+  --c-task: #6ea8fe; --c-record: #4fc3b0; --c-talk: #d7a3f5; --c-you: #f28cb1; --c-own: #b7b36a; --c-world: #f5a662; --c-made: #9fb0c7;
+  --fs-small: 12px; --fs-body: 13px; --fs-title: 15px; --fs-head: 18px;
+  /* On the canvas, which is usually seen from further away. */
+  --fs-node-small: 14px; --fs-node: 16px; --fs-node-title: 18px; --fs-cap: 22px;
+  --font: "Noto Sans SC", "Source Han Sans SC", "Source Han Sans CN", "PingFang SC", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--text); font: var(--fs-body)/1.6 var(--font); overflow: hidden; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 380px; }
+::selection { background: #6b4f20; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+header { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px 20px; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--node); }
+h1 { font-size: var(--fs-title); margin: 0; font-weight: 600; white-space: nowrap; }
+.seg { display: inline-flex; background: var(--bg); border-radius: 8px; padding: 3px; }
+.seg button { padding: 3px 12px; border-radius: 6px; color: var(--dim); white-space: nowrap; }
+.seg button:hover { color: var(--text); }
+.seg button[aria-pressed=true] { background: var(--head); color: var(--text); box-shadow: 0 1px 3px #0006; }
+.supposed { display: flex; align-items: center; gap: 10px; color: var(--accent); }
+.supposed:empty { display: none; }
+.btn { border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; color: var(--text); background: var(--node); white-space: nowrap; }
+.btn:hover { background: var(--hover); }
+#stage { position: relative; overflow: hidden; background-image: radial-gradient(var(--dot) 1px, transparent 1px); touch-action: none; user-select: none; }
+#world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+#wires { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+#wires path { fill: none; transition: opacity .15s; }
+.node { position: absolute; font-size: var(--fs-node); line-height: 1.5; background: var(--node); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 14px #0005; }
+.node > button:not(.slot) { display: block; width: 100%; border-radius: 7px 7px 0 0; background: var(--head); padding: 7px 12px; }
+.node > button:not(.slot):hover { background: var(--hover); }
+.node b { font-weight: 600; font-size: var(--fs-node-title); }
+.node .en { color: var(--dim); font-size: var(--fs-node-small); margin-left: 6px; }
+.node .asks { display: block; padding: 5px 12px 7px; color: var(--dim); }
+.node .count { float: right; color: var(--dim); font-size: var(--fs-node-small); line-height: 27px; }
+.node.alt { border-style: dashed; }
+.node.pick { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 4px 14px #0005; }
+.node.bad { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad), 0 4px 14px #0005; }
+.node.off, .slot.off { opacity: .3; }
+.slot { position: relative; display: block; width: 100%; height: 27px; line-height: 27px; padding: 0 14px 0 12px; white-space: nowrap; }
+button.slot:hover { background: var(--hover); }
+.slot.on { background: var(--hover); }
+.slot.l { padding-left: 16px; }
+.sock { position: absolute; top: 8px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--node); }
+.sock.r { right: -6px; } .sock.lft { left: -6px; }
+.cap { position: absolute; color: var(--dim); font-size: var(--fs-cap); white-space: nowrap; }
+.cap small { display: block; font-size: var(--fs-node-small); }
+.tag { position: absolute; transform: translate(-50%, -50%); background: var(--bad); color: #2a0d09; font-weight: 600; font-size: var(--fs-node); border-radius: 6px; padding: 2px 8px; white-space: nowrap; }
+.tag:hover { filter: brightness(1.1); }
+#tools { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 6px; }
+#key { position: absolute; left: 12px; top: 12px; color: var(--dim); background: #17181be6; padding: 4px 8px; border-radius: 6px; max-width: calc(100% - 24px); }
+#key:empty { display: none; }
+aside { border-left: 1px solid var(--line); overflow-y: auto; padding: 16px 18px 32px; background: var(--node); scrollbar-width: thin; scrollbar-color: #545963 transparent; overflow-wrap: anywhere; }
+aside h2 { font-size: var(--fs-head); margin: 0 0 4px; line-height: 1.4; }
+aside h3 { font-size: var(--fs-title); margin: 22px 0 6px; }
+aside p { margin: 4px 0 8px; } .dim { color: var(--dim); }
+.rule { display: grid; grid-template-columns: 20px 1fr auto; gap: 0 8px; padding: 9px 0; border-top: 1px solid var(--line); }
+.rule svg { width: 18px; height: 18px; margin-top: 2px; } .rule p { grid-column: 2 / -1; margin: 0; }
+.bad-ink { color: var(--bad); } .good-ink { color: var(--good); }
+.find { display: block; width: 100%; background: #3a2a2a; border-radius: 8px; padding: 9px 12px; margin: 8px 0; }
+.find:hover { background: #473131; } .find b { display: block; color: var(--bad); }
+.find.calm { background: var(--head); } .find.calm:hover { background: var(--hover); } .find.calm b { color: var(--text); }
+.bar { display: grid; grid-template-columns: 108px 1fr 42px; gap: 10px; align-items: center; width: 100%; padding: 3px 6px; margin: 0 -6px; border-radius: 6px; width: calc(100% + 12px); }
+.bar:hover { background: var(--hover); }
+.bar i { display: block; height: 8px; border-radius: 4px; background: var(--bg); position: relative; }
+.bar i::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--w); border-radius: 4px; background: var(--c-made); }
+.bar.over i::before { background: var(--bad); }
+.bar i::after { content: ""; position: absolute; left: var(--line-at); top: -3px; bottom: -3px; width: 2px; background: var(--text); opacity: .65; }
+.bar span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+ul { list-style: none; margin: 0; padding: 0; } li { padding: 7px 0; border-top: 1px solid var(--line); }
+li .said { display: grid; grid-template-columns: 76px 1fr; gap: 0 8px; color: var(--dim); }
+li .said span:nth-child(even) { color: var(--text); }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+@media (max-width: 900px) { body { grid-template: auto minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr); } aside { border-left: 0; border-top: 1px solid var(--line); } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>CertAIn 信息流动图</h1>
+  <div class="seg" id="versions" role="group" aria-label="版本"></div>
+  <div class="supposed" id="supposed" role="status"></div>
+</header>
+<main id="stage" aria-label="节点图">
+  <div id="world"><svg id="wires" width="1" height="1" aria-hidden="true"></svg><div id="nodes"></div></div>
+  <div id="key"></div>
+  <div id="tools"><button class="btn" data-zoom="1.25">放大</button><button class="btn" data-zoom="0.8">缩小</button><button class="btn" data-fit>显示全部</button></div>
+</main>
+<aside id="side" aria-label="检测结果"></aside>
+<script>
+/** Above this share of what a page answers to, another page answers to as well
+ *  and the page has too little of its own to stand. Set between what was
+ *  measured on pages known to overlap (92 to 100 %) and on pages known not to
+ *  (83 % at most); judge.test.ts holds it there. */
+const TOO_MUCH = 0.88;
+const answers = (t, page) => page in t.says || t.looks.includes(page);
+const answered = (m, page) => m.told.flatMap((t, i) => (answers(t, page) ? [i] : []));
+/** How much of `page` the page `other` tells as well. */
+function overlap(m, page, other) {
+    const mine = answered(m, page);
+    const both = mine.filter((i) => answers(m.told[i], other));
+    const same = both.reduce((n, i) => {
+        const [a, b] = [m.told[i].says[page], m.told[i].says[other]];
+        return n + (!a || (a.length === 1 && a[0] === '~') ? 1 : b ? a.filter((x) => b.includes(x)).length / a.length : 0);
+    }, 0);
+    return { both, only: mine.filter((i) => !both.includes(i)), share: mine.length ? both.length / mine.length : 0, same: mine.length ? same / mine.length : 0 };
+}
+function judge(m) {
+    const out = [];
+    const main = m.pages.filter((p) => !p.another);
+    // Too much alike: the smaller of the two is the one to give up.
+    for (const p of m.pages) {
+        const most = m.pages.filter((o) => o.id !== p.id && (p.another || !o.another) && answered(m, o.id).length >= answered(m, p.id).length)
+            .map((o) => ({ o, ...overlap(m, p.id, o.id) })).filter((x) => x.share >= TOO_MUCH).sort((a, b) => b.share - a.share || Number(!!a.o.another) - Number(!!b.o.another));
+        const x = most[0];
+        if (x)
+            out.push({ rule: 'overlap', ...(p.another ? { settled: true } : {}), pages: [p.id, x.o.id], told: x.only, share: x.share, same: x.same });
+    }
+    // Told on no page that is there from the start. What belongs to one way of seeing things goes with it.
+    const lost = m.told.flatMap((t, i) => (main.some((p) => answers(t, p.id)) ? [] : [i]));
+    const own = lost.filter((i) => m.pages.some((p) => p.another && answers(m.told[i], p.id)));
+    const nowhere = lost.filter((i) => !own.includes(i));
+    if (nowhere.length)
+        out.push({ rule: 'lost', pages: [], told: nowhere });
+    if (own.length)
+        out.push({ rule: 'lost', settled: true, pages: [...new Set(own.flatMap((i) => m.pages.filter((p) => answers(m.told[i], p.id)).map((p) => p.id)))], told: own });
+    const here = (ids) => ids.filter((id) => m.pages.some((p) => p.id === id));
+    for (const v of m.values) {
+        const on = here(Object.keys(v.pages));
+        if (new Set(on.map((p) => v.pages[p])).size > 1)
+            out.push({ rule: 'clash', pages: on, told: [], value: v });
+    }
+    for (const l of m.live)
+        if (here(l.late).length)
+            out.push({ rule: 'late', pages: here(l.late), told: [], live: l });
+    return out;
+}
+const problems = (m) => judge(m).filter((f) => !f.settled);
+/** The same app with a page taken away. */
+const without = (m, id) => ({ ...m, pages: m.pages.filter((p) => p.id !== id) });
+/** The same app with one page's contents moved onto another. */
+function merged(m, from, into) {
+    const swap = (r, join) => {
+        if (!(from in r))
+            return r;
+        const { [from]: a, ...rest } = r;
+        return { ...rest, [into]: into in rest ? join(rest[into], a) : a };
+    };
+    return {
+        ...without(m, from),
+        told: m.told.map((t) => ({ ...t, says: swap(t.says, (a, b) => [...new Set([...a, ...b])]), looks: [...new Set(t.looks.map((p) => (p === from ? into : p)))] })),
+        values: m.values.map((v) => ({ ...v, pages: swap(v.pages, (a) => a) })),
+        live: m.live.map((l) => ({ ...l, late: [...new Set(l.late.map((p) => (p === from ? into : p)))] })),
+    };
+}
+
+const DATA = {"versions":[{"name":"现在","model":{"told":[{"fact":"agenda","what":"今日行程","says":{"today":["「选出批发商」"]},"looks":[]},{"fact":"aims","what":"项目的日期","says":{"today":["日期 11/26"]},"looks":[]},{"fact":"aims","what":"项目的长远结果","says":{"today":["「每月售出五百束」"]},"looks":[]},{"fact":"archive","what":"已归档","says":{"today":["时长 75 分钟"],"graph":["不再有 「续签保险」","不再有 日期 3/15","不再有 日期 3/2","不再有 日期 3/8","不再有 时长 30 分钟"],"table":["不再有 「生活」","不再有 「续签保险」","不再有 日期 3/15","不再有 时长 30 分钟"],"checklist":["不再有 「续签保险」","不再有 日期 3/15","不再有 时长 30 分钟"],"kanban":["不再有 「续签保险」","不再有 时长 30 分钟"],"calendar":["不再有 「续签保险」"],"swimlane":["~"]},"looks":[]},{"fact":"attention","what":"请用户确认的事","says":{"today":["「续签保险」","日期 3/15"]},"looks":[]},{"fact":"blocks","what":"用时","says":{"today":["时长 195 分钟","时长 225 分钟","时长 75 分钟"],"graph":["时长 195 分钟","时长 75 分钟"],"table":["时长 195 分钟","时长 75 分钟"],"analytics":["时长 195 分钟","时长 225 分钟","时长 75 分钟"],"stack":["时长 225 分钟","时长 75 分钟"],"swimlane":["时长 195 分钟","时长 75 分钟"],"timeline":["时长 75 分钟"],"timeBlocks":["时长 195 分钟","时长 75 分钟"],"schedule":["时长 75 分钟"],"detail":["时长 195 分钟","时长 75 分钟"],"you":["时长 120 分钟","时长 195 分钟","时长 75 分钟"]},"looks":[]},{"fact":"blocks","what":"用时","of":"做完的任务","says":{"today":["时长 195 分钟"],"graph":["时长 150 分钟","时长 195 分钟"],"table":["时长 150 分钟","时长 195 分钟"],"analytics":["时长 150 分钟","时长 180 分钟","时长 195 分钟","比例 73%"],"swimlane":["时长 195 分钟"],"timeBlocks":["时长 150 分钟","时长 195 分钟"],"schedule":["时长 150 分钟","时长 45 分钟"],"detail":["时长 150 分钟","时长 195 分钟"],"you":["时长 195 分钟","时长 30 分钟","比例 67%"]},"looks":["stack"]},{"fact":"blocks","what":"用时发生在何时","says":{"analytics":["~"],"schedule":["~"],"detail":["时长 180 分钟"],"you":["时长 45 分钟","时长 60 分钟"]},"looks":["timeline","timeBlocks"]},{"fact":"delays","what":"历次改期的附注","says":{"detail":["「对方放假」"]},"looks":[]},{"fact":"delays","what":"有没有改期","says":{"detail":["不再有 日期 3/10","不再有 日期 3/13"]},"looks":[]},{"fact":"filled","what":"由应用代填","says":{"today":["不再有 「谈妥供货」"],"detail":["~"]},"looks":[]},{"fact":"folders","what":"允许查看的文件夹","says":{"notes":["「合同」"]},"looks":[]},{"fact":"guesses","what":"历次估时","says":{"detail":["时长 75 分钟"]},"looks":[]},{"fact":"habits","what":"总结的做法","says":{"ways":["「标题写明日期」"]},"looks":[]},{"fact":"heard","what":"说过的话落在哪里","says":{"contents":["「装好冷柜」"]},"looks":[]},{"fact":"journal","what":"助手写的小结","says":{"analytics":["「铺面定在车站旁」"]},"looks":[]},{"fact":"lane","what":"泳道中的排列","says":{},"looks":["swimlane"]},{"fact":"learned","what":"协作方式改过什么","says":{"ways":["「先讲结果」"]},"looks":[]},{"fact":"learned","what":"画像改过什么","says":{"you":["「我打算开花店」"]},"looks":[]},{"fact":"lineage","what":"领域脉络","says":{"brief":["「以减压保鲜为主」"]},"looks":[]},{"fact":"notebook","what":"助手的记事","says":{"notes":["「问清押金」"]},"looks":[]},{"fact":"noticed","what":"用户亲手改过什么","says":{"notes":["时长 90 分钟"]},"looks":[]},{"fact":"order","what":"先后","says":{"table":["不再有 「装好冷柜」","不再有 「谈妥供货」"],"detail":["不再有 「装好冷柜」"]},"looks":["graph"]},{"fact":"order","what":"属于哪个目标","says":{"today":["「谈妥供货」","日期 3/11","时长 180 分钟","时长 75 分钟"],"graph":["「花店」","时长 120 分钟","时长 270 分钟"],"table":["时长 120 分钟","时长 270 分钟"],"analytics":["「谈妥供货」","日期 3/10","日期 3/11","日期 3/5","日期 3/6","日期 3/7","日期 3/8","日期 3/9","时长 120 分钟"],"checklist":["日期 1/2","时长 270 分钟"],"kanban":["时长 270 分钟"],"stack":["不再有 「开出第一家花店」"],"swimlane":["时长 120 分钟","时长 270 分钟","时长 90 分钟"],"detail":["时长 120 分钟","时长 270 分钟","时长 405 分钟","时长 45 分钟","时长 90 分钟"]},"looks":["calendar"]},{"fact":"picks","what":"哪天做哪件","says":{"today":["不再有 「两家报价到手」","不再有 「先签哪一家」","不再有 「定下批发商」","不再有 「开出第一家花店」","不再有 日期 0/1","不再有 时长 120 分钟","不再有 时长 15 分钟","不再有 时长 180 分钟","不再有 时长 75 分钟"]},"looks":["detail"]},{"fact":"place","what":"关系图上的位置","says":{},"looks":["graph"]},{"fact":"profile","what":"用户画像","says":{"you":["「正在筹备一家书店」"]},"looks":[]},{"fact":"project","what":"属于哪个项目","says":{"today":["「鲜花铺」"],"graph":["「鲜花铺」"],"detail":["「鲜花铺」"]},"looks":[]},{"fact":"results","what":"战绩","says":{"analytics":["~"]},"looks":[]},{"fact":"results","what":"胜负","says":{"analytics":["比例 0%"]},"looks":[]},{"fact":"results","what":"课外对局","says":{"analytics":["「清点仓库」"]},"looks":[]},{"fact":"schedule","what":"课表记录","says":{"schedule":["「送合同」"]},"looks":[]},{"fact":"self","what":"助手的工作日志","says":{"notes":["「城南有三家批发商」"]},"looks":[]},{"fact":"self","what":"助手的目标","says":{"notes":["「找到便宜的批发商」"]},"looks":[]},{"fact":"sources","what":"消息来源","says":{"sources":["「园艺周报」"]},"looks":[]},{"fact":"sources","what":"简报","says":{"brief":["「玫瑰批发价上升」"]},"looks":[]},{"fact":"stack","what":"在不在任务栈中","says":{"stack":["日期 3/11","时长 120 分钟","时长 75 分钟"]},"looks":["graph"]},{"fact":"stack","what":"阶段的名称","says":{"stack":["「开张前夕」"]},"looks":[]},{"fact":"talk","what":"对话","says":{"talk":["「先比较三家报价。」"]},"looks":[]},{"fact":"task","what":"完成后的说明","says":{"detail":["「第一处就合适」"]},"looks":[]},{"fact":"task","what":"完成时间","says":{"today":["日期 3/9"],"analytics":["「选定铺面」","日期 3/9"],"detail":["日期 3/9"]},"looks":[]},{"fact":"task","what":"完成标准","says":{"today":["「三家报价到手」"],"detail":["「三家报价到手」"]},"looks":[]},{"fact":"task","what":"标题","says":{"today":["「谈拢供货」"],"graph":["「谈拢供货」"],"table":["「谈拢供货」"],"analytics":["「谈拢供货」"],"checklist":["「谈拢供货」"],"kanban":["「谈拢供货」"],"calendar":["「谈拢供货」"],"stack":["「谈拢供货」"],"timeline":["「谈拢供货」"],"timeBlocks":["「谈拢供货」"],"detail":["「谈拢供货」"],"contents":["「谈拢供货」"]},"looks":[]},{"fact":"task","what":"标题","of":"做完的任务","says":{"today":["「选定铺面改」"],"graph":["「选定铺面改」"],"table":["「选定铺面改」"],"analytics":["「选定铺面改」"],"checklist":["「选定铺面改」"],"kanban":["「选定铺面改」"],"timeBlocks":["「选定铺面改」"],"detail":["「选定铺面改」"]},"looks":[]},{"fact":"task","what":"标题","of":"排在后面的任务","says":{"today":["「装好冷柜改」"],"graph":["「装好冷柜改」"],"table":["「装好冷柜改」"],"checklist":["「装好冷柜改」"],"kanban":["「装好冷柜改」"],"stack":["「装好冷柜改」"],"detail":["「装好冷柜改」"]},"looks":[]},{"fact":"task","what":"标题","of":"独立的任务","says":{"today":["「续签保险改」"],"graph":["「续签保险改」"],"table":["「续签保险改」"],"checklist":["「续签保险改」"],"kanban":["「续签保险改」"],"calendar":["「续签保险改」"]},"looks":[]},{"fact":"task","what":"标题","of":"目标","says":{"today":["「开出第一家花店改」"],"graph":["「开出第一家花店改」"],"table":["「开出第一家花店改」"],"analytics":["「开出第一家花店改」"],"checklist":["「开出第一家花店改」"],"kanban":["「开出第一家花店改」"],"stack":["「开出第一家花店改」"],"swimlane":["「开出第一家花店改」"],"detail":["「开出第一家花店改」"],"sources":["「开出第一家花店改」"]},"looks":[]},{"fact":"task","what":"状态","says":{"today":["时长 30 分钟"],"table":["~"],"kanban":["~"],"detail":["~"],"you":["~"]},"looks":["graph","calendar","stack","timeline","timeBlocks"]},{"fact":"task","what":"状态","of":"做完的任务","says":{"today":["「选定铺面」","时长 120 分钟","时长 15 分钟","时长 270 分钟"],"table":["~"],"analytics":["不再有 「工作」","不再有 「选定铺面」","不再有 日期 3/10","不再有 时长 120 分钟","不再有 比例 0%","不再有 比例 18%","不再有 比例 37%"],"checklist":["日期 0/3"],"kanban":["不再有 「选定铺面」","不再有 时长 90 分钟"],"detail":["时长 135 分钟","时长 90 分钟"],"you":["不再有 比例 100%","不再有 比例 33%"]},"looks":["graph","timeBlocks"]},{"fact":"task","what":"状态","of":"排在后面的任务","says":{"today":["日期 3/11","时长 75 分钟"],"table":["~"],"kanban":["~"],"you":["~"]},"looks":["graph","stack","detail"]},{"fact":"task","what":"状态","of":"独立的任务","says":{"today":["时长 75 分钟"],"table":["~"],"kanban":["~"],"you":["~"]},"looks":["graph","calendar"]},{"fact":"task","what":"类型","says":{"table":["「生活」"],"analytics":["「生活」"],"detail":["「生活」"]},"looks":["graph","kanban","calendar","stack","timeline","timeBlocks","schedule"]},{"fact":"task","what":"说明","says":{"detail":["「先问城南的批发商」"]},"looks":[]},{"fact":"time","what":"任务的日期","says":{"today":["~"],"graph":["日期 3/14"],"table":["日期 3/14"],"checklist":["日期 3/14"],"detail":["日期 3/14"]},"looks":["calendar"]},{"fact":"time","what":"任务的日期","of":"排在后面的任务","says":{"today":["不再有 「装好冷柜」"],"graph":["日期 3/20"],"table":["日期 3/20"],"checklist":["日期 3/20"]},"looks":[]},{"fact":"time","what":"任务的日期","of":"独立的任务","says":{"today":["时长 30 分钟","时长 75 分钟"],"graph":["日期 3/20"],"table":["日期 3/20"],"checklist":["日期 3/20"],"calendar":["不再有 「续签保险」"]},"looks":[]},{"fact":"time","what":"估时","says":{"today":["时长 112 分钟","时长 142 分钟","时长 157 分钟","时长 292 分钟"],"graph":["时长 157 分钟","时长 427 分钟"],"table":["时长 157 分钟","时长 427 分钟"],"checklist":["时长 157 分钟","时长 427 分钟"],"kanban":["时长 157 分钟","时长 427 分钟"],"stack":["时长 292 分钟","时长 337 分钟"],"swimlane":["时长 427 分钟"],"detail":["时长 157 分钟","时长 236 分钟","时长 427 分钟","时长 641 分钟"]},"looks":["calendar"]},{"fact":"time","what":"估时","of":"做完的任务","says":{"graph":["时长 217 分钟","时长 517 分钟"],"table":["时长 217 分钟","时长 517 分钟"],"analytics":["比例 25%","比例 49%"],"checklist":["时长 217 分钟","时长 517 分钟"],"kanban":["时长 217 分钟","时长 517 分钟"],"swimlane":["时长 262 分钟","时长 517 分钟"],"detail":["时长 217 分钟","时长 262 分钟","时长 517 分钟","时长 776 分钟"],"you":["比例 0%","比例 45%"]},"looks":["calendar"]},{"fact":"time","what":"估时","of":"排在后面的任务","says":{"today":["时长 142 分钟","时长 292 分钟"],"graph":["时长 217 分钟","时长 427 分钟"],"table":["时长 217 分钟","时长 427 分钟"],"checklist":["时长 217 分钟","时长 427 分钟"],"kanban":["时长 217 分钟","时长 427 分钟"],"stack":["时长 292 分钟","时长 337 分钟"],"swimlane":["时长 427 分钟"],"detail":["时长 427 分钟","时长 641 分钟"]},"looks":[]},{"fact":"time","what":"估时","of":"独立的任务","says":{"today":["「开出第一家花店」","「续签保险」","「装好冷柜」","日期 3/13","时长 112 分钟","时长 180 分钟","时长 217 分钟","时长 68 分钟"],"graph":["时长 217 分钟"],"table":["时长 217 分钟"],"checklist":["时长 217 分钟"],"kanban":["时长 217 分钟"]},"looks":["calendar"]},{"fact":"time","what":"原先的估时","says":{"detail":["时长 45 分钟"]},"looks":[]},{"fact":"time","what":"可行性判断","says":{"detail":["~"]},"looks":["swimlane"]},{"fact":"time","what":"打算何时开始","says":{"swimlane":["~"],"detail":["日期 3/6"]},"looks":[]},{"fact":"time","what":"目标的日期","says":{"today":["日期 4/1"],"graph":["日期 4/7"],"table":["日期 4/7"],"checklist":["日期 4/7"],"swimlane":["~"],"detail":["日期 4/7"]},"looks":[]},{"fact":"topics","what":"助手的理解","says":{"contents":["「想找便宜的货源」"]},"looks":[]},{"fact":"topics","what":"谈过的事","says":{"contents":["「进货」"]},"looks":[]},{"fact":"ways","what":"协作方式","says":{"ways":["「先说依据」"]},"looks":[]}],"values":[{"what":"平常一天能投入多少","pages":{"today":"时长 180 分钟","stack":"时长 180 分钟"}},{"what":"目标的期限","pages":{"graph":"日期 3/31","checklist":"日期 3/31","detail":"日期 3/31"}},{"what":"目标连同下级的估时","pages":{"graph":"时长 390 分钟","table":"时长 390 分钟","checklist":"时长 390 分钟","kanban":"时长 390 分钟","detail":"时长 390 分钟"}}],"live":[{"act":"勾选完成一件任务","late":[]},{"act":"把任务移出今天","late":[]}],"pages":[{"id":"today","name":"今天","en":"Today","asks":"今天做什么，照此各目标哪天完成"},{"id":"graph","name":"关系图","en":"Graph","asks":"有哪些事，谁包含谁、谁先于谁"},{"id":"table","name":"表格","en":"Table","asks":"逐项比较与批量修改","another":"graph"},{"id":"detail","name":"任务详情","en":"Task details","asks":"这一件事的全部"},{"id":"analytics","name":"统计","en":"Analytics","asks":"时间花在哪里，做成了什么"},{"id":"diary","name":"日记","en":"Diary","asks":"当时怎样想"},{"id":"talk","name":"对话","en":"Conversation","asks":"说给它听，它有话要说"},{"id":"contents","name":"对话目录","en":"Contents","asks":"说过哪些事，各落在哪里"},{"id":"notes","name":"工作记录","en":"Its work","asks":"它做了什么，记下了什么"},{"id":"you","name":"用户画像","en":"User profile","asks":"它怎样理解用户"},{"id":"ways","name":"协作方式","en":"Working with you","asks":"它该怎样做事"},{"id":"brief","name":"简报","en":"Brief","asks":"外界有什么与我有关"},{"id":"sources","name":"消息源","en":"Sources","asks":"它看哪里"},{"id":"settings","name":"设置","en":"Settings","asks":"应用怎样运行"},{"id":"checklist","name":"清单","en":"Checklist","asks":"逐条勾选","another":"table"},{"id":"kanban","name":"看板","en":"Board","asks":"按状态分栏","another":"table"},{"id":"calendar","name":"日历","en":"Calendar","asks":"按日期排列","another":"today"},{"id":"stack","name":"任务栈","en":"Stack","asks":"这一阶段还剩多少","another":"today"},{"id":"swimlane","name":"目标泳道","en":"Goal lanes","asks":"各目标跨越哪些日子","another":"today"},{"id":"timeline","name":"时间线","en":"Timeline","asks":"一天中依次做了什么","another":"analytics"},{"id":"timeBlocks","name":"时间块","en":"Time Blocks","asks":"哪段时间用在哪里","another":"analytics"},{"id":"schedule","name":"课表","en":"Schedule","asks":"每个时段做了什么","another":"analytics"}]},"note":"当前版本。应用的代码一改动，自动测试就重新实测并与此图核对。"},{"name":"合并前（Today 与 Blueprint 并存）","model":{"told":[{"fact":"agenda","what":"今日行程","says":{"today":["「选出批发商」"]},"looks":[]},{"fact":"archive","what":"已归档","says":{"today":["时长 75 分钟"],"desk":["不再有 时长 30 分钟"],"graph":["不再有 「续签保险」","不再有 日期 3/15","不再有 日期 3/2","不再有 日期 3/8","不再有 时长 30 分钟"],"table":["不再有 「生活」","不再有 「续签保险」","不再有 日期 3/15","不再有 时长 30 分钟"],"checklist":["不再有 「续签保险」","不再有 日期 3/15","不再有 时长 30 分钟"],"kanban":["不再有 「续签保险」","不再有 时长 30 分钟"],"calendar":["不再有 「续签保险」"],"swimlane":["~"]},"looks":[]},{"fact":"attention","what":"请用户确认的事","says":{"desk":["「续签保险」","日期 3/15"]},"looks":[]},{"fact":"blocks","what":"用时","says":{"today":["时长 75 分钟"],"desk":["时长 225 分钟"],"graph":["时长 195 分钟","时长 75 分钟"],"table":["时长 195 分钟","时长 75 分钟"],"analytics":["时长 195 分钟","时长 225 分钟","时长 75 分钟"],"stack":["时长 225 分钟","时长 75 分钟"],"swimlane":["时长 195 分钟","时长 75 分钟"],"timeline":["时长 75 分钟"],"timeBlocks":["时长 195 分钟","时长 75 分钟"],"schedule":["时长 75 分钟"],"detail":["时长 195 分钟","时长 75 分钟"]},"looks":[]},{"fact":"blocks","what":"用时","of":"做完的任务","says":{"graph":["时长 150 分钟","时长 195 分钟"],"table":["时长 150 分钟","时长 195 分钟"],"analytics":["时长 150 分钟","时长 180 分钟","时长 195 分钟","比例 73%"],"swimlane":["时长 195 分钟"],"timeBlocks":["时长 150 分钟","时长 195 分钟"],"schedule":["时长 150 分钟","时长 45 分钟"],"detail":["时长 150 分钟","时长 195 分钟"]},"looks":["stack"]},{"fact":"blocks","what":"用时发生在何时","says":{"analytics":["~"],"schedule":["~"],"detail":["~"]},"looks":["timeline","timeBlocks"]},{"fact":"delays","what":"历次改期的附注","says":{},"looks":[]},{"fact":"delays","what":"有没有改期","says":{"detail":["不再有 日期 3/10","不再有 日期 3/13"]},"looks":[]},{"fact":"filled","what":"由应用代填","says":{"today":["不再有 「谈妥供货」"],"detail":["~"]},"looks":[]},{"fact":"guesses","what":"历次估时","says":{"detail":["时长 75 分钟"]},"looks":[]},{"fact":"journal","what":"助手写的小结","says":{"analytics":["「铺面定在车站旁」"]},"looks":[]},{"fact":"lane","what":"泳道中的排列","says":{},"looks":["swimlane"]},{"fact":"order","what":"先后","says":{"table":["不再有 「装好冷柜」","不再有 「谈妥供货」"],"detail":["不再有 「装好冷柜」"]},"looks":["graph"]},{"fact":"order","what":"属于哪个目标","says":{"today":["「谈妥供货」","日期 3/11"],"desk":["「谈妥供货」","日期 3/11","时长 180 分钟","时长 75 分钟"],"graph":["时长 120 分钟","时长 270 分钟"],"table":["时长 120 分钟","时长 270 分钟"],"analytics":["「谈妥供货」","日期 3/10","日期 3/11","日期 3/5","日期 3/6","日期 3/7","日期 3/8","日期 3/9","时长 120 分钟"],"checklist":["日期 1/2","时长 270 分钟"],"kanban":["时长 270 分钟"],"stack":["不再有 「开出第一家花店」"],"swimlane":["时长 120 分钟","时长 270 分钟","时长 90 分钟"],"detail":["时长 120 分钟","时长 270 分钟","时长 405 分钟","时长 45 分钟","时长 90 分钟"]},"looks":["calendar"]},{"fact":"picks","what":"哪天做哪件","says":{"today":["时长 15 分钟"]},"looks":["detail"]},{"fact":"place","what":"关系图上的位置","says":{},"looks":["graph"]},{"fact":"project","what":"属于哪个项目","says":{"detail":["「鲜花铺」"]},"looks":[]},{"fact":"results","what":"战绩","says":{"analytics":["~"]},"looks":[]},{"fact":"results","what":"胜负","says":{"analytics":["比例 0%"]},"looks":[]},{"fact":"results","what":"课外对局","says":{"analytics":["「清点仓库」"]},"looks":[]},{"fact":"schedule","what":"课表记录","says":{"schedule":["「送合同」"]},"looks":[]},{"fact":"stack","what":"在不在任务栈中","says":{"stack":["日期 3/11","时长 120 分钟","时长 75 分钟"]},"looks":["graph"]},{"fact":"stack","what":"阶段的名称","says":{"stack":["「开张前夕」"]},"looks":[]},{"fact":"task","what":"完成后的说明","says":{"detail":["「第一处就合适」"]},"looks":[]},{"fact":"task","what":"完成时间","says":{"today":["日期 3/9"],"analytics":["「选定铺面」","日期 3/9"],"detail":["日期 3/9"]},"looks":[]},{"fact":"task","what":"完成标准","says":{"today":["「三家报价到手」"],"detail":["「三家报价到手」"]},"looks":[]},{"fact":"task","what":"标题","says":{"today":["「谈拢供货」"],"graph":["「谈拢供货」"],"table":["「谈拢供货」"],"analytics":["「谈拢供货」"],"checklist":["「谈拢供货」"],"kanban":["「谈拢供货」"],"calendar":["「谈拢供货」"],"stack":["「谈拢供货」"],"timeline":["「谈拢供货」"],"timeBlocks":["「谈拢供货」"],"detail":["「谈拢供货」"]},"looks":[]},{"fact":"task","what":"标题","of":"做完的任务","says":{"today":["「选定铺面改」"],"graph":["「选定铺面改」"],"table":["「选定铺面改」"],"analytics":["「选定铺面改」"],"checklist":["「选定铺面改」"],"kanban":["「选定铺面改」"],"timeBlocks":["「选定铺面改」"],"detail":["「选定铺面改」"]},"looks":[]},{"fact":"task","what":"标题","of":"排在后面的任务","says":{"today":["「装好冷柜改」"],"graph":["「装好冷柜改」"],"table":["「装好冷柜改」"],"checklist":["「装好冷柜改」"],"kanban":["「装好冷柜改」"],"stack":["「装好冷柜改」"],"detail":["「装好冷柜改」"]},"looks":[]},{"fact":"task","what":"标题","of":"独立的任务","says":{"today":["「续签保险改」"],"graph":["「续签保险改」"],"table":["「续签保险改」"],"checklist":["「续签保险改」"],"kanban":["「续签保险改」"],"calendar":["「续签保险改」"]},"looks":[]},{"fact":"task","what":"标题","of":"目标","says":{"today":["「开出第一家花店改」"],"desk":["「开出第一家花店改」"],"graph":["「开出第一家花店改」"],"table":["「开出第一家花店改」"],"analytics":["「开出第一家花店改」"],"checklist":["「开出第一家花店改」"],"kanban":["「开出第一家花店改」"],"stack":["「开出第一家花店改」"],"swimlane":["「开出第一家花店改」"],"detail":["「开出第一家花店改」"]},"looks":[]},{"fact":"task","what":"状态","says":{"today":["时长 30 分钟"],"desk":["时长 180 分钟"],"table":["~"],"kanban":["~"],"detail":["~"]},"looks":["graph","calendar","stack","timeline","timeBlocks"]},{"fact":"task","what":"状态","of":"做完的任务","says":{"today":["「选定铺面」","时长 120 分钟","时长 15 分钟"],"desk":["时长 270 分钟"],"table":["~"],"analytics":["不再有 「工作」","不再有 「选定铺面」","不再有 日期 3/10","不再有 时长 120 分钟","不再有 比例 0%","不再有 比例 18%","不再有 比例 37%"],"checklist":["日期 0/3"],"kanban":["不再有 「选定铺面」","不再有 时长 90 分钟"],"detail":["时长 135 分钟","时长 90 分钟"]},"looks":["graph","timeBlocks"]},{"fact":"task","what":"状态","of":"排在后面的任务","says":{"today":["日期 3/11"],"desk":["日期 3/11","时长 75 分钟"],"table":["~"],"kanban":["~"]},"looks":["graph","stack","detail"]},{"fact":"task","what":"状态","of":"独立的任务","says":{"today":["时长 75 分钟"],"desk":["不再有 时长 30 分钟"],"table":["~"],"kanban":["~"]},"looks":["graph","calendar"]},{"fact":"task","what":"类型","says":{"table":["「生活」"],"analytics":["「生活」"],"detail":["「生活」"]},"looks":["graph","kanban","calendar","stack","timeline","timeBlocks","schedule"]},{"fact":"task","what":"说明","says":{"detail":["「先问城南的批发商」"]},"looks":[]},{"fact":"time","what":"任务的日期","says":{"today":["~"],"graph":["日期 3/14"],"table":["日期 3/14"],"checklist":["日期 3/14"],"detail":["日期 3/14"]},"looks":["calendar"]},{"fact":"time","what":"任务的日期","of":"排在后面的任务","says":{"today":["不再有 「装好冷柜」"],"graph":["日期 3/20"],"table":["日期 3/20"],"checklist":["日期 3/20"]},"looks":[]},{"fact":"time","what":"任务的日期","of":"独立的任务","says":{"today":["时长 30 分钟","时长 75 分钟"],"graph":["日期 3/20"],"table":["日期 3/20"],"checklist":["日期 3/20"],"calendar":["不再有 「续签保险」"]},"looks":[]},{"fact":"time","what":"估时","says":{"today":["时长 112 分钟","时长 142 分钟","时长 157 分钟"],"desk":["时长 292 分钟"],"graph":["时长 157 分钟","时长 427 分钟"],"table":["时长 157 分钟","时长 427 分钟"],"checklist":["时长 157 分钟","时长 427 分钟"],"kanban":["时长 157 分钟","时长 427 分钟"],"stack":["时长 292 分钟","时长 337 分钟"],"swimlane":["时长 427 分钟"],"detail":["时长 157 分钟","时长 236 分钟","时长 427 分钟","时长 641 分钟"]},"looks":["calendar"]},{"fact":"time","what":"估时","of":"做完的任务","says":{"graph":["时长 217 分钟","时长 517 分钟"],"table":["时长 217 分钟","时长 517 分钟"],"analytics":["比例 25%","比例 49%"],"checklist":["时长 217 分钟","时长 517 分钟"],"kanban":["时长 217 分钟","时长 517 分钟"],"swimlane":["时长 262 分钟","时长 517 分钟"],"detail":["时长 217 分钟","时长 262 分钟","时长 517 分钟","时长 776 分钟"]},"looks":["calendar"]},{"fact":"time","what":"估时","of":"排在后面的任务","says":{"today":["时长 142 分钟"],"desk":["时长 292 分钟"],"graph":["时长 217 分钟","时长 427 分钟"],"table":["时长 217 分钟","时长 427 分钟"],"checklist":["时长 217 分钟","时长 427 分钟"],"kanban":["时长 217 分钟","时长 427 分钟"],"stack":["时长 292 分钟","时长 337 分钟"],"swimlane":["时长 427 分钟"],"detail":["时长 427 分钟","时长 641 分钟"]},"looks":[]},{"fact":"time","what":"估时","of":"独立的任务","says":{"today":["「开出第一家花店」","「续签保险」","「装好冷柜」","日期 3/13","日期 3/14","日期 3/15","时长 112 分钟","时长 180 分钟","时长 68 分钟"],"desk":["「续签保险」","日期 3/13","时长 217 分钟"],"graph":["时长 217 分钟"],"table":["时长 217 分钟"],"checklist":["时长 217 分钟"],"kanban":["时长 217 分钟"]},"looks":["calendar"]},{"fact":"time","what":"原先的估时","says":{"detail":["时长 45 分钟"]},"looks":[]},{"fact":"time","what":"可行性判断","says":{"detail":["~"]},"looks":["swimlane"]},{"fact":"time","what":"打算何时开始","says":{"swimlane":["~"]},"looks":[]},{"fact":"time","what":"目标的日期","says":{"today":["日期 4/7"],"desk":["日期 4/1"],"table":["日期 4/7"],"checklist":["日期 4/7"],"swimlane":["~"],"detail":["日期 4/7"]},"looks":[]}],"values":[{"what":"平常一天能投入多少","pages":{"desk":"时长 180 分钟","stack":"时长 420 分钟"}},{"what":"目标预计哪天完成","pages":{"today":"日期 3/12","desk":"日期 3/12"}},{"what":"目标预计哪天完成","when":"估时（独立的任务）","pages":{"today":"日期 3/13","desk":"日期 3/12"}}],"live":[],"pages":[{"id":"today","name":"今天","en":"Today","asks":"今天做什么"},{"id":"desk","name":"蓝图","en":"Blueprint","asks":"照此各目标哪天完成"},{"id":"graph","name":"关系图","en":"Graph","asks":"有哪些事，谁包含谁、谁先于谁"},{"id":"table","name":"表格","en":"Table","asks":"逐项比较与批量修改","another":"graph"},{"id":"detail","name":"任务详情","en":"Task details","asks":"这一件事的全部"},{"id":"analytics","name":"统计","en":"Analytics","asks":"时间花在哪里，做成了什么"},{"id":"checklist","name":"清单","en":"Checklist","asks":"逐条勾选","another":"table"},{"id":"kanban","name":"看板","en":"Board","asks":"按状态分栏","another":"table"},{"id":"calendar","name":"日历","en":"Calendar","asks":"按日期排列","another":"today"},{"id":"stack","name":"任务栈","en":"Stack","asks":"这一阶段还剩多少","another":"today"},{"id":"swimlane","name":"目标泳道","en":"Goal lanes","asks":"各目标跨越哪些日子","another":"today"},{"id":"timeline","name":"时间线","en":"Timeline","asks":"一天中依次做了什么","another":"analytics"},{"id":"timeBlocks","name":"时间块","en":"Time Blocks","asks":"哪段时间用在哪里","another":"analytics"},{"id":"schedule","name":"课表","en":"Schedule","asks":"每个时段做了什么","another":"analytics"}]},"note":"今天（Today）与蓝图（Blueprint）还是两个页面时的版本，以同样的改动实测；当时与任务无关的页面未计入，「各页同步」未测。"}],"groups":[{"name":"任务","color":"var(--c-task)","facts":["task","time","filled","archive"],"by":["user","assistant","app"]},{"name":"结构与项目","color":"var(--c-task)","facts":["order","project","aims","place","lane"],"by":["user","assistant","app"]},{"name":"安排","color":"var(--c-task)","facts":["picks","agenda","attention","stack"],"by":["user","assistant","app"]},{"name":"做过的记录","color":"var(--c-record)","facts":["blocks","results","schedule","journal","guesses","delays"],"by":["user","assistant","app"]},{"name":"对话","color":"var(--c-talk)","facts":["talk","topics","heard"],"by":["user","assistant","app"]},{"name":"对用户的认识","color":"var(--c-you)","facts":["profile","ways","habits","learned"],"by":["user","assistant","app"]},{"name":"助手自己的","color":"var(--c-own)","facts":["notebook","self","noticed","folders"],"by":["user","assistant","app"]},{"name":"外界","color":"var(--c-world)","facts":["sources","lineage"],"by":["user","assistant","app"]},{"name":"设置","color":"var(--c-made)","facts":["choices"],"by":["user","assistant"]}],"facts":{"agenda":{"what":"今日行程：某个任务的一步","by":"应用、助手、用户"},"aims":{"what":"项目最终要达到的结果与日期","by":"用户、助手"},"archive":{"what":"已归档","by":"用户、助手"},"attention":{"what":"需要用户留意的事，以及外界消息已告知到哪里","by":"应用、用户"},"blocks":{"what":"时间块：哪段时间用在哪个任务","by":"用户、助手"},"delays":{"what":"历次改期及原因","by":"用户、助手、应用"},"filled":{"what":"哪些字段由应用代填","by":"应用"},"folders":{"what":"允许助手查看的文件夹与查阅记录","by":"用户、助手"},"guesses":{"what":"历次估时","by":"用户、助手、应用"},"habits":{"what":"从用户的取舍中总结的做法","by":"应用、用户"},"heard":{"what":"用户说过的事，各落在哪里","by":"应用"},"journal":{"what":"助手写的小结","by":"助手"},"lane":{"what":"泳道中的排列","by":"用户"},"learned":{"what":"画像与协作方式改过什么，可撤销","by":"应用"},"lineage":{"what":"领域脉络","by":"应用、助手、用户"},"notebook":{"what":"助手自己的记事","by":"助手、用户"},"noticed":{"what":"用户亲手改过什么","by":"应用"},"order":{"what":"包含与先后","by":"用户、助手"},"picks":{"what":"哪天做哪件","by":"用户、助手、应用"},"place":{"what":"关系图上的位置、大小与连线形状","by":"用户、助手、应用"},"profile":{"what":"用户是谁：志向、处境、能力、作息","by":"用户、助手、应用"},"project":{"what":"任务属于哪个长远的项目","by":"用户、助手、应用"},"results":{"what":"对局胜负、战绩与课外对局","by":"用户、助手"},"schedule":{"what":"课表记录","by":"用户、助手"},"self":{"what":"助手的目标、工作日志与观察中的事","by":"应用、用户"},"sources":{"what":"消息来源、读到的消息与各天的简报","by":"用户、助手、应用"},"stack":{"what":"任务栈的进出与阶段","by":"用户、助手"},"talk":{"what":"对话、草稿与摘要","by":"用户、助手、应用"},"task":{"what":"任务的标题、状态、说明、完成标准","by":"用户、助手、应用"},"time":{"what":"任务的估时、日期与可行性判断","by":"用户、助手、应用"},"topics":{"what":"对话谈过的各件事","by":"应用、用户"},"ways":{"what":"用户要求助手怎样做事","by":"用户、助手、应用"}},"sums":[{"what":"每个目标哪天完成、每天做哪几件","on":["today"],"reads":["task","archive","blocks","time","filled","picks"]},{"what":"一天能投入多少：用户设定的，或近四周的实际平均","on":["today","stack","analytics"],"reads":["blocks"]},{"what":"任务连同下级的估时与用时","on":["today","table","graph","analytics"],"reads":[]},{"what":"某个时刻算作哪一天","on":["today","analytics"],"reads":[]}],"order":["标题","状态","类型","说明","完成标准","完成时间","完成后的说明","估时","任务的日期","目标的日期","原先的估时","打算何时开始","可行性判断","由应用代填","属于哪个目标","先后","属于哪个项目","项目的长远结果","项目的日期","关系图上的位置","泳道中的排列","已归档","哪天做哪件","历次估时","历次改期的附注","有没有改期","用时","用时发生在何时","胜负","战绩","课外对局","阶段的名称","在不在任务栈中","课表记录","助手写的小结","今日行程","对话","谈过的事","助手的理解","说过的话落在哪里","用户画像","协作方式","总结的做法","画像改过什么","协作方式改过什么","助手的记事","助手的工作日志","助手的目标","用户亲手改过什么","允许查看的文件夹","请用户确认的事","领域脉络","消息来源","简报"],"steps":24,"unmeasured":{"diary":"这一页没有参与实测：日记可以加密，由 e2e/diary.e2e.ts 单独检查。","settings":"这一页没有参与实测：设置改变的是其他页面的样子，不是它们传达的内容。"},"writes":{"today":["task","picks","asides","time","replanned","attention","aims","agenda"],"graph":["measured","place","order","task","talk","asides"],"table":["arrangement","place","task","order","time","guesses","delays"],"detail":["window","place","task","order","time","guesses","delays","filled","project","usage","connection"],"analytics":["arrangement","results","task","time","delays","order","usage","connection","blocks"],"diary":["unlock","connection","diary","task","usage"],"talk":["window","connection","usage","talk","order","heard","topics","asides"],"contents":["heard","topics"],"notes":["folders","self","task","notebook"],"you":["learned","profile","ways","usage","connection"],"ways":["learned","profile","ways","habits"],"brief":["self","lineage","sources","usage","connection","talk","attention"],"sources":["sources"],"settings":["library","time","delays","task","order","connection","usage","self","sources","lineage","talk","attention"],"checklist":["arrangement","task","order"],"kanban":["task"],"calendar":["arrangement","time","delays"],"stack":[],"swimlane":["arrangement","time","lane","delays","order"],"timeline":[],"timeBlocks":["blocks"],"schedule":["schedule","blocks","connection","usage"]}};
+// The node graph of docs/information-flow.html. Put into the page after judge.ts
+// (the same rules the tests run) and DATA (what was measured); see map.ts.
+const $ = (q) => document.querySelector(q);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const pct = (x) => `${Math.round(x * 100)}%`;
+/** A piece as a person would say it. */
+const piece = (x) => (x === '~' ? '只有位置、颜色或固定文字变化' : x.replace(/^(不再有 )?时长 (\d+) 分钟$/, (_, no, n) => `${no ?? ''}${n >= 60 ? `${Math.floor(n / 60)} 小时` : ''}${n >= 60 && n % 60 ? ' ' : ''}${n % 60 || n < 60 ? `${n % 60} 分钟` : ''}`).replace(/^(不再有 )?(日期|比例) /, '$1'));
+const ICON = {
+  good: '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="good-ink" aria-hidden="true"><path d="M4 9.5l3.2 3.2L14 5.8"/></svg>',
+  bad: '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="bad-ink" aria-hidden="true"><path d="M9 4v6M9 13.6v.1"/></svg>',
+};
+
+let version = 0;
+/** What is supposed for the moment: [what it says, the model made of it]. */
+let supposed = null;
+/** Nothing, a page, two pages, or a fact: {page} {page, with} {fact: index of a slot}. */
+let sel = {};
+let moved = {};
+const view = { x: 0, y: 0, k: 1 };
+const measured = () => DATA.versions[version].model;
+const model = () => supposed?.model ?? measured();
+const page = (id) => model().pages.find((p) => p.id === id) ?? measured().pages.find((p) => p.id === id);
+const named = (id) => { const p = page(id); return `${p.name}（${p.en}）`; };
+const change = (t) => (t.of ? `${t.what}（${t.of}）` : t.what);
+
+// ── Where everything stands ───────────────────────────────────────────────
+const W = { who: 140, fact: 230, sum: 230, page: 280 };
+const HEAD = 41, SLOT = 27, GAP = 18, PAGE = 78;
+let nodes = [], slots = [], wires = [];
+
+function lay() {
+  const m = model();
+  nodes = []; slots = []; wires = [];
+  const col = (x, w, list, from = 0) => { let y = from; for (const n of list) { Object.assign(n, { x, y, w, h: n.h ?? HEAD + n.slots.length * SLOT + 8 }); if (moved[n.id]) Object.assign(n, moved[n.id]); nodes.push(n); y += n.h + GAP; } return y - GAP; };
+  // Facts, in the grain they were changed in.
+  const groups = DATA.groups.map((g) => ({
+    id: `g:${g.name}`, kind: 'fact', name: g.name, color: g.color, by: g.by,
+    slots: DATA.order.filter((w) => m.told.some((t) => t.what === w)).filter((w) => g.facts.includes(m.told.find((t) => t.what === w).fact)).map((w) => ({ what: w, told: m.told.flatMap((t, i) => (t.what === w ? [i] : [])) })),
+  })).filter((g) => g.slots.length);
+  const half = groups.reduce((n, g) => n + g.slots.length + 3, 0) / 2;
+  let n = 0;
+  const [left, right] = [[], []];
+  for (const g of groups) { (n < half ? left : right).push(g); n += g.slots.length + 3; }
+  const X = { who: 0, a: 230, b: 540, sum: 890, page: 1230, alt: 1680 };
+  const main = m.pages.filter((p) => !p.another).map((p) => ({ id: p.id, kind: 'page', p, slots: [], h: PAGE }));
+  const alt = m.pages.filter((p) => p.another).map((p) => ({ id: p.id, kind: 'page', p, slots: [], h: PAGE }));
+  const sums = DATA.sums.filter((s) => version === 0).map((s) => ({ id: `s:${s.what}`, kind: 'sum', s, slots: [], h: 104, on: s.on.filter((p) => m.pages.some((q) => q.id === p)) }));
+  const tall = Math.max(...[left, right].map((c) => c.reduce((h, g) => h + HEAD + g.slots.length * SLOT + 8 + GAP, -GAP)), main.length * (PAGE + GAP));
+  const mid = (list, h) => Math.max(0, (tall - list.length * (h + GAP) + GAP) / 2);
+  col(X.who, W.who, ['user', 'assistant', 'app'].map((id) => ({ id: `w:${id}`, kind: 'who', who: id, slots: [], h: 78 })), tall / 2 - 135);
+  col(X.a, W.fact, left); col(X.b, W.fact, right);
+  col(X.sum, W.sum, sums, mid(sums, 104));
+  col(X.page, W.page, main, mid(main, PAGE)); col(X.alt, W.page, alt, mid(alt, PAGE));
+  for (const g of groups) { const n = nodes.find((x) => x.id === g.id); n.slots.forEach((s, i) => slots.push(Object.assign(s, { g: n, x: n.x + n.w, y: n.y + HEAD + i * SLOT + SLOT / 2 + 1 }))); }
+  // Wires: of a whole group at rest, slot by slot for what is picked.
+  for (const g of groups) for (const b of g.by) wires.push({ from: `w:${b}`, to: g.id, color: 'var(--c-made)', w: 1.5 });
+  for (const s of sums) for (const p of s.on) wires.push({ from: s.id, to: p, color: 'var(--accent)', w: 2, sum: true });
+  for (const s of sums) for (const g of groups) if (g.slots.some((x) => s.s.reads.includes(m.told[x.told[0]].fact))) wires.push({ from: g.id, to: s.id, color: 'var(--accent)', w: 1.5, sum: true });
+  for (const g of groups) for (const p of m.pages) {
+    const on = g.slots.filter((s) => s.told.some((i) => answers(m.told[i], p.id)));
+    if (on.length) wires.push({ from: g.id, to: p.id, color: g.color, w: 1 + 4 * (on.length / g.slots.length), group: true });
+  }
+  X.cap = { [X.who]: ['谁写入', ''], [X.a]: ['事实', '保存下来的内容，每个插槽实际改动过'], [X.sum]: version === 0 ? ['推算', '多个页面共用，只由一处算出'] : null, [X.page]: ['主要页面', '默认显示，各回答一个问题'], [X.alt]: ['换一种看法', '默认关闭，由用户打开'] };
+  return X.cap;
+}
+
+const at = (id) => nodes.find((n) => n.id === id);
+const curve = (a, b) => { const d = Math.max(50, Math.abs(b.x - a.x) / 2); return `M${a.x} ${a.y}C${a.x + d} ${a.y} ${b.x - d} ${b.y} ${b.x} ${b.y}`; };
+/** Between two pages of one column the wire goes round the side. */
+const loop = (a, b) => (a.x === b.x ? `M${a.x + a.w} ${a.y + a.h / 2}C${a.x + a.w + 110} ${a.y + a.h / 2} ${b.x + b.w + 110} ${b.y + b.h / 2} ${b.x + b.w} ${b.y + b.h / 2}` : curve(...(a.x < b.x ? [a, b] : [b, a]).map((n, i) => ({ x: n.x + (i ? 0 : n.w), y: n.y + n.h / 2 }))));
+const halfway = (a, b) => (a.x === b.x ? { x: a.x + a.w + 83, y: (a.y + b.y + (a.h + b.h) / 2) / 2 } : { x: (Math.min(a.x, b.x) + W.page + Math.max(a.x, b.x)) / 2, y: (a.y + b.y + a.h / 2 + b.h / 2) / 2 });
+const out = (n) => ({ x: n.x + n.w, y: n.y + n.h / 2 }), into = (n) => ({ x: n.x, y: n.y + n.h / 2 });
+
+// ── Drawing ───────────────────────────────────────────────────────────────
+function draw() {
+  const m = model(), cap = lay(), found = judge(m), ills = found.filter((f) => !f.settled);
+  const ill = new Set(ills.flatMap((f) => f.pages));
+  const pair = sel.with ? [sel.page, sel.with] : sel.page ? [sel.page] : [];
+  const picked = sel.fact ? slots.find((s) => s.what === sel.fact) : null;
+  const lit = (s) => (picked ? s === picked : pair.length ? s.told.some((i) => pair.some((p) => answers(m.told[i], p))) : true);
+  const pageLit = (id) => (picked ? picked.told.some((i) => answers(m.told[i], id)) : !pair.length || pair.includes(id));
+  const any = picked || pair.length;
+  const sumLit = (n) => (picked ? n.s.reads.includes(m.told[picked.told[0]].fact) : n.on.some((p) => pair.includes(p)));
+  let svg = '';
+  const line = (d, color, w, o, dash = '') => { svg += `<path d="${d}" stroke="${color}" stroke-width="${w}" opacity="${o}"${dash && ` stroke-dasharray="${dash}"`}/>`; };
+  for (const w of wires) {
+    const [a, b] = [at(w.from), at(w.to)];
+    if (!any) line(curve(out(a), into(b)), w.color, w.w, w.group ? 0.34 : 0.3);
+    else if (w.sum && sumLit(a.kind === 'sum' ? a : b) && (a.kind !== 'sum' || pageLit(b.id))) line(curve(out(a), into(b)), w.color, 2, 0.8);
+    else if (a.kind === 'who' && picked?.g === b) line(curve(out(a), into(b)), w.color, 2, 0.8);
+  }
+  if (any) for (const s of slots) if (lit(s)) for (const p of m.pages) if (pageLit(p.id) && s.told.some((i) => answers(m.told[i], p.id))) {
+    const on = at(p.id), both = pair.length === 2 && pair.every((x) => s.told.some((i) => answers(m.told[i], x)));
+    line(curve(s, into(on)), both ? 'var(--bad)' : s.g.color, both ? 2.2 : 1.8, 0.85);
+  }
+  if (sel.page && !sel.with) for (const g of nodes) if (g.kind === 'fact' && g.slots.some((s) => (DATA.writes[sel.page] ?? []).includes(m.told[s.told[0]].fact))) {
+    const p = at(sel.page), [a, b] = [{ x: p.x, y: p.y + p.h - 12 }, { x: g.x + g.w, y: g.y + 18 }], d = (a.x - b.x) / 2;
+    line(`M${a.x} ${a.y}C${a.x - d} ${a.y} ${b.x + d} ${b.y} ${b.x} ${b.y}`, 'var(--text)', 1.5, 0.55, '6 5');
+  }
+  let html = Object.entries(cap).map(([x, c]) => (c ? `<div class="cap" style="left:${x}px;top:-74px">${c[0]}<small>${c[1] || '&nbsp;'}</small></div>` : '')).join('');
+  for (const f of ills) if (f.pages.length > 1 && f.rule !== 'late' && at(f.pages[0]) && at(f.pages[1])) {
+    const [a, b] = f.pages.map(at);
+    // One pair may have several things the matter: one wire, the gravest named.
+    if (ills.find((g) => g.pages.length > 1 && g.pages.every((p) => f.pages.includes(p))) !== f) continue;
+    if (any && !(pair.length && pair.every((p) => f.pages.includes(p)))) continue;
+    line(loop(a, b), 'var(--bad)', 4, 1);
+    const at2 = halfway(a, b);
+    html += `<button class="tag" data-pair="${f.pages[0]},${f.pages[1]}" style="left:${at2.x}px;top:${at2.y}px">${f.rule === 'overlap' ? `重合 ${pct(f.share)}` : '数字不一致'}</button>`;
+  }
+  const WHO = { user: ['用户', '亲手修改'], assistant: ['助手', '代为修改'], app: ['应用', `${DATA.steps} 个自动步骤`] };
+  for (const n of nodes) {
+    const box = (cls, inner) => { html += `<div class="node ${cls}" data-node="${esc(n.id)}" style="left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px">${inner}</div>`; };
+    const sock = (side, color, y = n.h / 2 - 5) => `<span class="sock ${side}" style="background:${color};top:${y}px"></span>`;
+    if (n.kind === 'who') box(any && !(picked && picked.g.by.includes(n.who)) ? 'off' : '', `<button tabindex="-1"><b>${WHO[n.who][0]}</b></button><span class="asks">${WHO[n.who][1]}</span>${sock('r', 'var(--c-made)')}`);
+    if (n.kind === 'fact') box('', `<button tabindex="-1"><span class="dot" style="background:${n.color}"></span><b>${n.name}</b></button>${n.slots.map((s) => `<button class="slot ${any && !lit(s) ? 'off' : ''} ${s === picked ? 'on' : ''}" data-fact="${esc(s.what)}">${esc(s.what)}<span class="sock r" style="background:${n.color}"></span></button>`).join('')}`);
+    if (n.kind === 'sum') box(any && !sumLit(n) ? 'off' : '', `<span class="asks" style="color:var(--text);padding-top:10px">${esc(n.s.what)}</span>${n.s.reads.length ? sock('lft', 'var(--accent)') : ''}${sock('r', 'var(--accent)')}`);
+    if (n.kind === 'page') box(`${n.p.another ? 'alt' : ''} ${pair.includes(n.id) ? 'pick' : ill.has(n.id) ? 'bad' : ''} ${pageLit(n.id) ? '' : 'off'}`, `<button data-page="${n.id}"><span class="count">${answered(m, n.id).length ? `${answered(m, n.id).length} 项` : '未测'}</span><b>${n.p.name}</b><span class="en">${n.p.en}</span></button><span class="asks">${esc(n.p.asks)}</span>${sock('lft', 'var(--c-made)')}`);
+  }
+  $('#wires').innerHTML = svg;
+  $('#nodes').innerHTML = html;
+  $('#key').textContent = !any ? '单击一个页面或一项事实，查看与它相连的线。拖动空白处平移，滚轮缩放，拖动标题移动节点。' : pair.length === 2 ? '红线：两页都传达；彩线：只有其中一页传达。' : pair.length ? '实线：这一页传达的事实；虚线：可在这一页修改的事实。' : '实线通向每一个传达它的页面。';
+  place();
+}
+function place() {
+  $('#world').style.transform = `translate(${view.x}px,${view.y}px) scale(${view.k})`;
+  $('#stage').style.backgroundSize = `${24 * view.k}px ${24 * view.k}px`;
+  $('#stage').style.backgroundPosition = `${view.x}px ${view.y}px`;
+}
+function fit(ids) {
+  const on = ids ? nodes.filter((n) => ids.includes(n.id)) : nodes, s = $('#stage').getBoundingClientRect();
+  const [x0, y0, x1, y1] = [Math.min(...on.map((n) => n.x)), Math.min(...on.map((n) => n.y)) - 84, Math.max(...on.map((n) => n.x + n.w)) + 20, Math.max(...on.map((n) => n.y + n.h))];
+  const top = 44, pad = 24, foot = 40;
+  view.k = Math.min(1.1, (s.width - 2 * pad) / (x1 - x0), (s.height - top - foot - 2 * pad) / (y1 - y0));
+  view.x = (s.width - (x1 - x0) * view.k) / 2 - x0 * view.k;
+  view.y = top + (s.height - top - foot - (y1 - y0) * view.k) / 2 - y0 * view.k;
+  place();
+}
+
+// ── The words beside it ───────────────────────────────────────────────────
+const RULES = [
+  ['overlap', '没有不必要的重合', `一页回应的改动中，有 ${pct(TOO_MUCH)} 以上另一页也回应，就应当合并。`],
+  ['lost', '没有缺漏', '每项事实至少能在一个默认显示的页面看到。'],
+  ['clash', '没有矛盾', '同一个量在各页数值相同，每次改动之后都再比一遍。'],
+  ['late', '各页同步', '在一页修改后，已经打开的其他页面不必重新打开就随之更新。'],
+];
+const sentence = (f) => {
+  const m = model();
+  if (f.rule === 'overlap') return f.settled
+    ? [named(f.pages[0]), `它回应的改动，${pct(f.share)} ${named(f.pages[1])}也回应。它是同一内容的另一种看法，默认关闭，因此不算多余。`]
+    : [`${named(f.pages[0])}应并入${named(f.pages[1])}`, `${page(f.pages[0]).name}回应 ${answered(m, f.pages[0]).length} 项改动，其中 ${pct(f.share)} ${page(f.pages[1]).name}也回应。${f.told.length ? `只有它回应的是：${f.told.map((i) => change(m.told[i])).join('、')}。` : '没有一项是它独有的。'}`];
+  if (f.rule === 'lost') return f.settled
+    ? [`${f.told.length} 项只在默认关闭的页面上`, `${[...new Set(f.told.map((i) => change(m.told[i])))].join('、')}。它们只属于那一种看法，不影响其他页面。`]
+    : [`${f.told.length} 项在默认显示的页面上都看不到`, [...new Set(f.told.map((i) => change(m.told[i])))].join('、')];
+  if (f.rule === 'clash') return [`${f.value.what}：各页数值不同`, `${f.pages.map((p) => `${named(p)}显示 ${piece(f.value.pages[p])}`).join('，')}。${f.value.when ? `出现在改动「${f.value.when}」之后。` : ''}`];
+  return [`${f.pages.map(named).join('、')}没有随之更新`, `在另一页上「${f.live.act}」之后，要重新打开才正确。`];
+};
+const find = (f) => { const [a, b] = sentence(f); const to = f.pages.length > 1 && f.rule !== 'late' ? `data-pair="${f.pages[0]},${f.pages[1]}"` : f.pages.length ? `data-page="${f.pages[0]}"` : `data-fact="${esc(model().told[f.told[0]].what)}"`; return `<button class="find ${f.settled ? 'calm' : ''}" ${to}><b>${esc(a)}</b>${esc(b)}</button>`; };
+const says = (t, p) => (t.says[p] ? t.says[p].map(piece).join('，') : t.looks.includes(p) ? '只有位置、大小或颜色变化' : '没有变化');
+const rows = (is, ps) => { const m = model(); return `<ul>${is.map((i) => `<li><b>${esc(change(m.told[i]))}</b><div class="said">${ps.map((p) => `<span>${page(p).name}</span><span>${esc(says(m.told[i], p))}</span>`).join('')}</div></li>`).join('')}</ul>`; };
+
+function side() {
+  const m = model(), v = DATA.versions[version];
+  let h = '';
+  if (sel.with) {
+    const [a, b] = [sel.page, sel.with], o = overlap(m, a, b), back = overlap(m, b, a), ill = judge(m).filter((f) => !f.settled && f.pages.length > 1 && f.pages.includes(a) && f.pages.includes(b));
+    h = `<h2>${page(a).name} 与 ${page(b).name}</h2><p class="dim">${page(a).name}：${esc(page(a).asks)}<br>${page(b).name}：${esc(page(b).asks)}</p>
+      <p>${page(a).name}回应的改动，${page(b).name}也回应 <b>${pct(o.share)}</b>；反过来是 <b>${pct(back.share)}</b>。</p>${ill.map(find).join('')}
+      <div class="acts"><button class="btn" data-merge="${a},${b}">假设把${page(a).name}并入${page(b).name}</button><button class="btn" data-page="${a}">返回${page(a).name}</button></div>
+      <h3>两页都传达（${o.both.length} 项）</h3><p class="dim">改动左边这一项之后，两页各自新出现的内容。</p>${rows(o.both, [a, b])}
+      <h3>只有${page(a).name}传达（${o.only.length} 项）</h3>${rows(o.only, [a])}<h3>只有${page(b).name}传达（${back.only.length} 项）</h3>${rows(back.only, [b])}`;
+  } else if (sel.page) {
+    const id = sel.page, p = page(id), mine = answered(m, id), others = m.pages.filter((q) => q.id !== id && answered(m, q.id).length);
+    const alone = mine.filter((i) => !m.pages.some((q) => q.id !== id && answers(m.told[i], q.id)));
+    const share = others.map((q) => ({ q, s: overlap(m, id, q.id).share })).sort((x, y) => y.s - x.s);
+    h = `<h2>${p.name} <span class="dim">${p.en}</span></h2><p class="dim">${esc(p.asks)}</p>${p.another ? `<p>默认关闭，是${named(p.another)}的另一种看法。</p>` : ''}
+      ${mine.length ? '' : `<p>${esc(DATA.unmeasured[id] ?? '这一页没有参与实测。')}</p>`}
+      ${judge(m).filter((f) => !f.settled && f.pages.includes(id)).map(find).join('')}
+      <div class="acts"><button class="btn" data-hide="${id}">假设没有这一页</button><button class="btn" data-none>返回总览</button></div>
+      ${share.length && mine.length ? `<h3>与其他页面的重合</h3><p class="dim">这一页回应的 ${mine.length} 项改动中，对方也回应的比例。竖线为 ${pct(TOO_MUCH)}。单击查看逐项比较。</p>${share.map(({ q, s }) => `<button class="bar ${s >= TOO_MUCH && !p.another && !q.another ? 'over' : ''}" style="--w:${pct(s)};--line-at:${pct(TOO_MUCH)}" data-pair="${id},${q.id}"><span>${q.name}</span><i></i><span>${pct(s)}</span></button>`).join('')}` : ''}
+      ${alone.length ? `<h3>只有它传达（${alone.length} 项）</h3>${rows(alone, [id])}` : ''}
+      ${mine.length ? `<h3>它传达的全部（${mine.length} 项）</h3><p class="dim">改动这一项之后，页面上新出现的内容。</p>${rows(mine, [id])}` : ''}`;
+  } else if (sel.fact) {
+    const s = slots.find((x) => x.what === sel.fact), fact = DATA.facts[m.told[s.told[0]].fact];
+    h = `<h2>${esc(s.what)}</h2><p class="dim">属于「${esc(fact.what)}」，由${fact.by}写入。</p><div class="acts"><button class="btn" data-none>返回总览</button></div>
+      ${s.told.map((i) => { const t = m.told[i], on = m.pages.filter((p) => answers(t, p.id)); return `<h3>${esc(change(t))}</h3><p class="dim">改动它之后，${on.length ? `${on.length} 个页面的画面随之变化。` : '没有页面变化。'}</p><ul>${on.map((p) => `<li><button data-page="${p.id}"><b>${p.name}</b></button><br>${esc(says(t, p.id))}</li>`).join('')}</ul>`; }).join('')}`;
+  } else {
+    const found = judge(m), ills = found.filter((f) => !f.settled), calm = found.filter((f) => f.settled);
+    h = `<h2>${ills.length ? `发现 ${ills.length} 处问题` : '四项检测全部通过'}</h2><p class="dim">${esc(supposed ? '以下是按假设重新判定的结果。' : v.note)}</p>
+      ${ills.map(find).join('')}<h3>四项检测</h3>
+      ${RULES.map(([r, name, why]) => { const n = ills.filter((f) => f.rule === r).length, not = r === 'late' && !m.live.length; return `<div class="rule">${not ? '<span></span>' : n ? ICON.bad : ICON.good}<b>${name}</b><span class="${n ? 'bad-ink' : 'dim'}">${not ? '未测' : n ? `${n} 处` : '通过'}</span><p class="dim">${why}</p></div>`; }).join('')}
+      <h3>怎样得出</h3><p>在真实的应用中每次只改动一项内容，共 ${m.told.length} 次；每次改动后打开 ${m.pages.filter((p) => answered(m, p.id).length).length} 个页面，与改动前逐字比较。画面变了，这一页才算传达了它。图中通向页面的彩线都由此得出，没有一条是手工画的。</p>
+      ${calm.length ? `<h3>已知并保留的重合</h3>${calm.map(find).join('')}` : ''}`;
+  }
+  $('#side').innerHTML = h;
+  $('#side').scrollTop = 0;
+  $('#versions').innerHTML = DATA.versions.map((x, i) => `<button data-version="${i}" aria-pressed="${i === version}">${x.name}</button>`).join('');
+  $('#supposed').innerHTML = supposed ? `<span>假设：${esc(supposed.says)}</span><button class="btn" data-undo>取消假设</button>` : '';
+}
+const show = (fresh) => { if (fresh) moved = {}; draw(); side(); if (fresh) fit(); };
+
+// ── Hands on it ───────────────────────────────────────────────────────────
+const suppose = (says, m, next = {}) => { supposed = { says: supposed ? `${supposed.says}；${says}` : says, model: m }; sel = next; show(true); };
+let dragged = false;
+document.addEventListener('click', (e) => {
+  if (dragged) { dragged = false; return; }
+  const b = e.target.closest('button'), d = b?.dataset;
+  if (!b) { if (e.target.closest('#stage') && !e.target.closest('.node') && (sel.page || sel.fact)) { sel = {}; show(); } return; }
+  if (d.version) { version = Number(d.version); supposed = null; sel = {}; show(true); }
+  else if (d.page) { sel = { page: d.page }; show(); }
+  else if (d.pair) { const [page, other] = d.pair.split(','); sel = { page, with: other }; show(); }
+  else if (d.fact) { sel = { fact: d.fact }; show(); }
+  else if (d.hide) suppose(`没有${named(d.hide)}`, without(model(), d.hide));
+  else if (d.merge) { const [a, c] = d.merge.split(','); suppose(`${named(a)}并入${named(c)}`, merged(model(), a, c)); }
+  else if ('undo' in d) { supposed = null; sel = {}; show(true); }
+  else if ('none' in d) { sel = {}; show(); }
+  else if ('fit' in d) fit();
+  else if (d.zoom) { const s = $('#stage').getBoundingClientRect(); zoom(s.width / 2, s.height / 2, Number(d.zoom)); }
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (sel.page || sel.fact)) { sel = {}; show(); } });
+function zoom(x, y, by) { const k = Math.min(2, Math.max(0.15, view.k * by)); view.x = x - ((x - view.x) * k) / view.k; view.y = y - ((y - view.y) * k) / view.k; view.k = k; place(); }
+$('#stage').addEventListener('wheel', (e) => { e.preventDefault(); const s = $('#stage').getBoundingClientRect(); zoom(e.clientX - s.left, e.clientY - s.top, Math.exp(-e.deltaY / 700)); }, { passive: false });
+$('#stage').addEventListener('pointerdown', (e) => {
+  if (e.button || e.target.closest('#tools, .tag')) return;
+  const head = e.target.closest('.node > button:first-child') ?? e.target.closest('.node .asks');
+  const n = head && at(head.closest('.node').dataset.node);
+  const [x, y] = [e.clientX, e.clientY], from = n ? { x: n.x, y: n.y } : { x: view.x, y: view.y };
+  dragged = false;
+  const move = (v) => {
+    if (!dragged && Math.hypot(v.clientX - x, v.clientY - y) < 4) return;
+    dragged = true;
+    if (n) { moved[n.id] = { x: from.x + (v.clientX - x) / view.k, y: from.y + (v.clientY - y) / view.k }; draw(); } else { view.x = from.x + v.clientX - x; view.y = from.y + v.clientY - y; place(); }
+  };
+  const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); setTimeout(() => (dragged = false)); };
+  addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+});
+addEventListener('resize', () => fit());
+show(true);
+
+</script>
+</body>
+</html>
