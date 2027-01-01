@@ -13,6 +13,8 @@ async function open(page: Page, make: { title: string; planned?: number; fixed?:
     if (!localStorage.getItem('certain.appPrefs.v1')) localStorage.setItem('certain.appPrefs.v1', JSON.stringify({ onboarded: true, language: lang, theme: 'light', autoFill: false, modules: { views: ['today', 'checklist', 'agent'] } }));
   }, lang);
   await page.goto('/');
+  // The app saves its own preferences as it starts: written before that, these would be lost.
+  await page.locator('nav[data-views]').waitFor();
   await page.evaluate(async ([make, kv, on]) => {
     const { store } = (await import(/* @vite-ignore */ '/src/db/index.ts' as string)) as { store: TaskStore };
     const at = (n: number) => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 23, 59).getTime(); };
