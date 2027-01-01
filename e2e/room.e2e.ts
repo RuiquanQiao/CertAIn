@@ -11,7 +11,7 @@ async function start(page: Page, lang: 'zh' | 'en', onboarded: boolean, more: ob
   }, [lang, onboarded, more] as const);
   await open(page, READY, lang);
 }
-const finish = (page: Page) => page.waitForFunction(() => ((window as any).finish ? ((window as any).finish(), true) : false));
+const finish = (page: Page) => page.waitForFunction(() => ((window as any).finish ? ((window as any).finish(), true) : false), undefined, FIRST_REPLY);
 const shot = (page: Page, name: string) => page.screenshot({ path: `.cache/playwright/room-${name}.png` });
 
 for (const lang of ['zh', 'en'] as const) {
