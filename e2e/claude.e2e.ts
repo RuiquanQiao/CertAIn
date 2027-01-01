@@ -1,6 +1,7 @@
 /** The assistant on the user's own Claude Code: choosing it, a turn with a
  *  tool call, switching to the API. The desktop shell and `claude` are stood in
  *  for by a script that speaks Claude Code's protocol. */
+import { misfits } from './fit';
 import { expect, test } from '@playwright/test';
 import { fakeApi, fakeService, FIRST_REPLY, open, READY, toAgent, toFloat } from './fakeClaude';
 
@@ -147,6 +148,74 @@ test('services: add, a wrong key, edit, delete; many models are searched', async
   expect(await page.evaluate(() => localStorage.getItem('test.secrets'))).toBe('{}');
   await page.keyboard.press('Escape');
   await expect(model).toHaveText('V4.1 Flash');
+});
+
+test("Claude's own API: a key, the models with what they can do, tools, and no search key to ask for", async ({ page }) => {
+  await open(page, READY);
+  const sent: any[] = [];
+  const can = { supported: true };
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+  await page.route('https://api.anthropic.com/**', async (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+    if (r.request().url().includes('/models'))
+      return r.fulfill({ headers: cors, json: { has_more: false, first_id: null, last_id: null, data: [['claude-opus-5-6', 'Claude Opus 5.6'], ['claude-haiku-5-5', 'Claude Haiku 5.5']].map(([id, display_name]) => ({
+        type: 'model', id, display_name, created_at: '2026-10-01T00:00:00Z', max_input_tokens: 1_000_000, max_tokens: 128_000,
+        capabilities: { image_input: can, effort: { supported: true, low: can, medium: can, high: can, xhigh: can, max: can }, thinking: { supported: true, types: { adaptive: can } } },
+      })) } });
+    sent.push(r.request().postDataJSON());
+    const tool = sent.length === 1;
+    const block = tool ? { type: 'tool_use', id: 't1', name: 'create_task', input: {} } : { type: 'text', text: '' };
+    const delta = tool ? { type: 'input_json_delta', partial_json: JSON.stringify({ title: '寄出包裹', doneWhen: '拿到寄件单号', estimateMinutes: 30 }) } : { type: 'text_delta', text: '已提议。' };
+    const events: Array<[string, object]> = [
+      ['message_start', { message: { id: 'm', type: 'message', role: 'assistant', model: 'claude-opus-5-6', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 9, output_tokens: 1 } } }],
+      ['content_block_start', { index: 0, content_block: block }], ['content_block_delta', { index: 0, delta }], ['content_block_stop', { index: 0 }],
+      ['message_delta', { delta: { stop_reason: tool ? 'tool_use' : 'end_turn', stop_sequence: null }, usage: { output_tokens: 9 } }], ['message_stop', {}],
+    ];
+    await r.fulfill({ headers: { ...cors, 'content-type': 'text/event-stream' }, body: events.map(([type, x]) => `event: ${type}\ndata: ${JSON.stringify({ type, ...x })}\n\n`).join('') });
+  });
+  await fakeService(page, 'api.openai.com', ['gpt-test']);
+  await page.evaluate(() => localStorage.setItem('certain.ai.source', 'api'));
+  await page.reload();
+  await toAgent(page, /AI/);
+  const model = page.locator('[data-ai-menu=model]');
+  await model.click();
+  await page.getByRole('button', { name: '管理 API 服务商' }).click();
+  const box = page.locator('[data-api-providers]');
+  const form = box.locator('[data-provider-form]');
+  const add = async (name: string) => {
+    await box.getByRole('button', { name: '添加服务商' }).click();
+    await form.getByRole('combobox').click();
+    await page.getByRole('option', { name, exact: true }).click();
+    await form.getByLabel('API 密钥').fill('good');
+    await form.getByRole('button', { name: '测试并保存' }).click();
+    await expect(form).toHaveCount(0);
+  };
+  await add('OpenAI');
+  const key = page.locator('[data-search-key]');
+  await key.getByRole('button', { name: '填写 Tavily 密钥' }).click();
+  await key.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: '.cache/playwright/search-key.png' });
+  expect(await misfits(page)).toEqual([]);
+  await key.getByRole('button', { name: '取消' }).click();
+  await add('Claude（Anthropic）');
+  await page.keyboard.press('Escape');
+  await model.click();
+  const menu = page.getByRole('dialog', { name: '模型' });
+  await menu.getByRole('radio', { name: /Opus 5\.6/ }).click();
+  // It thinks as much as it sees fit: there is no "none".
+  await expect(menu).toContainText('强度');
+  await page.screenshot({ path: '.cache/playwright/claude-api-menu.png' });
+  await page.keyboard.press('Escape');
+  await page.locator('[data-chat-composer] textarea').fill('明天寄包裹');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-chat-text]').last()).toHaveText('已提议。');
+  await expect(page.getByText('寄出包裹').first()).toBeVisible();
+  expect(sent[0].thinking).toEqual({ type: 'adaptive' });
+  expect(sent[1].messages.at(-1).content[0]).toMatchObject({ type: 'tool_result', tool_use_id: 't1' });
+  await page.locator('[data-ai-menu=model]').click();
+  await page.getByRole('button', { name: '管理 API 服务商' }).click();
+  await expect(box).toBeVisible();
+  await expect(key).toHaveCount(0);
 });
 
 test('no service yet: the chat says so and leads to adding one, then to a model', async ({ page }) => {

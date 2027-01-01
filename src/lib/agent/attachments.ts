@@ -17,7 +17,7 @@
  * can't blow out the quota in one shot.
  */
 
-import type { ChatAttachment } from '@/lib/ai/provider';
+import type { ChatAttachment, ChatMessage } from '@/lib/ai/provider';
 
 /** Hard upper bound on inlined text per file (1 MB). Larger files are still
  *  attached as metadata, but their bytes aren't loaded into the transcript. */
@@ -216,3 +216,10 @@ export function formatAttachmentsForPrompt(attachments: ChatAttachment[]): strin
 
 /** UI-facing size pretty-print, exposed for the composer chips. */
 export const prettyBytes = formatSize;
+
+/** All a model reads of a message besides its pictures. */
+export function textForModel(m: ChatMessage): string {
+  return [m.situation && `<此刻的情况>\n${m.situation}\n</此刻的情况>`, m.attachments?.length ? formatAttachmentsForPrompt(m.attachments) : '', m.content]
+    .filter(Boolean)
+    .join('\n\n');
+}

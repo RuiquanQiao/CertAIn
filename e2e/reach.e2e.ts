@@ -117,36 +117,97 @@ for (const [name, width, theme] of [['wide', 1300, 'dark'], ['narrow', 900, 'lig
     await expect(view).toContainText('正在查证并整理');
   });
 
-test('a day to preside over: shown when wanted, gone with the day', async ({ page }) => {
-  await page.setViewportSize({ width: 1100, height: 1000 });
-  await prefs(page, { extras: ['preside'] });
+for (const [name, width, timer] of [['wide', 1280, true], ['narrow', 560, true], ['plain', 1280, false]] as const)
+  test(`engagements are steps of tasks, timed like any other (${name})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1250 });
+    await prefs(page, { extras: ['preside', ...(timer ? ['timer'] : [])] });
+    await open(page, READY);
+    const put = (ago: number) =>
+      page.evaluate(async (ago) => {
+        const load = (p: string) => import(/* @vite-ignore */ p as string);
+        const { store } = await load('/src/db/index.ts');
+        const { planDayOf } = await load('/src/lib/today.ts');
+        const day = planDayOf(Date.now(), 5);
+        const at = (title: string) => async (more: object) => (await store.listTasks()).find((t: { title: string }) => t.title === title) ?? store.createTask({ title, status: 'todo', ...more });
+        const goal = await at('认识海洋建模领域的同行')({});
+        const site = await at('完成作品集首页')({ estimateMinutes: 180, doneWhen: '首页在手机和电脑上都能正常打开', plannedFor: [{ day, at: 1 }] });
+        const talk = await at('听完三场领域访谈')({ estimateMinutes: 120, doneWhen: '每场写下一条能用上的结论' });
+        const old = await at('整理数据处理脚本')({ estimateMinutes: 90 });
+        if (!(await store.listTimeBlocks()).length)
+          for (const [id, h, min] of [[site.id, 30, 65], [old.id, 27, 40]] as const)
+await store.updateTimeBlock((await store.startTimeBlock(id)).id, { startedAt: Date.now() - h * 3_600_000, endedAt: Date.now() - h * 3_600_000 + min * 60_000 });
+        const stage = { title: '认识示例研究所的知名研究员', doneWhen: '能说出八位研究员各自的代表工作与近况', minutes: 240, under: goal.id };
+        await store.setKV('certain.agenda.v1', { day: day - ago * 86_400_000, items: [
+          { id: 'a', kind: 'visit', title: '走访示例研究所的人员主页', question: '哪三位的工作与自己的课题最接近？', minutes: 15, url: 'https://example.org/', from: '示例研究所', stage },
+          { id: 'b', kind: 'report', title: '听取一位研究员关于数据同化的近作汇报', question: '他采用的方法能否用到现有的脚本中？', minutes: 15, url: 'https://example.org/', from: '示例研究所', stage },
+          { id: 'c', kind: 'inspect', title: '视察作品集首页的完成情况', question: '首页还缺哪一块，今天能否定下来？', minutes: 10, task: site.id },
+          { id: 'd', kind: 'meeting', title: '听一期关于气候数据的访谈', question: '访谈中的哪个观点值得写进作品集？', minutes: 20, task: talk.id, url: 'https://example.org/', from: '示例播客' },
+        ] });
+        return { goal: goal.id, old: old.id };
+      }, ago);
+    const ids = await put(0);
+    await page.reload();
+    const show = () => page.locator('nav[data-views]').getByRole('button', { name: '今天', exact: true }).click();
+    await show();
+    // On the row of the task it belongs to; a task not on today's list comes up for it.
+    await expect(page.locator('[data-today-pick]').filter({ hasText: '完成作品集首页' }).locator('[data-engagement=inspect]')).toBeVisible();
+    await expect(page.locator('[data-visiting]').filter({ hasText: '听完三场领域访谈' }).locator('[data-engagement=meeting]')).toBeVisible();
+    const proposed = page.locator('[data-proposed]');
+    await expect(proposed).toHaveCount(1);
+    await expect(proposed.locator('[data-engagement]')).toHaveCount(2);
+    await shot(page, `today-${name}`);
+    expect(await misfits(page)).toEqual([]);
+    // Starting on it makes the task, under its goal, with the time recorded on it.
+    await proposed.getByRole('button', { name: timer ? '开始' : '建立任务', exact: true }).click();
+    const made = page.locator('[data-visiting]').filter({ hasText: '认识示例研究所的知名研究员' });
+    await expect(made.locator('[data-engagement]')).toHaveCount(2);
+    await expect(proposed).toHaveCount(0);
+    const kept = await page.evaluate(async (goal) => {
+      const { store } = await import(/* @vite-ignore */ '/src/db/index.ts' as string);
+      const t = (await store.listTasks()).filter((x: { title: string }) => x.title === '认识示例研究所的知名研究员');
+      const under = (await store.listRelations()).some((r: { fromTaskId: string; toTaskId: string }) => r.fromTaskId === goal && r.toTaskId === t[0].id);
+      return { n: t.length, under, open: (await store.listTimeBlocks()).filter((b: { taskId: string; endedAt?: number }) => b.taskId === t[0].id && b.endedAt === undefined).length };
+    }, ids.goal);
+    expect(kept).toEqual({ n: 1, under: true, open: timer ? 1 : 0 });
+    if (timer) {
+      await expect(made.locator('[data-start=running]')).toBeVisible();
+      await shot(page, `today-${name}-running`);
+      expect(await misfits(page)).toEqual([]);
+      await made.locator('[data-start=running]').click();
+      await expect(page.locator('[data-start=running]')).toHaveCount(0);
+      // What one was last at can be gone on with from here.
+      await page.locator(`[data-recent-task="${ids.old}"] [data-start]`).click();
+      await expect(page.locator(`[data-recent-task="${ids.old}"] [data-start=running]`)).toBeVisible();
+    } else await expect(page.locator('[data-start], [data-recent]')).toHaveCount(0);
+    await made.locator('[data-engagement=visit]').getByRole('checkbox').click();
+    await expect(made.locator('[data-engagement=visit]').getByRole('checkbox')).toBeChecked();
+    await made.locator('[data-engagement=report]').getByRole('button', { name: '取消此项' }).click();
+    await expect(made.locator('[data-engagement]')).toHaveCount(1);
+    await made.getByRole('button', { name: '告知助手结论' }).click();
+    await expect(page.locator('[data-chat-composer] textarea')).toHaveValue(/走访示例研究所的人员主页/);
+    // The engagements go with the day; the tasks stay.
+    await put(1);
+    await page.reload();
+    await expect(page.locator('[data-today-state]')).toBeVisible();
+    await expect(page.locator('[data-engagement]')).toHaveCount(0);
+  });
+
+test('a longer answer is laid out to be taken in at a glance', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 1000 });
+  await prefs(page, {});
   await open(page, READY);
-  const put = (day: number, long: string) =>
-    page.evaluate(async ({ ago, long }) => {
-      const load = (p: string) => import(/* @vite-ignore */ p as string);
-      const { store } = await load('/src/db/index.ts');
-      const { planDayOf } = await load('/src/lib/today.ts');
-      const t = (await store.listTasks())[0] ?? (await store.createTask({ title: '完成作品集网站', status: 'doing' }));
-      await store.setKV('certain.agenda.v1', { day: planDayOf(Date.now(), 5) - ago * 86_400_000, items: [
-        { id: 'a', kind: 'visit', title: '走访示例公司的产品主页', question: '他们把哪一项能力放在最前面？与作品集的首页是否一致？', minutes: 15, url: 'https://example.org/', from: '示例公司' },
-        { id: 'b', kind: 'inspect', title: long, question: '首页还缺哪一块，今天能否定下来？', minutes: 10, task: t.id },
-      ] });
-    }, { ago: day, long });
-  await put(0, '视察作品集网站的首页与项目介绍页的完成情况'.repeat(2));
+  await talk(page, [
+    { role: 'user', content: '这周的事帮我理一下，顺便比较两个方案' },
+    { content: '三件事已经归好：\n\n1. **作品集首页**：周三前完成，已排在今天\n2. **数据脚本**：剩约 50 分钟，接在首页之后\n3. **领域访谈**：三场，做完即止\n\n### 两个方案\n\n| 方案 | 用时 | 适合 |\n|---|---|---|\n| 静态页面 | **3 小时** | 内容不常变 |\n| 内容系统 | 2 天 | 每周更新 |\n\n建议先用静态页面，`build` 一次即可发布。' },
+    { role: 'user', content: '好' },
+    { content: '那就这样定。' },
+  ]);
   await page.reload();
-  await page.locator('nav[data-views]').getByRole('button', { name: '今天', exact: true }).click();
-  const list = page.locator('[data-engagement]');
-  await expect(list).toHaveCount(2);
-  await list.first().getByRole('checkbox').click();
-  await expect(list.first().getByRole('checkbox')).toBeChecked();
-  await shot(page, 'engagements');
+  await toAgent(page);
+  const first = page.locator('[data-message=assistant]').first().locator('[data-bubble]');
+  await expect(first).toHaveCount(1);
+  await expect(first.locator('ol > li')).toHaveCount(3);
+  await expect(first.locator('table')).toBeVisible();
+  await shot(page, 'markdown');
   expect(await misfits(page)).toEqual([]);
-  await list.first().getByRole('button', { name: '告知助手结论' }).click();
-  await expect(page.locator('[data-chat-composer] textarea')).toHaveValue(/走访示例公司的产品主页/);
-  await list.nth(1).getByRole('button', { name: '取消此项' }).click();
-  await expect(list).toHaveCount(1);
-  await put(1, '昨天的');
-  await page.reload();
-  await expect(page.locator('[data-today-state]')).toBeVisible();
-  await expect(page.locator('[data-engagements]')).toHaveCount(0);
 });

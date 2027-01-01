@@ -3,7 +3,13 @@ import { isTauri } from '@tauri-apps/api/core';
 /** An API that refused or could not be reached. */
 export class ApiError extends Error {
   /** `status` 0: no answer at all. */
-  constructor(readonly status: number, readonly service: string, detail: string) {
+  constructor(
+    readonly status: number,
+    readonly service: string,
+    detail: string,
+    /** When the service says it may be asked again, in ms. */
+    readonly after?: number,
+  ) {
     super(detail);
     this.name = 'ApiError';
   }
@@ -41,6 +47,32 @@ export async function apiFetch(service: string, url: string, init: RequestInit):
     if (init.signal?.aborted || (e instanceof DOMException && e.name === 'AbortError')) throw e;
     throw new ApiError(0, service, e instanceof Error ? e.message : String(e));
   }
-  if (!res.ok) throw new ApiError(res.status, service, errorDetail(await res.text().catch(() => '')) || res.statusText);
+  if (!res.ok) {
+    const after = Number(res.headers.get('retry-after')) * 1000;
+    throw new ApiError(res.status, service, errorDetail(await res.text().catch(() => '')) || res.statusText, after > 0 ? after : undefined);
+  }
   return res;
+}
+
+const PASSING = new Set([0, 408, 429, 500, 502, 503, 504, 529]);
+const SPENT = /quota|balance|billing|credit|余额|额度|欠费/i;
+const WAITS = [1000, 4000];
+/** Longer than this, the user would rather be told than wait. */
+const PATIENCE = 20_000;
+/** Ask, and ask again when the trouble is of the passing kind: a turn of many
+ *  calls should not be lost to one that the service was too busy for. */
+export async function persistently<T>(ask: () => Promise<T>, signal?: AbortSignal, waits: readonly number[] = WAITS): Promise<T> {
+  for (let n = 0; ; n++) {
+    try {
+      return await ask();
+    } catch (e) {
+      const wait = e instanceof ApiError && PASSING.has(e.status) && !SPENT.test(e.message) && n < waits.length ? Math.max(waits[n]!, e.after ?? 0) : Infinity;
+      if (wait > PATIENCE || signal?.aborted) throw e;
+      await new Promise<void>((resolve, reject) => {
+        const stop = () => (clearTimeout(timer), reject(new DOMException('Aborted', 'AbortError')));
+        const timer = setTimeout(() => (signal?.removeEventListener('abort', stop), resolve()), wait);
+        signal?.addEventListener('abort', stop, { once: true });
+      });
+    }
+  }
 }

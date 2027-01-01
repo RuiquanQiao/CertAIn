@@ -7,6 +7,8 @@ import {
 } from '@/lib/ai/api';
 import { aiErrorText } from '@/lib/ai/errors';
 import { useAiSource } from '@/lib/ai/source';
+import { deleteSecret, getSecret, setSecret } from '@/lib/ai/secrets';
+import { SEARCH_KEY, searchTavily } from '@/lib/agent/webTools';
 import { openExternal } from '@/lib/openExternal';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { useT } from '@/lib/i18n';
@@ -81,6 +83,53 @@ export function ApiProviders() {
       ) : (
         <button type="button" className={smallButton} onClick={() => setEditing('new')}><Plus size={ICON.md} />{t('ai.provider.add')}</button>
       )}
+    </div>
+  );
+}
+
+/** Web search for a service that has none of its own: the free ways are often
+ *  closed to programs. */
+export function SearchKey() {
+  const t = useT();
+  const [has, setHas] = useState<boolean | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [key, setKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  useEffect(() => void getSecret(SEARCH_KEY).then((k) => setHas(!!k), () => setHas(false)), []);
+  const store = async (next: string) => {
+    setBusy(true);
+    setProblem('');
+    try {
+      if (next) await searchTavily('CertAIn', next, 1).catch((e: unknown) => Promise.reject(t('ai.search.refused', { e: e instanceof Error ? e.message : String(e) })));
+      await (next ? setSecret(SEARCH_KEY, next) : deleteSecret(SEARCH_KEY)).catch((e: unknown) => Promise.reject(t('ai.provider.storeFailed', { e: String(e) })));
+      setHas(!!next);
+      setEditing(false);
+      setKey('');
+    } catch (e) {
+      setProblem(String(e));
+    }
+    setBusy(false);
+  };
+  if (has === null) return null;
+  return (
+    <div data-search-key className="mt-5 space-y-2">
+      <div className="text-body font-medium">{t('ai.search.title')}</div>
+      <p className={`text-label ${dim}`}>{t(has ? 'ai.search.on' : 'ai.search.off')}</p>
+      {editing ? (
+        <form className="flex flex-wrap items-center gap-2" noValidate onSubmit={(e) => (e.preventDefault(), key.trim() && void store(key.trim()))}>
+          <input type="password" aria-label={t('ai.search.key')} placeholder={t('ai.search.key')} autoComplete="off" autoFocus className={`${field} min-w-[12rem] flex-1 [&::-ms-reveal]:hidden`} value={key} onChange={(e) => setKey(e.target.value)} />
+          <button type="submit" className={primary} disabled={busy || !key.trim()}>{t(busy ? 'ai.provider.testing' : 'ai.provider.save')}</button>
+          <button type="button" className={smallButton} onClick={() => (setEditing(false), setKey(''), setProblem(''))}>{t('common.cancel')}</button>
+        </form>
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <button type="button" className={smallButton} onClick={() => setEditing(true)}>{t(has ? 'ai.search.change' : 'ai.search.add')}</button>
+          {has && <button type="button" className={link} disabled={busy} onClick={() => void store('')}>{t('ai.provider.remove')}</button>}
+          <button type="button" className={link} onClick={() => void openExternal('https://app.tavily.com')}>{t('ai.provider.getKey')}</button>
+        </div>
+      )}
+      {problem && <p role="alert" className="text-label text-[var(--color-blocked-text)] [overflow-wrap:anywhere]">{problem}</p>}
     </div>
   );
 }
@@ -171,7 +220,7 @@ function Form({ provider, onDone }: { provider?: Provider; onDone: () => void })
       </label>
       <label className={line}>
         <span className={dim}>{t('ai.provider.url')}</span>
-        <input className={field} value={url} spellCheck={false} placeholder="https://…/v1" onChange={(e) => edit(setUrl)(e.target.value)} />
+        <input className={field} value={url} spellCheck={false} placeholder={from?.url ?? 'https://…/v1'} onChange={(e) => edit(setUrl)(e.target.value)} />
       </label>
       <div className={line}>
         <label htmlFor="ai-provider-key" className={dim}>{t('ai.provider.key')}</label>

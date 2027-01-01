@@ -138,6 +138,8 @@ export interface ToolContext {
   dateAsked?: string;
   /** Told of every call before it runs, so the chat can show it. */
   onTool?: (name: string, args: Record<string, unknown>) => void;
+  /** The service's own search, where it has one; otherwise webTools.ts. */
+  search?: (query: string) => Promise<string>;
   /** Told when a web search has come back with results. */
   onFound?: (found: string) => void;
   /** Which addresses may be opened; without it, any public one. */
@@ -483,7 +485,7 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: 'outline_plan',
     description:
-      '搭建成体系的多步骤主题/项目之前，**先用它把你打算怎么拆解写成缩进大纲**（父任务 + 有序子任务 + 估时 + 依赖），提交审视。它会回一份自检清单——你据此修订后再用 create_task / link_* 落成提议。这是"先草拟、自我检查、再动手"的强制一步，确保每个子任务都是做完能检查的结果。几小时内能做完的单个任务不必用。',
+      '一次要建八件以上任务时，先把打算怎么拆写成缩进大纲（父任务 + 有序子任务 + 估时 + 依赖），它会回一份自检清单，照着修订后再用 create_task / link_* 落成。任务不多时不必用。',
     parameters: {
       type: 'object',
       properties: {
@@ -536,15 +538,15 @@ export const TOOL_DEFS: ToolDef[] = [
         title: { type: 'string' },
         doneWhen: {
           type: 'string',
-          description: '完成标准：做到什么就算完，一句话、能检查（如「习题全部做完并核对答案」）。凡是真正要动手做的任务都填；纯统领的父任务可空。',
+          description: '完成标准，同 create_task',
         },
-        project: { type: 'string', description: '长期项目的名称（一个产品、一个仓库、一份持续更新的作品），与目标无关，子任务自动沿用。只在任务确实属于某个长期项目时填，写法与已有项目一致；传空字符串清除。' },
+        project: { type: 'string', description: '所属长期项目，同 create_task；传空字符串清除' },
         status: { type: 'string', enum: STATUSES },
         type: { type: 'string' },
         estimateMinutes: {
           type: 'number',
           description:
-            '估时（分钟）。**只填这个任务自己那部分活**——子任务的时间由 app 自动累加。**严禁**为了让父任务的数字"对上"子任务之和而去改父任务估时：那是重复计算，而且 app 早就替你加好了（见 get_task 的 estimateTotalMin）。',
+            '估时（分钟），只填这个任务自己那部分活。**不要**为了让父任务的数字对上子任务之和而改它，合计由 app 加好（get_task 的 estimateTotalMin）。',
         },
         deadlineIso: {
           type: 'string',
@@ -556,7 +558,7 @@ export const TOOL_DEFS: ToolDef[] = [
           type: 'string',
           enum: ['ok', 'tight', 'overdue'],
           description:
-            '目标的可行性判断（仅对无父任务的顶层目标有意义）：ok=节奏正常 / tight=时间偏紧需要全力 / overdue=按现在的节奏会超期、建议拆任务或后挪 deadline。判断方法：目标的 estimateTotalMin（app 已把整棵子树加好）扣掉已完成的部分 vs 剩余天数。',
+            '目标的可行性判断（仅对无父任务的顶层目标有意义）：ok=节奏正常 / tight=偏紧 / overdue=按现在的节奏会超期。判断方法见规则 3。',
         },
         feasibilityNote: {
           type: 'string',
@@ -727,7 +729,7 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: 'notebook',
     description:
-      '你自己的记事本，立即生效，无需用户批准。记你答应过要做的事、要在某个时候回头问或查的事、在等什么结果。用户自己要做的事不记在这里（用 create_task），关于用户的长期事实也不记在这里（用 remember）。现有记事见「你的记事本」一节。',
+      '你自己的记事本，立即生效，无需用户批准。记你答应过要做的事、要在某个时候回头问或查的事、在等什么结果。用户自己要做的事、现在就能办的事不记在这里（用 create_task，或当场办掉），关于用户的长期事实也不记在这里（用 remember）。现有记事见「你的记事本」一节。',
     parameters: {
       type: 'object',
       properties: {
@@ -972,11 +974,12 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: 'fetch_url',
     description:
-      '抓取一个网页并返回正文（HTML 会自动剥掉脚本/样式/导航/页脚等，只保留主体文字）。当 web_search 的摘要不够、或者用户直接给你一个 URL 时使用。返回内容会截断到约 8000 字。',
+      '抓取一个网页并返回正文（HTML 会自动剥掉脚本/样式/导航/页脚等，只保留主体文字）。当 web_search 的摘要不够、或者用户直接给你一个 URL 时使用。一次约 8000 字，没有读完时会注明从哪里接着读。',
     parameters: {
       type: 'object',
       properties: {
         url: { type: 'string', description: '完整的 http(s) URL' },
+        from: { type: 'number', description: '从第几个字符读起，接着上次读时用' },
         maxChars: { type: 'number', description: '正文最大字符数，默认 8000' },
       },
       required: ['url'],
@@ -998,7 +1001,7 @@ export const TOOL_DEFS: ToolDef[] = [
   },
   {
     name: 'engagements',
-    description: '今天页的「今日行程」（需已开启该功能）：由他主持的走访、例会、听取汇报、视察、裁定。他要添加一场、取消一场，或说已经看过、听过某一场时用。',
+    description: '今天页的「今日行程」：由他主持的走访、例会、听取汇报、视察、裁定，每一场都是某个任务的一步。他要添加一场、取消一场，或说已经看过、听过某一场时用。',
     parameters: {
       type: 'object',
       properties: {
@@ -1009,7 +1012,7 @@ export const TOOL_DEFS: ToolDef[] = [
         question: { type: 'string', description: '到场要弄清或定下的一个问题，与他的目标有关' },
         minutes: { type: 'number' },
         url: { type: 'string', description: '他给出的，或本次查到的网址' },
-        task: { type: 'string', description: '相关任务的 id' },
+        task: { type: 'string', description: 'add 必填：它是哪个任务的一步（任务 id）。没有合适的任务，先 create_task 设一个一两周内做得完的，再用返回的编号' },
       },
       required: ['action'],
       additionalProperties: false,
@@ -1017,6 +1020,20 @@ export const TOOL_DEFS: ToolDef[] = [
   },
   ...RECORD_TOOLS,
 ];
+
+/** What is of no use while its feature is off. Each tool's description is paid
+ *  for with every request, so these are offered only with the feature on. */
+const NEEDS: Partial<Record<string, readonly FeatureKey[]>> = {
+  get_stack: ['stack'], update_stack: ['stack'],
+  get_schedule: ['schedule'], schedule_note: ['schedule'],
+  write_diary: ['diary'],
+  timer: ['timer'], log_time: ['timer'],
+  log_game: ['game'], rate_session: ['game'], get_records: ['timer', 'game'],
+  engagements: ['preside'],
+};
+/** The tools for someone with these features on. */
+export const toolsFor = (features: readonly FeatureKey[]): ToolDef[] =>
+  TOOL_DEFS.filter((d) => NEEDS[d.name]?.some((k) => features.includes(k)) ?? true);
 
 /** Execute a tool call against the context. Read tools return data; write
  *  tools push a ChangeOp and return a short confirmation (incl. any tempId).
@@ -1988,8 +2005,10 @@ underwayWithoutDoneWhen: { hint: '进行中或今天要做、但没写完成标�
       const items = agenda.theAgenda().day === day ? agenda.theAgenda().items : [];
       if (a.action === 'list') return items.map((x) => `- [${x.id}] ${x.doneAt ? '（已出席）' : ''}${x.title}：${x.question}`).join('\n') || '今天没有行程';
       if (a.action === 'add') {
-        if (a.task && !ctx.byId.has(String(a.task))) return '错误：没有这个任务';
-        const added = await agenda.arrange(day, a);
+        // A task proposed in this very reply has no id yet: the day makes it, or finds it by its title.
+        const made = ctx.ops.find((o) => o.kind === 'createTask' && o.tempId === a.task);
+        if (!made && !ctx.byId.has(String(a.task))) return '错误：task 须是已有的任务，或本轮 create_task 返回的编号';
+        const added = await agenda.arrange(day, made?.kind === 'createTask' ? { ...a, task: undefined, stage: { title: made.title, doneWhen: made.doneWhen ?? a.question, minutes: made.estimateMinutes } } : a);
         if (!added) return '错误：kind、title、question 都要写明';
         ctx.wrote++;
         return '已列入今日行程';
@@ -2025,7 +2044,7 @@ underwayWithoutDoneWhen: { hint: '进行中或今天要做、但没写完成标�
       const query = String(a.query ?? '').trim();
       if (!query) return '错误：query 不能为空';
       const limit = typeof a.limit === 'number' && a.limit > 0 ? Math.round(a.limit) : 5;
-      const found = await webSearch(query, limit);
+      const found = (await ctx.search?.(query).catch((e: unknown) => (console.warn('[search]', e), ''))) || (await webSearch(query, limit));
       if (!found.startsWith('[web_search]')) ctx.onFound?.(found);
       return found;
     }
@@ -2036,7 +2055,8 @@ underwayWithoutDoneWhen: { hint: '进行中或今天要做、但没写完成标�
       const maxChars =
         typeof a.maxChars === 'number' && a.maxChars > 0 ? Math.round(a.maxChars) : undefined;
       if (ctx.mayOpen && !ctx.mayOpen(url)) return '错误：只能打开列出的或搜索到的网址';
-      const page = await (ctx.readPage?.(url) ?? fetchUrl(url, maxChars));
+      const from = typeof a.from === 'number' && a.from > 0 ? Math.round(a.from) : 0;
+      const page = await (ctx.readPage?.(url) ?? fetchUrl(url, maxChars, from));
       if (page && !page.startsWith('[fetch_url]')) ctx.onPage?.(url, page);
       return page || '[fetch_url] empty page';
     }

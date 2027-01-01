@@ -15,6 +15,8 @@ import { ICON } from '@/lib/iconSize';
 import { tip } from '../ui/tip';
 import { Popover } from '../ui/Popover';
 import { dim, head } from '../desk/parts';
+import { TimerCell } from '../TimerCell';
+import type { Timing } from './StartTimer';
 
 const DAY_MS = 86_400_000;
 /** The days to come that are laid out on the page; further off, the blueprint. */
@@ -31,7 +33,8 @@ export function useDayName(): (day: number, long?: true) => string {
 
 /** What the coming days would hold, worked out from the tasks each time. A card
  *  moved to another day stays there; the rest arranges itself around it. */
-export function Ahead({ plan, tasks, goalTitle, onPut, onSelect }: {
+export function Ahead({ plan, tasks, goalTitle, timing, onPut, onSelect }: {
+  timing: Timing;
   plan: Outlook;
   tasks: Task[];
   goalTitle: (id: string) => string | undefined;
@@ -58,14 +61,15 @@ export function Ahead({ plan, tasks, goalTitle, onPut, onSelect }: {
       </div>
       <div className="mt-3 grid grid-cols-1 divide-y divide-[var(--color-border)] border-y border-[var(--color-border)] @3xl:grid-cols-6 @3xl:divide-x @3xl:divide-y-0">
         {days.map((d) => (
-          <DayColumn key={d} day={d} today={plan.day} before={new Set((plan.days.get(d - DAY_MS) ?? []).map((x) => x.id))} shares={(plan.days.get(d) ?? []).filter((x) => byId.has(x.id))} due={due.get(d) ?? []} ends={plan.ends} byId={byId} goalTitle={goalTitle} onPut={onPut} onSelect={onSelect} />
+          <DayColumn key={d} day={d} today={plan.day} before={new Set((plan.days.get(d - DAY_MS) ?? []).map((x) => x.id))} shares={(plan.days.get(d) ?? []).filter((x) => byId.has(x.id))} due={due.get(d) ?? []} ends={plan.ends} byId={byId} goalTitle={goalTitle} timing={timing} onPut={onPut} onSelect={onSelect} />
         ))}
       </div>
     </section>
   );
 }
 
-function DayColumn({ day, today, before, shares, due, ends, byId, goalTitle, onPut, onSelect }: {
+function DayColumn({ day, today, before, shares, due, ends, byId, goalTitle, timing, onPut, onSelect }: {
+  timing: Timing;
   day: number;
   today: number;
   /** What the day before holds. */
@@ -100,7 +104,7 @@ function DayColumn({ day, today, before, shares, due, ends, byId, goalTitle, onP
           );
         })}
         {(all ? shares : shares.slice(0, SHOWN)).map((x) => (
-          <Card key={x.id} share={x} day={day} today={today} task={byId.get(x.id)!} goal={goalTitle(x.id)} more={!x.pinned && before.has(x.id)} onPut={onPut} onSelect={onSelect} />
+          <Card key={x.id} share={x} day={day} today={today} task={byId.get(x.id)!} goal={goalTitle(x.id)} more={!x.pinned && before.has(x.id)} timing={timing} onPut={onPut} onSelect={onSelect} />
         ))}
         {!all && shares.length > SHOWN && (
           <button type="button" onClick={() => setAll(true)} className="rounded px-1.5 py-0.5 text-caption text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]">
@@ -112,7 +116,8 @@ function DayColumn({ day, today, before, shares, due, ends, byId, goalTitle, onP
   );
 }
 
-function Card({ share, day, today, task, goal, more, onPut, onSelect }: {
+function Card({ share, day, today, task, goal, more, timing, onPut, onSelect }: {
+  timing: Timing;
   share: DayShare;
   /** Already on the day before: the same task going on, said in a line. */
   more?: boolean;
@@ -143,6 +148,7 @@ function Card({ share, day, today, task, goal, more, onPut, onSelect }: {
         <span className="whitespace-nowrap text-caption tabular-nums text-[var(--color-fg-dim)]">{spoken(t, share.min)}</span>
         <span className="ml-auto flex items-center">
           {share.pinned && <Pin size={ICON.sm} className="text-[var(--color-accent)]" aria-label={t('ahead.pinned')} {...tip(t('ahead.pinned'))} />}
+          {!more && <TimerCell taskId={task.id} isActive={timing.activeId === task.id} onStart={timing.onStart} onStop={timing.onStop} />}
           <MoveTo taskId={task.id} from={day} today={today} pinned={!!share.pinned || share.wanted !== undefined} onPut={onPut} small />
         </span>
       </div>

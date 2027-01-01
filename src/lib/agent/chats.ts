@@ -25,7 +25,8 @@ import { assistantName } from '@/lib/assistant';
 import { buildOnboardingPrompt, buildSystemPrompt, runAgent, stampMessageTimes } from './loop';
 import { forgetTopics } from './topics';
 import { summarizeConversation } from './summarize';
-import { createToolContext } from './tools';
+import { tasksNote, withSituation } from './situation';
+import { createToolContext, toolsFor } from './tools';
 
 /**
  * The one conversation with the assistant, and the reply being written in it
@@ -54,8 +55,10 @@ const OLD_CHAT = 'certain.agentChat.v1';
 const OLD_SUMMARY = 'certain.agentSummary.v1';
 const OLD_DRAFTS = 'certain.agentDrafts.v1';
 
-/** Messages sent word for word at most, on top of the summary. */
-const SEND_WINDOW = 24;
+/** Messages sent word for word at most, on top of the summary. No fewer than
+ *  `SUMMARY_TRIGGER`: a window that slides changes the start of the request with
+ *  every message, and nothing of it can come from the provider's cache. */
+const SEND_WINDOW = 28;
 /** Fold older messages into the summary once this many are not in it yet;
  *  `SUMMARY_KEEP` recent ones stay verbatim. */
 const SUMMARY_TRIGGER = 28;
@@ -607,23 +610,30 @@ async function reply(global: boolean, own?: { matter: string; key: string }): Pr
     const self = selfNote();
     const care = await careNote({ tasks: e.tasks, index: e.index, blocks: e.blocks, prefs, memory: e.memory, now: Date.now() }).catch(() => '');
     const system =
-      buildSystemPrompt(e.typeOptions, e.memory, rules, assistantName(prefs)) +
+      buildSystemPrompt(e.typeOptions, e.memory, rules, assistantName(prefs), ctx.modules) +
       `\n\n${featureNote(featuresOf(prefs), (k) => t(k))}` +
       (prefs.onboarded ? '' : `\n\n${buildOnboardingPrompt()}`) +
-      (care && `\n\n${care}`) +
-      (featureOn(prefs, 'preside') ? `\n\n${presideNote(planDayOf(Date.now(), prefs.dayStartHour))}` : '') +
-      `\n\n${[rhythmNote(prefs.paceSegments, t), places].filter(Boolean).join('\n')}` +
-      `\n\n${notebookNote(theNotes(), Date.now(), (id) => ctx.byId.get(id)?.title)}` +
-      (self && `\n\n=== 你自己 ===\n${self}`) +
-      `\n\n${[approvalNote(prefs.approval, decisions(messages, e.tasks)), craftNote()].filter(Boolean).join('\n\n')}` +
       (summary.trim() ? `\n\n=== 你们更早谈过的（摘要；原话用 recall 查） ===\n${summary.trim()}` : '');
+    // What changes from one message to the next rides on the last of them, so
+    // that everything before it can come from the provider's cache (4.9).
+    const situation = [
+      await tasksNote(ctx),
+      care,
+      featureOn(prefs, 'preside') ? presideNote(planDayOf(Date.now(), prefs.dayStartHour)) : '',
+      [rhythmNote(prefs.paceSegments, t), places].filter(Boolean).join('\n'),
+      notebookNote(theNotes(), Date.now(), (id) => ctx.byId.get(id)?.title),
+      self && `=== 你自己 ===\n${self}`,
+      approvalNote(prefs.approval, decisions(messages, e.tasks)),
+      craftNote(),
+    ].filter(Boolean).join('\n\n');
     const result = await runAgent({
       provider: ai,
-      messages: stampMessageTimes([
+      tools: toolsFor(ctx.modules),
+      messages: withSituation(stampMessageTimes([
         { role: 'system', content: system },
         ...history.slice(summarized).slice(-SEND_WINDOW).map(withReferences),
         ...(own ? [{ role: 'user' as const, content: own.matter, at: Date.now() }] : []),
-      ]),
+      ]), situation),
       ctx,
       signal: mine.abort.signal,
       // A new model call: what it said before calling tools becomes a step.

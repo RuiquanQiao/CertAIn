@@ -206,7 +206,8 @@ VITE_AI_BASE_URL=https://api.openai.com/v1
 VITE_AI_API_KEY=sk-...
 VITE_AI_MODEL=gpt-4o-mini   # 初始模型；其余模型可在应用内选择
 
-# 可选：用 Tavily 做联网搜索（不配则抓取 DuckDuckGo 的 HTML 页面）
+# 可选：API 方式下用 Tavily 做联网搜索（也可在设置的「AI 服务」中填写；
+# Claude Code 与 Claude API 自带搜索）
 VITE_TAVILY_API_KEY=tvly-...
 ```
 

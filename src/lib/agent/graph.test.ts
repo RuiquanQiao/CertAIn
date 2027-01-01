@@ -106,16 +106,14 @@ describe('LangGraph agent matches the hand-written loop', () => {
     expect(graph.result.ops.map((o) => o.kind)).toEqual(['createTask', 'createTask', 'linkPrecedes']);
   });
 
-  it('stops after maxSteps model calls even if the model keeps calling tools', async () => {
-    const { loop, graph } = await runBoth(
-      [{ content: '', toolCalls: [call('x', 'search_tasks', { query: '简历' })] }],
-      3,
-    );
-    expect(graph.seen).toHaveLength(3);
-    expect(loop.seen).toHaveLength(3);
+  it('answers with what it has once the steps are used up', async () => {
+    const look: ChatResult = { content: '', toolCalls: [call('x', 'search_tasks', { query: '简历' })] };
+    const { loop, graph } = await runBoth([look, look, look, { content: '目前查到这些。', toolCalls: [call('y', 'search_tasks', { query: '又' })] }], 3);
+    expect(graph.seen).toHaveLength(4);
+    expect(graph.seen).toEqual(loop.seen);
+    expect(graph.seen[3]!.at(-1)).toMatchObject({ role: 'user', content: expect.stringContaining('次数已用完') });
+    expect(graph.result.text).toBe('目前查到这些。');
     expect(graph.result.messages).toEqual(loop.result.messages);
-    expect(graph.result.text).toBe('');
-    expect(graph.result.usage).toBeUndefined();
   });
 
   it('answers in one call when the model needs no tools', async () => {

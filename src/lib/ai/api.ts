@@ -29,6 +29,9 @@ export interface ApiModel {
   /** Effort levels it takes; empty when there is no such setting. */
   efforts: string[];
   defaultEffort?: string;
+  /** It thinks as much as it sees fit, and cannot be told not to. */
+  adaptive?: boolean;
+  maxOutput?: number;
 }
 
 export interface Preset {
@@ -42,6 +45,8 @@ export interface Preset {
   /** Used until the user picks one. */
   first?: string;
   noKey?: boolean;
+  /** Spoken to in its own way (anthropicProvider.ts) instead of OpenAI's. */
+  claude?: boolean;
 }
 export const PRESETS: Preset[] = [
   { id: 'deepseek', name: { zh: 'DeepSeek', en: 'DeepSeek' }, url: 'https://api.deepseek.com/v1', keys: 'https://platform.deepseek.com/api_keys', first: 'deepseek-flash' },
@@ -49,12 +54,14 @@ export const PRESETS: Preset[] = [
   { id: 'qwen', name: { zh: '通义千问（阿里云百炼）', en: 'Qwen (Alibaba Cloud)' }, url: 'https://dashscope.aliyuncs.com/compatible-mode/v1', keys: 'https://bailian.console.aliyun.com/?tab=model#/api-key' },
   { id: 'zhipu', name: { zh: '智谱 GLM', en: 'Zhipu GLM' }, url: 'https://open.bigmodel.cn/api/paas/v4', keys: 'https://bigmodel.cn/usercenter/proj-mgmt/apikeys' },
   { id: 'siliconflow', name: { zh: '硅基流动', en: 'SiliconFlow' }, url: 'https://api.siliconflow.cn/v1', keys: 'https://cloud.siliconflow.cn/account/ak' },
+  { id: 'anthropic', name: { zh: 'Claude（Anthropic）', en: 'Claude (Anthropic)' }, url: 'https://api.anthropic.com', keys: 'https://platform.claude.com/settings/keys', first: 'claude-opus-5-6', claude: true },
   { id: 'openai', name: { zh: 'OpenAI', en: 'OpenAI' }, url: 'https://api.openai.com/v1', keys: 'https://platform.openai.com/api-keys' },
   { id: 'gemini', name: { zh: 'Google Gemini', en: 'Google Gemini' }, url: 'https://generativelanguage.googleapis.com/v1beta/openai', keys: 'https://aistudio.google.com/apikey' },
   { id: 'openrouter', name: { zh: 'OpenRouter', en: 'OpenRouter' }, url: 'https://openrouter.ai/api/v1', keys: 'https://openrouter.ai/settings/keys', check: '/key' },
   { id: 'ollama', name: { zh: 'Ollama（本机）', en: 'Ollama (this computer)' }, url: 'http://localhost:11434/v1', noKey: true },
 ];
 const presetOf = (p: { preset?: string }) => PRESETS.find((x) => x.id === p.preset);
+export const isClaudeApi = (p: { preset?: string }): boolean => !!presetOf(p)?.claude;
 
 /** What the user typed, as the address requests are built on; null if it is none. */
 export function cleanUrl(raw: string): string | null {
@@ -171,8 +178,27 @@ export function parseModels(raw: unknown): ApiModel[] {
   return chat.length ? chat : all;
 }
 
+const LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
+/** Claude's own list says what each model can do. */
+export const fromClaude = (m: { id: string; display_name: string; max_tokens: number | null; lifecycle?: string; capabilities: null | { image_input: { supported: boolean }; effort: { supported: boolean } & { [L in (typeof LEVELS)[number]]: { supported: boolean } | null }; thinking: { types: { adaptive: { supported: boolean } } } } }): ApiModel => {
+  const c = m.capabilities;
+  return {
+    id: m.id,
+    name: m.display_name || m.id,
+    efforts: c?.effort.supported ? LEVELS.filter((l) => c.effort[l]?.supported) : [],
+    ...(c ? { images: c.image_input.supported, adaptive: c.thinking.types.adaptive.supported } : {}),
+    ...(m.max_tokens ? { maxOutput: m.max_tokens } : {}),
+  };
+};
+
 /** Ask a service what it offers, with this key. Throws ApiError. */
 export async function askModels(p: Omit<Provider, 'id'>, key: string): Promise<ApiModel[]> {
+  if (isClaudeApi(p)) {
+    const { askClaudeModels } = await import('./anthropicProvider');
+    const got = (await askClaudeModels(p.name, p.url, key)).filter((m) => m.lifecycle !== 'retired').map(fromClaude);
+    if (!got.length && !p.model) throw new ApiError(-1, p.name, '');
+    return got;
+  }
   const init: RequestInit = { headers: key ? { Authorization: `Bearer ${key}` } : {}, signal: AbortSignal.timeout(20_000) };
   const ask = async (path: string) => {
     try {
@@ -240,6 +266,17 @@ export function apiPick(): Picked | null {
   }
   return null;
 }
+const SMALL = /(^|[-_/.:])(flash|mini|nano|lite|haiku|air|turbo)(?=$|[-_/.:\d])/i;
+/** "claude", "gpt", "qwen": a service that resells others has many families. */
+const family = (id: string) => (/^(?:.*\/)?([a-z]+)/i.exec(id)?.[1] ?? id).toLowerCase();
+/** The newest small model of the same make as `picked`; itself when it is one
+ *  already, or when the service has none that can be told by its name. */
+export function smallOf(picked: Picked): ApiModel {
+  const { provider, model } = picked;
+  if (SMALL.test(model.id)) return model;
+  const small = modelsOf(provider).filter((m) => SMALL.test(m.id) && family(m.id) === family(model.id));
+  return small.sort((a, b) => b.id.localeCompare(a.id, 'en', { numeric: true }))[0] ?? model;
+}
 export const setApiPick = (provider: string, model: string) => writeSetting(PICK_KEY, JSON.stringify({ provider, model }));
 
 /** '' = the model's own default, 'none' = no thinking. Only what the picked
@@ -247,7 +284,7 @@ export const setApiPick = (provider: string, model: string) => writeSetting(PICK
 export function apiEffort(): string {
   const e = readSetting(EFFORT_KEY);
   const efforts = apiPick()?.model.efforts ?? [];
-  return efforts.length && (e === 'none' || efforts.includes(e)) ? e : '';
+  return efforts.length && ((e === 'none' && !apiPick()?.model.adaptive) || efforts.includes(e)) ? e : '';
 }
 export const setApiEffort = (e: string) => writeSetting(EFFORT_KEY, e);
 

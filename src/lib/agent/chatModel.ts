@@ -73,6 +73,8 @@ export class ProviderChatModel extends BaseChatModel<ProviderChatModelCallOption
       tool_calls: res.toolCalls.map((c) => ({ id: c.id, name: c.name, args: c.arguments, type: 'tool_call' })),
       additional_kwargs: {
         ...(res.reasoning !== undefined ? { reasoning_content: res.reasoning } : {}),
+        ...(res.raw !== undefined ? { raw: res.raw } : {}),
+        broken: Object.fromEntries(res.toolCalls.flatMap((c) => (c.broken !== undefined ? [[c.id, c.broken]] : []))),
         call_extras: Object.fromEntries(res.toolCalls.flatMap((c) => (c.extra !== undefined ? [[c.id, c.extra]] : []))),
       },
       usage_metadata: res.usage ? toUsageMetadata(res.usage) : undefined,

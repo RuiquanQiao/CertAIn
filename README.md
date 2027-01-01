@@ -210,7 +210,8 @@ VITE_AI_BASE_URL=https://api.openai.com/v1
 VITE_AI_API_KEY=sk-...
 VITE_AI_MODEL=gpt-4o-mini   # the one to start with; the app lists the rest
 
-# Optional: Tavily for web search (otherwise DuckDuckGo's HTML page is used)
+# Optional: Tavily for web search with an API (can also be entered in Settings → AI;
+# Claude Code and the Claude API search by themselves)
 VITE_TAVILY_API_KEY=tvly-...
 ```
 

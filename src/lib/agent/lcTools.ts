@@ -37,8 +37,10 @@ export function createAgentTools(ctx: ToolContext, defs: ToolDef[] = TOOL_DEFS):
  * the model as an error message naming the tool, so it can fix the call and
  * send it again — the same way LangGraph's `ToolNode` reports tool errors.
  */
-export async function runToolCall(tools: StructuredToolInterface[], call: LcToolCall): Promise<ToolMessage> {
+/** `broken`: what the model sent where JSON was due. */
+export async function runToolCall(tools: StructuredToolInterface[], call: LcToolCall, broken?: string): Promise<ToolMessage> {
   const id = call.id ?? '';
+  if (broken !== undefined) return new ToolMessage({ content: `错误：${call.name} 的参数不是有效的 JSON，没有执行，请重发这一次调用；内容很长时分成几次。收到的开头：${broken}`, tool_call_id: id, name: call.name, status: 'error' });
   const t = tools.find((x) => x.name === call.name);
   if (!t) return new ToolMessage({ content: `错误：未知工具 ${call.name}`, tool_call_id: id, name: call.name });
   try {

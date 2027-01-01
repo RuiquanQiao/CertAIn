@@ -3,7 +3,10 @@ import type { Task, TaskRelation, TaskTypeOption } from '@/types/domain';
 import type { ChatMessage } from '@/lib/ai/provider';
 import { buildTaskTreeIndex } from '@/lib/taskTree';
 import { buildSystemPrompt, stampMessageTimes } from './loop';
-import { TOOL_DEFS, createToolContext, executeTool } from './tools';
+import { textForModel } from './attachments';
+import { tasksNote, withSituation } from './situation';
+import { TOOL_DEFS, createToolContext, executeTool, toolsFor } from './tools';
+import { ALL_EXTRAS, ALL_VIEWS, BASIC_VIEWS, EVERYDAY_VIEWS, type FeatureKey } from '@/lib/modules';
 
 /**
  * Token budget of agent turns, measured offline (no API call).
@@ -91,25 +94,27 @@ const IMAGE_TOKENS = 765;
 
 /** What one message looks like on the wire, for prefix comparison. */
 function wireKey(m: ChatMessage): string {
-  return JSON.stringify([m.role, m.content, m.attachments?.map((a) => a.text), m.images, m.toolCalls, m.toolCallId]);
+  return JSON.stringify([m.role, textForModel(m), m.images, m.toolCalls, m.toolCallId]);
 }
 
 function messageTokens(m: ChatMessage): number {
-  let n = estimateTokens(m.content ?? '');
-  for (const a of m.attachments ?? []) n += estimateTokens(a.text ?? '');
+  let n = estimateTokens(textForModel(m));
   n += (m.images?.length ?? 0) * IMAGE_TOKENS;
   if (m.toolCalls) n += estimateTokens(JSON.stringify(m.toolCalls));
   return n;
 }
 
+/** What changes with every message (notebook, permissions, work log…), about as
+ *  long as it gets in everyday use. */
+const notes = (turn: number) => `=== 你的记事本 ===\n第 ${turn} 次\n${'- [n1] 周五问面试进展（2026-10-23 18:00）\n'.repeat(25)}`;
+
 /**
- * How the request was built before 2026-10-22, for the before/after table:
- * the clock sat at the top of the system prompt and list_tasks printed every
- * finished subtree in full.
+ * Two ways to build the request: `naive` with everything that changes at the
+ * front of it, every tool offered and the finished tasks spelled out; `current`
+ * as the app does it.
  */
-const LEGACY = { clockInSystem: true, expandDone: true };
-const CURRENT = { clockInSystem: false, expandDone: false };
-type Mode = typeof LEGACY;
+type Mode = 'naive' | 'current';
+const FEATURES: FeatureKey[] = [...EVERYDAY_VIEWS, 'timer'];
 
 /**
  * Two consecutive turns five minutes apart, four model calls each. A request's
@@ -119,12 +124,12 @@ type Mode = typeof LEGACY;
 async function simulate(mode: Mode) {
   const { tasks, relations } = library();
   const index = buildTaskTreeIndex(tasks, relations);
-  const toolsTokens = estimateTokens(JSON.stringify(TOOL_DEFS));
+  const naive = mode === 'naive';
+  const toolsTokens = estimateTokens(JSON.stringify(naive ? TOOL_DEFS : toolsFor(FEATURES)));
   const memory = ['- 在读新闻传播专业硕士', '- 想投 agent 岗'].join('\n');
   const sent: string[][] = [];
   let prompt = 0;
   let cached = 0;
-  let listTasksTokens = 0;
   let transcript = history();
   const t0 = new Date(2026, 9, 22, 9, 0).getTime();
   transcript.forEach((m, i) => (m.at = t0 - (transcript.length - i) * 60_000));
@@ -140,13 +145,12 @@ async function simulate(mode: Mode) {
       transcript[transcript.length - 1]!.at = now;
     }
     const ctx = createToolContext({ tasks, index, typeOptions: types });
-    const clock = mode.clockInSystem
-      ? `当前时间：2026-10-22 09:${String(turn * 5).padStart(2, '0')}（周四）。\n`
-      : '';
-    const sys: ChatMessage = { role: 'system', content: clock + buildSystemPrompt(types, memory) };
-    const msgs: ChatMessage[] = mode.clockInSystem ? [sys, ...transcript] : stampMessageTimes([sys, ...transcript], now);
+    const clock = naive ? `当前时间：2026-10-22 09:${String(turn * 5).padStart(2, '0')}（周四）。\n` : '';
+    const sys: ChatMessage = { role: 'system', content: clock + buildSystemPrompt(types, memory, [], '助手', naive ? undefined : FEATURES) + (naive ? notes(turn) : '') };
+    const msgs: ChatMessage[] = naive ? [sys, ...transcript] : withSituation(stampMessageTimes([sys, ...transcript], now), `${await tasksNote(ctx)}\n\n${notes(turn)}`);
     const script = [
-      { name: 'list_tasks', arguments: { expandDone: mode.expandDone } },
+      // Told how things stand, it need not look them up first.
+      ...(naive ? [{ name: 'list_tasks', arguments: { expandDone: true } }] : []),
       { name: 'get_task', arguments: { taskId: 'g5' } },
       { name: 'create_task', arguments: { title: '准备 agent 岗面试', parentRef: 'g5' } },
     ];
@@ -169,23 +173,39 @@ async function simulate(mode: Mode) {
       const tc = { id: `c${turn}-${i}`, ...call };
       msgs.push({ role: 'assistant', content: '', toolCalls: [tc] });
       const result = await executeTool(tc, ctx);
-      if (call.name === 'list_tasks') listTasksTokens = estimateTokens(result);
       msgs.push({ role: 'tool', toolCallId: tc.id, content: result });
     }
   }
-  return { prompt, cached, listTasksTokens };
+  return { prompt, cached };
 }
 
 describe('agent request size', () => {
-  it('reports the token budget of two typical turns, before vs after', async () => {
-    const before = await simulate(LEGACY);
-    const after = await simulate(CURRENT);
-    const row = (label: string, r: typeof before) =>
-      `${label}: prompt ≈ ${r.prompt} tok, of which cached ≈ ${r.cached} (${Math.round((r.cached / r.prompt) * 100)}%), uncached ≈ ${r.prompt - r.cached}; list_tasks ≈ ${r.listTasksTokens}`;
-    console.log([row('before', before), row('after ', after)].join('\n'));
-    // Folding finished subtrees must shrink what the agent reads, and moving
-    // the clock off the system prompt must raise the cacheable share.
-    expect(after.listTasksTokens).toBeLessThan(before.listTasksTokens);
-    expect(after.prompt - after.cached).toBeLessThan(before.prompt - before.cached);
+  it('keeps two typical turns to a fraction of what they could cost', async () => {
+    const [naive, current] = [await simulate('naive'), await simulate('current')];
+    // Cached tokens cost about a tenth.
+    const price = (r: typeof naive) => Math.round(r.prompt - r.cached + r.cached / 10);
+    const row = (label: string, r: typeof naive) => `${label}: prompt ≈ ${r.prompt}, cached ${Math.round((r.cached / r.prompt) * 100)}%, charged as ≈ ${price(r)}`;
+    console.log([row('naive  ', naive), row('current', current)].join('\n'));
+    expect(price(current)).toBeLessThan(price(naive) * 0.6);
+    expect(price(current)).toBeLessThan(45_000);
+  });
+
+  it('keeps what every request carries within its budget', () => {
+    const fixed = (f: FeatureKey[]) => estimateTokens(JSON.stringify(toolsFor(f))) + estimateTokens(buildSystemPrompt(types, '', [], '助手', f));
+    const sizes = { basic: fixed(BASIC_VIEWS), everyday: fixed(FEATURES), all: fixed([...ALL_VIEWS, ...ALL_EXTRAS]) };
+    console.log(JSON.stringify(sizes));
+    // A new tool or rule has to earn its place: shorten something before
+    // raising these.
+    expect(sizes.basic).toBeLessThan(17_500);
+    expect(sizes.everyday).toBeLessThan(18_500);
+    expect(sizes.all).toBeLessThan(20_000);
+  });
+
+  it('offers a tool only with the feature it works on', () => {
+    const names = (f: FeatureKey[]) => toolsFor(f).map((d) => d.name);
+    expect(names(BASIC_VIEWS)).not.toEqual(expect.arrayContaining(['write_diary']));
+    expect(names(BASIC_VIEWS).filter((n) => ['timer', 'log_game', 'engagements', 'get_schedule', 'get_stack'].includes(n))).toEqual([]);
+    expect(names([...ALL_VIEWS, ...ALL_EXTRAS])).toHaveLength(TOOL_DEFS.length);
+    expect(buildSystemPrompt(types, '', [], '助手', BASIC_VIEWS)).not.toMatch(/write_diary|log_game|get_stack|get_schedule/);
   });
 });

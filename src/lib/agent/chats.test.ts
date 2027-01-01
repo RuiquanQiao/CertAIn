@@ -177,7 +177,13 @@ describe('waking up for its own notes', () => {
     await loadChats();
     send(text('一'));
     await idle();
-    expect(asked[0]![0]!.content).toContain('[n1] 周五问进展');
+    // On the last message, never in the part that has to stay the same.
+    expect(asked[0]!.at(-1)!.situation).toContain('[n1] 周五问进展');
+    expect(asked[0]![0]!.content).not.toContain('周五问进展');
+    send(text('二'));
+    await idle();
+    expect(asked[1]!.filter((m) => m.situation)).toHaveLength(1);
+    expect(asked[1]![0]!.content).toBe(asked[0]![0]!.content);
   });
 });
 

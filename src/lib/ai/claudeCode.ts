@@ -1,5 +1,5 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
-import { formatAttachmentsForPrompt } from '@/lib/agent/attachments';
+import { textForModel } from '@/lib/agent/attachments';
 import { setClaudeModels, setClaudeUsage } from './source';
 import type { AIProvider, ChatMessage, ChatResult, TokenUsage, ToolCall, ToolDef, ToolRun, ToolRunResult } from './provider';
 
@@ -116,8 +116,7 @@ export function toClaudeInput(messages: ChatMessage[], toolNote: boolean): { sys
     text = '';
   };
   const add = (m: ChatMessage) => {
-    if (m.attachments?.length) text += `${formatAttachmentsForPrompt(m.attachments)}\n\n`;
-    text += m.content || (m.ops?.length ? `（我提议了 ${m.ops.length} 项改动，等待用户确认）` : '（无内容）');
+    text += textForModel(m) || (m.ops?.length ? `（我提议了 ${m.ops.length} 项改动，等待用户确认）` : '（无内容）');
     for (const url of m.images ?? []) {
       const img = /^data:(image\/[\w.+-]+);base64,(.+)$/s.exec(url);
       if (!img) continue;

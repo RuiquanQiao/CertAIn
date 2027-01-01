@@ -1,24 +1,50 @@
-import { apiEffort, apiPick, providerKey } from './api';
-import { OpenAICompatProvider, type ApiOptions } from './openaiProvider';
+import { apiEffort, apiPick, isClaudeApi, providerKey, smallOf, type Picked } from './api';
+import { AnthropicProvider, type AnthropicOptions } from './anthropicProvider';
+import { ApiError } from './http';
+import { OpenAICompatProvider } from './openaiProvider';
 import { ClaudeCodeProvider } from './claudeCode';
 import { aiSource, claudeEffort, claudeModel, claudeModels, claudeState } from './source';
 import type { AIProvider, ChatMessage, ChatResult, TokenUsage, ToolDef, ToolRun, ToolRunResult } from './provider';
 import { store } from '@/db';
 
 /** What to ask the picked model with (api.ts), as things stand now. */
-function apiOptions(): ApiOptions | null {
-  const picked = apiPick();
+function apiOptions(picked: Picked | null = apiPick(), effort = apiEffort()): (AnthropicOptions & { claude: boolean }) | null {
   if (!picked) return null;
   const { provider, model } = picked;
+  const claude = isClaudeApi(provider);
+  const small = claude ? smallOf(picked) : undefined;
   return {
+    claude,
+    ...(small ? { small: { id: small.id, ...(small.adaptive ? { adaptive: true } : {}) } } : {}),
+    ...(model.adaptive ? { adaptive: true } : {}),
+    ...(model.maxOutput ? { maxOutput: model.maxOutput } : {}),
     url: provider.url,
     service: provider.name,
     key: () => providerKey(provider),
     model: model.id,
-    effort: apiEffort(),
+    effort,
     noImages: model.images === false,
     thinks: model.efforts.length > 0,
   };
+}
+
+/** The picked service, spoken to in its own way. */
+class ApiProvider implements AIProvider {
+  private readonly openai: OpenAICompatProvider;
+  private readonly claude: AnthropicProvider;
+  constructor(private readonly options: () => ReturnType<typeof apiOptions>) {
+    this.openai = new OpenAICompatProvider(options);
+    this.claude = new AnthropicProvider(options, (u, model) => void recordUsage(u, model));
+  }
+  private get one(): AIProvider {
+    return this.options()?.claude ? this.claude : this.openai;
+  }
+  isAvailable = () => this.one.isAvailable();
+  describe = () => this.one.describe();
+  chat: AIProvider['chat'] = (o) => this.one.chat(o);
+  get search() {
+    return this.one.search;
+  }
 }
 
 /**
@@ -48,8 +74,11 @@ class LoggingProvider implements AIProvider {
   }): Promise<ChatResult> {
     const model = this.inner.describe(); // what is asked, not what is picked by the time it answers
     const res = await this.inner.chat(opts);
-    await this.log(res.usage, model);
+    await recordUsage(res.usage, model);
     return res;
+  }
+  get search(): AIProvider['search'] {
+    return this.inner.search;
   }
   get run(): AIProvider['run'] {
     const { inner } = this;
@@ -57,28 +86,29 @@ class LoggingProvider implements AIProvider {
     return async (o: ToolRun): Promise<ToolRunResult> => {
       const model = inner.describe();
       const res = await inner.run!(o);
-      await this.log(res.usage, model);
+      await recordUsage(res.usage, model);
       return res;
     };
   }
-  private async log(usage: TokenUsage | undefined, model: string): Promise<void> {
-    if (!usage || !(usage.total > 0)) return;
-    try {
-      await store.recordTokenUsage({
-        at: Date.now(),
-        prompt: usage.prompt,
-        completion: usage.completion,
-        total: usage.total,
-        ...(usage.cached !== undefined ? { cached: usage.cached } : {}),
-        model,
-      });
-    } catch {
-      /* swallow — analytics logging is best-effort */
-    }
+}
+
+async function recordUsage(usage: TokenUsage | undefined, model: string): Promise<void> {
+  if (!usage || !(usage.total > 0)) return;
+  try {
+    await store.recordTokenUsage({
+      at: Date.now(),
+      prompt: usage.prompt,
+      completion: usage.completion,
+      total: usage.total,
+      ...(usage.cached !== undefined ? { cached: usage.cached } : {}),
+      model,
+    });
+  } catch {
+    /* swallow — analytics logging is best-effort */
   }
 }
 
-export const apiProvider: AIProvider = new LoggingProvider(new OpenAICompatProvider(apiOptions));
+export const apiProvider: AIProvider = new LoggingProvider(new ApiProvider(() => apiOptions()));
 const claudeProvider: AIProvider = new LoggingProvider(new ClaudeCodeProvider(() => ({ model: claudeModel()?.value ?? '', effort: claudeEffort() })));
 
 /** The AI the user has chosen (source.ts), looked up at every call. Components
@@ -92,19 +122,38 @@ export const aiProvider: AIProvider = {
   get run() {
     return active().run;
   },
+  get search() {
+    return active().search;
+  },
 };
 /** The one in use now, for work that must finish where it began: another model
  *  picked meanwhile does not change it. */
 export function currentAi(): AIProvider {
   if (aiSource() === 'claude') return claudeProvider;
   const now = apiOptions();
-  return new LoggingProvider(new OpenAICompatProvider(() => now));
+  return new LoggingProvider(new ApiProvider(() => now));
 }
 /** For looking many short things over, where the smallest model does as well:
- *  Haiku in Claude Code. The user's own service has no such list to go by, so
- *  there it is the model they picked. */
+ *  Haiku in Claude Code, and with an API the small model of the same make. */
 export function lightAi(): AIProvider {
-  if (aiSource() !== 'claude') return currentAi();
+  if (aiSource() !== 'claude') {
+    const picked = apiPick();
+    const model = picked && smallOf(picked);
+    const own = currentAi();
+    if (!model || model.id === picked.model.id) return own;
+    const options = apiOptions({ provider: picked.provider, model }, '');
+    const light = new LoggingProvider(new ApiProvider(() => options));
+    return {
+      isAvailable: () => true,
+      describe: () => light.describe(),
+      // Listed is not always allowed: then the one they picked does it.
+      chat: (o) => light.chat(o).catch((e: unknown) => {
+        if (e instanceof ApiError && [400, 403, 404].includes(e.status)) return own.chat(o);
+        throw e;
+      }),
+      ...(own.search ? { search: own.search } : {}),
+    };
+  }
   const haiku = claudeModels().find((m) => /haiku/i.test(m.value));
   return haiku ? new LoggingProvider(new ClaudeCodeProvider(() => ({ model: haiku.value, effort: '' }))) : claudeProvider;
 }

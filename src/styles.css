@@ -584,7 +584,12 @@ textarea.note-title-input::placeholder {
 [data-bubble] .chat-prose > :last-child { margin-bottom: 0; }
 [data-bubble] .chat-prose :is(h1, h2, h3, h4) { margin: 0.9em 0 0.35em; border: none; padding: 0; font-size: var(--text-prose); font-weight: 600; }
 [data-bubble] .chat-prose > :is(h1, h2, h3, h4):first-child { margin-top: 0; }
-[data-bubble] .chat-prose :is(ul, ol) { padding-left: 1.25em; }
+[data-bubble] .chat-prose :is(h1, h2) { font-size: var(--text-heading); }
+[data-bubble] .chat-prose :is(ul, ol) { padding-left: 1.4em; }
+/* Laid out to be taken in at a glance: each point stands by itself. */
+[data-bubble] .chat-prose > :is(ul, ol) > li + li { margin-top: 0.5em; }
+[data-bubble] .chat-prose li::marker { color: var(--color-accent); font-variant-numeric: tabular-nums; }
+[data-bubble] .chat-prose hr { margin: 0.9em 0; }
 .chat-typing { display: inline-flex; flex-shrink: 0; align-items: center; gap: 0.3rem; height: 2.375rem; padding: 0 0.9rem; border-radius: 1rem; background: color-mix(in srgb, var(--color-fg) 6%, transparent); }
 .chat-typing i { width: 0.4rem; height: 0.4rem; border-radius: 50%; background: var(--color-fg-dim); animation: chat-typing 1.2s ease-in-out infinite; }
 .chat-typing i:nth-child(2) { animation-delay: 0.15s; }

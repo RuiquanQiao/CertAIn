@@ -16,16 +16,18 @@
  *
  * Search backend
  * --------------
- * If `VITE_TAVILY_API_KEY` is set we use Tavily (results are pre-chewed for
- * agent consumption — clean snippets, no markup). Otherwise we scrape
- * DuckDuckGo's HTML endpoint, which needs no key and is the only zero-config
- * option that returns usable real-world results.
+ * With a Tavily key (Settings, or `VITE_TAVILY_API_KEY`) we use Tavily (results
+ * are pre-chewed for agent consumption — clean snippets, no markup). Otherwise
+ * we read DuckDuckGo's HTML endpoint, which needs no key but often turns
+ * programs away, and then two open services. Claude Code and Claude's API
+ * search by themselves and do not come here.
  *
  * Output shape
  * ------------
  * Both helpers return short Markdown blocks — that's what `executeTool` is
  * expected to hand back to the model.
  */
+import { getSecret } from '@/lib/ai/secrets';
 
 /** Hard cap on extracted page text per `fetch_url` call so a 5 MB Wikipedia
  *  article doesn't blow out the context window. */
@@ -58,13 +60,28 @@ function extractReadableText(html: string): string {
     doc.querySelector('main') ??
     doc.querySelector('article') ??
     doc.body;
-  const text = (root?.textContent ?? '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n');
-  return text.trim();
+  if (!root) return '';
+  // Headings, lists and table rows keep their shape; without this a page runs
+  // together into one line.
+  const mark = (sel: string, make: (e: Element) => [string, string]) => {
+    for (const e of Array.from(root.querySelectorAll(sel))) {
+      const [before, after] = make(e);
+      e.prepend(before);
+      e.append(after);
+    }
+  };
+  mark('td, th', () => ['', ' | ']);
+  mark('li', () => ['\n- ', '']);
+  mark('h1, h2, h3, h4', (e) => [`\n\n${'#'.repeat(Number(e.tagName[1]))} `, '\n']);
+  mark('p, pre, tr, blockquote, section, dt, dd', () => ['\n', '\n']);
+  for (const e of Array.from(root.querySelectorAll('br'))) e.replaceWith('\n');
+  return (root.textContent ?? '').replace(/[ \t\u00a0]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-function truncate(text: string, cap: number): string {
-  if (text.length <= cap) return text;
-  return text.slice(0, cap) + `\n\n[... truncated at ${cap.toLocaleString()} chars]`;
+function truncate(text: string, cap: number, from: number): string {
+  const part = text.slice(from, from + cap);
+  if (from && !part) return `[已到末尾，全文共 ${text.length} 字符]`;
+  return from + cap < text.length ? `${part}\n\n[未完：全文共 ${text.length} 字符，接着读用 from=${from + cap}]` : part;
 }
 
 /** A page that is certainly not there. One that turns programs away, or cannot
@@ -137,7 +154,7 @@ export async function getPage(address: string, since: { etag?: string; modified?
 
 /** Fetch a URL and return its readable text (or raw body for non-HTML). The
  *  Markdown header announces the source so the model can cite it. */
-export async function fetchUrl(url: string, maxChars: number = FETCH_CHAR_CAP): Promise<string> {
+export async function fetchUrl(url: string, maxChars: number = FETCH_CHAR_CAP, from = 0): Promise<string> {
   let parsed: URL;
   try {
     parsed = new URL(url);
@@ -173,7 +190,7 @@ export async function fetchUrl(url: string, maxChars: number = FETCH_CHAR_CAP): 
     `# ${parsed.toString()}`,
     `*content-type: ${ctype || 'unknown'}*`,
     '',
-    truncate(body, maxChars),
+    truncate(body, maxChars, from),
   ].join('\n');
 }
 
@@ -184,19 +201,19 @@ interface SearchHit {
   snippet: string;
 }
 
-function tavilyKey(): string | null {
-  const k = (import.meta.env.VITE_TAVILY_API_KEY as string | undefined)?.trim();
-  return k && k.length > 0 ? k : null;
+/** Where the user's key for it is kept (Settings, AI services). */
+export const SEARCH_KEY = 'search-tavily';
+async function tavilyKey(): Promise<string> {
+  return (await getSecret(SEARCH_KEY).catch(() => '')).trim() || (import.meta.env.VITE_TAVILY_API_KEY as string | undefined)?.trim() || '';
 }
 
 /** Tavily's search API: high-quality, pre-snipped results aimed at agent
- *  consumption. Costs ~$0.005/call; opt-in via env. */
-async function searchTavily(query: string, key: string, limit: number): Promise<SearchHit[]> {
+ *  consumption. */
+export async function searchTavily(query: string, key: string, limit: number): Promise<SearchHit[]> {
   const res = await httpFetch('https://api.tavily.com/search', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
     body: JSON.stringify({
-      api_key: key,
       query,
       max_results: limit,
       search_depth: 'basic',
@@ -274,7 +291,7 @@ export async function webSearch(query: string, limit: number = 5): Promise<strin
   const q = query.trim();
   if (!q) return '[web_search] empty query';
   const cap = Math.max(1, Math.min(10, Math.round(limit)));
-  const key = tavilyKey();
+  const key = await tavilyKey();
   let hits: SearchHit[] = [];
   let backend: string;
   try {

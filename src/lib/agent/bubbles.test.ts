@@ -8,6 +8,8 @@ it('a paragraph is a message; a list stays with the line before it', () => {
 });
 it('a document is not cut up, nor a long text into a row of messages', () => {
   for (const doc of ['## 安排\n\n正文', '看代码：\n\n```js\na\n\nb\n```', '| a | b |\n|---|---|\n| 1 | 2 |\n\n完']) expect(bubbles(doc)).toEqual([doc]);
+  const points = '有三件事：\n\n1. **甲**：今天\n2. **乙**：明天\n3. **丙**：不急\n\n先做甲。';
+  expect(bubbles(points)).toEqual([points]);
   const six = Array.from({ length: 6 }, (_, i) => `第 ${i} 段`).join('\n\n');
   expect(bubbles(six)).toEqual([six]);
 });

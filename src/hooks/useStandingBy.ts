@@ -131,10 +131,10 @@ export function useStandingBy(o: Input): void {
             console.warn('[craft]', e);
           });
         }
-        if (ai && Date.now() >= agendaFrom) await watchAgenda(await read(), ai).catch((e: unknown) => {
+        if (ai && Date.now() >= agendaFrom && (await watchAgenda(await read(), ai).catch((e: unknown) => {
           agendaFrom = Date.now() + RETRY_MS;
           console.warn('[agenda]', e);
-        });
+        }))) await latest!.onChange();
         // How a field came to be what it is: minutes of reading, not waited for (5.6).
         if (ai && !drawing && Date.now() >= drawFrom && latest!.prefs.worldWatch > 0) {
           drawing = true;

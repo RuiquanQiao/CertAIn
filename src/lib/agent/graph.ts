@@ -1,10 +1,10 @@
 import { Annotation, END, START, StateGraph, messagesStateReducer, type LangGraphRunnableConfig } from '@langchain/langgraph/web';
 import { BaseCallbackHandler } from '@langchain/core/callbacks/base';
-import { AIMessage, type BaseMessage } from '@langchain/core/messages';
+import { AIMessage, HumanMessage, type BaseMessage } from '@langchain/core/messages';
 import type { StructuredToolInterface } from '@langchain/core/tools';
 import { addUsage, type TokenUsage } from '@/lib/ai/provider';
 import { TOOL_DEFS } from './tools';
-import type { AgentRunResult, RunAgentOptions } from './loop';
+import { MAX_STEPS, WRAP_UP, type AgentRunResult, type RunAgentOptions } from './loop';
 import { ProviderChatModel, usageOf } from './chatModel';
 import { createAgentTools, runToolCall } from './lcTools';
 import { fromLangChain, toLangChain } from './lcMessages';
@@ -18,7 +18,7 @@ import { fromLangChain, toLangChain } from './lcMessages';
  *     START ─▶ model ──(tool calls?)──▶ tools ──(steps left?)──▶ model
  *                 │ no                     │ no
  *                 ▼                        ▼
- *                END                      END
+ *                END ◀──────────────── wrapUp (told so, asked once more)
  *
  * Built from the standard LangChain parts:
  * - **Messages** are LangChain messages (`HumanMessage`, `AIMessage` with
@@ -92,13 +92,25 @@ async function modelNode(state: State, config: LangGraphRunnableConfig) {
 async function toolsNode(state: State, config: LangGraphRunnableConfig) {
   const { tools } = deps(config);
   const results = [];
-  for (const call of lastAI(state)?.tool_calls ?? []) results.push(await runToolCall(tools, call));
+  const last = lastAI(state);
+  const broken = (last?.additional_kwargs?.broken ?? {}) as Record<string, string>;
+  for (const call of last?.tool_calls ?? []) results.push(await runToolCall(tools, call, broken[call.id ?? '']));
   return { messages: results };
+}
+
+/** Out of steps in the middle of things: the user still gets an answer. The
+ *  tools stay in the request (it is the cached part), what it calls is not run. */
+async function wrapUpNode(state: State, config: LangGraphRunnableConfig) {
+  const told = new HumanMessage(WRAP_UP);
+  const reply = (await deps(config).model.invoke([...state.messages, told], config)) as AIMessage;
+  return { messages: [told, new AIMessage({ content: reply.content })], usage: usageOf(reply) };
 }
 
 const agentGraph = new StateGraph(AgentState)
   .addNode('model', modelNode)
   .addNode('tools', toolsNode)
+  .addNode('wrapUp', wrapUpNode)
+  .addEdge('wrapUp', END)
   .addEdge(START, 'model')
   .addConditionalEdges('model', (state) => ((lastAI(state)?.tool_calls?.length ?? 0) > 0 ? 'tools' : END), [
     'tools',
@@ -106,8 +118,8 @@ const agentGraph = new StateGraph(AgentState)
   ])
   .addConditionalEdges(
     'tools',
-    (state, config) => (state.steps < deps(config as LangGraphRunnableConfig).maxSteps ? 'model' : END),
-    ['model', END],
+    (state, config) => (state.steps < deps(config as LangGraphRunnableConfig).maxSteps ? 'model' : 'wrapUp'),
+    ['model', 'wrapUp'],
   )
   .compile();
 
@@ -129,7 +141,7 @@ class StreamToChat extends BaseCallbackHandler {
 }
 
 export async function runAgentGraph(opts: RunAgentOptions): Promise<AgentRunResult> {
-  const maxSteps = opts.maxSteps ?? 8;
+  const maxSteps = opts.maxSteps ?? MAX_STEPS;
   const tools = createAgentTools(opts.ctx, opts.tools ?? TOOL_DEFS);
   const runDeps: RunDeps = { model: new ProviderChatModel(opts.provider).bindTools(tools), tools, maxSteps };
   const input = opts.messages.map(toLangChain);
@@ -141,15 +153,14 @@ export async function runAgentGraph(opts: RunAgentOptions): Promise<AgentRunResu
       signal: opts.signal,
       // Two supersteps per model call (model + tools) plus slack; the router
       // ends the run first, this only catches a routing bug.
-      recursionLimit: maxSteps * 2 + 2,
+      recursionLimit: maxSteps * 2 + 3,
     },
   );
   // The caller's own messages come back as they went in; only what the run
   // added is converted.
   const added = final.messages.slice(input.length).map(fromLangChain);
   const messages = [...opts.messages, ...added];
-  // The run's answer is the last assistant message's prose — empty when the
-  // budget ran out mid tool-calling, which the UI reports as "no reply".
+  // The run's answer is the last assistant message's prose.
   const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
   return { messages, ops: opts.ctx.ops, text: lastAssistant?.content ?? '', usage: final.usage };
 }

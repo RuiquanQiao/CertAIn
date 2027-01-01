@@ -6,9 +6,9 @@ import type {
   ToolCall,
   ToolDef,
 } from './provider';
-import { apiFetch } from './http';
+import { apiFetch, persistently } from './http';
 import { parseWireUsage } from './provider';
-import { formatAttachmentsForPrompt } from '@/lib/agent/attachments';
+import { textForModel } from '@/lib/agent/attachments';
 
 /**
  * Any endpoint that speaks OpenAI's `/chat/completions` format: the services
@@ -82,12 +82,12 @@ export class OpenAICompatProvider implements AIProvider {
     }
 
     const key = await options.key();
-    const res = await apiFetch(options.service, `${options.url}/chat/completions`, {
+    const res = await persistently(() => apiFetch(options.service, `${options.url}/chat/completions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(key ? { Authorization: `Bearer ${key}` } : {}) },
       body: JSON.stringify(body),
       signal,
-    });
+    }), signal);
 
     if (stream && res.body) {
       return this.consumeStream(res.body, onContentDelta!);
@@ -111,7 +111,7 @@ export class OpenAICompatProvider implements AIProvider {
     const toolCalls: ToolCall[] = (msg?.tool_calls ?? []).map((tc, i) => ({
       id: tc.id ?? `call_${i}`,
       name: tc.function?.name ?? '',
-      arguments: parseArgs(tc.function?.arguments),
+      ...parseArgs(tc.function?.arguments),
       ...(tc.extra_content !== undefined ? { extra: tc.extra_content } : {}),
     }));
     // OpenAI-compatible endpoints report token usage in the top-level `usage`
@@ -208,7 +208,7 @@ export class OpenAICompatProvider implements AIProvider {
       .map(([i, tc]) => ({
         id: tc.id ?? `call_${i}`,
         name: tc.name ?? '',
-        arguments: parseArgs(tc.args),
+        ...parseArgs(tc.args),
         ...(tc.extra !== undefined ? { extra: tc.extra } : {}),
       }));
     return { content: content.trim(), toolCalls, usage, reasoning };
@@ -253,13 +253,7 @@ function toWireMessage(m: ChatMessage, noImages?: boolean, thinks?: boolean): Re
   // files as fenced blocks, binaries as a metadata note) and attach images as
   // vision parts. Both are user-only.
   if (m.role === 'user') {
-    const attachmentPrefix =
-      m.attachments && m.attachments.length > 0
-        ? formatAttachmentsForPrompt(m.attachments)
-        : '';
-    const text = attachmentPrefix
-      ? attachmentPrefix + (m.content ? `\n\n${m.content}` : '')
-      : m.content;
+    const text = textForModel(m);
     if (noImages && m.images?.length) {
       return { role: 'user', content: `${text}\n\n（附有 ${m.images.length} 张图片，当前模型不支持查看图片）`.trim() };
     }
@@ -274,12 +268,15 @@ function toWireMessage(m: ChatMessage, noImages?: boolean, thinks?: boolean): Re
   return { role: m.role, content: m.content };
 }
 
-function parseArgs(raw: string | undefined): Record<string, unknown> {
-  if (!raw) return {};
+/** What came instead of JSON (an answer cut off at the length limit, a stray
+ *  quote) is kept, so that the model is told and can send the call again. */
+function parseArgs(raw: string | undefined): Pick<ToolCall, 'arguments' | 'broken'> {
+  if (!raw?.trim()) return { arguments: {} };
   try {
     const v = JSON.parse(raw);
-    return v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
+    if (v && typeof v === 'object' && !Array.isArray(v)) return { arguments: v as Record<string, unknown> };
   } catch {
-    return {};
+    /* below */
   }
+  return { arguments: {}, broken: raw.slice(0, 200) };
 }

@@ -327,7 +327,7 @@ function ApiSettings({ inMenu }: { inMenu?: boolean }) {
           options={[
             // A service that does not say which level it uses by itself.
             ...(defaultEffort ? [] : [{ value: '', label: t('chat.effort.default') }]),
-            ...['none', ...efforts].map((e) => ({ value: e, label: level(e) })),
+            ...[...(apiPick()?.model.adaptive ? [] : ['none']), ...efforts].map((e) => ({ value: e, label: level(e) })),
           ]}
         />
       )}

@@ -398,12 +398,14 @@ const ORIGIN = { official: '发布者本人', maker: '亲历者', researcher: '�
 const STAKE = { own: '介绍自家产品或成果', independent: '立场独立', mixed: '多方说法' };
 const natures = () =>
   new Map(theSources().flatMap((s) => (s.tags?.origin || s.tags?.stake ? [[s.name, [s.tags.origin && ORIGIN[s.tags.origin], s.tags.stake && STAKE[s.tags.stake]].filter(Boolean).join('，')] as const] : [])));
-/** The day's engagements, for someone who wants them (5.7). */
-export async function watchAgenda(o: StandingInput, provider: AIProvider | null): Promise<void> {
-  if (!provider || !featureOn(o.prefs, 'preside')) return;
+/** The day's engagements, for someone who wants them (5.7). True when there
+ *  may be new tasks. */
+export async function watchAgenda(o: StandingInput, provider: AIProvider | null): Promise<boolean> {
+  if (!provider || !featureOn(o.prefs, 'preside')) return false;
   await loadSources();
   const day = planDayOf(o.now, o.prefs.dayStartHour);
-  await drawUp({ provider, day, tasks: o.tasks, picks: picksOf(o.tasks, day), sources: theSources(), received: theReceived(), memory: o.memory, rules: getRules(), language: languageOf(o), now: o.now });
+  const auto = o.prefs.approval === 'auto';
+  return (await drawUp({ provider, auto, day, tasks: o.tasks, picks: picksOf(o.tasks, day), sources: theSources(), received: theReceived(), memory: o.memory, rules: getRules(), language: languageOf(o), now: o.now })) && auto;
 }
 export const languageOf = (o: Pick<StandingInput, 'prefs'>) => (o.prefs.language === 'en' ? ('en' as const) : ('zh' as const));
 

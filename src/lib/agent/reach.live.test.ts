@@ -71,6 +71,8 @@ describe.runIf(process.env.LIVE_AI === '1')('doing it for the user, live', () =>
     expect(items.length).toBeGreaterThanOrEqual(2);
     expect(items.some((x) => x.url?.endsWith('/party'))).toBe(false);
     expect(JSON.stringify(items)).not.toMatch(/莅临|领导|了解动态/);
+    // Each is a step of something that can be finished.
+    for (const x of items) expect(x.task ?? x.stage?.doneWhen, x.title).toBeTruthy();
   }, 200_000);
   it.concurrent('the lineage of a field, from the web as it is', async () => {
     const f = await traceField({ provider: liveProvider(), field: { name: '网页前端构建工具', at: 0, now: '', steps: [] }, language: 'zh', now });

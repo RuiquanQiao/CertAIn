@@ -68,6 +68,23 @@ describe.runIf(process.env.LIVE_AI === '1')('told a great deal at once, live', (
     expect(seen.looks!.some((l) => l.what.endsWith('progress.md'))).toBe(true);
     expect(seen.how).toBeTruthy();
     expect(getMemory()).toMatch(/釉|glaze/i);
-    expect(r.ops.filter((o) => o.kind === 'createTask')).toHaveLength(0);
+    // What is plainly next there is made a task, not a note to make one later;
+    // nothing for what has been given up.
+    const made = r.ops.filter((o) => o.kind === 'createTask');
+    expect(made.length).toBeGreaterThan(0);
+    expect(made.length).toBeLessThanOrEqual(3);
+    for (const o of made) expect(o).toMatchObject({ doneWhen: expect.any(String), project: expect.any(String) });
+    expect(JSON.stringify(made)).not.toMatch(/shop|网店|商店/i);
+  }, 400_000);
+
+  it('much at once is laid out, a word is a word; what can be a task is not put off', async () => {
+    const [long, short, now_] = await Promise.all([
+      say('帮我比较一下：烧窑用电窑、气窑、柴窑各有什么利弊，刚起步的人选哪种？', []),
+      say('今天有点累', []),
+      say('下周三要给市集交一份摊位申请表，你先记着吧', []),
+    ]);
+    expect(long.text).toMatch(/\*\*|^\s*\||^\s*[-\d]/m);
+    expect(short.text).not.toMatch(/^#|\*\*|^\s*[-\d][.、 ]/m);
+    expect(now_.ops.some((o) => o.kind === 'createTask')).toBe(true);
   }, 400_000);
 });

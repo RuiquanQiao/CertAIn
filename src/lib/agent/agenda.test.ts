@@ -3,8 +3,13 @@ import type { AIProvider } from '@/lib/ai/provider';
 import type { Task } from '@/types/domain';
 
 const kv = vi.hoisted(() => new Map<string, unknown>());
-vi.mock('@/db', () => ({ store: { getKV: async (k: string) => kv.get(k), setKV: async (k: string, v: unknown) => void kv.set(k, v) } }));
-const { attend, callOff, drawUp, MOST, placesToGo, readEngagements, resetAgendaForTest, theAgenda } = await import('./agenda');
+const db = vi.hoisted(() => ({ tasks: [] as any[], links: [] as any[] }));
+vi.mock('@/db', () => ({ store: {
+  listTasks: async () => db.tasks,
+  createTask: async (t: object) => (db.tasks.push({ id: `n${db.tasks.length}`, ...t }), db.tasks.at(-1)),
+  createRelation: async (r: object) => void db.links.push(r),
+  getKV: async (k: string) => kv.get(k), setKV: async (k: string, v: unknown) => void kv.set(k, v) } }));
+const { attend, callOff, drawUp, MOST, placesToGo, readEngagements, resetAgendaForTest, taskOf, theAgenda } = await import('./agenda');
 
 const DAY = 86_400_000;
 const now = 1000 * DAY;
@@ -41,5 +46,24 @@ describe('engagements', () => {
     expect(asked).toBe(1);
     expect(await drawUp({ ...o, day: now + DAY })).toBe(true);
     expect(theAgenda().items.map((x) => x.title)).toEqual(['第 2 次']);
+  });
+  it('each is a step of a task: one that is there, or one made for the whole stretch', async () => {
+    db.tasks = [task('goal'), task('t')];
+    db.links = [];
+    const stage = { title: '认识八位研究员', doneWhen: '能说出代表工作', minutes: 240, under: 'goal' };
+    const x = { kind: 'visit', question: '?', minutes: 15, url: 'https://s.example/' };
+    const provider = { chat: async () => ({ content: JSON.stringify({ items: [{ ...x, title: '甲', stage }, { ...x, title: '乙', stage }, { ...x, title: '丙', task: 't' }] }) }) } as unknown as AIProvider;
+    const o = { provider, day: now, tasks: db.tasks as Task[], picks: [], sources: [source('S', 'https://s.example/')], received: [], memory: '', rules: [], language: 'zh' as const, now };
+    await drawUp(o);
+    expect(db.tasks).toHaveLength(2); // waits for the user
+    const [a, b] = theAgenda().items;
+    expect(await Promise.all([taskOf(a!.id), taskOf(b!.id)])).toEqual(['n2', 'n2']);
+    expect(db.tasks[2]).toMatchObject({ title: stage.title, doneWhen: stage.doneWhen, estimateMinutes: 240 });
+    expect(db.links).toEqual([{ fromTaskId: 'goal', toTaskId: 'n2', type: 'contains' }]);
+    expect(theAgenda().items.map((e) => e.task)).toEqual(['n2', 'n2', 't']);
+    // The next day's goes on with the same one; where the user lets it, at once.
+    await drawUp({ ...o, day: now + DAY, auto: true });
+    expect(db.tasks).toHaveLength(3);
+    expect(theAgenda().items.map((e) => e.task)).toEqual(['n2', 'n2', 't']);
   });
 });

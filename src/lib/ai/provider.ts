@@ -17,6 +17,8 @@ export interface ToolCall {
   /** What the service attached to the call and wants back with it (Gemini's
    *  thought signature). */
   extra?: unknown;
+  /** The arguments were not valid JSON: what was sent instead. */
+  broken?: string;
 }
 
 /** Token counts for one model call (provider-reported). All counts are
@@ -125,6 +127,9 @@ export interface ChatStep {
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant' | 'tool';
   content: string;
+  /** How things stand, told by the app along with the last user message and
+   *  never kept (agent/situation.ts). */
+  situation?: string;
   /** Data-URL images, only meaningful on `user` messages (vision input). */
   images?: string[];
   /** Non-image files the user attached (`user` messages only). */
@@ -133,6 +138,9 @@ export interface ChatMessage {
   toolCalls?: ToolCall[];
   /** What the model thought before those calls (within one run only). */
   reasoning?: string;
+  /** The reply exactly as the service sent it, for one that wants it back
+   *  unchanged (Claude's thinking blocks; within one run only). */
+  raw?: unknown;
   /** Which tool call this message answers (tool messages only). */
   toolCallId?: string;
   /** Wall-clock ms when this message was created. Set by the agent UI for
@@ -211,6 +219,8 @@ export interface ChatResult {
   usage?: TokenUsage;
   /** What a thinking model thought; to be handed back with its tool calls. */
   reasoning?: string;
+  /** See `ChatMessage.raw`. */
+  raw?: unknown;
 }
 
 /** A whole turn, tools included, for a provider that runs the loop itself. */
@@ -236,6 +246,9 @@ export interface AIProvider {
   /** Present when the provider drives the model-and-tools loop itself (Claude
    *  Code); `runAgent` then hands it the turn instead of looping over `chat`. */
   run?: (o: ToolRun) => Promise<ToolRunResult>;
+  /** Look something up online with the service's own search, where it has one.
+   *  It is told the query and nothing else. */
+  search?: (query: string, signal?: AbortSignal) => Promise<string>;
   /** False when unconfigured (no API key) — UI shows a setup hint instead. */
   isAvailable(): boolean;
   /** A short human label for the active model, shown in the UI. */

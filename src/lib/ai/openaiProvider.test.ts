@@ -73,4 +73,27 @@ describe('the API provider', () => {
     await provider({ model: 'm', noImages: true }).chat({ messages: [{ role: 'user', content: '看', images: ['data:image/png;base64,AA'] }] });
     expect(sent[0].messages[0].content).toBe('看\n\n（附有 1 张图片，当前模型不支持查看图片）');
   });
+
+  it('asks again when the service was busy, but not when the quota is used up', async () => {
+    const ok = () => new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }));
+    vi.useFakeTimers();
+    try {
+      const sent = answers(new Response('busy', { status: 503 }), ok());
+      const going = provider({ model: 'm' }).chat({ messages: [{ role: 'user', content: 'x' }] });
+      await vi.advanceTimersByTimeAsync(1500);
+      expect((await going).content).toBe('ok');
+      expect(sent).toHaveLength(2);
+      const spent = answers(new Response(JSON.stringify({ error: { message: 'You exceeded your current quota' } }), { status: 429 }), ok());
+      await expect(provider({ model: 'm' }).chat({ messages: [{ role: 'user', content: 'x' }] })).rejects.toMatchObject({ status: 429 });
+      expect(spent).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('tells the model when the arguments of a call were not JSON', async () => {
+    const sent = answers(sse({ tool_calls: [{ ...call, function: { name: 'search_tasks', arguments: '{"query": "a' } }] }), sse({ content: '好了' }));
+    await runAgent({ provider: provider({ model: 'm' }), messages: [{ role: 'user', content: '你好' }], ctx: { ops: [], replies: [], rules: [], modules: [], moduleLabel: (k: string) => k } as any, onStreamDelta: () => {} });
+    expect(sent[1].messages.at(-1).content).toMatch(/不是有效的 JSON/);
+  });
 });

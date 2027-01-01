@@ -70,6 +70,7 @@ export function fromLangChain(m: BaseMessage): ChatMessage {
     const extras = (m.additional_kwargs?.call_extras ?? {}) as Record<string, unknown>;
     return {
       ...(typeof reasoning === 'string' ? { reasoning } : {}),
+      ...(m.additional_kwargs?.raw !== undefined ? { raw: m.additional_kwargs.raw } : {}),
       role: 'assistant',
       content: textOf(m.content),
       toolCalls: (m.tool_calls ?? []).map((c) => ({

@@ -2,7 +2,8 @@ import { canUseClaude, claudeState, useAiSource } from '@/lib/ai/source';
 import { useT } from '@/lib/i18n';
 import { ModelSettings, RunModes } from './AiConfig';
 import { TokenUsage } from './views/TaskAnalyticsView';
-import { ApiProviders } from './ApiProviders';
+import { ApiProviders, SearchKey } from './ApiProviders';
+import { apiPick, isClaudeApi } from '@/lib/ai/api';
 
 /** Settings: which AI answers in this app, the API services it may use
  *  when that is the choice, and what it has used
@@ -10,6 +11,7 @@ import { ApiProviders } from './ApiProviders';
 export function AiSection() {
   const t = useT();
   const source = useAiSource();
+  const picked = apiPick();
   const card = 'rounded-md border border-[var(--color-border)] p-1.5';
   const head = 'mb-2 text-body font-medium';
   return (
@@ -31,6 +33,7 @@ export function AiSection() {
         <div>
           <div className={head}>{t('ai.provider.title')}</div>
           <ApiProviders />
+          {!(picked && isClaudeApi(picked.provider)) && <SearchKey />}
         </div>
       )}
       <TokenUsage />
