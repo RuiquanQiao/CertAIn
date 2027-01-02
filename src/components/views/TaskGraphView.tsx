@@ -77,7 +77,8 @@ import { useFontTick } from '@/hooks/useFontTick';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { featuresOf } from '@/lib/modules';
 import type { GraphPrefs } from '@/types/prefs';
-import { blockTintBackground, intensityRangeOf, resolveTitleColor, solidTint } from '@/lib/colorScheme';
+import { blockTintBackground, intensityRangeOf, resolveTitleColor } from '@/lib/colorScheme';
+import { heatBackground, heatOfRow, timeByWeek, type HeatWeek } from '@/lib/laneHeat';
 import { ColorSchemePalette } from '../ui/ColorSchemePalette';
 import { DateTimePicker } from '../ui/DateTimePicker';
 import { useConfirm } from '../ui/ConfirmProvider';
@@ -2445,6 +2446,22 @@ export function TaskGraphView({
     return s;
   }, [activeTimerTaskId, index]);
 
+  // How deep each goal's row is, week by week (P3.1).
+  const laneTime = useMemo(() => timeByWeek(index.staged ?? [], index, blocks, timeAxis.weeks), [index, blocks, timeAxis.weeks]);
+  const laneHeat = useMemo(() => {
+    const m = new Map<string, HeatWeek[]>();
+    for (const [id, time] of laneTime) {
+      const row = baseBoxByTaskId.get(id);
+      if (!row) continue;
+      const stages = (index.childrenOf.get(id) ?? []).flatMap((c) => {
+        const b = baseBoxByTaskId.get(c);
+        return b ? [{ x: b.x, metric: { elapsedMs: elapsedByTaskId.get(c) ?? 0, estimateMin: estimateByTaskId.get(c) ?? 0 } }] : [];
+      });
+      m.set(id, heatOfRow(row, time, stages, timeAxis.weeks));
+    }
+    return m;
+  }, [laneTime, baseBoxByTaskId, index, elapsedByTaskId, estimateByTaskId, timeAxis.weeks]);
+
   // Observed min/max of the active depth metric across ALL tasks, so node
   // intensity maps dynamically: the shortest task lands at the lightest end of
   // the [FLOOR, CAP] band, the longest at the deepest, linear in between.
@@ -2454,14 +2471,17 @@ export function TaskGraphView({
       intensityRangeOf(
         // Both metrics rolled up (own + descendants) — the same two numbers the
         // node prints in its corner, so depth and figures can never disagree.
-        // A row is drawn apart (P3.1) and would leave every stage in it pale.
-        tasks.filter((tk) => !index.staged?.has(tk.id)).map((tk) => ({
-          elapsedMs: elapsedByTaskId.get(tk.id) ?? 0,
-          estimateMin: estimateByTaskId.get(tk.id) ?? 0,
-        })),
+        // A row counts by its weeks (P3.1): by its total, every stage would be pale.
+        [
+          ...tasks.filter((tk) => !laneHeat.has(tk.id)).map((tk) => ({
+            elapsedMs: elapsedByTaskId.get(tk.id) ?? 0,
+            estimateMin: estimateByTaskId.get(tk.id) ?? 0,
+          })),
+          ...[...laneHeat.values()].flatMap((l) => l.map((w) => w.metric)),
+        ],
         appPrefs.graph,
       ),
-    [tasks, index, elapsedByTaskId, estimateByTaskId, appPrefs.graph],
+    [tasks, laneHeat, elapsedByTaskId, estimateByTaskId, appPrefs.graph],
   );
 
   // Containers-first ordering; precomputed so the render path doesn't filter
@@ -2850,7 +2870,7 @@ export function TaskGraphView({
             estimateMin={estimateByTaskId.get(n.task.id) ?? 0}
             liveStartedAt={liveRollupIds.has(n.task.id) ? activeStartedAt : null}
             intensityRange={intensityRange}
-            lane={!!index.staged?.has(n.task.id)}
+            heat={laneHeat.get(n.task.id)}
             selected={n.task.id === selectedId || selectedIds.has(n.task.id)}
             isReparentTarget={moveTargetId === n.task.id}
             isDragging={moveMoved && !!draggedSet?.has(n.task.id)}
@@ -2899,7 +2919,7 @@ export function TaskGraphView({
       liveRollupIds,
       onToggleStack,
       intensityRange,
-      index,
+      laneHeat,
       selectedId,
       selectedIds,
       moveTargetId,
@@ -3894,8 +3914,8 @@ interface NodeViewProps {
   /** Observed min/max of the depth metric (hours) across all tasks — drives the
    *  dynamic intensity mapping. Undefined → fixed cascade. */
   intensityRange: { min: number; max: number } | undefined;
-  /** A goal with stages: the ground its stages stand on, not one more box. */
-  lane: boolean;
+  /** A goal with stages is a row, as deep in each week as the time put in then. */
+  heat?: HeatWeek[];
   selected: boolean;
   isReparentTarget: boolean;
   isDragging: boolean;
@@ -3950,7 +3970,7 @@ const NodeView = memo(function NodeView({
   estimateMin,
   liveStartedAt,
   intensityRange,
-  lane,
+  heat,
   selected,
   isReparentTarget,
   isDragging,
@@ -4302,8 +4322,8 @@ const NodeView = memo(function NodeView({
           width: box.w,
           height: box.h,
           ...(dragFrom ? { transform: `translate(${box.x - dragFrom.x}px, ${box.y - dragFrom.y}px)`, willChange: 'transform' } : null),
-          background: lane
-            ? solidTint((scheme.blockColor === 'type' ? typeOption?.color : scheme.blockColor === 'status' ? statusColor : undefined) ?? 'var(--color-fg-dim)', 0.07)
+          background: heat
+            ? heatBackground(heat, (dragFrom ?? box).x, scheme.blockColor === 'type' ? typeOption?.color : statusColor, scheme, intensityRange)
             : blockTintBackground({ elapsedMs, estimateMin }, typeOption?.color, depth, scheme, statusColor, intensityRange),
           pointerEvents: 'auto',
         }}

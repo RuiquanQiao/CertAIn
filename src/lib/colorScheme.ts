@@ -7,8 +7,9 @@ import type { GraphPrefs } from '@/types/prefs';
  *   blockColor: 'status' | 'type' | 'mono'   — hue source
  *   blockDepth: 'actual' | 'estimate' | 'off' — alpha-intensity source
  *
- * `containerDepth` (tree depth, 0=root) keeps the +0.03/level kicker so
- * deeply-nested containers still read as more pronounced.
+ * `containerDepth` (tree depth, 0=root) adds 0.03 per level where depth stands
+ * for nothing (`off`), so that nested boxes can be told apart. Where it stands
+ * for time it adds nothing: a subtask would look like more than its parent.
  *
  * `typeColor` / `statusColor` are the resolved option colours (any CSS colour
  * string) the caller looks up from `useTaskTypes` / `useTaskStatuses` — both
@@ -113,7 +114,7 @@ export function blockTintAlpha(
   }
   // Fixed cascade — kept linear in absolute hours so the change is continuous;
   // for 'off' the only contribution is the container-depth kicker.
-  return Math.min(cap, floor + 0.035 * hours + 0.03 * Math.min(containerDepth, 4));
+  return Math.min(cap, floor + (scheme.blockDepth === 'off' ? 0.03 * Math.min(containerDepth, 4) : 0.035 * hours));
 }
 
 /**

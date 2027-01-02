@@ -35,7 +35,9 @@ import { getStoredWeekStartsOn } from './weekStart';
  * **A goal with stages is a row** (`index.staged`, P3.1): it has the height it
  * needs from the first week to the last to itself, and each of its children
  * stands in the week it was last worked on — never left of what it waits for.
- * So what was done in earlier weeks stays there, however long the goal runs.
+ * So what was done in earlier weeks stays there, however long the goal runs. The
+ * row begins in the week the goal was first worked on, stage there or not: its
+ * depth says how much was done in each week (lib/laneHeat.ts).
  * Lines between two such goals bind nothing. Rows and groups worked on this week
  * come first, the freshest on top; the others follow in the order they had.
  *
@@ -88,6 +90,18 @@ function rootActivityMs(
     for (const k of allChildrenOf(cur, index)) stack.push(k);
   }
   return Number.isFinite(best) ? best : createdAt;
+}
+
+/** When time was first put into `rootId` or anything under it. */
+function firstWorkMs(rootId: string, index: TaskTreeIndex, blocksByTask: Map<string, TimeBlock[]>): number {
+  let first = Infinity;
+  const stack = [rootId];
+  while (stack.length > 0) {
+    const cur = stack.pop()!;
+    for (const b of blocksByTask.get(cur) ?? []) first = Math.min(first, b.startedAt);
+    stack.push(...allChildrenOf(cur, index));
+  }
+  return first;
 }
 
 /** Does `rootId`'s subtree own at least one TimeBlock? */
@@ -192,7 +206,9 @@ export function computeTimeAxisLayout(
     if (weekMs < firstMs) firstMs = weekMs;
   }
   // Each stage stands for itself: a goal reaches back to its earliest one.
+  // And to the week it was first worked on, so that no time lies outside its row.
   const stages = new Map<string, Map<string, number>>();
+  const begun = new Map<string, number>();
   for (const rid of index.rootIds) {
     if (!index.staged?.has(rid)) continue;
     const at = new Map((index.childrenOf.get(rid) ?? []).flatMap((id) => {
@@ -200,7 +216,8 @@ export function computeTimeAxisLayout(
       return t ? [[id, rootActivityMs(id, index, blocksByTask, t.createdAt)] as const] : [];
     }));
     stages.set(rid, at);
-    for (const ms of at.values()) firstMs = Math.min(firstMs, startOfWeekMs(ms));
+    begun.set(rid, firstWorkMs(rid, index, blocksByTask));
+    for (const ms of [...at.values(), begun.get(rid)!]) if (Number.isFinite(ms)) firstMs = Math.min(firstMs, startOfWeekMs(ms));
   }
   const currentWeekCol = Math.round((currentWeekStartMs - firstMs) / MS_PER_WEEK);
 
@@ -404,7 +421,8 @@ export function computeTimeAxisLayout(
     });
   }
   for (const [rid, plan] of rows) {
-    const first = Math.min(...plan.group.values());
+    const since = begun.get(rid)!;
+    const first = Math.min(...plan.group.values(), ...(Number.isFinite(since) ? [colOfWeek(since)] : []));
     const from = colX[first]!;
     const { pos, width } = plan.place((col) => colX[col]! - from);
     let h = 0;

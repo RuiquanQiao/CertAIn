@@ -98,6 +98,28 @@ test('a library with projects: each is a goal with its stages in their weeks, na
   await expect(box(page, 'The first twenty orders')).toBeVisible();
   await page.waitForTimeout(1500);
   await page.screenshot({ path: '.cache/playwright/graph-row.png' });
+  // The row is deepest where most time went, and no stage is deeper than the ground it stands on.
+  const seen = await page.evaluate(() => {
+    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+    const light = (c: string) => {
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, 1, 1);
+      ctx.fillStyle = c;
+      ctx.fillRect(0, 0, 1, 1);
+      return [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)].reduce((a, b) => a + b, 0);
+    };
+    const nodes = [...document.querySelectorAll<HTMLElement>('[data-graph-node]')];
+    const of = (t: string) => nodes.find((n) => n.textContent!.startsWith(t))!;
+    const row = of('A studio of their own');
+    const stops = [...getComputedStyle(row).backgroundImage.matchAll(/((?:color|rgba?|oklab|oklch)\([^)]*\)) (-?[\d.]+)px/g)].map((m) => ({ x: Number(m[2]), l: light(m[1]!) }));
+    const at = (x: number) => [...stops].reverse().find((s) => s.x <= x)?.l ?? stops[0]!.l;
+    return ['Find the clay that suits', 'Ten pieces for the first show', 'The first twenty orders'].map((t) => {
+      const n = of(t);
+      return { ground: at(n.offsetLeft - row.offsetLeft + 1), box: light(getComputedStyle(n).backgroundImage.match(/(?:color|rgba?|oklab|oklch)\([^)]*\)/)![0]) };
+    });
+  });
+  for (const s of seen) expect(s.ground, JSON.stringify(seen)).toBeLessThanOrEqual(s.box + 3);
+  expect(seen[1]!.ground, JSON.stringify(seen)).toBeLessThan(seen[0]!.ground - 10);
   const names = page.locator('[data-graph-row-names] > div');
   const studio = names.filter({ hasText: 'A studio of their own' });
   await expect(names).toHaveCount(2);

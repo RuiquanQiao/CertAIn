@@ -8,7 +8,9 @@ test('every page, with a copy of a real library', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await openCopy(page);
+  const only = process.env.WALK_VIEW;
   for (const v of await page.locator('nav[data-views] [data-view]').evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.view!))) {
+    if (only && v !== only) continue;
     await page.locator(`nav[data-views] [data-view="${v}"]`).click();
     await page.waitForTimeout(1200);
     await page.screenshot({ path: `${OUT}/walk-${v}.png` });
