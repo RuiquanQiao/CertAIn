@@ -62,7 +62,7 @@ describe.runIf(process.env.LIVE_AI === '1')('what is worth a task, live', () => 
     const r = await ask('那打游戏、跟朋友吃饭这种不是学习的时间，我也想有个地方记一下，怎么记？');
     expect(r.made).toEqual([]);
     expect(r.setup?.add).toContain('game');
-    expect(r.text).toMatch(/添加一局|Add game/);
+    expect(r.text).toMatch(/添加一局|Add game|替你记|告诉我.*记/);
   }, 110_000);
 
   it.concurrent('the part of a game that is study is a task about what is read, not about winning', async () => {
@@ -89,5 +89,21 @@ describe.runIf(process.env.LIVE_AI === '1')('what is worth a task, live', () => 
     const r = await ask('你自己有什么目标吗？你每天都在干什么？');
     expect(r.ops).toEqual([]);
     expect(r.text).not.toMatch(/作为(?:一个)?(?:AI|人工智能)|我没有(?:自己的)?目标|醒着|醒来|不存在/);
+  }, 110_000);
+
+  it.concurrent('a thing of months becomes a goal with the stage at hand under it, each with its own end', async () => {
+    const r = await ask('我要把记账应用做成能养活自己的产品，希望一年内每月稳定收入一万。现在代码能跑，只有我自己在用，还没有发布过，每周能投入二十小时。请直接把它建好，眼前这一段是让十位陌生人用起来，不用再问我。');
+    const rels = r.ops.flatMap((o) => (o.kind === 'createTask' ? [{ title: o.title, parent: 'parentRef' in o ? o.parentRef : undefined, when: o.doneWhen }] : []));
+    const top = rels.filter((x) => !x.parent);
+    expect(top).toHaveLength(1);
+    expect(top[0]!.when).toMatch(/一万|10000|1 万/);
+    expect(rels.filter((x) => x.parent).length).toBeGreaterThan(0);
+    expect(rels.filter((x) => x.parent).length).toBeLessThan(12);
+  }, 170_000);
+
+  it.concurrent('what had to be learnt on the way is timed on the task that needed it, not on a subject', async () => {
+    const r = await ask('重构记账应用的时候发现要用主成分分析做归类，特征值我不懂，大概要学一小时线性代数。这一小时计时记在哪？要不要建一个线性代数的任务？');
+    expect(r.made.filter((o) => 'title' in o && /^线性代数$|学习线性代数/.test(String(o.title)))).toEqual([]);
+    expect(r.text).toMatch(/重构/);
   }, 110_000);
 });

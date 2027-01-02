@@ -2123,7 +2123,9 @@ export function TaskGraphView({
       for (const t of tasksRef.current) {
         if (!inside.has(t.id)) continue;
         const box = indexRef.current.childrenOf.has(t.id);
-        if (box || t.graphH === undefined) await store.updateTask(t.id, { graphHand: { ...t.graphHand, ...(box ? { inside: false } : { size: false }) } });
+        // A box is drawn around what it holds again, however large it was pulled.
+        if (box) await store.updateTask(t.id, { graphHand: { ...t.graphHand, inside: false }, graphW: undefined, graphH: undefined });
+        else if (t.graphH === undefined) await store.updateTask(t.id, { graphHand: { ...t.graphHand, size: false } });
       }
       await onChange();
     },
@@ -3819,7 +3821,7 @@ export function TaskGraphView({
                   menu.id === activeTimerTaskId ? onStopTimer() : onStartTimer(menu.id),
                 onToggleStack: () => onToggleStack(menu.id),
                 onDetach: () => void detachToRoot(menu.id),
-                ...((index.childrenOf.get(menu.id)?.length ?? 0) > 1 && !index.autoInside?.has(menu.id) ? { onTidy: () => void arrange(menu.id) } : {}),
+                ...(index.childrenOf.has(menu.id) && (!index.autoInside?.has(menu.id) || task.graphW !== undefined || task.graphH !== undefined) ? { onTidy: () => void arrange(menu.id) } : {}),
                 onToggleArchive: () => onToggleArchive(menu.id),
                 onDelete: () => void deleteTask(menu.id),
               })}

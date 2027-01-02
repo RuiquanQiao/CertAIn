@@ -86,7 +86,7 @@ test('a library with projects: each is a goal with its stages in their weeks, na
       return g;
     };
     const P = { project: 'A studio of their own' };
-    await make('Find the clay that suits', { ...P, status: 'done' }, [['Order five samples', 1], ['Fire each twice', 6], ['Choose one', 1]], 30);
+    await make('Find the clay that suits', { ...P, status: 'done', graphH: 300 }, [['Order five samples', 1], ['Fire each twice', 6], ['Choose one', 1]], 30);
     await make('Ten pieces for the first show', { ...P, status: 'done' }, [['Throw', 9], ['Glaze', 6], ['Photograph them by the window', 3]], 15);
     await make('The first twenty orders', { ...P, deadline: now + 9 * DAY }, [['Write what each piece is', 2], ['Open the shop page', 4], ['Tell those who came to the show', 2], ['Pack and send', 5]], 0.1);
     await make('Read Japanese menus', { project: 'Six weeks in Kyoto', deadline: now + 20 * DAY }, [['Learn the 46 hiragana', 5], ['Learn katakana', 5], ['Forty dishes by name', 6], ['Order aloud, recorded', 3], ['Numbers and prices', 2]], 1, false);
@@ -133,6 +133,8 @@ test('a library with projects: each is a goal with its stages in their weeks, na
   await box(page, 'Find the clay that suits').click({ button: 'right', position: { x: 120, y: 12 } });
   await page.getByText('Arrange its sub-tasks').click();
   await expect.poll(async () => Math.abs((await at('Choose one')).y - (await at('Order five samples')).y)).toBeLessThan(2);
+  // And the box, pulled larger than it need be, is drawn around them again.
+  await expect.poll(async () => (await at('Find the clay that suits')).height).toBeLessThan(150);
 
   await page.getByRole('button', { name: 'Today', exact: true }).first().click();
   const head = page.locator('[data-staged="A studio of their own"]');

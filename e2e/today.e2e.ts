@@ -156,6 +156,21 @@ test('the detail panel adds to today and edits the criterion', async ({ page }) 
   await expect(picks(page).filter({ hasText: '交实验报告' }).getByRole('textbox')).toHaveValue('已提交');
 });
 
+test('closed while it was laying out the day, the app still sees what the user takes off', async ({ page }) => {
+  await open(page, ['today']);
+  await expect(picks(page)).toHaveCount(2);
+  await page.evaluate(async () => {
+    const { store } = (await import(/* @vite-ignore */ '/src/db/index.ts' as string)) as { store: TaskStore };
+    await store.setKV('certain.today.laidOut', undefined);
+  });
+  await page.reload();
+  await expect(picks(page)).toHaveCount(2);
+  await page.waitForTimeout(600);
+  await picks(page).filter({ hasText: '交实验报告' }).getByRole('button', { name: '移出今天' }).click();
+  await page.waitForTimeout(800);
+  await expect(picks(page)).toHaveCount(1);
+});
+
 test('a task menu in the table adds to today', async ({ page }) => {
   await open(page, ['table', 'today']);
   await goTo(page, '表格');

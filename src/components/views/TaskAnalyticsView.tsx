@@ -3014,8 +3014,9 @@ function CompletionHistoryBlock({
                       )}
                       <Dot color={fill} ring={hue} />
                     </span>
+                    <span className="flex min-w-[7rem] flex-1 items-center gap-2">
                     <span
-                      className="min-w-[7rem] flex-1 truncate text-body"
+                      className="min-w-0 truncate text-body"
                       style={title ? { color: title } : undefined}
                       {...tip(task.title)}
                     >
@@ -3026,6 +3027,7 @@ function CompletionHistoryBlock({
                         {t('analytics.completionHistory.goalTag')}
                       </span>
                     )}
+                    </span>
                     {/* That day's investment · lifetime total. Both rolled up
                      *  over the subtree, so a parent row owns its children's
                      *  time the same way the indentation says it does. */}

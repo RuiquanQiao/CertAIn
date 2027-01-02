@@ -55,7 +55,9 @@ export function useToday(o: { tasks: Task[]; index: TaskTreeIndex; startHour: nu
         const byId = new Map(next.map((t) => [t.id, t] as const));
         for (const id of out) await store.updateTask(id, { plannedFor: byId.get(id)!.plannedFor });
         for (const [i, id] of ids.entries()) await store.updateTask(id, { plannedFor: withPick(byId.get(id)!, day, at + i, true) });
-        await store.setKV(LAID_OUT, { day, ids: [...(begun ? was.ids.filter((id) => !out.includes(id)) : []), ...ids] } satisfies LaidOut);
+        // All that stands there, also what was put there when the app was closed
+        // half way through: taken off by the user, it is missed (`stillOurs`).
+        await store.setKV(LAID_OUT, { day, ids: [...new Set([...picksOf(next, day).map((t) => t.id), ...ids])] } satisfies LaidOut);
         if (ids.length || out.length) await latest.current.refresh();
       } finally {
         doing.current = false;
