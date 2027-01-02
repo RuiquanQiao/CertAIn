@@ -22,7 +22,7 @@ describe('whether the plan holds together', () => {
   it('a goal that leads nowhere, one in a single piece, one that is hardly a stretch', () => {
     expect(look([task('g', 0, { estimateMinutes: undefined }), task('a', 2), task('b', 4)], [rel('g', 'a'), rel('g', 'b')])).toEqual(['lone:g', 'thin:g']);
     expect(look([task('big', 40)])).toEqual(['whole:big', 'lone:big']);
-    expect(look([task('g', 30, { project: 'p' }), task('a', 4)], [rel('g', 'a')])).toEqual([]);
+    expect(look([task('p', 0, { estimateMinutes: undefined }), task('g', 30), task('a', 4)], [rel('p', 'g'), rel('g', 'a')])).toEqual([]);
   });
   it('leaves alone a small task by itself, and what is over, put off or shelved', () => {
     expect(look([task('small', 3), task('d', 40, { status: 'done' }), task('h', 40, { status: 'onhold' }), task('z', 40, { archivedAt: 1 })])).toEqual([]);

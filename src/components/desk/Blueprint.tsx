@@ -3,8 +3,9 @@ import { ArrowRight, Check, ChevronDown, CircleHelp, Clock3, Undo2 } from 'lucid
 import clsx from 'clsx';
 import type { Task, TimeBlock } from '@/types/domain';
 import type { TaskTreeIndex } from '@/lib/taskTree';
-import { fromDayKey, toDayKey } from '@/lib/calendarDays';
-import { loadProjects, projectStates, setProjectAim, useProjectAims, type ProjectAim, type ProjectState } from '@/lib/projects';
+import { stagedGoals, type StagedGoal } from '@/lib/stages';
+import { store } from '@/db';
+import { topOf } from '@/lib/taskTree';
 import { DateTimePicker } from '../ui/DateTimePicker';
 import { DoneWhenInput } from '../today/DoneWhenInput';
 import { daysLate, drift, outlook, slipDays, type BlueprintInput, type Change, type GoalOutlook, type Outlook } from '@/lib/blueprint';
@@ -43,10 +44,10 @@ export function verdictOf(t: Say, { goals, day }: Outlook, text: (day: number) =
  * Where everything is heading (docs/ai-agent.md 3.4): one line per goal, from
  * when it was begun to the day it is likely to be done, with its date beside it,
  * where that day stood before it moved, and how long it can be left alone.
- * Goals that are stages of one project stand together under what it is after.
+ * The stages of one goal stand together under what it is to come to.
  * Read off the tasks; nothing here is a plan of its own.
  */
-export function Blueprint({ tasks, index, blocks, input, plan, room, color, onSelectTask, onAsk }: {
+export function Blueprint({ tasks, index, blocks, input, plan, room, color, onChange, onSelectTask, onAsk }: {
   tasks: Task[];
   index: TaskTreeIndex;
   blocks: TimeBlock[];
@@ -55,6 +56,7 @@ export function Blueprint({ tasks, index, blocks, input, plan, room, color, onSe
   /** Days each dated goal can be left alone. */
   room: ReadonlyMap<string, number>;
   color: (id: string) => string | undefined;
+  onChange: () => Promise<void> | void;
   onSelectTask?: (id: string) => void;
   /** None while there is no assistant to ask. */
   onAsk?: (text: string) => void;
@@ -62,8 +64,6 @@ export function Blueprint({ tasks, index, blocks, input, plan, room, color, onSe
   const t = useT();
   const text = useDayText();
   const ledger = useLedger();
-  const aims = useProjectAims();
-  useEffect(() => void loadProjects().catch(() => {}), []);
   const { goals, unknown, small } = plan;
   const idle = useMemo(() => new Map(outlook({ ...input, idleDays: 1 }).goals.map((g) => [g.id, g.end])), [input]);
   const drifts = useMemo(() => {
@@ -71,11 +71,10 @@ export function Blueprint({ tasks, index, blocks, input, plan, room, color, onSe
     return new Map(goals.map((g) => [g.id, drift(g.id, g.end, changes, plan.day - DRIFT_DAYS * DAY_MS)]));
   }, [ledger, goals, plan.day]);
   const groups = useMemo(() => {
-    const project = new Map(tasks.map((x) => [x.id, x.project] as const));
-    const states = projectStates(tasks, index, blocks, Date.now(), aims).map((p) => ({ p, goals: goals.filter((g) => project.get(g.id) === p.name) })).filter((x) => x.p.aim || x.goals.length);
+    const states = stagedGoals(tasks, index, blocks, Date.now()).map((p) => ({ p, goals: goals.filter((g) => g.id !== p.task.id && topOf(g.id, index) === p.task.id) }));
     const named = new Set(states.flatMap((x) => x.goals.map((g) => g.id)));
     return { states, rest: goals.filter((g) => !named.has(g.id)) };
-  }, [tasks, index, blocks, aims, goals]);
+  }, [tasks, index, blocks, goals]);
   const moved = [...drifts.values()].some((d) => d.length > 1);
   const split = new Set(plan.whole.map((w) => w.id));
 
@@ -118,19 +117,19 @@ export function Blueprint({ tasks, index, blocks, input, plan, room, color, onSe
           )}
           <div className="space-y-6">
             {groups.states.map(({ p, goals: list }) => (
-              <div key={p.name} data-project={p.name}>
-                <ProjectHead p={p} />
+              <div key={p.task.id} data-staged={p.task.title}>
+                <StagedHead p={p} onChange={onChange} onSelect={onSelectTask} />
                 {list.length > 0 ? rows(list) : (
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-[var(--color-border)] py-3">
-                    <p className="text-label text-[var(--color-fg-dim)]">{t(p.open.length ? 'project.unsized' : 'project.idle')}</p>
-                    {onAsk && !p.open.length && <button type="button" className={button} onClick={() => onAsk(t('project.next.say', { x: p.name }))}><CircleHelp size={ICON.md} />{t('project.next')}</button>}
+                    <p className="text-label text-[var(--color-fg-dim)]">{t(p.open.length ? 'stages.unsized' : 'stages.idle')}</p>
+                    {onAsk && !p.open.length && <button type="button" className={button} onClick={() => onAsk(t('stages.next.say', { x: p.task.title }))}><CircleHelp size={ICON.md} />{t('stages.next')}</button>}
                   </div>
                 )}
               </div>
             ))}
             {groups.rest.length > 0 && (
               <div>
-                {groups.states.length > 0 && <h3 className="pb-2 text-body font-medium">{t('project.others')}</h3>}
+                {groups.states.length > 0 && <h3 className="pb-2 text-body font-medium">{t('stages.others')}</h3>}
                 {rows(groups.rest)}
               </div>
             )}
@@ -166,17 +165,23 @@ export function Blueprint({ tasks, index, blocks, input, plan, room, color, onSe
 }
 
 /** What the stages below are for: written here, in place. */
-function ProjectHead({ p }: { p: ProjectState }) {
+function StagedHead({ p: { task, spentMin }, onChange, onSelect }: { p: StagedGoal; onChange: () => Promise<void> | void; onSelect?: (id: string) => void }) {
   const t = useT();
-  const set = (to: Partial<ProjectAim>) => void setProjectAim(p.name, { aim: p.aim?.aim ?? '', ...(p.aim?.by ? { by: p.aim.by } : {}), ...to });
+  const save = async (to: Partial<Task>) => {
+    if (to.deadline !== undefined && task.deadline !== undefined && to.deadline !== task.deadline) await store.recordDelay({ taskId: task.id, previousDeadline: task.deadline, newDeadline: to.deadline });
+    await store.updateTask(task.id, to);
+    await onChange();
+  };
   return (
-    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 pb-2">
-      <h3 className="min-w-0 text-body font-medium [overflow-wrap:anywhere]">{p.name}</h3>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pb-2">
+      <h3 className="min-w-0 text-body font-medium [overflow-wrap:anywhere]">
+        <button type="button" className="text-left hover:underline" onClick={() => onSelect?.(task.id)}>{task.title}</button>
+      </h3>
       <div className="min-w-0 flex-1 basis-64">
-        <DoneWhenInput key={p.aim?.aim ?? ''} className="" value={p.aim?.aim ?? ''} label={t('project.aim')} placeholder={t('project.aimHint')} onCommit={(aim) => set({ aim })} />
+        <DoneWhenInput key={task.doneWhen ?? ''} className="" value={task.doneWhen ?? ''} label={t('stages.aim')} placeholder={t('stages.aimHint')} onCommit={(v) => void save({ doneWhen: v || undefined })} />
       </div>
-      {p.aim && <span className="shrink-0"><DateTimePicker showTime={false} value={p.aim.by === undefined ? undefined : fromDayKey(p.aim.by)} placeholder={t('project.by')} onChange={(ms) => set({ by: ms === undefined ? undefined : toDayKey(ms) })} /></span>}
-      {p.spentMin >= 1 && <span className={clsx(dim, 'shrink-0 whitespace-nowrap tabular-nums')}>{t('blueprint.row.spent', { d: spoken(t, p.spentMin) })}</span>}
+      <span className="shrink-0"><DateTimePicker showTime={false} value={task.deadline} placeholder={t('stages.by')} onChange={(ms) => void save({ deadline: ms })} /></span>
+      {spentMin >= 1 && <span className={clsx(dim, 'shrink-0 whitespace-nowrap tabular-nums')}>{t('blueprint.row.spent', { d: spoken(t, spentMin) })}</span>}
     </div>
   );
 }

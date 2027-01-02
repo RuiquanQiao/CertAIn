@@ -138,14 +138,6 @@ describe('daily-loop tools', () => {
     expect(await executeTool(call('update_today', { remove: ['g1'], add: ['loose'] }), ctx)).toContain('错误');
   });
 
-  it('a task carries the project it belongs to, written as it already is; its parts go with it', async () => {
-    const { ctx, tasks } = setup();
-    tasks.find((t) => t.id === 'G')!.project = 'Moss';
-    await executeTool(call('create_task', { deadlineIso: '2030-01-31', title: '重做首页', project: ' moss ' }), ctx);
-    expect(ctx.ops.at(-1)).toMatchObject({ kind: 'createTask', project: 'Moss' });
-    expect(await executeTool(call('get_task', { taskId: 'g1' }), ctx)).toContain('"project":"Moss"');
-  });
-
   it('get_today_plan says what the coming days hold and what today changes', async () => {
     const { ctx } = setup();
     const plan = JSON.parse(await executeTool(call('get_today_plan'), ctx));

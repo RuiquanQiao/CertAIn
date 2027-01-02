@@ -35,7 +35,40 @@ export interface TaskTreeIndex {
   hiddenChildrenOf?: Map<string, string[]>;
   /** Own estimates (min) of the tasks the scope does not show. */
   hiddenEstimates?: Map<string, number>;
+  /** Top-level goals worked on in stages: some child holds tasks itself, or is
+   *  days of work. Their children are what a goal is elsewhere: about thirty
+   *  hours, placed in time, planned and counted each by itself. */
+  staged?: Set<string>;
+  /** Tasks whose children the graph arranges by itself (docs/views/graph.md P6). */
+  autoInside?: Set<string>;
 }
+
+/** A child this large is a stage, broken down yet or not. */
+export const STAGE_MIN = 1200;
+/** Tasks laid on the graph before this were put there by hand, or next to ones
+ *  that were: nothing but their user rearranges them. */
+export const ARRANGED_SINCE = Date.UTC(2026, 11, 28);
+export const putByHand = (t: Task): boolean => t.graphX !== undefined && t.createdAt < ARRANGED_SINCE;
+
+/** The goal `id` counts under: the stage it belongs to, or else its top-level task. */
+export function goalOf(id: string, index: TaskTreeIndex): string {
+  let cur = id;
+  for (let p = index.parentOf.get(cur); p !== undefined; p = index.parentOf.get(cur)) {
+    if (index.staged?.has(p)) return cur;
+    cur = p;
+  }
+  return cur;
+}
+/** The top-level task above `id`, or itself. */
+export function topOf(id: string, index: TaskTreeIndex): string {
+  let cur = id;
+  for (let p = index.parentOf.get(cur); p !== undefined; p = index.parentOf.get(cur)) cur = p;
+  return cur;
+}
+/** What is planned as one goal each: the stages of staged goals, and every other
+ *  top-level task. */
+export const goalIds = (index: TaskTreeIndex): string[] =>
+  index.rootIds.flatMap((id) => (index.staged?.has(id) ? (index.childrenOf.get(id) ?? []) : [id]));
 
 /** Every child of `id`, shown or not — for totals, never for drawing. */
 export function allChildrenOf(id: string, index: TaskTreeIndex): string[] {
@@ -45,11 +78,14 @@ export function allChildrenOf(id: string, index: TaskTreeIndex): string[] {
 }
 
 /**
- * Is this one of the user's larger goals (docs/ai-agent.md X1)? Top-level, and
- * holding other tasks, or put on the goal lanes by hand. A single task with no
- * parent is just a task: most of what gets done is that.
+ * Is this one of the user's larger goals (docs/ai-agent.md X1)? A stage of a
+ * goal worked on in stages; or top-level, and holding other tasks, or put on the
+ * goal lanes by hand. A single task with no parent is just a task: most of what
+ * gets done is that.
  */
 export function isGoalTask(task: Task, index: TaskTreeIndex): boolean {
+  if (index.staged?.has(task.id)) return false;
+  if (index.staged?.has(index.parentOf.get(task.id) ?? '')) return true;
   return (
     !index.parentOf.has(task.id) &&
     (allChildrenOf(task.id, index).length > 0 || task.planStartAt !== undefined || task.swimLane !== undefined)
@@ -95,7 +131,14 @@ export function buildTaskTreeIndex(tasks: Task[], relations: TaskRelation[]): Ta
     .sort((a, b) => b.createdAt - a.createdAt)
     .map((t) => t.id);
 
-  return { parentOf, childrenOf, rootIds, predecessorsOf, successorsOf };
+  const staged = new Set<string>();
+  const autoInside = new Set<string>();
+  for (const [id, kids] of childrenOf) {
+    if (!parentOf.has(id) && kids.some((k) => childrenOf.has(k) || (byId.get(k)?.estimateMinutes ?? 0) >= STAGE_MIN)) staged.add(id);
+    const hand = byId.get(id)!.graphHand?.inside;
+    if (hand === undefined ? !kids.some((k) => putByHand(byId.get(k)!)) : !hand) autoInside.add(id);
+  }
+  return { parentOf, childrenOf, rootIds, predecessorsOf, successorsOf, staged, autoInside };
 }
 
 export interface FlatTreeRow {

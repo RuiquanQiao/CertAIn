@@ -115,10 +115,6 @@ export interface Task {
   /** What has to be true for this to count as finished, in the user's words
    *  ("week 1 exercises done and checked"). Non-indexed — no Dexie migration. */
   doneWhen?: string;
-  /** The ongoing project this is part of, by name (`lib/projects.ts`); its
-   *  subtasks are too. Independent of the goal it is done for. Non-indexed — no
-   *  Dexie migration. */
-  project?: string;
   /** The days this was chosen for in the Today view (`lib/today.ts`): `day` is a
    *  `toDayKey`, `at` when it was chosen. Kept after the day has passed: it is
    *  the record of what was promised. Non-indexed — no Dexie migration. */
@@ -138,7 +134,6 @@ export interface Task {
   auto?: {
     estimate?: boolean;
     doneWhen?: boolean;
-    project?: boolean;
     deadline?: boolean;
     /** Its date comes from the steps under it. */
     parts?: boolean;
@@ -211,6 +206,10 @@ export interface Task {
    */
   graphW?: number;
   graphH?: number;
+  /** What of its place on the graph the user has settled, which the app then
+   *  leaves alone (docs/views/graph.md P6): where its children stand, its own
+   *  height on the canvas, its size. `inside: false`: given back to the app. */
+  graphHand?: { inside?: boolean; at?: boolean; size?: boolean };
 }
 
 export type RelationType = 'contains' | 'precedes';

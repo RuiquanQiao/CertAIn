@@ -31,14 +31,12 @@ import {
   type AlignGuide,
   type Box,
   type LaidOutNode,
-  autoSeedPositions,
   bezierPath,
   boxesOverlap,
   captureRebarVectors,
   computeAlignment,
   computeLayout,
   contentOrigin,
-  enforceRebarVectors,
   hitTest,
   nearestSide,
   precedenceGroups,
@@ -47,14 +45,14 @@ import {
   resolveChildSlot,
   resolveOverlaps,
   routePrecedence,
-  separateGroups,
 } from '@/lib/graphLayout';
 import {
   TIME_AXIS_HEADER_H,
   computeTimeAxisLayout,
 } from '@/lib/graphTimeLayout';
 import { planWeekLabels, WEEK_TICK_INSET } from '@/lib/weekAxisLabels';
-import { fittedWidth, rootsToPin, settleGraphPositions } from '@/lib/graphSettle';
+import { fittedWidth, settleGraphPositions } from '@/lib/graphSettle';
+import { withPlaces } from '@/lib/graphArrange';
 import {
   auditRebarVectors,
   auditRestOverlaps,
@@ -66,7 +64,9 @@ import { countWrappedLines } from '@/lib/textMeasure';
 import {
   loadLeafHeightCache,
   loadTitleHeightCache,
+  leafKey,
   saveLeafHeightCache,
+  withLeafHeight,
   saveTitleHeightCache,
 } from '@/lib/graphTitleHeightCache';
 import { useDateFmt, useT } from '@/lib/i18n';
@@ -77,7 +77,7 @@ import { useFontTick } from '@/hooks/useFontTick';
 import { useAppPrefs } from '@/hooks/useAppPrefs';
 import { featuresOf } from '@/lib/modules';
 import type { GraphPrefs } from '@/types/prefs';
-import { blockTintBackground, intensityRangeOf, resolveTitleColor } from '@/lib/colorScheme';
+import { blockTintBackground, intensityRangeOf, resolveTitleColor, solidTint } from '@/lib/colorScheme';
 import { ColorSchemePalette } from '../ui/ColorSchemePalette';
 import { DateTimePicker } from '../ui/DateTimePicker';
 import { useConfirm } from '../ui/ConfirmProvider';
@@ -382,8 +382,8 @@ export function TaskGraphView({
   // taking the max removes the constant from the correctness path entirely: it
   // is now only a seed for the first frame and for nodes that are culled.
   const [leafHeights, setLeafHeights] = useState<Map<string, number>>(loadLeafHeightCache);
-  const reportLeafHeight = useCallback((id: string, h: number) => {
-    setLeafHeights((prev) => (prev.get(id) === h ? prev : new Map(prev).set(id, h)));
+  const reportLeafHeight = useCallback((key: string, h: number) => {
+    setLeafHeights((prev) => withLeafHeight(prev, key, h));
   }, []);
   useEffect(() => {
     saveLeafHeightCache(leafHeights);
@@ -457,12 +457,12 @@ export function TaskGraphView({
   // Derived height, then overridden by the measured one WHENEVER THE MEASURED
   // ONE IS TALLER. `max` is the only safe combination: the invariant is "text
   // never leaves the box", so a disagreement must always resolve upward. A
-  // title that gets shorter re-measures on the next frame and comes back down.
+  // measurement counts for the title and width it was made at.
   const heights = useMemo(() => {
     const m = measureHeights(tasks);
-    for (const [id, measured] of leafHeights) {
-      const derived = m.get(id);
-      if (derived !== undefined && measured > derived) m.set(id, measured);
+    for (const t of tasks) {
+      const measured = leafHeights.get(leafKey(t.id, t.title ?? '', Math.max(G.MIN_W, t.graphW ?? G.LEAF_W)));
+      if (measured !== undefined && measured > m.get(t.id)!) m.set(t.id, measured);
     }
     return m;
   }, [measureHeights, tasks, leafHeights]);
@@ -490,14 +490,19 @@ export function TaskGraphView({
   const minZoomRef = useRef(minZoom);
   minZoomRef.current = minZoom;
 
+  /** The time blocks there were on entering: what is timed meanwhile counts when
+   *  the graph is next opened, and moves nothing under the user's eyes. */
+  const enteredRef = useRef(blocks);
+  if (!active || enteredRef.current.length === 0) enteredRef.current = blocks;
+  const entered = enteredRef.current;
   /** Time-axis data: day columns + today's column index. Drives the date
    *  strip header and the vertical today-line. The positions in here aren't
    *  applied directly — the seeding effect handles that — but the day/col
    *  metadata renders on every paint to keep the strip in sync with whatever
    *  span the roots currently cover. */
   const timeAxis = useMemo(
-    () => computeTimeAxisLayout(tasks, index, blocks, heights, titleHeights),
-    [tasks, index, blocks, heights, titleHeights],
+    () => computeTimeAxisLayout(tasks, index, entered, heights, titleHeights),
+    [tasks, index, entered, heights, titleHeights],
   );
 
   /** Task most recently worked on (latest time block, started or ended). Used
@@ -621,6 +626,18 @@ export function TaskGraphView({
   const zoomGestureRef = useRef<{ baseK: number } | null>(null);
   /** The zoom % readout in the toolbar, kept live from here mid-gesture. */
   const zoomLabelRef = useRef<HTMLSpanElement | null>(null);
+  /** The name of a goal whose beginning is out of sight to the left, written at
+   *  the edge (P3.1). Each holds to the edge by itself (`sticky`); all that is
+   *  done here is to show it once its title has gone, and only then is anything
+   *  repainted. */
+  const rowNamesRef = useRef<HTMLDivElement | null>(null);
+  const nameRows = useCallback(() => {
+    const { x, k } = transformRef.current;
+    for (const el of rowNamesRef.current?.children ?? []) {
+      const on = Number((el as HTMLElement).dataset.x) * k + x < -4 ? '' : 'hidden';
+      if ((el as HTMLElement).style.visibility !== on) (el as HTMLElement).style.visibility = on;
+    }
+  }, []);
   const applyView = useCallback(() => {
     const { x, y, k } = transformRef.current;
     const sc = containerRef.current;
@@ -698,6 +715,15 @@ export function TaskGraphView({
       const ox = `${ax}px`;
       if (strip.style.getPropertyValue('--ox') !== ox) strip.style.setProperty('--ox', ox);
     }
+    const names = rowNamesRef.current;
+    if (names) {
+      const seen = gesture ? 'hidden' : '';
+      if (names.style.visibility !== seen) names.style.visibility = seen;
+      if (!gesture) {
+        for (const [v, to] of [['--gk', String(k)], ['--ox', `${ax}px`], ['--oy', `${ay}px`]] as const) if (names.style.getPropertyValue(v) !== to) names.style.setProperty(v, to);
+        nameRows();
+      }
+    }
     const label = gesture ? null : zoomLabelRef.current;
     if (label) {
       const pct = `${Math.round(k * 100)}%`;
@@ -746,6 +772,7 @@ export function TaskGraphView({
       edgeScaleRef.current,
       scrollContentRef.current,
       weekStripRef.current,
+      rowNamesRef.current,
       zoomLabelRef.current,
     ];
     const a = appliedRef.current;
@@ -904,79 +931,23 @@ export function TaskGraphView({
     }
     if (tasks.length === 0) return;
 
-    const taskMap = new Map(tasks.map((t) => [t.id, t] as const));
     const blocksPopulated = blocks.length > 0;
     const firstBlocksLoad = !sawBlocksRef.current && blocksPopulated;
     if (blocksPopulated) sawBlocksRef.current = true;
     // **Re-anchor on ENTER, not just on exit.** On the first pass per mount (and
     // again the first time real block data lands) re-lay EVERY root to its
     // time-axis slot — so entering the graph always shows the group anchored to
-    // its week line (the clicked/worked member's left edge on the line, the
-    // whole rebar group rigid around it), instead of trusting a deferred
-    // exit-settle that may have been skipped. This runs while the canvas is
-    // still hidden (gated by `initialFocused`), so there's no visible jump; and
-    // it does NOT re-run on a mid-view timer click (that only changes `blocks`,
-    // by then `fullAnchor` is false), so clicking a timer never yanks a task
-    // while you watch. Children (manual in-container layout) are never touched.
+    // its week line, instead of trusting a deferred exit-settle that may have
+    // been skipped. This runs while the canvas is still hidden (gated by
+    // `initialFocused`), so there's no visible jump. Afterwards `live` keeps
+    // what stands on the canvas where it is, and the weeks are those of the
+    // moment of entering (`entered`): clicking a timer never yanks a task while
+    // you watch.
     const fullAnchor = !didFullAnchorRef.current || firstBlocksLoad;
-
-    const apply = (
-      base: Task[],
-      diff: Map<string, { graphX: number; graphY: number }>,
-    ): Task[] =>
-      diff.size === 0
-        ? base
-        : base.map((task) => {
-            const f = diff.get(task.id);
-            return f ? { ...task, graphX: f.graphX, graphY: f.graphY } : task;
-          });
-
-    const hasMissing = tasks.some((t) => t.graphX === undefined);
-    const seeds = new Map<string, { graphX: number; graphY: number }>();
-    if (fullAnchor || hasMissing) {
-      const autoSeeds = autoSeedPositions(tasks, index, heights, titleHeights);
-      for (const [id, p] of autoSeeds) if (taskMap.get(id)?.graphX === undefined) seeds.set(id, p);
-    }
-    // Rebar enforcement — EVERY pass. A size change (child added from the
-    // detail panel, title re-wrap, …) moved some edge-midpoint ports; the box
-    // on the other end of each stored line vector follows its port LIVE
-    // instead of the line stretching (P0).
-    const rebar = enforceRebarVectors(apply(tasks, seeds), index, relations, heights, titleHeights);
-    for (const [id, p] of rebar.positions) seeds.set(id, p);
-    if (fullAnchor || hasMissing) {
-      // Full anchor re-lays every root onto the time axis; otherwise only
-      // genuinely-missing ones get their slot. Runs on the rebar-corrected
-      // positions — the axis layout is a pure translation, so it keeps them.
-      const timeSeeds = computeTimeAxisLayout(apply(tasks, seeds), index, blocks, heights, titleHeights).positions;
-      for (const [id, p] of timeSeeds) {
-        if (fullAnchor || taskMap.get(id)?.graphX === undefined) seeds.set(id, p);
-      }
-    }
-
-    // Then pull overlapping envelope rectangles apart. Whole precedence groups
-    // move (rebar), vertically (up or down — no hard top/bottom), X untouched
-    // (week column holds). Also catches a subtask added from the detail panel
-    // growing its parent into a neighbour: the neighbour's whole group slides.
-    const projected = apply(tasks, seeds);
-    const sepFix = separateGroups(projected, index, heights, titleHeights);
-    const afterSep = apply(projected, sepFix);
-    // Container-internal siblings too — `separateGroups` is root-only. Roots are
-    // pinned (`rootsToPin`) unless two of one group overlap; siblings move, and a
-    // shoved sibling's own line rebases (P0 way ③). Keeps "no overlap at rest"
-    // true for the WHOLE tree while the user watches, not just between roots.
-    const sib = resolveOverlaps(afterSep, index, rootsToPin(afterSep, index, blocks, heights, titleHeights), heights, titleHeights, {
-      relations,
-      deform: 'none',
-    });
-    const produced = apply(afterSep, sib.positions);
-
-    const writes = new Map<string, { graphX: number; graphY: number }>();
-    for (const [id, p] of seeds) {
-      const cur = taskMap.get(id);
-      if (cur && (cur.graphX !== p.graphX || cur.graphY !== p.graphY)) writes.set(id, p);
-    }
-    for (const [id, p] of sepFix) writes.set(id, p);
-    for (const [id, p] of sib.positions) writes.set(id, p);
+    // Everything in between is the same pipeline as off view: seeds, lines held
+    // (P0), what the app arranges (P6), rows and weeks (P3), overlaps (P1).
+    const { writes, railWrites: railCaptures } = settleGraphPositions(tasks, index, relations, entered, heights, titleHeights, { live: !fullAnchor });
+    const produced = withPlaces(tasks, writes);
     didFullAnchorRef.current = true;
 
     // Invariant log: audit the rest state this pass produces — ALSO when it
@@ -985,17 +956,6 @@ export function TaskGraphView({
     // blind spot) must get named instead of sitting invisible on the canvas.
     auditRestOverlaps(fullAnchor ? 'enter-anchor' : 'live-separate', produced, index, heights, titleHeights);
     auditRebarVectors(fullAnchor ? 'enter-anchor' : 'live-separate', produced, index, relations, heights, titleHeights);
-    // First-capture of line vectors — ONLY when this pass is at rest (zero
-    // position writes): the stored geometry is then the settled, on-screen
-    // truth. Capturing while writes are in flight once stored garbage
-    // transients as "the rebar".
-    const railCaptures =
-      writes.size === 0
-        ? captureRebarVectors(tasks, index, relations, heights, titleHeights)
-        : new Map<string, { railDx: number; railDy: number }>();
-    // A sibling shoved aside to clear an overlap had its line rebased (P0 way
-    // ③) — persist so the next enforce keeps it clear instead of pulling it back.
-    for (const [id, v] of sib.railRebases) railCaptures.set(id, v);
     if (writes.size === 0 && railCaptures.size === 0) {
       if (!timeLayoutApplied) setTimeLayoutApplied(true);
       return;
@@ -1031,7 +991,7 @@ export function TaskGraphView({
         }
       }
     })();
-  }, [tasks, relations, index, blocks, onChange, heights, titleHeights, timeLayoutApplied, passTick]);
+  }, [tasks, relations, index, blocks, entered, onChange, heights, titleHeights, timeLayoutApplied, passTick]);
 
   // ── Layer 2: time-axis re-pin, settled on exit ───────────────────────────
   // When the graph unmounts: re-pin every current-week root to its column
@@ -1071,7 +1031,7 @@ export function TaskGraphView({
 
       const cur = tasksNow.map((task) => {
         const f = writes.get(task.id);
-        return f ? { ...task, graphX: f.graphX, graphY: f.graphY } : task;
+        return f ? { ...task, ...f } : task;
       });
 
       // Invariant log: the settle is the automatic path with the most moving
@@ -1153,7 +1113,7 @@ export function TaskGraphView({
     const k = 1;
     setTransform({
       x: viewport.width / 2 - colCentreX * k,
-      // Clear of the toolbar, with room for the project written above a goal.
+      // Clear of the toolbar.
       y: TIME_AXIS_HEADER_H + 86,
       k,
     });
@@ -1558,9 +1518,19 @@ export function TaskGraphView({
           ];
         }
       }
-      const nextTasks = tasksRef.current.map((t) =>
-        t.id === op.id ? { ...t, graphX, graphY } : t,
-      );
+      // What the user has put somewhere stays there (P6): inside a box the app
+      // arranged, the whole arrangement is the user's from now on. Sideways a
+      // root or a stage follows its week, so only its height can be meant.
+      const inWeek = finalParent === null || !!idx.staged?.has(finalParent);
+      const meant = !reparented && (!inWeek || Math.abs(op.dy) > MOVE_THRESHOLD);
+      const holder = finalParent ?? op.id;
+      const taken = meant && finalParent !== null && !!idx.autoInside?.has(finalParent);
+      const handOf = (t: Task) => ({ ...t.graphHand, ...(finalParent === null ? { at: true } : { inside: true }) });
+      const nextTasks = tasksRef.current.map((t) => ({
+        ...t,
+        ...(t.id === op.id ? { graphX, graphY } : {}),
+        ...(meant && t.id === holder ? { graphHand: handOf(t) } : {}),
+      }));
       const nextIndex = buildTaskTreeIndex(nextTasks, nextRelations);
       // Uncaptured rails baseline from the PRE-drag geometry (capture-on-
       // first-touch) — so non-dragged fragments stay rigid even before the
@@ -1611,6 +1581,8 @@ export function TaskGraphView({
         graphY,
         ...(inheritedType ? { type: inheritedType } : {}),
       });
+      const held = meant ? nextTasks.find((t) => t.id === holder) : undefined;
+      if (held) await store.updateTask(holder, { graphHand: held.graphHand });
       for (const [id, p] of fixes) {
         if (id !== op.id) await store.updateTask(id, p);
       }
@@ -1633,7 +1605,9 @@ export function TaskGraphView({
         const dragSubtree = new Set<string>([op.id, ...descendantsOf(op.id, nextIndex)]);
         for (const r of relationsRef.current) {
           if (r.type !== 'precedes') continue;
-          if (!dragSubtree.has(r.fromTaskId) && !dragSubtree.has(r.toTaskId)) continue;
+          // In a box just taken over, every line is held from here on.
+          const inBox = taken && descendantsOf(finalParent!, nextIndex).has(r.fromTaskId) && descendantsOf(finalParent!, nextIndex).has(r.toTaskId);
+          if (!inBox && !dragSubtree.has(r.fromTaskId) && !dragSubtree.has(r.toTaskId)) continue;
           const a = finalLayout.byId.get(r.fromTaskId);
           const b = finalLayout.byId.get(r.toTaskId);
           if (!a || !b) continue;
@@ -1766,7 +1740,7 @@ export function TaskGraphView({
       // title re-wraps. (Leaves ignore graphH entirely — see computeLayout —
       // but keeping the write directional also stops the same freeze on
       // containers, whose height is max(graphH, content).)
-      const patch: Partial<Task> = {};
+      const patch: Partial<Task> = { graphHand: { ...task.graphHand, size: true } };
       if (op.dir.includes('e') || op.dir.includes('w')) patch.graphW = op.w;
       if (op.dir.includes('n') || op.dir.includes('s')) patch.graphH = op.h;
       // For n / w directions the top-left also moved, so the stored relative
@@ -2142,6 +2116,20 @@ export function TaskGraphView({
     [onChange, withRailFallback],
   );
 
+  /** Give what is inside a box back to the app to arrange (P6). */
+  const arrange = useCallback(
+    async (id: string) => {
+      const inside = new Set([id, ...descendantsOf(id, indexRef.current)]);
+      for (const t of tasksRef.current) {
+        if (!inside.has(t.id)) continue;
+        const box = indexRef.current.childrenOf.has(t.id);
+        if (box || t.graphH === undefined) await store.updateTask(t.id, { graphHand: { ...t.graphHand, ...(box ? { inside: false } : { size: false }) } });
+      }
+      await onChange();
+    },
+    [onChange],
+  );
+
   const deleteTask = useCallback(
     async (id: string) => {
       await store.deleteTask(id);
@@ -2212,6 +2200,7 @@ export function TaskGraphView({
             ...tk,
             graphW: resizeOp.w,
             graphH: resizeOp.h,
+            graphHand: { ...tk.graphHand, size: true },
             // Anchored to the grab-time stored coord (not the live one) so the
             // projection is identical before and after the commit's refresh —
             // no double-shift frame when `committing` holds the op open.
@@ -2226,6 +2215,12 @@ export function TaskGraphView({
       const w = Math.max(G.MIN_W, resizeOp.w);
       const lines = countWrappedLines(rt.title ?? '', w - G.LEAF_CHROME_W, measureFont);
       h2.set(resizeOp.id, G.LEAF_H + (lines - 1) * G.LEAF_LINE_H);
+    }
+    // Among tasks the app arranges, what it would come to on letting go.
+    for (let up: string | undefined = resizeOp.id; up !== undefined; up = index.parentOf.get(up)) {
+      if (!index.autoInside?.has(up) && !index.staged?.has(up)) continue;
+      const { writes } = settleGraphPositions(projected, index, relations, entered, h2, titleHeights, { live: true });
+      return computeLayout(withPlaces(projected, writes), index, h2, titleHeights);
     }
     // Live resolve (拖着就跟 + 拖着就撞开): run the EXACT same `resolveOverlaps`
     // the commit runs — pinned on the resized node — so the drag is WYSIWYG.
@@ -2249,7 +2244,8 @@ export function TaskGraphView({
             return f ? { ...tk, graphX: f.graphX, graphY: f.graphY } : tk;
           });
     return computeLayout(followed, index, h2, titleHeights);
-  }, [resizeOp, layout, tasks, liveRailRelations, heights, tasksById, measureFont, index, titleHeights]);
+  }, [resizeOp, layout, tasks, relations, entered, liveRailRelations, heights, tasksById, measureFont, index, titleHeights]);
+  useLayoutEffect(nameRows, [nameRows, renderLayout, index]);
 
   // ── The agent's undecided proposal, as ghosts on the canvas ─────────────
   // (docs/ai-agent.md 6.4 + X6). Display-only: never part of the layout, so
@@ -2456,13 +2452,14 @@ export function TaskGraphView({
       intensityRangeOf(
         // Both metrics rolled up (own + descendants) — the same two numbers the
         // node prints in its corner, so depth and figures can never disagree.
-        tasks.map((tk) => ({
+        // A row is drawn apart (P3.1) and would leave every stage in it pale.
+        tasks.filter((tk) => !index.staged?.has(tk.id)).map((tk) => ({
           elapsedMs: elapsedByTaskId.get(tk.id) ?? 0,
           estimateMin: estimateByTaskId.get(tk.id) ?? 0,
         })),
         appPrefs.graph,
       ),
-    [tasks, elapsedByTaskId, estimateByTaskId, appPrefs.graph],
+    [tasks, index, elapsedByTaskId, estimateByTaskId, appPrefs.graph],
   );
 
   // Containers-first ordering; precomputed so the render path doesn't filter
@@ -2851,6 +2848,7 @@ export function TaskGraphView({
             estimateMin={estimateByTaskId.get(n.task.id) ?? 0}
             liveStartedAt={liveRollupIds.has(n.task.id) ? activeStartedAt : null}
             intensityRange={intensityRange}
+            lane={!!index.staged?.has(n.task.id)}
             selected={n.task.id === selectedId || selectedIds.has(n.task.id)}
             isReparentTarget={moveTargetId === n.task.id}
             isDragging={moveMoved && !!draggedSet?.has(n.task.id)}
@@ -2899,6 +2897,7 @@ export function TaskGraphView({
       liveRollupIds,
       onToggleStack,
       intensityRange,
+      index,
       selectedId,
       selectedIds,
       moveTargetId,
@@ -3574,6 +3573,15 @@ export function TaskGraphView({
         >
             {weekStripElements}
         </div>
+        {/* Names of the rows that begin out of sight, in scroll-content space
+         *  like the week labels, so that they stay one size at any zoom. */}
+        <div ref={rowNamesRef} data-graph-row-names className="pointer-events-none absolute left-0 top-0 z-[4]">
+          {renderLayout.nodes.filter((n) => index.staged?.has(n.task.id)).map((n) => (
+            <div key={n.task.id} data-x={n.x} className="absolute" style={{ left: `calc(var(--ox, 0px) + ${n.x}px * var(--gk, 1))`, top: `calc(var(--oy, 0px) + ${n.y}px * var(--gk, 1) + 4px)`, width: `calc(${n.w}px * var(--gk, 1))`, visibility: 'hidden' }}>
+              <span className="sticky left-3 inline-block max-w-[20rem] truncate rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elev)] px-2 py-0.5 text-label font-medium text-[var(--color-fg)]">{n.task.title}</span>
+            </div>
+          ))}
+        </div>
         {/* The world, its origin at `originRef` in the scroll content (set by
          *  `applyView`). The zoom is applied INSIDE it — see "Camera". Its own
          *  GPU layer, so a zoom gesture can scale the painted picture (the
@@ -3811,6 +3819,7 @@ export function TaskGraphView({
                   menu.id === activeTimerTaskId ? onStopTimer() : onStartTimer(menu.id),
                 onToggleStack: () => onToggleStack(menu.id),
                 onDetach: () => void detachToRoot(menu.id),
+                ...((index.childrenOf.get(menu.id)?.length ?? 0) > 1 && !index.autoInside?.has(menu.id) ? { onTidy: () => void arrange(menu.id) } : {}),
                 onToggleArchive: () => onToggleArchive(menu.id),
                 onDelete: () => void deleteTask(menu.id),
               })}
@@ -3883,6 +3892,8 @@ interface NodeViewProps {
   /** Observed min/max of the depth metric (hours) across all tasks — drives the
    *  dynamic intensity mapping. Undefined → fixed cascade. */
   intensityRange: { min: number; max: number } | undefined;
+  /** A goal with stages: the ground its stages stand on, not one more box. */
+  lane: boolean;
   selected: boolean;
   isReparentTarget: boolean;
   isDragging: boolean;
@@ -3915,7 +3926,7 @@ interface NodeViewProps {
   onMeasureTitle: (id: string, height: number) => void;
   /** Leaf only: the height this node's box must be for its content to fit.
    *  The layout takes `max(derived, this)` — see `reportLeafHeight`. */
-  onMeasureLeaf: (id: string, height: number) => void;
+  onMeasureLeaf: (key: string, height: number) => void;
   /** Receives the *target node's* id so the caller can reuse one stable
    *  callback across every NodeView — keeps React.memo from busting on a
    *  per-row inline closure. */
@@ -3937,6 +3948,7 @@ const NodeView = memo(function NodeView({
   estimateMin,
   liveStartedAt,
   intensityRange,
+  lane,
   selected,
   isReparentTarget,
   isDragging,
@@ -4027,6 +4039,8 @@ const NodeView = memo(function NodeView({
   // The required height is read off the DOM rather than assembled from
   // constants — content height plus the box's own padding and border, taken
   // from computed style. Nothing here to keep in sync with a class list.
+  const titleRef = useRef('');
+  titleRef.current = task.title ?? '';
   const contentRO = useRef<ResizeObserver | null>(null);
   const leafContentRef = useCallback(
     (el: HTMLDivElement | null) => {
@@ -4052,7 +4066,7 @@ const NodeView = memo(function NodeView({
           parseFloat(ws.paddingBottom) +
           parseFloat(bs.borderTopWidth) +
           parseFloat(bs.borderBottomWidth);
-        onMeasureLeaf(task.id, Math.ceil(content + frame));
+        onMeasureLeaf(leafKey(task.id, titleRef.current, boxEl.offsetWidth), Math.ceil(content + frame));
       };
       // First report comes from the observer's initial notification (see the
       // title bar above) — not synchronously in the commit.
@@ -4270,12 +4284,6 @@ const NodeView = memo(function NodeView({
     },
   } as const;
 
-  // Which project a goal is a stage of (docs/ai-agent.md 2.6): above the box, in
-  // the gap every goal has there, so that nothing is laid out differently for it.
-  const caption = depth === 0 && task.project ? (
-    <span data-graph-project className="pointer-events-none absolute -top-5 left-0.5 max-w-full truncate text-caption leading-4 text-[var(--color-fg-dim)]">{task.project}</span>
-  ) : null;
-
   if (isContainer) {
     return (
       <div
@@ -4292,7 +4300,9 @@ const NodeView = memo(function NodeView({
           width: box.w,
           height: box.h,
           ...(dragFrom ? { transform: `translate(${box.x - dragFrom.x}px, ${box.y - dragFrom.y}px)`, willChange: 'transform' } : null),
-          background: blockTintBackground({ elapsedMs, estimateMin }, typeOption?.color, depth, scheme, statusColor, intensityRange),
+          background: lane
+            ? solidTint((scheme.blockColor === 'type' ? typeOption?.color : scheme.blockColor === 'status' ? statusColor : undefined) ?? 'var(--color-fg-dim)', 0.07)
+            : blockTintBackground({ elapsedMs, estimateMin }, typeOption?.color, depth, scheme, statusColor, intensityRange),
           pointerEvents: 'auto',
         }}
       >
@@ -4327,7 +4337,6 @@ const NodeView = memo(function NodeView({
         {due && <span className="absolute bottom-2 left-3 text-micro leading-none tabular-nums text-[var(--color-fg-dim)]">{due}</span>}
         {showHandles && resizeHandles}
         {addChildBtn}
-        {caption}
         {ports}
       </div>
     );
@@ -4380,7 +4389,6 @@ const NodeView = memo(function NodeView({
       </div>
       {showHandles && resizeHandles}
       {addChildBtn}
-      {caption}
       {ports}
     </div>
   );

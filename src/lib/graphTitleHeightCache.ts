@@ -58,10 +58,23 @@ function makeSaver(key: string) {
 }
 
 const TITLE_KEY = 'certain.graphTitleHeights.v1';
-const LEAF_KEY = 'certain.graphLeafHeights.v1';
+const LEAF_KEY = 'certain.graphLeafHeights.v2';
 
 export const loadTitleHeightCache = () => loadCache(TITLE_KEY);
 export const saveTitleHeightCache = makeSaver(TITLE_KEY);
 
+/** A height holds for the title and the width it was measured at, and for no
+ *  other: kept by task alone, it left a box too tall for its shortened title. */
+export const leafKey = (id: string, title: string, w: number): string => {
+  let h = 0;
+  for (let i = 0; i < title.length; i++) h = (h * 31 + title.charCodeAt(i)) | 0;
+  return `${id}|${Math.round(w)}|${(h >>> 0).toString(36)}`;
+};
 export const loadLeafHeightCache = () => loadCache(LEAF_KEY);
+/** One measurement per task: the newest. */
+export const withLeafHeight = (map: Map<string, number>, key: string, h: number): Map<string, number> => {
+  if (map.get(key) === h) return map;
+  const id = key.slice(0, key.indexOf('|') + 1);
+  return new Map([...map].filter(([k]) => !k.startsWith(id))).set(key, h);
+};
 export const saveLeafHeightCache = makeSaver(LEAF_KEY);

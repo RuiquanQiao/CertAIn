@@ -1,7 +1,9 @@
 import { addWeeks, startOfWeek } from 'date-fns';
 import type { Task, TimeBlock } from '@/types/domain';
-import { allChildrenOf, type TaskTreeIndex } from './taskTree';
+import { allChildrenOf, putByHand, type TaskTreeIndex } from './taskTree';
 import { computeLayout, G } from './graphLayout';
+import { inTurn, linesWithin, tidyMeasure, tidyNode, type Places, type TidyMeasure } from './graphArrange';
+import { planTidy, type TidyPlan } from './graphTidy';
 import { getStoredWeekStartsOn } from './weekStart';
 
 /**
@@ -30,8 +32,15 @@ import { getStoredWeekStartsOn } from './weekStart';
  * settle. This is still a whole-group translation (rebar intact). Chains in
  * past weeks, and never-worked chains, keep the user's stored Y.
  *
- * Children's positions (relative to their parent) are NOT touched — the nested
- * containment layout is independent of where the parent sits.
+ * **A goal with stages is a row** (`index.staged`, P3.1): it has the height it
+ * needs from the first week to the last to itself, and each of its children
+ * stands in the week it was last worked on — never left of what it waits for.
+ * So what was done in earlier weeks stays there, however long the goal runs.
+ * Lines between two such goals bind nothing. Rows and groups worked on this week
+ * come first, the freshest on top; the others follow in the order they had.
+ *
+ * The children of any other root are NOT touched — the nested containment layout
+ * is independent of where the parent sits.
  *
  * `colByRoot` = each root's ANCHOR column (the chain's, not just its own
  * activity). The graph view re-pins any root whose anchor is the current week
@@ -47,6 +56,8 @@ export const MIN_WEEK_COL_W = 130;
 export const INTER_WEEK_GAP = G.ROOT_GAP_X;
 /** Screen-pixel height reserved at the top of the canvas for the week strip. */
 export const TIME_AXIS_HEADER_H = 40;
+/** Between one goal's row and the next. */
+const ROW_GAP = 40;
 
 const MS_PER_WEEK = 7 * 86_400_000;
 
@@ -119,8 +130,9 @@ export interface TimeAxisWeek {
 }
 
 export interface TimeAxisLayout {
-  /** Roots only: their absolute (x, y) on the canvas. */
-  positions: Map<string, { graphX: number; graphY: number }>;
+  /** Roots: their absolute (x, y) on the canvas. And the stages of goals worked
+   *  on in stages, relative to the goal's content as every child is. */
+  positions: Places;
   /** Every visible week, leftmost first. Always non-empty (current week is
    *  always in scope, even if nothing's landed in it). */
   weeks: TimeAxisWeek[];
@@ -145,6 +157,7 @@ export function computeTimeAxisLayout(
   blocks: TimeBlock[],
   heights?: Map<string, number>,
   titleHeights?: Map<string, number>,
+  opts: { live?: boolean; measure?: TidyMeasure } = {},
 ): TimeAxisLayout {
   const byId = new Map(tasks.map((t) => [t.id, t] as const));
 
@@ -178,6 +191,17 @@ export function computeTimeAxisLayout(
     const weekMs = startOfWeekMs(ms);
     if (weekMs < firstMs) firstMs = weekMs;
   }
+  // Each stage stands for itself: a goal reaches back to its earliest one.
+  const stages = new Map<string, Map<string, number>>();
+  for (const rid of index.rootIds) {
+    if (!index.staged?.has(rid)) continue;
+    const at = new Map((index.childrenOf.get(rid) ?? []).flatMap((id) => {
+      const t = byId.get(id);
+      return t ? [[id, rootActivityMs(id, index, blocksByTask, t.createdAt)] as const] : [];
+    }));
+    stages.set(rid, at);
+    for (const ms of at.values()) firstMs = Math.min(firstMs, startOfWeekMs(ms));
+  }
   const currentWeekCol = Math.round((currentWeekStartMs - firstMs) / MS_PER_WEEK);
 
   // Activity-driven column per root (before precedence promotion).
@@ -195,7 +219,7 @@ export function computeTimeAxisLayout(
     const succRoot = findRoot(succId, index);
     for (const predId of predIds) {
       const predRoot = findRoot(predId, index);
-      if (predRoot === succRoot) continue;
+      if (predRoot === succRoot || stages.has(predRoot) || stages.has(succRoot)) continue;
       let preds = rootPreds.get(succRoot);
       if (!preds) {
         preds = new Set();
@@ -267,6 +291,7 @@ export function computeTimeAxisLayout(
   }
   const chains: Chain[] = [];
   for (const members of compMembers) {
+    if (stages.has(members[0]!)) continue;
     const set = new Set(members);
     // Kahn topo sort, ties broken freshest-first.
     const inDeg = new Map<string, number>();
@@ -333,55 +358,94 @@ export function computeTimeAxisLayout(
     }
     colW[ch.anchorCol] = Math.max(colW[ch.anchorCol]!, span + INTER_WEEK_GAP);
   }
+  const colOfWeek = (ms: number) => Math.max(0, Math.min(currentWeekCol, Math.round((startOfWeekMs(ms) - firstMs) / MS_PER_WEEK)));
+  const measure = opts.measure ?? tidyMeasure();
+  const rows = new Map<string, TidyPlan>();
+  const rowSize = new Map<string, Map<string, number>>();
+  for (const [rid, at] of stages) {
+    const worked = new Set([...at.keys()].filter((id) => subtreeHasBlocks(id, index, blocksByTask)));
+    // In one week: worked on last, first; then those not begun, by due date.
+    const kids = inTurn([...at.keys()], byId).sort((a, b) => (worked.has(b) ? at.get(b)! : 0) - (worked.has(a) ? at.get(a)! : 0));
+    const nodes = kids.map((id) => tidyNode(byId.get(id)!, baseLayout.byId.get(id)!, index, measure));
+    const held = !index.autoInside?.has(rid);
+    const plan = planTidy(nodes, linesWithin(kids, index), (id) => colOfWeek(at.get(id)!), held ? (id) => byId.get(id)!.graphY : undefined);
+    rows.set(rid, plan);
+    rowSize.set(rid, new Map(nodes.map((n) => [n.id, n.h])));
+    for (const [col, w] of plan.groupW) colW[col] = Math.max(colW[col]!, w + INTER_WEEK_GAP);
+  }
   const colX: number[] = new Array(totalCols).fill(0);
   for (let c = 1; c < totalCols; c++) colX[c] = colX[c - 1]! + colW[c - 1]!;
 
-  // ── Current-week lift (本周对齐硬不变量的竖直半边) ────────────────────────
-  // Chains anchored in the CURRENT week that were genuinely worked get stacked
-  // from the top of the column (y=0), freshest activity first — working a task
-  // visibly pulls its whole group to the top. Each lift is a whole-group
-  // VERTICAL translation (dy applied to every member), so the rebar stays
-  // intact. Past-week and never-worked chains keep the user's stored Y.
-  const liftDy = new Map<Chain, number>();
-  const lifted = chains
-    .filter(
-      (ch) => ch.anchorCol === currentWeekCol && ch.members.some((m) => workedRoots.has(m)),
-    )
-    .map((ch) => {
-      let top = Infinity;
-      let bottom = -Infinity;
-      let act = -Infinity;
-      for (const m of ch.members) {
-        top = Math.min(top, gyOf(m));
-        bottom = Math.max(bottom, gyOf(m) + hOf(m));
-        act = Math.max(act, activityByRoot.get(m) ?? 0);
-      }
-      return { ch, top, bottom, act };
-    })
-    .sort((a, b) => b.act - a.act);
-  let liftCursor = 0;
-  for (const { ch, top, bottom } of lifted) {
-    liftDy.set(ch, liftCursor - top);
-    liftCursor += bottom - top + G.NODE_GAP;
-  }
-
-  // ── Place each group by TRANSLATION only ─────────────────────────────────
-  // Put the anchor's stored left edge onto its week line (X = colX[anchorCol]);
-  // every other member follows at its stored offset. Y is the user's stored Y
-  // (plus the whole-group current-week lift above) — the group keeps its exact
-  // internal shape (钢筋), it only ever slides as one unit. Overlaps between
-  // different groups are settled afterwards by `separateGroups` (which also
-  // only translates whole groups).
-  const positions = new Map<string, { graphX: number; graphY: number }>();
+  // ── Across: stages on their weeks, groups by translation only ────────────
+  // A group keeps its exact internal shape (钢筋): its anchor's left edge goes
+  // onto the week line and every other member follows at its stored offset.
+  interface Row { ids: string[]; top: number; h: number; x0: number; x1: number; act: number; fresh: boolean; held: boolean; alone: boolean }
+  const positions: Places = new Map();
   const colByRoot = new Map<string, number>();
+  const list: Row[] = [];
   for (const ch of chains) {
     const c = Math.max(0, Math.min(ch.anchorCol, totalCols - 1));
-    const baseX = colX[c] ?? 0;
-    const dy = liftDy.get(ch) ?? 0;
-    for (let i = 0; i < ch.members.length; i++) {
-      const m = ch.members[i]!;
-      positions.set(m, { graphX: baseX + ch.offsets[i]!, graphY: gyOf(m) + dy });
+    const stays = opts.live && ch.members.every((m) => byId.get(m)?.graphX !== undefined);
+    ch.members.forEach((m, i) => {
+      positions.set(m, { graphX: stays ? gxOf(m) : colX[c]! + ch.offsets[i]!, graphY: gyOf(m) });
       colByRoot.set(m, ch.anchorCol);
+    });
+    const top = Math.min(...ch.members.map(gyOf));
+    list.push({
+      ids: ch.members,
+      top,
+      h: Math.max(...ch.members.map((m) => gyOf(m) + hOf(m))) - top,
+      x0: Math.min(...ch.members.map((m) => positions.get(m)!.graphX)),
+      x1: Math.max(...ch.members.map((m) => positions.get(m)!.graphX + wOf(m))),
+      act: Math.max(...ch.members.map((m) => activityByRoot.get(m) ?? 0)),
+      fresh: ch.anchorCol === currentWeekCol && ch.members.some((m) => workedRoots.has(m)),
+      held: ch.members.some((m) => byId.get(m)!.graphHand?.at ?? putByHand(byId.get(m)!)),
+      alone: false,
+    });
+  }
+  for (const [rid, plan] of rows) {
+    const first = Math.min(...plan.group.values());
+    const from = colX[first]!;
+    const { pos, width } = plan.place((col) => colX[col]! - from);
+    let h = 0;
+    for (const [id, p] of pos) {
+      const w = width.get(id);
+      positions.set(id, { graphX: p.x, graphY: p.y, ...(w === undefined ? {} : { graphW: w }) });
+      h = Math.max(h, p.y + rowSize.get(rid)!.get(id)!);
+    }
+    positions.set(rid, { graphX: from - G.PAD, graphY: gyOf(rid) });
+    const act = activityByRoot.get(rid) ?? 0;
+    colByRoot.set(rid, colOfWeek(act));
+    list.push({
+      ids: [rid],
+      top: gyOf(rid),
+      h: Math.max(byId.get(rid)?.graphH ?? 0, (titleHeights?.get(rid) ?? G.TITLE_H) + 2 * G.PAD + h + G.FOOTER_H),
+      x0: -Infinity,
+      x1: Infinity,
+      act,
+      fresh: workedRoots.has(rid) && colOfWeek(act) === currentWeekCol,
+      held: byId.get(rid)!.graphHand?.at ?? putByHand(byId.get(rid)!),
+      alone: true,
+    });
+  }
+
+  // ── Down: what was worked on this week first, the freshest on top ────────
+  // Always a whole group or row at a time. The rest keep the order they have;
+  // what was put somewhere by hand is not drawn upwards, the others close up.
+  if (!opts.live) {
+    const placed: Row[] = [];
+    const clear = (r: Row) => placed.reduce((y, p) => (p.x0 < r.x1 && r.x0 < p.x1 ? Math.max(y, p.top + p.h + (p.alone || r.alone ? ROW_GAP : G.NODE_GAP)) : y), 0);
+    const settle = (r: Row, top: number) => {
+      const dy = top - r.top;
+      if (dy) for (const id of r.ids) positions.get(id)!.graphY += dy;
+      placed.push({ ...r, top });
+    };
+    for (const r of list.filter((x) => x.fresh).sort((a, b) => b.act - a.act)) {
+      // One below the other, not side by side: the order is what it says.
+      settle(r, placed.reduce((y, p) => Math.max(y, p.top + p.h + (p.alone || r.alone ? ROW_GAP : G.NODE_GAP)), 0));
+    }
+    for (const r of list.filter((x) => !x.fresh).sort((a, b) => a.top - b.top || b.act - a.act)) {
+      settle(r, r.held ? Math.max(r.top, clear(r)) : clear(r));
     }
   }
 
@@ -399,6 +463,6 @@ export function computeTimeAxisLayout(
     });
   }
 
-  const anchorRoots = new Set(chains.map((ch) => ch.anchor));
+  const anchorRoots = new Set([...chains.map((ch) => ch.anchor), ...stages.keys()]);
   return { positions, weeks, currentWeekCol, activityByRoot, colByRoot, anchorRoots };
 }

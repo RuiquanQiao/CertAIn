@@ -73,7 +73,7 @@ describe.runIf(process.env.LIVE_AI === '1')('told a great deal at once, live', (
     const made = r.ops.filter((o) => o.kind === 'createTask');
     expect(made.length).toBeGreaterThan(0);
     expect(made.length).toBeLessThanOrEqual(3);
-    for (const o of made) expect(o).toMatchObject({ doneWhen: expect.any(String), project: expect.any(String) });
+    for (const o of made) expect(o).toMatchObject({ doneWhen: expect.any(String) });
     expect(JSON.stringify(made)).not.toMatch(/shop|网店|商店/i);
   }, 400_000);
 

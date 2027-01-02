@@ -25,7 +25,7 @@ const aside = (id: string) => id === STORE || /^src\/lib\/agent\/(chats\.ts#(run
 const holds = (f: Fact, x: string) => f.holds.some((h) => (h.endsWith('*') ? x.startsWith(h.slice(0, -1)) : h === x));
 const factsOf = (xs: Iterable<string>) => new Set([...xs].filter((x) => !PLUMBING.test(x)).flatMap((x) => facts.filter(([, f]) => holds(f, x)).map(([id]) => id)));
 /** What runs by itself is set going from these. */
-const ENGINES = ['src/hooks/useStandingBy.ts#useStandingBy', 'src/hooks/useTaskCare.ts#useTaskCare', 'src/hooks/useToday.ts#useToday', 'src/hooks/useGraphAutoSettle.ts#useGraphAutoSettle'];
+const ENGINES = ['src/hooks/useTasks.ts#useTasks', 'src/hooks/useStandingBy.ts#useStandingBy', 'src/hooks/useTaskCare.ts#useTaskCare', 'src/hooks/useToday.ts#useToday', 'src/hooks/useGraphAutoSettle.ts#useGraphAutoSettle'];
 
 describe('the flow of information', () => {
   let x: Extract;

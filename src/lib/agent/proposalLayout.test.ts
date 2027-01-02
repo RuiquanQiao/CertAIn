@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Task, TaskRelation } from '@/types/domain';
 import { G, type Box } from '@/lib/graphLayout';
 import type { ChangeOp } from './changeset';
-import { DEFAULT_STYLE, placeProposal } from './placement';
+import { placeProposal } from './placement';
 import { layoutProposal } from './proposalLayout';
 
 const T0 = 1_700_000_000_000;
@@ -15,7 +15,7 @@ const measure = (ts: Task[]) => new Map(ts.map((t) => [t.id, G.LEAF_H] as const)
 const cvBox: Box = { x: 100 + G.PAD, y: 50 + G.TITLE_H + G.PAD, w: G.LEAF_W, h: G.LEAF_H };
 const boxOf = (id: string) => (id === 'cv' ? cvBox : undefined);
 
-const place = (ops: ChangeOp[]) => placeProposal(ops, tasks, relations, measure, () => G.LEAF_W, undefined, DEFAULT_STYLE);
+const place = (ops: ChangeOp[]) => placeProposal(ops, tasks, relations, measure, () => G.LEAF_W);
 
 describe('layoutProposal', () => {
   it('draws every new task where placement put it, containers under their children', () => {

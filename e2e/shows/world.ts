@@ -19,10 +19,10 @@ export function world(views: string[]): World {
   const w: World = {
     ...Object.fromEntries(TABLE_NAMES.map((n) => [n, []])),
     tasks: [
-      t('g', '开出第一家花店', { status: 'doing', project: '花店', deadline: at(20, 18), planStartAt: at(-9, 9) }),
-      t('a', '选定铺面', { status: 'done', project: '花店', estimateMinutes: 90, completedAt: at(-1, 11), doneWhen: '签下租约', completionNote: { pace: 'slower', note: '看了六处', at: at(-1, 11) } }),
-      t('b', '谈妥供货', { status: 'doing', project: '花店', estimateMinutes: 120, deadline: at(2, 18), doneWhen: '两家报价到手', description: '先问城北的批发商', plannedFor: [{ day: dayKey(0), at: at(0, 8) }], stackedAt: at(-2, 9) }),
-      t('c', '装好冷柜', { project: '花店', estimateMinutes: 180, deadline: at(6, 18), stackedAt: at(-2, 9) }),
+      t('g', '开出第一家花店', { status: 'doing', deadline: at(20, 18), planStartAt: at(-9, 9) }),
+      t('a', '选定铺面', { status: 'done', estimateMinutes: 90, completedAt: at(-1, 11), doneWhen: '签下租约', completionNote: { pace: 'slower', note: '看了六处', at: at(-1, 11) } }),
+      t('b', '谈妥供货', { status: 'doing', estimateMinutes: 120, deadline: at(2, 18), doneWhen: '两家报价到手', description: '先问城北的批发商', plannedFor: [{ day: dayKey(0), at: at(0, 8) }], stackedAt: at(-2, 9) }),
+      t('c', '装好冷柜', { estimateMinutes: 180, deadline: at(6, 18), stackedAt: at(-2, 9) }),
       t('s', '续签保险', { type: 'life', estimateMinutes: 30, deadline: at(4, 18) }),
     ],
     relations: [
@@ -48,7 +48,6 @@ export function world(views: string[]): World {
   pref('certain.taskTypes.v1', [{ id: 'work', label: '工作', color: '#f97316' }, { id: 'life', label: '生活', color: '#10b981' }]);
   pref('certain.agentMemory.v1', '## 处境\n- 正在筹备一家花店\n');
   pref('certain.agentRules.v1', [{ text: '先说结论', about: 'talk', at: at(-3, 9) }]);
-  put('certain.projects.v1', { 花店: { aim: '每月售出三百束', by: dayKey(200) } });
   put('certain.agentChat.v1', [{ role: 'user', content: '供货还没谈好', at: at(-1, 20) }, { role: 'assistant', content: '先比较两家报价。', at: at(-1, 20.01) }]);
   put('certain.topics.v1', { v: 4, readTo: NOW, topics: [{ id: 'p1', title: '供货', gist: '想找稳定的货源', points: [{ at: at(-1, 20), text: '还没谈好', said: '供货还没谈好' }] }] });
   put('certain.heard.v1', [{ id: 'h1', at: at(-1, 20), text: '供货还没谈好', said: '供货还没谈好', to: { kind: 'task', id: 'b' }, topic: 'p1' }]);
@@ -100,11 +99,8 @@ export const CHANGES: Change[] = [
   { what: '由应用代填', do: set('b', { auto: { estimate: true, doneWhen: true, deadline: true } }) },
   { what: '属于哪个目标', do: (w) => void (w.relations = w.relations!.filter((r) => r.id !== 'rb')) },
   { what: '先后', do: (w) => void (w.relations = w.relations!.filter((r) => r.id !== 'rbc')) },
-  { what: '属于哪个项目', do: (w) => w.tasks!.forEach((t) => t.project && (t.project = '鲜花铺')) },
-  { what: '项目的长远结果', do: (w) => void (kvOf(w, 'certain.projects.v1').value.花店.aim = '每月售出五百束') },
-  { what: '项目的日期', do: (w) => void (kvOf(w, 'certain.projects.v1').value.花店.by = dayKey(260)) },
   { what: '关系图上的位置', do: set('s', { graphX: 900, graphY: 900, graphW: 320 }) },
-  { what: '关系图上的位置', of: '高度与连线', do: (w) => { set('s', { graphH: 260 })(w); Object.assign(row(w, 'relations', 'rbc'), { fromSide: 'bottom', toSide: 'top', railDx: 40, railDy: 30 }); } },
+  { what: '关系图上的位置', of: '高度与连线', do: (w) => { set('s', { graphH: 260, graphHand: { size: true } })(w); Object.assign(row(w, 'relations', 'rbc'), { fromSide: 'bottom', toSide: 'top', railDx: 40, railDy: 30 }); } },
   { what: '泳道中的排列', do: set('g', { swimLane: 2 }) },
   { what: '已归档', do: set('s', { archivedAt: at(0, 8) }) },
   { what: '哪天做哪件', do: set('b', { plannedFor: [] }) },

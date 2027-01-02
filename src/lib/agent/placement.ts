@@ -1,6 +1,7 @@
 import type { Task, TaskRelation } from '@/types/domain';
-import { buildTaskTreeIndex, type TaskTreeIndex } from '@/lib/taskTree';
-import { G, computeLayout, contentOrigin, type Box, type GraphLayout } from '@/lib/graphLayout';
+import { buildTaskTreeIndex } from '@/lib/taskTree';
+import { G, computeLayout, contentOrigin, type Box } from '@/lib/graphLayout';
+import { tidy } from '@/lib/graphTidy';
 import type { ChangeOp } from './changeset';
 
 /**
@@ -8,12 +9,10 @@ import type { ChangeOp } from './changeset';
  * X6): laid out the way the user lays out their own, computed by code — never
  * by the model.
  *
- * - A chain (`precedes` between new siblings) runs left → right in a row, one
- *   column per step; tasks at the same step stack in that column.
- * - Siblings with no order between them stack top to bottom.
- * - Spacing is the user's own: the median gap of the chains and stacks they
- *   already drew (`learnGraphStyle`), falling back to the graph's defaults on
- *   an empty canvas.
+ * - Every set of new siblings is arranged by `tidy` (lib/graphTidy.ts,
+ *   docs/views/graph.md P6): columns by what waits for what, fixed gaps.
+ *   Spacing is never read off the canvas: gaps there have been stretched by
+ *   boxes making way, and taking them for a model stretched them further.
  * - New tasks inside an existing box go below its current children — or, when
  *   one of those children comes first (`precedes` into the new group), right
  *   after it on the same row, if that spot is free.
@@ -25,155 +24,17 @@ import type { ChangeOp } from './changeset';
  * canvas plus the proposed tasks, so a container's size here is the size it
  * will have. The ghost preview draws these boxes and `applyChangeSet` writes
  * these coordinates: what you approve is what you get. Nothing that exists is
- * moved — only new tasks get positions (P0).
+ * moved — only new tasks get positions (P0);
+ * a box that is the app's to arrange is put in order with them once they exist.
  */
-
-export interface GraphStyle {
-  /** Horizontal gap between a task and the one that follows it. */
-  hGap: number;
-  /** Vertical gap between stacked siblings. */
-  vGap: number;
-  /** How far down each step of a chain drops (0 = a flat row). */
-  stepDy: number;
-}
-
-export const DEFAULT_STYLE: GraphStyle = { hGap: G.SIBLING_GAP_X, vGap: G.CHILD_GAP, stepDy: 0 };
-
-function median(xs: number[]): number | undefined {
-  if (xs.length === 0) return undefined;
-  const s = [...xs].sort((a, b) => a - b);
-  const m = s.length >> 1;
-  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
-}
-
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-
-/** The spacing the user already uses, read off their canvas. Only siblings
- *  inside boxes count — roots sit on the time axis, not where the user put
- *  them. */
-export function learnGraphStyle(
-  tasks: Task[],
-  relations: TaskRelation[],
-  index: TaskTreeIndex,
-  layout: GraphLayout,
-): GraphStyle {
-  const hs: number[] = [];
-  const dys: number[] = [];
-  for (const r of relations) {
-    if (r.type !== 'precedes' || r.railDx === undefined) continue;
-    const pf = index.parentOf.get(r.fromTaskId);
-    if (!pf || pf !== index.parentOf.get(r.toTaskId)) continue;
-    hs.push(r.railDx);
-    if (r.railDy !== undefined) dys.push(r.railDy);
-  }
-  const vs: number[] = [];
-  for (const kids of index.childrenOf.values()) {
-    const boxes = kids.map((k) => layout.byId.get(k)).filter((n): n is NonNullable<typeof n> => !!n);
-    boxes.sort((a, b) => a.y - b.y);
-    for (let i = 0; i < boxes.length; i++) {
-      const a = boxes[i]!;
-      // The nearest box below `a` that shares some of its width.
-      const below = boxes
-        .slice(i + 1)
-        .find((b) => b.y >= a.y + a.h && b.x < a.x + a.w && a.x < b.x + b.w);
-      if (below) vs.push(below.y - (a.y + a.h));
-    }
-  }
-  void tasks;
-  const h = median(hs.filter((x) => x >= 0));
-  const dy = median(dys);
-  const v = median(vs);
-  return {
-    hGap: h === undefined ? DEFAULT_STYLE.hGap : clamp(Math.round(h), 16, 240),
-    vGap: v === undefined ? DEFAULT_STYLE.vGap : clamp(Math.round(v), 6, 120),
-    stepDy: dy === undefined || Math.abs(dy) < 12 ? 0 : clamp(Math.round(dy), 0, 240),
-  };
-}
 
 type Size = { w: number; h: number };
 type Pos = { x: number; y: number };
 
-/**
- * Arrange one set of siblings, relative to (0, 0). `edges` are `precedes`
- * pairs between members (already lifted to this level). Connected groups go
- * one under another in the order they first appear; inside a group, columns
- * by step (longest path from its starts).
- */
-export function arrangeSiblings(
-  ids: string[],
-  sizeOf: (id: string) => Size,
-  edges: Array<[string, string]>,
-  style: GraphStyle,
-): Map<string, Pos> {
-  const out = new Map<string, Pos>();
-  const adj = new Map<string, Set<string>>(ids.map((id) => [id, new Set()]));
-  const succ = new Map<string, string[]>(ids.map((id) => [id, []]));
-  const indeg = new Map<string, number>(ids.map((id) => [id, 0]));
-  for (const [a, b] of edges) {
-    if (!adj.has(a) || !adj.has(b) || a === b) continue;
-    if (succ.get(a)!.includes(b)) continue;
-    adj.get(a)!.add(b);
-    adj.get(b)!.add(a);
-    succ.get(a)!.push(b);
-    indeg.set(b, indeg.get(b)! + 1);
-  }
-  // Step of each member: longest path from a start (cycle-safe: whatever is
-  // left in a cycle takes the next step after what was placed).
-  const step = new Map<string, number>();
-  const deg = new Map(indeg);
-  const queue = ids.filter((id) => deg.get(id) === 0);
-  for (const id of queue) step.set(id, 0);
-  while (queue.length) {
-    const cur = queue.shift()!;
-    for (const s of succ.get(cur)!) {
-      step.set(s, Math.max(step.get(s) ?? 0, step.get(cur)! + 1));
-      deg.set(s, deg.get(s)! - 1);
-      if (deg.get(s) === 0) queue.push(s);
-    }
-  }
-  for (const id of ids) if (!step.has(id)) step.set(id, 0);
-
-  const seen = new Set<string>();
-  let top = 0;
-  for (const start of ids) {
-    if (seen.has(start)) continue;
-    // The connected group `start` belongs to, in proposal order.
-    const group: string[] = [];
-    const stack = [start];
-    seen.add(start);
-    while (stack.length) {
-      const cur = stack.pop()!;
-      group.push(cur);
-      for (const n of adj.get(cur)!) if (!seen.has(n)) {
-        seen.add(n);
-        stack.push(n);
-      }
-    }
-    group.sort((a, b) => ids.indexOf(a) - ids.indexOf(b));
-    const cols = new Map<number, string[]>();
-    for (const id of group) {
-      const k = step.get(id)!;
-      if (!cols.has(k)) cols.set(k, []);
-      cols.get(k)!.push(id);
-    }
-    let x = 0;
-    let bottom = top;
-    for (const k of [...cols.keys()].sort((a, b) => a - b)) {
-      const col = cols.get(k)!;
-      let y = top + k * style.stepDy;
-      let colW = 0;
-      for (const id of col) {
-        const s = sizeOf(id);
-        out.set(id, { x, y });
-        y += s.h + style.vGap;
-        colW = Math.max(colW, s.w);
-      }
-      bottom = Math.max(bottom, y - style.vGap);
-      x += colW + style.hGap;
-    }
-    top = bottom + style.vGap;
-  }
-  return out;
+/** Arrange one set of siblings, relative to (0, 0). `edges` are `precedes` pairs
+ *  between members (already lifted to this level). */
+function arrangeSiblings(ids: string[], sizeOf: (id: string) => Size, edges: Array<[string, string]>): Map<string, Pos> {
+  return tidy(ids.map((id) => ({ id, ...sizeOf(id) })), edges).pos;
 }
 
 export interface ProposalPlacement {
@@ -201,7 +62,6 @@ export function placeProposal(
   measure: (tasks: Task[]) => Map<string, number>,
   widthOf: (title: string) => number,
   titleHeights?: Map<string, number>,
-  style?: GraphStyle,
 ): ProposalPlacement {
   const creates = ops.filter((o): o is Extract<ChangeOp, { kind: 'createTask' }> => o.kind === 'createTask');
   const coords = new Map<string, Pos>();
@@ -224,7 +84,6 @@ export function placeProposal(
   const index = buildTaskTreeIndex(tasks, relations);
   const heights = measure(tasks);
   const layout = computeLayout(tasks, index, heights, titleHeights);
-  const st = style ?? learnGraphStyle(tasks, relations, index, layout);
 
   // Leaf heights for the new tasks, by the same rule as everyone else's.
   const now = Date.now();
@@ -270,7 +129,7 @@ export function placeProposal(
     if (kids.length === 0) {
       s = { w: widths.get(id) ?? G.LEAF_W, h: newHeights.get(id) ?? G.LEAF_H };
     } else {
-      const pos = arrangeSiblings(kids, sizeNew, liftedEdges(new Set(kids)), st);
+      const pos = arrangeSiblings(kids, sizeNew, liftedEdges(new Set(kids)));
       let maxR = 0;
       let maxB = 0;
       for (const k of kids) {
@@ -313,7 +172,7 @@ export function placeProposal(
       .filter((n): n is NonNullable<typeof n> => !!n)
       .map((n) => ({ id: n.task.id, x: n.x - origin.x, y: n.y - origin.y, w: n.w, h: n.h }));
     const level = new Set(kids);
-    const pos = arrangeSiblings(kids, sizeNew, liftedEdges(level), st);
+    const pos = arrangeSiblings(kids, sizeNew, liftedEdges(level));
     let gw = 0;
     let gh = 0;
     for (const k of kids) {
@@ -332,7 +191,7 @@ export function placeProposal(
       if (!from || !into) continue;
       const e = existing.find((x) => x.id === from)!;
       const p = pos.get(into)!;
-      const cand = { x: e.x + e.w + st.hGap - p.x, y: e.y - p.y };
+      const cand = { x: e.x + e.w + G.SIBLING_GAP_X - p.x, y: e.y - p.y };
       if (cand.x < 0 || cand.y < 0) continue;
       const box = { x: cand.x, y: cand.y, w: gw, h: gh };
       const hits = existing.some((x) => x.x < box.x + box.w && box.x < x.x + x.w && x.y < box.y + box.h && box.y < x.y + x.h);
@@ -343,7 +202,7 @@ export function placeProposal(
     }
     if (!off) {
       const bottom = existing.reduce((m, e) => Math.max(m, e.y + e.h), 0);
-      off = { x: 0, y: existing.length ? bottom + st.vGap : 0 };
+      off = { x: 0, y: existing.length ? bottom + G.CHILD_GAP : 0 };
     }
     for (const k of kids) {
       const r = { x: off.x + pos.get(k)!.x, y: off.y + pos.get(k)!.y };
@@ -365,7 +224,7 @@ export function placeProposal(
   // New top-level tasks: to the right of the canvas, arranged like siblings.
   const tops = kidsOf.get('') ?? [];
   if (tops.length) {
-    const pos = arrangeSiblings(tops, sizeNew, liftedEdges(new Set(tops)), st);
+    const pos = arrangeSiblings(tops, sizeNew, liftedEdges(new Set(tops)));
     const b = layout.bounds;
     const base = { x: b.width > 0 ? b.minX + b.width + 80 : 0, y: b.width > 0 ? b.minY : 0 };
     for (const k of tops) {

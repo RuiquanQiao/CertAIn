@@ -55,6 +55,8 @@ export function scopeTasks(
       relations: treeRelations,
       index: {
         ...buildTaskTreeIndex(treeTasks, treeRelations),
+        // What is hidden does not change what a goal is.
+        staged: index.staged,
         hiddenChildrenOf,
         hiddenEstimates: estimatesOutside(shown),
       },

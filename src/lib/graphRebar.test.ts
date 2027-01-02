@@ -908,13 +908,13 @@ describe('precedence POSITIONAL law: successor.left ≥ predecessor.right', () =
   });
 });
 
-describe('THE REBAR LAW: a line may soften in exactly three cases', () => {
+describe('THE REBAR LAW: a line may soften in these cases only', () => {
   // Tripwire: the whole point is that this list is CLOSED. If a future change
-  // adds a 4th path that can bend a rigid line, it must consciously come here —
+  // adds another path that can bend a rigid line, it must consciously come here —
   // it can't slip in silently. The runtime enforcement is `auditRebarVectors`.
-  it('REBAR_SOFT_CASES is exactly {user-drag, user-edit-line, shoved-aside}', () => {
+  it('REBAR_SOFT_CASES is exactly {user-drag, user-edit-line, shoved-aside, arranged}', () => {
     expect([...REBAR_SOFT_CASES].sort()).toEqual(
-      ['shoved-aside', 'user-drag', 'user-edit-line'],
+      ['arranged', 'shoved-aside', 'user-drag', 'user-edit-line'],
     );
   });
 });

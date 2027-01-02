@@ -5,7 +5,7 @@ import clsx from 'clsx';
 import type { Task, TimeBlock } from '@/types/domain';
 import type { TaskTreeIndex } from '@/lib/taskTree';
 import { clipBlocksToWindow, groupIntoSessions, windowGoalBreakdown, type SessionGoalGroup } from '@/lib/sessions';
-import { projectOf } from '@/lib/projects';
+import { goalOf } from '@/lib/taskTree';
 import { useTaskTypes } from '@/hooks/useTaskTypes';
 import { formatDurationMs } from '@/lib/duration';
 import { useDateFmt, useT } from '@/lib/i18n';
@@ -31,7 +31,7 @@ export function DayBreakdown({ blocks, tasksById, index, now, dayStartMs, onSele
     const last = Math.max(0, ...blocks.map((b) => (b.endedAt ?? now) - 1));
     return last ? Math.min(3650, Math.max(0, Math.round((dayStartMs - startOfDay(last).getTime()) / 86_400_000))) : 0;
   });
-  const [by, setBy] = useState<'goal' | 'project'>('goal');
+  const [by, setBy] = useState<'goal' | 'stage'>('goal');
   const from = addDays(dayStartMs, -back).getTime();
   const to = addDays(from, 1).getTime();
   const clipped = useMemo(() => clipBlocksToWindow(blocks, from, to, now), [blocks, from, to, now]);
@@ -41,16 +41,16 @@ export function DayBreakdown({ blocks, tasksById, index, now, dayStartMs, onSele
     if (by === 'goal') return windowGoalBreakdown({ blocks: clipped, startMs: from, endMs: to, tasksById, index, typeColorOf: colorOf, nowMs: now, deletedLabel: t('common.deletedTask') });
     const out = new Map<string, Map<string, number>>();
     for (const b of clipped) {
-      const p = projectOf(b.taskId, tasksById, index) ?? '';
+      const p = goalOf(b.taskId, index);
       const own = out.get(p) ?? new Map<string, number>();
       own.set(b.taskId, (own.get(b.taskId) ?? 0) + (b.endedAt ?? now) - b.startedAt);
       out.set(p, own);
     }
     const sum = (m: Map<string, number>) => [...m.values()].reduce((a, b) => a + b, 0);
-    return [...out].sort((a, b) => Number(!a[0]) - Number(!b[0]) || sum(b[1]) - sum(a[1])).map(([p, own]) => ({
-      goalId: `project:${p}`,
-      title: p || t('project.none'),
-      color: p ? 'var(--color-fg)' : 'var(--color-fg-dim)',
+    return [...out].sort((a, b) => sum(b[1]) - sum(a[1])).map(([p, own]) => ({
+      goalId: p,
+      title: tasksById.get(p)?.title ?? t('common.deletedTask'),
+      color: 'var(--color-fg)',
       totalMs: sum(own),
       tasks: [...own].sort((a, b) => b[1] - a[1]).map(([taskId, ms]) => {
         const task = tasksById.get(taskId);
@@ -58,7 +58,7 @@ export function DayBreakdown({ blocks, tasksById, index, now, dayStartMs, onSele
       }),
     }));
   }, [by, clipped, from, to, tasksById, index, typeById, now, t]);
-  const hasProjects = useMemo(() => [...tasksById.values()].some((x) => x.project), [tasksById]);
+  const hasStages = !!index.staged?.size;
   const sittings = useMemo(() => groupIntoSessions(clipped, now).length, [clipped, now]);
   const arrow = 'flex h-7 w-7 items-center justify-center rounded text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)] disabled:opacity-30 disabled:hover:bg-transparent';
   return (
@@ -69,9 +69,9 @@ export function DayBreakdown({ blocks, tasksById, index, now, dayStartMs, onSele
           <button type="button" className={arrow} aria-label={t('analytics.day.prev')} {...tip(t('analytics.day.prev'))} onClick={() => setBack((n) => n + 1)}><ChevronLeft size={ICON.lg} /></button>
           <button type="button" className={arrow} aria-label={t('analytics.day.next')} {...tip(t('analytics.day.next'))} disabled={!back} onClick={() => setBack((n) => n - 1)}><ChevronRight size={ICON.lg} /></button>
         </div>
-        {hasProjects && (
+        {hasStages && (
           <div role="radiogroup" aria-label={t('analytics.day.by')} className="ml-auto flex overflow-hidden rounded-md border border-[var(--color-border)]">
-            {(['goal', 'project'] as const).map((k) => (
+            {(['goal', 'stage'] as const).map((k) => (
               <button key={k} type="button" role="radio" aria-checked={by === k} onClick={() => setBy(k)} className={clsx('px-2.5 py-1 text-label', by === k ? 'bg-[var(--color-accent)]/15 text-[var(--color-accent)]' : 'text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)]')}>
                 {t(`analytics.day.by.${k}`)}
               </button>

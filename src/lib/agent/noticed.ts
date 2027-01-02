@@ -25,7 +25,6 @@ export interface Known {
   estimate?: number;
   doneWhen?: string;
   parent?: string;
-  project?: string;
   type?: string;
   archived?: true;
   /** Ids, sorted. */
@@ -106,15 +105,15 @@ export function pictureOf(tasks: readonly Task[], index: TaskTreeIndex): Picture
       ...(t.deadline !== undefined ? { deadline: t.deadline } : {}),
       ...(t.estimateMinutes !== undefined ? { estimate: t.estimateMinutes } : {}),
       ...(t.doneWhen ? { doneWhen: t.doneWhen } : {}),
-      ...(parent ? { parent } : {}), ...(t.project ? { project: t.project } : {}), ...(t.type ? { type: t.type } : {}),
+      ...(parent ? { parent } : {}), ...(t.type ? { type: t.type } : {}),
       ...(t.archivedAt !== undefined ? { archived: true as const } : {}), ...(before ? { before } : {}),
       ...(t.description?.trim() ? { notes: short(t.description) } : {}),
     };
   }
   return out;
 }
-const FIELDS: Field[] = ['title', 'status', 'deadline', 'estimate', 'parent', 'before', 'project', 'type', 'doneWhen', 'archived', 'notes'];
-const AUTO: Partial<Record<Field, keyof NonNullable<Task['auto']>>> = { deadline: 'deadline', estimate: 'estimate', doneWhen: 'doneWhen', project: 'project' };
+const FIELDS: Field[] = ['title', 'status', 'deadline', 'estimate', 'parent', 'before', 'type', 'doneWhen', 'archived', 'notes'];
+const AUTO: Partial<Record<Field, keyof NonNullable<Task['auto']>>> = { deadline: 'deadline', estimate: 'estimate', doneWhen: 'doneWhen' };
 
 /** What differs. `tasks`: for the marks on what the app filled in by itself. */
 export function difference(was: Picture, now: Picture, tasks: readonly Task[] = []): Noticed[] {
@@ -187,7 +186,7 @@ export async function absorb<T>(work: () => Promise<T>): Promise<T> {
 }
 
 // ── For the assistant ─────────────────────────────────────────────────────
-const NAMES: Record<Field, string> = { title: '标题', status: '状态', deadline: '截止', estimate: '估时', doneWhen: '完成标准', parent: '上级任务', project: '项目', type: '类型', archived: '归档', before: '前置任务', notes: '笔记' };
+const NAMES: Record<Field, string> = { title: '标题', status: '状态', deadline: '截止', estimate: '估时', doneWhen: '完成标准', parent: '上级任务', type: '类型', archived: '归档', before: '前置任务', notes: '笔记' };
 const say = (f: Field, v: string | number | undefined) => (v === undefined ? '无' : f === 'deadline' ? localDateString(Number(v)) : f === 'estimate' ? `${v} 分钟` : f === 'title' || f === 'parent' ? `「${v}」` : String(v));
 const line = (c: Noticed): string => {
   const title = `「${c.title}」`;

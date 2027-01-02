@@ -1,4 +1,3 @@
-import { projectOf } from '@/lib/projects';
 import { dayCapacity } from '@/lib/replan';
 import { planDayOf } from '@/lib/today';
 import { DayBreakdown } from '@/components/analytics/DayBreakdown';
@@ -40,7 +39,7 @@ import { isTerminalStatus } from '@/types/domain';
 import { STATUS_DONE } from '@/types/domain';
 import type { AnalyticsPrefs, AppPrefs, RankPrefs } from '@/types/prefs';
 import { store } from '@/db';
-import { descendantsOf, isGoalTask, rollupSum, type TaskTreeIndex } from '@/lib/taskTree';
+import { descendantsOf, goalOf, isGoalTask, rollupSum, type TaskTreeIndex } from '@/lib/taskTree';
 import { useNow } from '@/hooks/useNow';
 import { useDateFmt, useT } from '@/lib/i18n';
 import { useTaskTypes } from '@/hooks/useTaskTypes';
@@ -143,7 +142,7 @@ type BlockKind =
 type BreakdownVariant = 'bar' | 'pie';
 /** `timeHistory` groups each day's tracked time by task type (semantic colours,
  *  the default), by the root goal it rolls up to, or by the leaf task. */
-type HistoryGroup = 'type' | 'task' | 'goal' | 'project';
+type HistoryGroup = 'type' | 'task' | 'goal' | 'stage';
 /** `completionHistory` either lists every finished task or only the goals. */
 type CompletionFilter = 'all' | 'goals';
 /** How much time one page of the completion block covers. Mirrors the history
@@ -1603,7 +1602,7 @@ function MenuOptions({
               { label: t('analytics.variant.byType'), patch: { historyGroup: 'type' } },
               { label: t('analytics.variant.byGoal'), patch: { historyGroup: 'goal' } },
               { label: t('analytics.variant.byTask'), patch: { historyGroup: 'task' } },
-              { label: t('analytics.day.by.project'), patch: { historyGroup: 'project' } },
+              { label: t('analytics.day.by.stage'), patch: { historyGroup: 'stage' } },
             ]
           : block.kind === 'completionHistory'
             ? [
@@ -1816,7 +1815,8 @@ function renderBlock(
       return (
         <TimeHistoryBlock
           ctx={ctx}
-          group={blk.historyGroup ?? 'type'}
+          // Saved before projects became goals.
+          group={(blk.historyGroup as string) === 'project' ? 'goal' : (blk.historyGroup ?? 'type')}
           windowDays={blk.historyWindow ?? 14}
           onSetWindow={(n) => onUpdate({ historyWindow: n })}
           seriesN={blk.historySeriesN ?? HISTORY_TOP_N}
@@ -2394,7 +2394,6 @@ function DailyBars({
 // default, semantic colours), the root goal (`group:'goal'`), or the leaf task
 // (`group:'task'`). Series past the top-N cut merge into a muted "other"
 // segment so the stack and legend stay readable.
-const NO_PROJECT = '__no_project__';
 function TimeHistoryBlock({
   ctx,
   group,
@@ -2459,8 +2458,8 @@ function TimeHistoryBlock({
       const sid =
         group === 'goal'
           ? rootOf(b.taskId)
-          : group === 'project'
-            ? (projectOf(b.taskId, tasksById, index) ?? NO_PROJECT)
+          : group === 'stage'
+            ? goalOf(b.taskId, index)
           : group === 'type'
             ? (tasksById.get(b.taskId)?.type ?? '__untyped__')
             : b.taskId;
@@ -2479,7 +2478,7 @@ function TimeHistoryBlock({
     goalTasks.forEach((g, i) => goalFallback.set(g.id, FALLBACK_PALETTE[i % FALLBACK_PALETTE.length]!));
 
     const labelOf = (id: string) =>
-      group === 'project' ? (id === NO_PROJECT ? t('project.none') : id) : group === 'type'
+      group === 'type'
         ? (byTypeId(id)?.label ?? t('type.unset'))
         : (tasksById.get(id)?.title ?? t('analytics.timeHistory.unknown'));
 
@@ -2497,7 +2496,7 @@ function TimeHistoryBlock({
     // to tell apart within a hue and the swatch doubles as the type's reference
     // colour. `markColors` is keyed by series id for the lookup below.
     const markColors = new Map<string, ChartMarkColor>();
-    if (group === 'goal' || group === 'task') {
+    if (group !== 'type') {
       const items = topIds
         .map((id) => ({ task: tasksById.get(id), depthMs: lifetimeElapsedOf(id) }))
         .filter((x): x is { task: Task; depthMs: number } => !!x.task)
@@ -2517,7 +2516,6 @@ function TimeHistoryBlock({
         const c = byTypeId(id)?.color ?? OTHER_COLOR;
         return { color: c, hue: undefined, titleColor: undefined as string | undefined };
       }
-      if (id === NO_PROJECT) return { color: OTHER_COLOR, hue: undefined, titleColor: undefined as string | undefined };
       const c = markColors.get(id);
       // A series whose task record vanished (deleted mid-window) still has time
       // to draw — give it the rank slot rather than dropping the segment.
@@ -2591,8 +2589,8 @@ function TimeHistoryBlock({
       ? 'analytics.timeHistory.titleType'
       : group === 'goal'
         ? 'analytics.timeHistory.titleGoal'
-        : group === 'project'
-          ? 'analytics.timeHistory.titleProject'
+        : group === 'stage'
+          ? 'analytics.timeHistory.titleStage'
         : 'analytics.timeHistory.titleTask',
   );
   const spanText = `${format(firstDay, 'M/d', { locale })} – ${format(lastDay, 'M/d', { locale })}`;

@@ -16,8 +16,6 @@ export const CHANGED: Partial<Record<FactId, string[]>> = {
   time: ['估时', '任务的日期', '目标的日期', '原先的估时', '打算何时开始', '可行性判断'],
   filled: ['由应用代填'],
   order: ['属于哪个目标', '先后'],
-  project: ['属于哪个项目'],
-  aims: ['项目的长远结果', '项目的日期'],
   place: ['关系图上的位置'],
   lane: ['泳道中的排列'],
   archive: ['已归档'],

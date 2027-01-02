@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 import type { Measured, Model } from './judge';
-import { MEASURED, SHOWN } from './shown';
+import { MEASURED as JUST_NOW, SHOWN } from './shown';
 import { DERIVED, FACTS, PAGES, STEPS, type Fact, type FactId, type Page, type PageId } from './spec';
 import { translate } from '@/lib/i18n';
 import separate from './separate.json' with { type: 'json' };
@@ -18,11 +18,15 @@ const EN: Record<PageId, string> = {
   detail: 'Task details', contents: 'Contents', settings: 'Settings',
 };
 const pages = (Object.entries(PAGES) as [PageId, Page][]).map(([id, p]) => ({ id, name: p.name, en: EN[id], asks: p.asks, ...(p.another ? { another: p.another } : {}) }));
+/** Facts there used to be, and what holds them now: an older measurement names them. */
+const GONE: Record<string, FactId> = { project: 'order', aims: 'task' };
+const renamed = (m: Measured): Measured => ({ ...m, told: m.told.map((t) => (GONE[t.fact] ? { ...t, fact: GONE[t.fact]! } : t)) });
+const MEASURED = renamed(JUST_NOW);
 /** The app as it is. */
 export const NOW: Model = { ...MEASURED, pages };
 /** The app while it had a page for today and another for what becomes of the
  *  goals, measured in the same way: the rules have to find that out by themselves. */
-const BEFORE = separate as unknown as Measured;
+const BEFORE = renamed(separate as unknown as Measured);
 const there = new Set(BEFORE.told.flatMap((t) => [...Object.keys(t.says), ...t.looks]));
 export const SEPARATE: Model = {
   ...BEFORE,
@@ -35,7 +39,7 @@ export const SEPARATE: Model = {
 
 const GROUPS: { name: string; color: string; facts: FactId[] }[] = [
   { name: '任务', color: 'var(--c-task)', facts: ['task', 'time', 'filled', 'archive'] },
-  { name: '结构与项目', color: 'var(--c-task)', facts: ['order', 'project', 'aims', 'place', 'lane'] },
+  { name: '结构', color: 'var(--c-task)', facts: ['order', 'place', 'lane'] },
   { name: '安排', color: 'var(--c-task)', facts: ['picks', 'agenda', 'attention', 'stack'] },
   { name: '做过的记录', color: 'var(--c-record)', facts: ['blocks', 'results', 'schedule', 'journal', 'guesses', 'delays'] },
   { name: '对话', color: 'var(--c-talk)', facts: ['talk', 'topics', 'heard'] },

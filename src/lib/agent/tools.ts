@@ -16,7 +16,7 @@ import type {
   TimeBlock,
 } from '@/types/domain';
 import { isOutOfPlay, isTerminalStatus } from '@/types/domain';
-import { isGoalTask, rollupSum, type TaskTreeIndex } from '@/lib/taskTree';
+import { goalIds, goalOf, isGoalTask, topOf, rollupSum, type TaskTreeIndex } from '@/lib/taskTree';
 import type { ToolCall, ToolDef } from '@/lib/ai/provider';
 import { makeRefTitleResolver, type ChangeOp, type SetupOp } from './changeset';
 import { fetchUrl, webSearch } from './webTools';
@@ -27,8 +27,7 @@ import { canLink, linkedAt, loadLinked, lookInFolder, noteHow, noteWhat, readLin
 import { setRhythm } from './rhythm';
 import { RECORD_TOOLS, isRecordTool, runRecordTool } from './recordTools';
 import { outlook, roomToSpare } from '@/lib/blueprint';
-import { hasAim, loadProjects, projectNames, projectOf, setProjectAim, tidyProject } from '@/lib/projects';
-import { computeDayDigest, computeMorningBrief, goalOf, type DayDigest } from '@/lib/daily';
+import { computeDayDigest, computeMorningBrief, type DayDigest } from '@/lib/daily';
 import { LONG_PICK_MIN, MAX_PICKS, carriedOver, dayResult, isPicked, picksOf, planDayOf } from '@/lib/today';
 import { planCascade } from '@/lib/cascade';
 import { statusName, subtreeIds, tally, tallyText } from './taskStats';
@@ -449,7 +448,6 @@ export const TOOL_DEFS: ToolDef[] = [
           type: 'string',
           description: '完成标准：做到什么就算完，一句话、能检查（如「习题全部做完并核对答案」）。凡是真正要动手做的任务都填；纯统领的父任务可空。',
         },
-        project: { type: 'string', description: '长期项目的名称（一个产品、一个仓库、一份持续更新的作品），与目标无关，子任务自动沿用。只在任务确实属于某个长期项目时填，写法与已有项目一致；不确定就不填。' },
         status: { type: 'string', enum: STATUSES },
         type: { type: 'string', description: '类型标签（见系统提示里的可用类型），可空' },
         estimateMinutes: {
@@ -479,20 +477,6 @@ export const TOOL_DEFS: ToolDef[] = [
         why: WHY,
       },
       required: ['title', 'deadlineIso'],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: 'set_project',
-    description: '写明一个长期项目最终要达到的结果，立即生效。项目不是任务：它的各个阶段才建成任务，并填同名的 project。',
-    parameters: {
-      type: 'object',
-      properties: {
-        name: { type: 'string', description: '与任务上的 project 一致' },
-        aim: { type: 'string', description: '最终的结果，可检验，如「月活跃用户过万」；空字符串为删除' },
-        byIso: { type: 'string', description: '希望哪天前达到，可空' },
-      },
-      required: ['name', 'aim'],
       additionalProperties: false,
     },
   },
@@ -554,7 +538,6 @@ export const TOOL_DEFS: ToolDef[] = [
           type: 'string',
           description: '完成标准，同 create_task',
         },
-        project: { type: 'string', description: '所属长期项目，同 create_task；传空字符串清除' },
         status: { type: 'string', enum: STATUSES },
         type: { type: 'string' },
         estimateMinutes: {
@@ -1199,11 +1182,11 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
         if (t.archivedAt !== undefined) bits.push('已归档');
         // Goals are DERIVED (`isGoalTask`): top-level and holding other tasks.
         // A top-level task on its own is just a task and gets no flag.
-        if (isGoalTask(t, ctx.index)) bits.push('⭐目标');
+        if (ctx.index.staged?.has(t.id)) bits.push('⭐⭐分阶段的目标');
+        else if (isGoalTask(t, ctx.index)) bits.push('⭐目标');
         if (isPicked(t, planDay)) bits.push('今天');
         const tl = typeLabel(t.type);
         if (tl) bits.push(tl);
-        if (t.project) bits.push(`项目:${t.project}`);
         // Own estimate and subtree total, both spelled out. A parent shows the
         // total the app computed so the model never has to add children up —
         // and can see at a glance that a parent's own number is only its own
@@ -1267,7 +1250,7 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
         for (const t of inScope) groups.set(key(t), [...(groups.get(key(t)) ?? []), t]);
         return [...groups].map(([k, ts]) => ({ k, ...tally(ts) })).sort((x, y) => y.unfinished - x.unfinished || y.total - x.total);
       };
-      const goals = rootArg ? [] : group((t) => goalOf(t.id, ctx.index));
+      const goals = rootArg ? [] : group((t) => topOf(t.id, ctx.index));
       const GOALS = 40;
       const rest = goals.slice(GOALS);
       return JSON.stringify({
@@ -1313,7 +1296,6 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
         status: t.status,
         isGoal: isGoalTask(t, ctx.index),
         doneWhen: t.doneWhen ?? null,
-        project: projectOf(t.id, byId, ctx.index) ?? null,
         type: typeLabel(t.type),
         /** ONLY this task's own share of the work — never includes children. */
         estimateOwnMin: t.estimateMinutes ?? null,
@@ -1375,21 +1357,9 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
         parentRef: typeof a.parentRef === 'string' ? a.parentRef : undefined,
         description: typeof a.description === 'string' ? a.description : undefined,
         ...(typeof a.doneWhen === 'string' && a.doneWhen.trim() ? { doneWhen: a.doneWhen.trim() } : {}),
-        ...(typeof a.project === 'string' && a.project.trim() ? { project: tidyProject(a.project, projectNames(ctx.tasks)) } : {}),
         ...why,
       });
       return `已加入提议：新建「${title}」(tempId=${tempId})${titleWidth(title) > LONG_TITLE ? `。标题过长：把细节移进 doneWhen，用 update_task(taskId=${tempId}, title, doneWhen) 改短；用户指定要这个标题时除外` : ''}`;
-    }
-    case 'set_project': {
-      const name = tidyProject(String(a.name ?? ''), projectNames(ctx.tasks));
-      if (!name) return '错误：name 不能为空';
-      const by = parseDeadline(a.byIso);
-      if (Number.isNaN(by)) return `错误：byIso 无法解析（${a.byIso}）`;
-      await loadProjects();
-      const had = hasAim(name);
-      await setProjectAim(name, { aim: String(a.aim ?? ''), ...(by ? { by: toDayKey(by) } : {}) });
-      ctx.wrote++;
-      return !String(a.aim ?? '').trim() ? `已删除项目「${name}」的长远结果` : had ? `已改写项目「${name}」的长远结果` : `已新建项目「${name}」并写明长远结果（向用户说明时，写明是这次新建的）`;
     }
     case 'outline_plan': {
       // No state change — the value is forcing the model to articulate the
@@ -1456,7 +1426,6 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
         op.estimateMinutes = Math.round(a.estimateMinutes);
       if (typeof a.description === 'string') op.description = a.description;
       if (!renamed && typeof a.doneWhen === 'string') op.doneWhen = a.doneWhen.trim();
-      if (typeof a.project === 'string') op.project = tidyProject(a.project, projectNames(ctx.tasks));
       const deadline = parseDeadline(a.deadlineIso);
       if (Number.isNaN(deadline)) return `错误：deadlineIso 无法解析（${a.deadlineIso}）`;
       const typeId = labelToTypeId(a.type);
@@ -1876,7 +1845,7 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
       const t0 = ctx.now();
       const open = (t: Task) => !isOutOfPlay(t);
       const kids = (id: string) => ctx.index.childrenOf.get(id) ?? [];
-      const goals = ctx.index.rootIds.map((id) => byId.get(id)!).filter((t) => t && open(t));
+      const goals = goalIds(ctx.index).map((id) => byId.get(id)!).filter((t) => t && open(t));
       const realGoals = goals.filter((g) => isGoalTask(g, ctx.index));
       const leaf = (t: Task) => open(t) && kids(t.id).every((k) => !open(byId.get(k)!));
       const planDay = planDayOf(t0, ctx.tuning.dayStartHour);
@@ -1887,7 +1856,7 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
       const leavesNoEstimate = ctx.tasks.filter(
         (t) => open(t) && kids(t.id).every((k) => !open(byId.get(k)!)) && !(t.estimateMinutes && t.estimateMinutes > 0) && rollupSum(t.id, ctx.ownEstimate, ctx.index) === 0,
       );
-      const noDeadline = realGoals.filter((g) => g.deadline === undefined);
+      const noDeadline = ctx.index.rootIds.map((id) => byId.get(id)!).filter((t) => t && open(t) && t.deadline === undefined && (ctx.index.staged?.has(t.id) || isGoalTask(t, ctx.index)));
       const unjudged = realGoals.filter((g) => g.deadline !== undefined && (!g.goalFeasibility || g.goalFeasibility.verdict === 'unknown'));
       const staleJudged = realGoals.filter((g) => g.goalFeasibility && g.goalFeasibility.at < t0 - 14 * DAY_MS);
       const orderClash: string[] = [];
@@ -1974,7 +1943,7 @@ underwayWithoutDoneWhen: { hint: '进行中或今天要做、但没写完成标�
         });
         lines.push(`「${tt.title}」${s.from ? localDateString(s.from) : '无'} → ${localDateString(s.to)}${s.reason === 'origin' ? '' : `（${reason}）`}`);
       }
-      const isGoal = !ctx.index.parentOf.has(taskId);
+      const isGoal = isGoalTask(byId.get(taskId)!, ctx.index) || !ctx.index.parentOf.has(taskId);
       return [
         `已加入提议：级联顺延 ${shifts.length} 个任务（审批卡里归成一组）：`,
         ...lines,

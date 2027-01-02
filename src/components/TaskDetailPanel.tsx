@@ -13,7 +13,6 @@ import {
   CalendarCheck,
   ChevronsRight,
   CornerLeftUp,
-  FolderGit2,
   Flag,
   ListTree,
   Loader2,
@@ -26,8 +25,6 @@ import { useNotebook } from '@/lib/agent/notebook';
 import ReactMarkdown from 'react-markdown';
 import type { TodayControl } from '@/hooks/useToday';
 import { AddToCalendar } from './AddToCalendar';
-import { ProjectInput } from './ProjectInput';
-import { projectNames, projectOf } from '@/lib/projects';
 import { DoneWhenInput } from './today/DoneWhenInput';
 import { MarkdownLink } from './MarkdownLink';
 import remarkGfm from 'remark-gfm';
@@ -47,6 +44,7 @@ import {
   inheritedChildType,
   rollupSum,
   type TaskTreeIndex,
+  isGoalTask,
 } from '@/lib/taskTree';
 import { aiProvider, buildEstimateContext } from '@/lib/ai';
 import { aiErrorText } from '@/lib/ai/errors';
@@ -392,7 +390,7 @@ export function TaskDetailPanel({
   );
   const range = estimateRange(rolledUpEstimateMin, spread);
   // A goal's intrinsic progress, the swimlane's way (docs/views/swimlane.md G4).
-  const isGoal = !index.parentOf.has(task.id);
+  const isGoal = !index.parentOf.has(task.id) || isGoalTask(task, index);
   const goalProgress = useMemo(() => {
     if (!isGoal) return null;
     const ids = [task.id, ...descendantSet];
@@ -877,19 +875,6 @@ export function TaskDetailPanel({
             </span>
           </Prop>
           <OwnNotes taskId={task.id} />
-          <Prop icon={FolderGit2} label={t('project.label')}>
-            <ProjectInput
-              key={`${task.id}:${task.project ?? ''}`}
-              value={task.project ?? ''}
-              inherited={parent && projectOf(parent.id, new Map(allTasks.map((x) => [x.id, x])), index)}
-              known={projectNames(allTasks)}
-              onCommit={async (v) => {
-                await store.updateTask(task.id, { project: v || undefined });
-                await reload();
-              }}
-            />
-            {task.auto?.project && task.project && <FilledMark />}
-          </Prop>
           <Prop icon={CornerLeftUp} label={t(F.parent.labelKey)}>
             <RelationCell
               linked={parent ? [parent] : []}

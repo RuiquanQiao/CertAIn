@@ -7,7 +7,7 @@ import { ListFilter, Minus, Palette, Plus, Star, Waypoints } from 'lucide-react'
 import type { Task, TaskStatus, TimeBlock } from '@/types/domain';
 import { isTerminalStatus, STATUS_DONE, STATUS_DROPPED } from '@/types/domain';
 import { computeDayDigest } from '@/lib/daily';
-import { descendantsOf, isGoalTask, type TaskTreeIndex } from '@/lib/taskTree';
+import { descendantsOf, goalIds as unitsOf, isGoalTask, type TaskTreeIndex } from '@/lib/taskTree';
 import type { GraphBlockColor, GraphTitleColor } from '@/types/prefs';
 import { store } from '@/db';
 import { useDateFmt, useT } from '@/lib/i18n';
@@ -297,9 +297,11 @@ export function TaskSwimlaneView({
     // 目标 = 没有父任务的根任务（结构性推导，无需手动勾选）：目标用户会把
     // 一切可归纳的小任务挂进大任务，所以最终落单在顶层的就是「大到找不到
     // 父任务」的 goal。docs/ai-agent.md X1。
+    const units = new Set(unitsOf(index));
     const goals = tasks.filter((task) => {
       if (!shownIds.has(task.id)) return false;
-      if (index.parentOf.has(task.id)) return false;
+      // The stages of a goal stand for it: each is a stretch of time of its own.
+      if (!units.has(task.id)) return false;
       if (!showLoose && !isGoalTask(task, index)) return false;
       if (filter.statuses.size > 0 && !filter.statuses.has(task.status)) return false;
       if (filter.types.size > 0 && !filter.types.has(task.type ?? '')) return false;

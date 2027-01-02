@@ -1,7 +1,7 @@
 import { addDays, startOfDay } from 'date-fns';
 import type { Task, TimeBlock } from '@/types/domain';
 import { STATUS_DOING, STATUS_DONE, STATUS_DROPPED, isOutOfPlay } from '@/types/domain';
-import { descendantsOf, type TaskTreeIndex } from '@/lib/taskTree';
+import { descendantsOf, goalIds, goalOf, type TaskTreeIndex } from '@/lib/taskTree';
 import { orderSiblings } from '@/lib/checklist';
 
 /**
@@ -96,17 +96,6 @@ export interface DigestOptions {
   buffer?: number;
 }
 
-/** The root a task rolls up to (itself when parentless). */
-export function goalOf(id: string, index: TaskTreeIndex): string {
-  let cur = id;
-  const seen = new Set<string>();
-  while (index.parentOf.has(cur) && !seen.has(cur)) {
-    seen.add(cur);
-    cur = index.parentOf.get(cur)!;
-  }
-  return cur;
-}
-
 /** Minutes per task per local day, for blocks overlapping [from, to). */
 function minutesByTaskByDay(blocks: TimeBlock[], from: number, to: number, now: number) {
   const out = new Map<string, Map<number, number>>();
@@ -170,7 +159,7 @@ export function computeDayDigest(opts: DigestOptions): DayDigest {
 
   // ── Per goal ──
   const goals: GoalDay[] = [];
-  for (const gid of index.rootIds) {
+  for (const gid of goalIds(index)) {
     const g = byId.get(gid);
     if (!g || isOutOfPlay(g)) continue;
     const subtree = descendantsOf(gid, index);
@@ -195,13 +184,15 @@ export function computeDayDigest(opts: DigestOptions): DayDigest {
       est += e;
       done += t.status === STATUS_DONE ? e : Math.min(invested.get(id) ?? 0, e);
     }
+    // A stage with no date of its own has that of its goal.
+    const deadline = g.deadline ?? byId.get(index.parentOf.get(gid) ?? '')?.deadline;
     // A goal that is just an empty shell (no estimate, nothing tracked) has
     // nothing to say tonight or tomorrow morning.
     if (est <= 0 && todayMin <= 0) {
       goals.push({
         goalId: gid,
         title: g.title,
-        deadline: g.deadline,
+        deadline,
         estimateMin: 0,
         doneMin: 0,
         remainingMin: 0,
@@ -220,17 +211,17 @@ export function computeDayDigest(opts: DigestOptions): DayDigest {
     const out: GoalDay = {
       goalId: gid,
       title: g.title,
-      deadline: g.deadline,
+      deadline,
       estimateMin: est,
       doneMin: done,
       remainingMin: remaining,
       todayMin,
       recentPerDayMin: recent,
       shortDays: 0,
-      state: est <= 0 ? 'unsized' : g.deadline === undefined ? 'undated' : 'ahead',
+      state: est <= 0 ? 'unsized' : deadline === undefined ? 'undated' : 'ahead',
     };
-    if (g.deadline !== undefined && est > 0) {
-      const dueDay = startOfDay(g.deadline).getTime();
+    if (deadline !== undefined && est > 0) {
+      const dueDay = startOfDay(deadline).getTime();
       const daysLeft = Math.round((dueDay - day) / DAY_MS) + 1;
       out.daysLeft = daysLeft;
       if (remaining > 0) {
@@ -255,7 +246,7 @@ export function computeDayDigest(opts: DigestOptions): DayDigest {
         if (out.state === 'late' || out.state === 'behind') {
           // Recent pace if there was one; otherwise a fair share of a working
           // day across the goals still open.
-          const open = index.rootIds.filter((r) => {
+          const open = goalIds(index).filter((r) => {
             const t = byId.get(r);
             return t && !isOutOfPlay(t);
           }).length;

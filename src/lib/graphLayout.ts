@@ -67,7 +67,7 @@ export const G = {
  * ══════════════════════════════════════════════════════════════════════════
  * A `precedes` line's geometry — its stored vector `railDx/railDy` AND the two
  * ports it resolves to — is USER-OWNED TRUTH and RIGID. It may change in
- * EXACTLY the three cases below and NOWHERE else. There is no fourth case.
+ * EXACTLY the cases below and NOWHERE else.
  *
  * This rule OUTRANKS every other layout rule. When it collides with another
  * rule, the OTHER rule yields — by translating a whole rigid body — never the
@@ -91,7 +91,7 @@ export const G = {
  *      `to:bottom` — was the whole "chain leaps left / only Chapter 9 retreats"
  *      family of bugs).
  *   3. `auditRebarVectors` re-checks every captured line each pass on those same
- *      fixed ports and NAMES any drift that is not one of the three cases — so a
+ *      fixed ports and NAMES any drift that is not one of these cases — so a
  *      regression is reported, never silently rendered.
  */
 export type RebarSoftCase =
@@ -105,15 +105,20 @@ export type RebarSoftCase =
    *  (P0 way ③) rebases ITS OWN incident lines to the cleared spot — otherwise
    *  the next enforce would drag it back onto its neighbour forever. Only boxes
    *  with NO direct line between them are ever shoved. */
-  | 'shoved-aside';
+  | 'shoved-aside'
+  /** ④ The app ARRANGES a box its user has not touched, or sets a stage into its
+   *  week (P6): there no vector is stored or held at all; the lines follow from
+   *  where the boxes are. */
+  | 'arranged';
 /** The COMPLETE set of cases in which a rebar line may change. Any code that
  *  moves a box or draws a line must either keep every rigid line's vector
- *  exactly, or be one of these. Enforced by `auditRebarVectors`; a 4th path is
+ *  exactly, or be one of these. Enforced by `auditRebarVectors`; any other path is
  *  a bug. */
 export const REBAR_SOFT_CASES: readonly RebarSoftCase[] = [
   'user-drag',
   'user-edit-line',
   'shoved-aside',
+  'arranged',
 ] as const;
 
 export interface LaidOutNode {
@@ -641,7 +646,7 @@ export function resolveOverlaps(
   const isPinned = (id: string, isRoot: boolean): boolean =>
     isRoot ? (comp.get(id) ?? [id]).some((m) => chain.has(m)) : chain.has(id);
 
-  const groups: string[][] = [index.rootIds, ...[...index.childrenOf.values()]];
+  const groups: string[][] = [index.rootIds, ...[...index.childrenOf].flatMap(([box, kids]) => (arranged(box, index) ? [] : [kids]))];
 
   // ── Pass 0: rebar enforcement (once) ─────────────────────────────────────
   // A size change moved some ports; translate the other end of every stored
@@ -1201,7 +1206,7 @@ const LINE_CLEAR = 12;
 const LOWER_MOST = 20;
 const LAST_ROUND = 400;
 /** The drawn line, a point at least every ten pixels. */
-function linePoints(a: Box, b: Box): { x: number; y: number }[] {
+export function linePoints(a: Box, b: Box): { x: number; y: number }[] {
   const { s, c1, c2, t } = precedenceAnchors(a, b);
   const n = Math.min(400, Math.max(8, Math.ceil((Math.abs(t.x - s.x) + Math.abs(t.y - s.y) + Math.abs(c1.x - s.x) * 2) / 10)));
   return Array.from({ length: n + 1 }, (_, i) => {
@@ -1220,13 +1225,13 @@ export function crossedBoxes(layout: GraphLayout, index: TaskTreeIndex): { from:
     const upA = ancestorsOf(from, index);
     for (const to of succs) {
       const B = layout.byId.get(to);
-      if (!B) continue;
+      if (!B || !precedenceBodies(from, to, index)) continue;
       const { bounds } = routePrecedence(A, B);
       const up = new Set([...upA, ...ancestorsOf(to, index)]);
       let line: { x: number; y: number }[] | undefined;
       for (const level of [index.rootIds, ...[...up].map((id) => index.childrenOf.get(id) ?? [])]) {
         for (const id of level) {
-          if (id === from || id === to || up.has(id)) continue;
+          if (id === from || id === to || up.has(id) || index.staged?.has(id) || arranged(index.parentOf.get(id) ?? '', index)) continue;
           const N = layout.byId.get(id);
           if (!N || N.x > bounds.x + bounds.w + LINE_NEAR || N.x + N.w < bounds.x - LINE_NEAR || N.y > bounds.y + bounds.h + LINE_NEAR || N.y + N.h < bounds.y - LINE_NEAR) continue;
           line ??= linePoints(A, B);
@@ -1281,6 +1286,9 @@ function rootOf(id: string, index: TaskTreeIndex): string {
   const anc = ancestorsOf(id, index);
   return anc.length > 0 ? anc[anc.length - 1]! : id;
 }
+
+/** The children of this box are placed by the app, not held by lines. */
+const arranged = (box: string, index: TaskTreeIndex): boolean => !!(index.autoInside?.has(box) || index.staged?.has(box));
 
 /**
  * The two rigid bodies a `precedes` edge pins together, and the level it lives
@@ -1338,6 +1346,8 @@ function precedenceBodies(
     bodyTo = toChain[tj - 1]!;
   }
   if (bodyFrom === bodyTo) return null;
+  // Arranged by the app, or standing each in its own week: nothing to hold.
+  if (lca === null ? index.staged?.has(bodyFrom) || index.staged?.has(bodyTo) : arranged(lca, index)) return null;
   return { level: lca, from: bodyFrom, to: bodyTo };
 }
 
@@ -1362,7 +1372,7 @@ export function precedenceGroups(index: TaskTreeIndex): Map<string, string[]> {
     const sr = rootOf(succ, index);
     for (const p of preds) {
       const pr = rootOf(p, index);
-      if (pr !== sr) {
+      if (pr !== sr && !index.staged?.has(pr) && !index.staged?.has(sr)) {
         touch(sr).add(pr);
         touch(pr).add(sr);
       }
@@ -1409,7 +1419,7 @@ export function precedenceFragments(
       if (cutSet && (cutSet.has(succ) || cutSet.has(p))) continue; // user-deformable edge
       const sr = rootOf(succ, index);
       const pr = rootOf(p, index);
-      if (pr !== sr) {
+      if (pr !== sr && !index.staged?.has(pr) && !index.staged?.has(sr)) {
         touch(sr).add(pr);
         touch(pr).add(sr);
       }
@@ -1824,7 +1834,9 @@ export function separateGroups(
       maxX = Math.max(maxX, n.x + n.w);
       maxY = Math.max(maxY, n.y + n.h);
     }
-    return Number.isFinite(minX) ? { minX, minY, maxX, maxY } : null;
+    if (!Number.isFinite(minX)) return null;
+    // A goal with stages has its row to itself, from the first week to the last.
+    return members.some((m) => index.staged?.has(m)) ? { minX: -Infinity, minY, maxX: Infinity, maxY } : { minX, minY, maxX, maxY };
   };
 
   for (let iter = 0; iter < maxIter; iter++) {

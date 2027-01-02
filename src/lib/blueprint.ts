@@ -4,7 +4,7 @@ import { atLocalMinute, fromDayKey } from '@/lib/calendarDays';
 import { dateLocked } from '@/lib/lockedDates';
 import { dayCapacity } from '@/lib/replan';
 import { LONG_PICK_MIN, planDayOf } from '@/lib/today';
-import type { TaskTreeIndex } from '@/lib/taskTree';
+import { goalIds, type TaskTreeIndex } from '@/lib/taskTree';
 
 /**
  * The blueprint (docs/ai-agent.md 3.4): when each goal is likely to be done if
@@ -123,7 +123,8 @@ export function outlook(o: BlueprintInput): Outlook {
   const need = (t: Task): number => (given(t) ? Math.max(15, given(t) - (spent.get(t.id) ?? 0)) : 0);
   const setDue = (t: Task) => (t.deadline !== undefined && (!t.auto?.deadline || dateLocked(t)) ? planDayOf(t.deadline, 0) : undefined);
 
-  const roots = index.rootIds.flatMap((id) => (live(byId.get(id)) ? [byId.get(id)!] : []));
+  const units = goalIds(index);
+  const roots = units.flatMap((id) => (live(byId.get(id)) ? [byId.get(id)!] : []));
   const sized = new Map<string, Task[]>();
   const unknown: Outlook['unknown'] = [];
   const guessed = new Set<string>();
@@ -266,11 +267,16 @@ export function outlook(o: BlueprintInput): Outlook {
     });
   }
   for (const id of guessed) ends.delete(id);
+  // A goal with stages is there when the last of those set out so far is.
+  for (const id of index.staged ?? []) {
+    const last = (index.childrenOf.get(id) ?? []).flatMap((c) => ends.get(c) ?? []);
+    if (last.length && live(byId.get(id))) ends.set(id, Math.max(...last));
+  }
   // The same for every container further down.
   for (const [id] of ends) if (holdsOpen(byId.get(id)!)) ends.set(id, Math.max(...under(id).flatMap((t) => ends.get(t.id) ?? [])));
 
   goals.sort((a, b) => a.end - b.end || (a.due ?? Infinity) - (b.due ?? Infinity));
-  const finished = index.rootIds.flatMap((id) => {
+  const finished = units.flatMap((id) => {
     const t = byId.get(id);
     if (!t || !isTerminalStatus(t.status) || t.completedAt === undefined || t.completedAt < now - 14 * DAY_MS) return [];
     return (index.childrenOf.get(id)?.length ?? 0) > 0 || (t.estimateMinutes ?? 0) >= GOAL_MIN || (spent.get(id) ?? 0) >= GOAL_MIN ? [{ id, title: t.title, at: t.completedAt }] : [];

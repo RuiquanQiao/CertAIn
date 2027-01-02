@@ -6,7 +6,6 @@ import type { TaskTreeIndex } from '@/lib/taskTree';
 import { buildEstimationProfile, ratioQuantiles } from '@/lib/estimateStats';
 import { localDateString } from '@/lib/calendarDays';
 import { formatSpread } from './estimateText';
-import { projectNames } from '@/lib/projects';
 import { rulesNote, type Rule } from './rules';
 
 /**
@@ -22,8 +21,6 @@ export interface Filled {
   id: string;
   estimateMinutes?: number;
   doneWhen?: string;
-  /** One of the projects already in use. */
-  project?: string;
   /** A date set by the outside world, stated in the task or around it. */
   due?: number;
   soon: boolean;
@@ -71,7 +68,6 @@ export async function fillTasks(o: {
     return `「${t.title}」${bits.length ? `：${bits.join('，')}` : ''}`;
   };
   const ids = new Set(o.fill.map((t) => t.id));
-  const projects = projectNames(o.tasks);
   const finished = o.tasks.filter((t) => t.status === STATUS_DONE && spent.has(t.id)).sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0)).slice(0, 15);
   const around = o.tasks.filter((t) => !ids.has(t.id) && !isOutOfPlay(t)).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 60);
   const res = await o.provider.chat({
@@ -85,10 +81,9 @@ export async function fillTasks(o: {
           '- estimateMinutes：从开始到做完需要的净工作分钟数（整数）。参考他做过的类似任务的实际用时和下面的历史倍数，不要乐观。',
           '- doneWhen：做到什么算完，一句能当场检查的话，不超过 40 字，用任务标题的语言。不添加标题里没有的要求。',
           '- due：外界定下的日期（交作业、考试、别人等着要），格式 YYYY-MM-DD。只有标题、笔记或所属事项里写明或能直接推出时才给，否则为 null。不要自己编日期。',
-          ...(projects.length ? [`- project：任务明显属于其中某个长期项目时填它的名称，一字不差；不能确定，或不属于任何一个，就为 null。已有的项目：${projects.join('、')}。`] : []),
           '- soon：近期就该做为 true，可以往后放为 false。',
           '- someday：只是愿望、没有必须做的时候为 true（例如「学吉他」「整理旧照片」）。',
-          '只输出 JSON，不要解释：{"tasks":[{"id":"…","estimateMinutes":60,"doneWhen":"…","due":null,"project":null,"soon":true,"someday":false}]}',
+          '只输出 JSON，不要解释：{"tasks":[{"id":"…","estimateMinutes":60,"doneWhen":"…","due":null,"soon":true,"someday":false}]}',
           `今天是 ${localDateString(o.now)}，星期${'日一二三四五六'[new Date(o.now).getDay()]}。`,
           formatSpread(spread),
           ...(o.memory.trim() ? ['', '=== 关于用户 ===', o.memory.trim()] : []),
@@ -103,11 +98,11 @@ export async function fillTasks(o: {
       },
     ],
   });
-  return readFilled(res.content, ids, o.now, projects);
+  return readFilled(res.content, ids, o.now);
 }
 
 /** The model's answer, kept to what makes sense. */
-export function readFilled(text: string, ids: ReadonlySet<string>, now: number, projects: readonly string[] = []): Filled[] {
+export function readFilled(text: string, ids: ReadonlySet<string>, now: number): Filled[] {
   const raw = readJson(text) as { tasks?: unknown };
   if (!Array.isArray(raw.tasks)) throw new Error('no tasks in the answer');
   const seen = new Set<string>();
@@ -124,7 +119,6 @@ export function readFilled(text: string, ids: ReadonlySet<string>, now: number, 
       ...(est >= 1 && est <= 60_000 ? { estimateMinutes: est < 10 ? est : Math.round(est / 5) * 5 } : {}),
       ...(when ? { doneWhen: when.slice(0, 120) } : {}),
       ...(due && due >= now ? { due } : {}),
-      ...(projects.includes(String(r.project)) ? { project: String(r.project) } : {}),
       soon: r.soon === true,
       someday: r.someday === true,
     }];
@@ -142,10 +136,6 @@ export function fillPatch(t: Task, f: Filled, now: number): Partial<Task> {
   if (f.doneWhen && (!t.doneWhen || auto.doneWhen)) {
     patch.doneWhen = f.doneWhen;
     auto.doneWhen = true;
-  }
-  if (f.project && !t.project) {
-    patch.project = f.project;
-    auto.project = true;
   }
   // The world's date: fixed, so not marked as the app's to move.
   if (f.due && (t.deadline === undefined || auto.deadline)) {

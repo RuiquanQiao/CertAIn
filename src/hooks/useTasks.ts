@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { store } from '@/db';
+import { foldProjects, hasProjects } from '@/lib/stages';
 import { buildTaskTreeIndex, type TaskTreeIndex } from '@/lib/taskTree';
 import type { Task, TaskRelation } from '@/types/domain';
 
@@ -17,7 +18,10 @@ export function useTasks(): UseTasksResult {
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
-    const [t, r] = await Promise.all([store.listTasks(), store.listRelations()]);
+    const read = () => Promise.all([store.listTasks(), store.listRelations()]);
+    let [t, r] = await read();
+    // A library from before projects became goals, whichever way it got here.
+    if (hasProjects(t) && (await foldProjects().catch((e) => (console.warn('projects', e), false)))) [t, r] = await read();
     setTasks(t);
     setRelations(r);
     setLoading(false);

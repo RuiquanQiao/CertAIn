@@ -5,6 +5,7 @@ import {
   ArrowUpFromLine,
   CalendarCheck,
   CalendarX,
+  LayoutGrid,
   PanelRight,
   Play,
   Plus,
@@ -38,6 +39,7 @@ export function taskMenuEntries({
   onToggleTimer,
   onToggleStack,
   onDetach,
+  onTidy,
   onToggleArchive,
   onDelete,
 }: {
@@ -59,6 +61,8 @@ export function taskMenuEntries({
   /** Pick up for / put down from the current campaign (`hooks/useStack.ts`). */
   onToggleStack: () => void;
   onDetach: () => void;
+  /** On the graph, where what is in this task was placed by hand: have it arranged. */
+  onTidy?: () => void;
   /** Archive the task with its subtree, or bring it back. */
   onToggleArchive: () => void;
   onDelete: () => void;
@@ -73,6 +77,7 @@ export function taskMenuEntries({
   return [
     { key: 'open', label: t('graph.menu.open'), icon: PanelRight, onSelect: onOpen },
     { key: 'addChild', label: t('graph.addChild'), icon: Plus, onSelect: onAddChild },
+    ...(onTidy ? [{ key: 'tidy', label: t('graph.menu.tidy'), icon: LayoutGrid, onSelect: onTidy }] : []),
     ...(features.has('timer') || isTimerActive
       ? [{
           key: 'timer',

@@ -6,13 +6,14 @@ import { settleGraphPositions } from './graphSettle';
 import { buildTaskTreeIndex } from './taskTree';
 
 /** No line runs through a task it has nothing to do with (docs/views/graph.md P1). */
-const NOW = Date.UTC(2030, 0, 2);
+const NOW = Date.UTC(2026, 0, 2); // laid out by hand: before the app arranged anything
 const T = (id: string, graphX: number, graphY: number, more: Partial<Task> = {}) => ({ id, title: id, status: 'todo', createdAt: NOW, updatedAt: NOW, graphX, graphY, ...more }) as Task;
 const R = (from: string, to: string, type: 'contains' | 'precedes' = 'precedes'): TaskRelation => ({ id: `${from}-${to}`, fromTaskId: from, toTaskId: to, type, createdAt: NOW });
 type State = { tasks: Task[]; rels: TaskRelation[] };
 const crossed = ({ tasks, rels }: State) => {
   const index = buildTaskTreeIndex(tasks, rels);
-  return crossedBoxes(computeLayout(tasks, index), index);
+  // What the app arranges is looked at as well, though nothing there is moved for it.
+  return crossedBoxes(computeLayout(tasks, index), { ...index, staged: undefined, autoInside: undefined });
 };
 const overlapping = ({ tasks, rels }: State) => {
   const index = buildTaskTreeIndex(tasks, rels);

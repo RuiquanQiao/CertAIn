@@ -1,7 +1,7 @@
 import type { Task } from '@/types/domain';
 import { STATUS_DONE, STATUS_DROPPED, STATUS_TODO, isOutOfPlay } from '@/types/domain';
 import { toDayKey } from '@/lib/calendarDays';
-import { goalOf } from '@/lib/daily';
+import { goalOf } from '@/lib/taskTree';
 import type { DayShare } from '@/lib/blueprint';
 import { isGoalTask, type TaskTreeIndex } from '@/lib/taskTree';
 

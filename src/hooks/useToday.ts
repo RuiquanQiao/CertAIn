@@ -3,7 +3,7 @@ import type { Task } from '@/types/domain';
 import { isOutOfPlay } from '@/types/domain';
 import { store } from '@/db';
 import { givesWay, isPicked, picksOf, planDayOf, stillOurs, toLayOut, withPick, withoutPick, type LaidOut } from '@/lib/today';
-import { goalOf } from '@/lib/daily';
+import { goalOf } from '@/lib/taskTree';
 import type { TaskTreeIndex } from '@/lib/taskTree';
 import type { Outlook } from '@/lib/blueprint';
 

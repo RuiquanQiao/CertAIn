@@ -16,7 +16,7 @@ import { presideNote, loadAgenda } from './agenda';
 import { planDayOf } from '@/lib/today';
 import { featureNote, featureOn, featuresOf } from '@/lib/modules';
 import { getRules } from './rules';
-import { loadProjects, projectStates, projectsNote } from '@/lib/projects';
+import { stagedGoals, stagedNote } from '@/lib/stages';
 import { noticedNote } from './noticed';
 import { loadNotebook, notebookNote, theNotes } from './notebook';
 import { linkedNote, loadLinked } from './linked';
@@ -610,7 +610,6 @@ async function reply(global: boolean, own?: { matter: string; key: string }): Pr
     // Unread, they can neither be shown nor written to.
     await Promise.all([loadNotebook(), loadSelf(), loadLinked(), loadCraft(), loadAgenda()]).catch(() => {});
     const noticed = await noticedNote(e.tasks, e.index, Date.now()).catch(() => null);
-    const projects = await loadProjects().then(() => projectsNote(projectStates(e.tasks, e.index, e.blocks, Date.now())), () => '');
     const places = await linkedNote().catch(() => '');
     const self = selfNote();
     const care = await careNote({ tasks: e.tasks, index: e.index, blocks: e.blocks, prefs, memory: e.memory, now: Date.now() }).catch(() => '');
@@ -623,7 +622,7 @@ async function reply(global: boolean, own?: { matter: string; key: string }): Pr
     // that everything before it can come from the provider's cache (4.9).
     const situation = [
       await tasksNote(ctx),
-      projects,
+      stagedNote(stagedGoals(e.tasks, e.index, e.blocks, Date.now())),
       noticed?.note ?? '',
       care,
       featureOn(prefs, 'preside') ? presideNote(planDayOf(Date.now(), prefs.dayStartHour)) : '',

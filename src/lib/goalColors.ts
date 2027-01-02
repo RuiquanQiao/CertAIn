@@ -1,5 +1,5 @@
 import type { Task } from '@/types/domain';
-import { goalOf } from '@/lib/daily';
+import { goalOf } from '@/lib/taskTree';
 import type { TaskTreeIndex } from '@/lib/taskTree';
 
 const COLOURS = 8;

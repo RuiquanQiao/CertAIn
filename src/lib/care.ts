@@ -145,6 +145,8 @@ export async function dateContainers(o: CareInput): Promise<number> {
   };
   for (const t of o.tasks) {
     if (isOutOfPlay(t) || dateLocked(t) || !(o.index.childrenOf.get(t.id) ?? []).length) continue;
+    // Its stages are set out one or two at a time: the last of them is not its end.
+    if (o.index.staged?.has(t.id)) continue;
     const own = t.deadline === undefined ? !t.auto?.parts : !!t.auto?.parts && !!t.auto.deadline;
     const to = own ? last(t.id) : undefined;
     if (to === undefined || (t.deadline ?? 0) >= to) continue;

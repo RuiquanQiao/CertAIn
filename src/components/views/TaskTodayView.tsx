@@ -13,7 +13,7 @@ import type { TodayControl } from '@/hooks/useToday';
 import { useT } from '@/lib/i18n';
 import type { Engagement } from '@/lib/agent/agenda';
 import { fromDayKey, toDayKey } from '@/lib/calendarDays';
-import { goalOf } from '@/lib/daily';
+import { goalOf } from '@/lib/taskTree';
 import { outlook, roomToSpare, type DayShare } from '@/lib/blueprint';
 import { goalColors } from '@/lib/goalColors';
 import { blueprintInput, spoken } from '@/lib/standing';
@@ -222,7 +222,7 @@ export function TaskTodayView({
 
           {tasks.length > 0 && (
             <div ref={goalsAt} className="mt-12 scroll-mt-4 space-y-9">
-              <Blueprint tasks={tasks} index={index} blocks={blocks} input={input} plan={plan} room={room} color={color} onSelectTask={onSelect} onAsk={onConclude ?? onAskAgent} />
+              <Blueprint tasks={tasks} index={index} blocks={blocks} input={input} plan={plan} room={room} color={color} onChange={onChange} onSelectTask={onSelect} onAsk={onConclude ?? onAskAgent} />
               <div className="max-w-[46rem]"><Changes tasks={tasks} onSelectTask={onSelect} onChange={onChange} /></div>
             </div>
           )}

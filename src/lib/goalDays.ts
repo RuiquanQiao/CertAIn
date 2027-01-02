@@ -1,6 +1,6 @@
 import type { Task, TimeBlock } from '@/types/domain';
 import { STATUS_DONE } from '@/types/domain';
-import { goalOf } from '@/lib/daily';
+import { goalOf } from '@/lib/taskTree';
 import { planDayOf } from '@/lib/today';
 import { isGoalTask, type TaskTreeIndex } from '@/lib/taskTree';
 
