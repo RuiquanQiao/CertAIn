@@ -80,7 +80,12 @@ test('a heavy library stays quick', async ({ page }) => {
     // Opened afresh each round, so "first open" is the first open three times.
     await page.reload();
     await page.locator('nav[data-views]').waitFor();
-    for (const v of VIEWS) await measure(`open ${v}`, () => page.locator(`[data-view=${v}]`).first().click());
+    // Always from the same light page: what leaving a heavy one costs is its own
+    // figure, not part of opening the page that happens to come next.
+    for (const v of VIEWS) {
+      await measure(`open ${v}`, () => page.locator(`[data-view=${v}]`).first().click());
+      if (v !== 'today') await measure(`leave ${v}`, () => page.locator('[data-view=today]').first().click());
+    }
     await page.locator('[data-view=graph]').first().click();
     await page.mouse.move(1000, 500);
     await measure('graph: zoom', async () => { for (let i = 0; i < 24; i++) { await page.keyboard.down('Control'); await page.mouse.wheel(0, i < 12 ? 120 : -120); await page.keyboard.up('Control'); await page.waitForTimeout(16); } });
