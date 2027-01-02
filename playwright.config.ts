@@ -2,6 +2,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { defineConfig } from '@playwright/test';
+import { besideOtherWork, namesItsTests } from './scripts/besideOtherWork';
 
 /** The window-less Chromium in puppeteer's shared cache, newest first: Edge's own
  *  "headless" opens a hidden window that shows up in Alt+Tab. Same engine. */
@@ -39,6 +40,13 @@ if (!process.env.E2E_ZONE && (hour < 6 || hour >= 22)) {
 if (process.env.E2E_ZONE) process.env.TZ = process.env.E2E_ZONE;
 const PORT = Number(process.env.LAYOUT_PORT ?? 5197);
 
+// On GitHub a run has the machine to itself; here it shares it with its user. The
+// runner only: its workers read this file too, with other arguments.
+const local = besideOtherWork();
+if (local && !process.env.LOCAL_FULL && process.env.TEST_WORKER_INDEX === undefined && !namesItsTests(process.argv.slice(2))) {
+  throw new Error('The whole suite runs on GitHub: push to a ci/<name> branch. Here, name the files the change touches, or set LOCAL_FULL=1.');
+}
+
 export default defineConfig({
   testDir: './e2e',
   // `*.e2e.ts`, not `*.spec.ts`, so vitest's default glob never picks these up.
@@ -48,6 +56,8 @@ export default defineConfig({
   testIgnore: process.env.NOT_SHOWS ? ['perf/**', 'shows/**'] : 'perf/**',
   outputDir: '.cache/playwright/results',
   fullyParallel: true,
+  // Left alone, Playwright takes half the processor.
+  ...(local ? { workers: 3 } : {}),
   forbidOnly: true,
   retries: 0,
   // One line per test plus the failures — cheap to read.

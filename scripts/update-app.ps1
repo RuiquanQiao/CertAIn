@@ -62,7 +62,11 @@ Assert-NoGame
 Step 'building installer (nsis only)...'
 Push-Location $root
 try {
+  # The compiler takes every core: below whatever the user is doing. The installer and
+  # the app are started through WMI, so they do not take this over.
+  (Get-Process -Id $PID).PriorityClass = 'BelowNormal'
   npx tauri build --bundles nsis
+  (Get-Process -Id $PID).PriorityClass = 'Normal'
   if ($LASTEXITCODE -ne 0) { throw "build failed (exit $LASTEXITCODE) - installed app NOT touched" }
 } finally { Pop-Location }
 $setup = Get-ChildItem (Join-Path $root 'src-tauri\target\release\bundle\nsis') -Filter '*-setup.exe' |
