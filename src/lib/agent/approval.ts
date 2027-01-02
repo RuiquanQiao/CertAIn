@@ -18,11 +18,15 @@ export type Approval = 'ask' | 'auto';
 const DICTATED: ReadonlySet<ChangeOp['kind']> = new Set<ChangeOp['kind']>(['addGame', 'rate', 'writeDiary', 'timer', 'addTime', 'addNote', 'editNote', 'setting']);
 const ALWAYS_ASKED: ReadonlySet<ChangeOp['kind']> = new Set<ChangeOp['kind']>(['linkFolder', 'deleteTask', 'setRule', 'setModules', 'removeGame', 'removeTime', 'removeNote']);
 
+/** Agreeing to this lets Claude Code change files in a folder from now on. */
+export const opensUp = (o: ChangeOp) => o.kind === 'useSkill' && !!o.first;
+
 /** `now` takes effect at once, `later` waits on a card. */
 export function divide(ops: ChangeOp[], mode: Approval): { now: ChangeOp[]; later: ChangeOp[] } {
   const made = new Set(ops.flatMap((o) => (o.kind === 'createTask' ? [o.tempId] : [])));
   const at = (o: ChangeOp) =>
     !ALWAYS_ASKED.has(o.kind) &&
+    !opensUp(o) &&
     // A record of a task that is itself still waiting waits with it.
     (mode === 'auto' || (DICTATED.has(o.kind) && !('taskId' in o && typeof o.taskId === 'string' && made.has(o.taskId))));
   return { now: ops.filter(at), later: ops.filter((o) => !at(o)) };
@@ -80,7 +84,7 @@ export function approvalNote(mode: Approval, list: Decision[]): string {
   const telling = list.filter((d) => d.lines.length).slice(0, RECENT);
   return [
     mode === 'auto'
-      ? '=== 权限：自动执行 ===\n他授权你直接改动：你提出的改动在这一轮结束时立即生效，附有撤销。**因此只做有把握的**：他的意思不明确、或牵动他已有安排的，先问一句再动手。删除、查看文件夹、开关功能、改变对你的要求，仍会等他同意。回复里说「已经……」，不说「请你同意」。这一条优先于规则 1。'
+      ? '=== 权限：自动执行 ===\n他授权你直接改动：你提出的改动在这一轮结束时立即生效，附有撤销。**因此只做有把握的**：他的意思不明确、或牵动他已有安排的，先问一句再动手。删除、查看文件夹、首次在某个文件夹中使用 skill、开关功能、改变对你的要求，仍会等他同意。回复里说「已经……」，不说「请你同意」。这一条优先于规则 1。'
       : '=== 权限：逐项审批 ===\n你提出的改动等他同意才生效。例外：他口述的记录（课外对局、胜负、日记、计时与补记时间、课表记录）和他要求更改的设置立即生效，附有撤销，回复里说「已记下」，不说「等你同意」。',
     telling.length ? `他最近对你提议的处理（照此改进，不要重犯，也不要向他提起这份记录）：\n${telling.map((d) => `- ${localDateString(d.at)} ${NAMES[d.outcome]}：${d.lines.join('；')}`).join('\n')}` : '',
   ].filter(Boolean).join('\n\n');

@@ -9,6 +9,7 @@ import { sortSources } from '@/lib/agent/sources';
 import { chatsReady, passOn, theMessages, theRun, wake } from '@/lib/agent/chats';
 import { nextPassed, passedOn } from '@/lib/agent/inbox';
 import { SURVEY, loadLinked, markSurveyed, toSurvey } from '@/lib/agent/linked';
+import { settleWork } from '@/lib/agent/work';
 import { loadLearned, review, tellApart, toReview, toTellApart } from '@/lib/agent/learn';
 import { AFTER_CHANGES, lookOver, lookedOver, worthALook } from '@/lib/agent/noticed';
 import { MEND, gaps, mended, toMend } from '@/lib/agent/structure';
@@ -63,6 +64,7 @@ export function useStandingBy(o: Input): void {
   const busy = useRef(false);
   useEffect(() => {
     if (loading || DEMO) return;
+    void settleWork().catch(() => {});
     let stop = false;
     let notBefore = Date.now() + WORLD_AFTER_MS;
     let wait = RETRY_MS;

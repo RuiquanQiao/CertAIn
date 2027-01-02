@@ -46,6 +46,7 @@ pub fn run() {
       secrets::secret_delete,
       claude::claude_status,
       claude::claude_start,
+      claude::claude_work,
       claude::claude_login,
       claude::claude_send,
       claude::claude_stop,

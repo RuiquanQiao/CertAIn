@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Check, ChevronDown, Copy, FileText, Folder, FolderPlus, Link2, Loader2, Unlink } from 'lucide-react';
 import clsx from 'clsx';
-import { link, loadLinked, noteWhat, reachable, unlink, useLinked, type Linked } from '@/lib/agent/linked';
+import { allowWork, link, loadLinked, noteWhat, reachable, unlink, useLinked, type Linked } from '@/lib/agent/linked';
 import { inboxPath } from '@/lib/agent/inbox';
 import { hasFolders, libraryHome } from '@/lib/library/native';
 import { useT } from '@/lib/i18n';
 import { ICON } from '@/lib/iconSize';
+import { useWork } from '@/lib/agent/work';
+import { Switch } from '../ui/Switch';
 import { FolderPicker } from '../library/FolderPicker';
 import { tip } from '../ui/tip';
 import { Day, act, button, dim, head } from './parts';
@@ -59,6 +61,9 @@ function Row({ x }: { x: Linked }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- what was read since does not change whether it is there
   }, [x.path]);
   const looks = x.looks ?? [];
+  const jobs = x.jobs ?? [];
+  const [openJobs, setOpenJobs] = useState(false);
+  const working = useWork();
   const name = (what: string) => what || t(x.folder ? 'linked.look.top' : 'linked.look.file');
   const Icon = x.folder ? Folder : FileText;
   return (
@@ -97,6 +102,30 @@ function Row({ x }: { x: Linked }) {
               </ul>
             )}
           </>
+        )}
+        {x.folder && (
+          <div data-place-work className="mt-2 flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="text-label">{t('linked.work')}</div>
+              <p className={dim}>{t('linked.work.hint')}</p>
+            </div>
+            <Switch on={!!x.work} onChange={(v) => void allowWork(x.id, v)} label={t('linked.work')} />
+          </div>
+        )}
+        {jobs.length > 0 && (
+          <button type="button" data-jobs aria-expanded={openJobs} onClick={() => setOpenJobs((v) => !v)} className="mt-1 inline-flex items-center gap-1 text-label text-[var(--color-fg-dim)] hover:text-[var(--color-fg)]">
+            <ChevronDown size={ICON.md} className={clsx('transition-transform', !openJobs && '-rotate-90')} />{t('linked.jobs', { n: jobs.length })}
+          </button>
+        )}
+        {openJobs && (
+          <ul className="mt-1 max-h-64 space-y-2 overflow-y-auto text-label">
+            {jobs.map((j) => (
+              <li key={j.at}>
+                <div className="text-[var(--color-fg-dim)]"><Day at={j.at} time /> · {t(`work.state.${j.outcome ?? (working.some((w) => w.job.at === j.at) ? 'running' : 'stopped')}`)}</div>
+                <div className="line-clamp-3">{j.ask}</div>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
       <button type="button" className={act} onClick={() => void unlink(x.id)} {...tip(t('linked.remove'))}><Unlink size={ICON.md} /></button>

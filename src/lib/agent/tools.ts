@@ -23,7 +23,7 @@ import { fetchUrl, webSearch } from './webTools';
 import { addNote, closeNote, dropNote, editNote, noteLine, theNotes, type NotePatch } from './notebook';
 import { follow, loadSources, sourcesNote, theSources, unfollow } from './sources';
 import { FEATURE_KEYS, describeModules, featureInfo, isFeatureKey, type FeatureKey } from '@/lib/modules';
-import { canLink, linkedAt, loadLinked, lookInFolder, noteHow, noteWhat, readLinkedByName } from './linked';
+import { canLink, folderNamed, linkedAt, loadLinked, lookInFolder, noteHow, noteWhat, readLinkedByName } from './linked';
 import { setRhythm } from './rhythm';
 import { RECORD_TOOLS, isRecordTool, runRecordTool } from './recordTools';
 import { outlook, roomToSpare } from '@/lib/blueprint';
@@ -681,12 +681,12 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: 'look_in_folder',
     description:
-      '查看用户允许你查看的本机文件夹，只读：path 为空或是目录时列出其中的内容、最近改动和提交记录；是文档时读取全文。了解他的项目、学习进度、作品的真实情况时使用，先看目录再打开说明文件。每次查阅都会记下来供他核对。打开过文件之后，本轮不能再上网，需要上网的先查。',
+      '查看用户允许你查看的本机文件夹，只读：path 为空或是目录时列出内容、最近改动和提交记录；是文档时读取全文。先看目录再打开说明文件。查阅都有记录。打开过文件之后，本轮不能再上网或使用 skill。',
     parameters: {
       type: 'object',
       properties: {
         name: { type: 'string', description: '文件夹名，见「你可以查看的文件夹」' },
-        path: { type: 'string', description: '从该文件夹起的相对路径，如 "garden-app/README.md"；留空为最上一层' },
+        path: { type: 'string', description: '相对路径，如 "garden-app/README.md"；留空为最上一层' },
       },
       required: ['name'],
       additionalProperties: false,
@@ -695,16 +695,30 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: 'link_folder',
     description:
-      '用户在对话里提到存放他的项目、学习资料或作品的文件夹路径时，提议允许你查看（只读），他同意后生效。对已经可以查看的文件夹，用来写下或更新 what（里面是什么）与 how（你今后按什么顺序查看），立即生效。',
+      '用户说出存放他的项目、学习资料或作品的文件夹路径时，提议允许你查看，他同意后生效。对已经可以查看的文件夹，用来更新 what 与 how，立即生效。',
     parameters: {
       type: 'object',
       properties: {
         path: { type: 'string', description: '完整路径，照他说的写' },
-        what: { type: 'string', description: '里面是什么，一句话，用用户的语言' },
-        how: { type: 'string', description: '查看方法：要了解进展先看哪里、再看哪里。查看过之后再写' },
+        what: { type: 'string', description: '里面是什么，一句话' },
+        how: { type: 'string', description: '查看方法：先看哪里、再看哪里。看过再写' },
         why: WHY,
       },
       required: ['path'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'use_skill',
+    description:
+      '把要用 skill 或修改文件的事交给他本机的 Claude Code，在可以查看的文件夹里做，完成后结果自动写进对话。他要用某个 skill、或要把知识写进教材（learn-on-demand）时用它，不说做不到。',
+    parameters: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: '文件夹名' },
+        text: { type: 'string', description: '用哪个 skill、他的原问题；不写他的私人情况' },
+      },
+      required: ['name', 'text'],
       additionalProperties: false,
     },
   },
@@ -1562,6 +1576,18 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<string> {
       if (!ctx.said.some((s) => plain(s).includes(plain(path).replace(/\/$/, '')))) return '错误：只能提议他自己说过的路径，先问他放在哪里';
       if (!ctx.ops.some((o) => o.kind === 'linkFolder' && plain(o.path) === plain(path))) ctx.ops.push({ kind: 'linkFolder', path, ...(what ? { what } : {}), ...(how ? { how } : {}), ...why });
       return '已加入提议。他同意后，应用会叫你去看一遍，本轮还看不到其中的内容';
+    }
+    case 'use_skill': {
+      const ask = String(a.text ?? '').trim().slice(0, 4000);
+      await loadLinked();
+      const x = folderNamed(String(a.name ?? ''));
+      if (!x) return '错误：没有这个文件夹。只能在「你可以查看的文件夹」里做，还没有允许查看的，先用 link_folder 提议';
+      if (!ask) return '错误：text 不能为空';
+      // What it read could be carried out by way of the words handed over.
+      if (ctx.opened) return '错误：本轮已打开过他的文件，不能再交出去做。告诉他下一条消息即可开始';
+      if (ctx.ops.some((o) => o.kind === 'useSkill' && o.path === x.path && o.ask === ask)) return '已经交出，不必重复';
+      ctx.ops.push({ kind: 'useSkill', path: x.path, name: x.name, ask, ...(x.work ? {} : { first: true as const }) });
+      return x.work ? '已交出，约需几分钟，结果会自动写进对话。不要猜测结果' : '已加入提议：首次在这个文件夹中修改文件，须他同意后才开始。不要说已经开始';
     }
     case 'update_rule': {
       const text = String(a.text ?? '').replace(/\s+/g, ' ').trim();

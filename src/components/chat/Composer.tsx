@@ -8,6 +8,7 @@ import { apiPick, shortName } from '@/lib/ai/api';
 import { useAiSource } from '@/lib/ai/source';
 import type { TaskTreeIndex } from '@/lib/taskTree';
 import type { Task } from '@/types/domain';
+import { useWork } from '@/lib/agent/work';
 import { MicButton, VoiceLine, useVoice } from '@/hooks/useVoice';
 import { place } from '@/lib/voice';
 import { tip } from '@/components/ui/tip';
@@ -23,6 +24,27 @@ export function completing(text: string, caret: number): { kind: '/' | '@'; from
   if (/^\/\S*$/.test(text)) return { kind: '/', from: 0, q: text.slice(1).toLowerCase() };
   const m = /(?:^|\s|[，。、；：（])@([^\s@]{0,30})$/.exec(text.slice(0, caret));
   return m ? { kind: '@', from: caret - m[1]!.length - 1, q: m[1]!.toLowerCase() } : null;
+}
+/** What Claude Code is doing meanwhile; the conversation goes on. */
+function WorkLines() {
+  const t = useT();
+  const work = useWork();
+  const now = useMinute();
+  if (!work.length) return null;
+  return (
+    <div data-chat-work className="mb-2 space-y-1">
+      {work.map((w) => (
+        <div key={w.job.at} className="flex items-center gap-2 rounded-xl border border-[var(--color-border)] py-1 pl-3 pr-1 text-label">
+          <span className="shrink-0 text-[var(--color-fg-dim)]">{t(w.waiting ? 'work.waiting' : 'work.running')}</span>
+          <span className="min-w-0 flex-1 truncate">{w.job.ask}</span>
+          {!w.waiting && <span className="shrink-0 tabular-nums text-[var(--color-fg-dim)]">{t('work.minutes', { n: Math.max(0, Math.floor((now - w.job.at) / 60_000)) })}</span>}
+          <button type="button" className="rounded-md p-1.5 text-[var(--color-fg-dim)] hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-fg)]" {...tip(t('work.stop'))} onClick={w.stop}>
+            <Square size={ICON.md} fill="currentColor" />
+          </button>
+        </div>
+      ))}
+    </div>
+  );
 }
 const MAX_TASKS = 8;
 /** Quiet for this long, the last subject is over and another may begin. */
@@ -263,6 +285,7 @@ export function Composer({
           </button>
         </div>
       )}
+      <WorkLines />
       {queue.length > 0 && (
         <div data-chat-queue className="mb-2 space-y-1">
           {queue.map((q, i) => (

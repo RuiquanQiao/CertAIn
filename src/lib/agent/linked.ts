@@ -9,7 +9,8 @@ import { localDateString } from '@/lib/calendarDays';
  * another program keeps about the user, a résumé for one, and folders his work
  * is in. Only the place is kept, never a copy, so what is read is always the
  * present state; nothing here can write to them. Every look goes on record, for
- * the user to check what was read.
+ * the user to check what was read. Where the user agreed to it, work with a
+ * skill is done in a folder (work.ts), and that goes on record as well.
  */
 export interface Linked {
   id: string;
@@ -24,6 +25,17 @@ export interface Linked {
   looks?: Look[];
   /** The assistant has been through it once. */
   surveyed?: number;
+  /** Work with a skill may be done in it, files changed (work.ts). */
+  work?: true;
+  /** What was done there, the newest first. */
+  jobs?: Job[];
+}
+/** A piece of work handed to Claude Code. */
+export interface Job {
+  at: number;
+  ask: string;
+  ended?: number;
+  outcome?: 'done' | 'failed' | 'stopped';
 }
 export interface Look {
   at: number;
@@ -49,7 +61,7 @@ let loading: Promise<void> | null = null;
 export function loadLinked(): Promise<void> {
   loading ??= store.getKV<Linked[]>(KEY).then((raw) => {
     data = (Array.isArray(raw) ? raw : []).filter((x) => typeof x?.path === 'string' && typeof x.name === 'string' && typeof x.id === 'string')
-      .map((x) => ({ ...x, looks: (Array.isArray(x.looks) ? x.looks : []).filter((l) => typeof l?.at === 'number' && typeof l.what === 'string') }));
+      .map((x) => ({ ...x, ...(x.jobs && { jobs: (Array.isArray(x.jobs) ? x.jobs : []).filter((j) => typeof j?.at === 'number' && typeof j.ask === 'string') }), looks: (Array.isArray(x.looks) ? x.looks : []).filter((l) => typeof l?.at === 'number' && typeof l.what === 'string') }));
     ready = true;
     for (const l of listeners) l();
   });
@@ -87,6 +99,12 @@ export async function unlink(id: string): Promise<void> {
 export const noteHow = (id: string, how: string) => patch(id, { how: how.replace(/\s+/g, ' ').trim().slice(0, 500) });
 export const noteWhat = (id: string, what: string) => patch(id, { what: what.replace(/\s+/g, ' ').trim().slice(0, 200) || undefined });
 export const markSurveyed = (id: string, at = Date.now()) => patch(id, { surveyed: at });
+export const allowWork = (id: string, yes: boolean) => patch(id, { work: yes || undefined });
+const JOBS = 30;
+/** Put a piece of work on record, or how it ended. */
+export const noteJob = (id: string, job: Job) => patch(id, { jobs: [job, ...(data.find((l) => l.id === id)?.jobs ?? []).filter((j) => j.at !== job.at)].sort((a, b) => b.at - a.at).slice(0, JOBS) });
+/** The folder of this name or path. */
+export const folderNamed = (name: string) => find(name, true);
 /** For the user to see: what was read, and when. */
 async function looked(id: string, what: string, at = Date.now()): Promise<void> {
   const x = data.find((l) => l.id === id);

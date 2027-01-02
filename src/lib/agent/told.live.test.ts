@@ -87,4 +87,23 @@ describe.runIf(process.env.LIVE_AI === '1')('told a great deal at once, live', (
     expect(short.text).not.toMatch(/^#|\*\*|^\s*[-\d][.、 ]/m);
     expect(now_.ops.some((o) => o.kind === 'createTask')).toBe(true);
   }, 400_000);
+
+  it('a skill is asked for by name or not: it is handed over, with the question and nothing of the user', async () => {
+    setMemory('## 志向\n- 靠手作陶器养活自己，已欠下三个月房租');
+    await loadLinked();
+    const x = await link('D:\\studio', { folder: true, what: '釉料化学的笔记和教材' });
+    const [named, plain, mere] = await Promise.all([
+      say('用 learn on demand 给我讲讲：釉为什么会开片？写进我的教材里。', []),
+      say('刚才看到一个词叫共晶点，没看懂，帮我整理进 studio 里的教材。', []),
+      say('釉为什么会开片？两句话告诉我就行。', []),
+    ]);
+    const handed = (r: typeof named) => r.ops.filter((o) => o.kind === 'useSkill');
+    for (const r of [named, plain]) {
+      expect(handed(r)).toHaveLength(1);
+      expect(handed(r)[0]).toMatchObject({ path: x.path });
+      expect(JSON.stringify(handed(r))).not.toMatch(/房租|养活/);
+    }
+    expect(JSON.stringify(handed(named))).toMatch(/learn.on.demand/i);
+    expect(handed(mere)).toEqual([]);
+  }, 200_000);
 });

@@ -6,6 +6,10 @@
 //! that decides what the process may do is fixed here: no built-in tools
 //! except web search, none of the machine's own Claude configuration, nothing
 //! saved as a session.
+//!
+//! Work handed over with a skill (`claude_work`) is the other kind: it changes
+//! files, so it is the user's Claude Code as they set it up, with their skills,
+//! instructions and permission rules, in one folder they agreed to.
 use serde::Serialize;
 use std::collections::HashMap;
 use std::env;
@@ -194,6 +198,35 @@ fn args(model: &str, effort: &str, web: bool) -> Result<Vec<String>, String> {
   Ok(a)
 }
 
+/// For work with a skill. Files in the folder may be changed; what commands may
+/// run is up to the rules the user gave Claude Code, and what those would ask
+/// about is refused, since nobody is there to answer.
+fn work_args() -> Vec<String> {
+  [
+    "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+    "--no-session-persistence", "--strict-mcp-config", "--permission-mode", "acceptEdits",
+    "--disallowedTools", "AskUserQuestion",
+  ]
+  .map(String::from)
+  .to_vec()
+}
+
+/// A folder that is there, given in full, and no whole drive.
+fn work_folder(path: &str) -> Result<PathBuf, String> {
+  let p = PathBuf::from(path);
+  if p.is_absolute() && p.parent().is_some() && p.is_dir() { Ok(p) } else { Err("folder".into()) }
+}
+
+#[tauri::command(async)]
+pub fn claude_work(
+  app: tauri::AppHandle, runs: State<'_, Runs>, id: String, folder: String, on_event: Channel<ClaudeEvent>,
+) -> Result<(), String> {
+  let exe = find_claude().ok_or("notInstalled")?;
+  let mut cmd = command(&exe);
+  cmd.args(work_args()).current_dir(work_folder(&folder)?);
+  run(app, &runs, id, cmd, on_event)
+}
+
 #[tauri::command(async)]
 pub fn claude_start(
   app: tauri::AppHandle, runs: State<'_, Runs>, id: String, model: String, effort: String, web: bool,
@@ -204,9 +237,12 @@ pub fn claude_start(
   if ask_only == Some(true) {
     offline(&mut cmd);
   }
+  cmd.args(args(&model, &effort, web)?).current_dir(own_folder(&app));
+  run(app, &runs, id, cmd, on_event)
+}
+
+fn run(app: tauri::AppHandle, runs: &Runs, id: String, mut cmd: Command, on_event: Channel<ClaudeEvent>) -> Result<(), String> {
   let mut child = cmd
-    .args(args(&model, &effort, web)?)
-    .current_dir(own_folder(&app))
     .stdin(Stdio::piped())
     .stdout(Stdio::piped())
     .stderr(Stdio::piped())
@@ -378,6 +414,18 @@ mod tests {
     assert!(args("opus --tools Bash", "", true).is_err());
     assert!(args("", "--tools", true).is_err());
     assert_eq!(args("claude-opus-5-6[1m]", "", false).unwrap().last().unwrap(), "claude-opus-5-6[1m]");
+  }
+
+  #[test]
+  fn work_is_done_in_a_folder_and_by_the_users_rules() {
+    let here = env::temp_dir();
+    assert!(work_folder(&here.display().to_string()).is_ok());
+    let root = here.ancestors().last().unwrap().display().to_string();
+    for bad in ["", "works", "..", root.as_str(), "/certain/not/there"] {
+      assert!(work_folder(bad).is_err(), "{bad}");
+    }
+    let a = work_args();
+    assert!(!a.iter().any(|x| x.contains("dangerously") || x == "bypassPermissions" || x == "--allowedTools" || x == "--setting-sources"));
   }
 
   #[test]

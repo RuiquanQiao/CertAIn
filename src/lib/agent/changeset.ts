@@ -1,5 +1,6 @@
 import { absorb } from './noticed';
 import { link, linkedAt, loadLinked, noteHow, unlink } from './linked';
+import { startWork } from './work';
 import { format } from 'date-fns';
 import { store } from '@/db';
 import type { JournalPeriod, Task, TaskStatus, ViewKey } from '@/types/domain';
@@ -172,6 +173,16 @@ export type ChangeOp = (
       /** What is in it. */
       what?: string;
       how?: string;
+    }
+  | {
+      /** Hand something to the user's Claude Code, to do with a skill (work.ts). */
+      kind: 'useSkill';
+      /** Of a folder it may look into. */
+      path: string;
+      name: string;
+      ask: string;
+      /** No work has been done in this folder yet: to accept is to allow it. */
+      first?: true;
     }
   | {
       /** One thing to do differently for a while (lib/habits.ts). */
@@ -449,6 +460,8 @@ async function applyOps(ops: ChangeOp[]): Promise<{ idMap: Map<string, string>; 
       const x = await link(op.path, { folder: true, ...(op.what ? { what: op.what } : {}) });
       if (op.how) await noteHow(x.id, op.how);
       undo.push({ kind: 'unlink', id: x.id });
+    } else if (op.kind === 'useSkill') {
+      await startWork(op.path, op.ask);
     } else if (op.kind === 'setRule') {
       undo.push({ kind: 'restoreRules', rules: getRules() });
       setRules(changeRule(getRules(), op, Date.now()));
@@ -616,6 +629,8 @@ export function describeOp(
   switch (op.kind) {
     case 'linkFolder':
       return { verb: 'folder', text: `允许助手查看文件夹（只读）：${op.path}${op.what ? `（${op.what}）` : ''}` };
+    case 'useSkill':
+      return { verb: 'folder', text: `交给 Claude Code${op.first ? `，并允许它今后在文件夹「${op.name}」中修改文件` : `（文件夹「${op.name}」）`}：${op.ask}` };
     case 'startChange':
       return { verb: 'change', text: `未来 ${op.days} 天的改变（${HABITS[op.habit].name}）：${op.action}` };
     case 'endChange':
@@ -821,6 +836,7 @@ export function describeOpDetails(
     case 'addJournal':
     case 'remember':
     case 'linkFolder':
+    case 'useSkill':
     case 'setRule':
     case 'setModules':
     case 'stackPush':

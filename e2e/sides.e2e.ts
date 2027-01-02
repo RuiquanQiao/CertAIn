@@ -233,3 +233,37 @@ test('the days of each goal: what was finished, and what was worked on', async (
   await block.getByRole('button', { name: 'Seven days earlier' }).click();
   await expect(block).toContainText('Nothing was finished or timed');
 });
+
+for (const lang of ['zh', 'en'] as const)
+  test(`work handed to Claude Code goes on beside the talk, and its end is told (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 1000 });
+    await open(page, READY, lang);
+    await places(page);
+    await linkedJs(page, 'link', 'D:\\Docs', { folder: true });
+    await linkedJs(page, 'markSurveyed', (await linkedJs(page, 'theLinked'))[0].id);
+    await page.locator('[data-chat-toggle], [data-view=agent]').first().click();
+    const ask = lang === 'zh' ? '用 learn-on-demand 写进教材：釉为什么会开片？'.repeat(4) : 'With learn-on-demand, add to the textbook: why does a glaze craze? '.repeat(4);
+    await page.evaluate(async (ask) => void (await import(/* @vite-ignore */ '/src/lib/agent/work.ts' as string)).startWork('D:\\Docs', ask), ask);
+    const line = page.locator('[data-chat-work]').first();
+    await expect(line).toContainText(lang === 'zh' ? 'Claude Code 正在处理' : 'Claude Code is working on');
+    expect(await page.evaluate(() => (window as any).workedIn)).toBe('D:\\Docs');
+    expect(await misfits(page)).toEqual([]);
+    await page.screenshot({ path: `.cache/playwright/work-${lang}.png` });
+    await page.evaluate(() => (window as any).workEnds('**3.2** 釉与坯的收缩不同'));
+    await expect(page.getByText('釉与坯的收缩不同').first()).toBeVisible();
+    await expect(line).toHaveCount(0);
+    await page.locator('[data-assistant-tab=notes]').click();
+    const place = page.locator('[data-place=Docs]');
+    await expect(place.getByRole('switch')).toBeChecked();
+    await place.locator('[data-jobs]').click();
+    await expect(place).toContainText(lang === 'zh' ? '已完成' : 'Done');
+    for (const width of [1200, 520]) {
+      await page.setViewportSize({ width, height: 1000 });
+      expect(await misfits(page)).toEqual([]);
+      expect(await misaligned(page)).toEqual([]);
+    }
+    await place.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `.cache/playwright/work-place-${lang}.png` });
+    await place.getByRole('switch').click();
+    await expect(place.getByRole('switch')).not.toBeChecked();
+  });

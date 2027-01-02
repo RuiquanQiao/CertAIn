@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { dayCapacity } from '@/lib/replan';
 import { store } from '@/db';
 import { currentAi } from '@/lib/ai';
+import { ClaudeError } from '@/lib/ai/claudeCode';
 import { aiErrorText } from '@/lib/ai/errors';
 import type { ChatAttachment, ChatMessage, ChatMention, ChatStep, NoteChoice, TokenUsage } from '@/lib/ai/provider';
 import { localDateString } from '@/lib/calendarDays';
@@ -19,10 +20,11 @@ import { getRules } from './rules';
 import { stagedGoals, stagedNote } from '@/lib/stages';
 import { noticedNote } from './noticed';
 import { loadNotebook, notebookNote, theNotes } from './notebook';
-import { linkedNote, loadLinked } from './linked';
+import { linkedNote, loadLinked, theLinked } from './linked';
+import { onWorkEnded } from './work';
 import { rhythmNote } from './rhythm';
 import { loadSelf, selfNote } from './self';
-import { approvalNote, decisions, divide } from './approval';
+import { approvalNote, decisions, divide, opensUp } from './approval';
 import { craftNote, loadCraft } from './craft';
 import { assistantName } from '@/lib/assistant';
 import { buildOnboardingPrompt, buildSystemPrompt, runAgent, stampMessageTimes } from './loop';
@@ -432,6 +434,14 @@ export const post = (note: Note): Promise<void> =>
     ]);
     if (looking()) seen(true);
   });
+// How work handed over ended (work.ts).
+onWorkEnded((key, outcome, folder, ask, text) => {
+  const t = env!.t;
+  const what = ask.split('\n').find((l) => l.trim())!.trim();
+  const code = text === 'notInstalled' ? 'notInstalled' : /\/login|not logged in/i.test(text) ? 'login' : /(usage|rate|session|weekly) limit/i.test(text) ? 'limit' : null;
+  const why = code ? aiErrorText(t, new ClaudeError(code, code === 'limit' ? text : '')) : text;
+  void post({ key, content: [`**${t(`work.${outcome}`, { x: what.length > 60 ? `${what.slice(0, 60)}…` : what, f: folder })}**`, outcome === 'stopped' ? t('work.stopped.note') : why].filter(Boolean).join('\n\n') });
+});
 /** The matter is no longer open: its unanswered note goes. */
 export const withdraw = (keys: (key: string) => boolean): Promise<void> => inTurn(() => retract(keys));
 
@@ -634,7 +644,7 @@ async function reply(global: boolean, own?: { matter: string; key: string }): Pr
     ].filter(Boolean).join('\n\n');
     const result = await runAgent({
       provider: ai,
-      tools: toolsFor(ctx.modules),
+      tools: toolsFor(ctx.modules).filter((d) => d.name !== 'use_skill' || theLinked().some((x) => x.folder)),
       messages: withSituation(stampMessageTimes([
         { role: 'system', content: system },
         ...history.slice(summarized).slice(-SEND_WINDOW).map(withReferences),
@@ -668,7 +678,7 @@ async function reply(global: boolean, own?: { matter: string; key: string }): Pr
     };
     // What goes ahead without a review (approval.ts): the card still shows what
     // changed and can take it back. What failed waits on the card instead.
-    const { now, later } = global ? { now: ops, later: [] } : divide(ops, prefs.approval);
+    const { now, later } = global ? { now: ops.filter((o) => !opensUp(o)), later: ops.filter(opensUp) } : divide(ops, prefs.approval);
     const did = now.length ? await applyChangeSetWithUndo(now).catch((err: unknown) => (console.warn('[apply]', err), null)) : null;
     if (did) {
       await env!.onChange();

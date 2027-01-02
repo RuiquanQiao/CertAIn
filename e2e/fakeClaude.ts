@@ -94,6 +94,12 @@ export async function open(page: Page, status: Status, lang: 'zh' | 'en' = 'zh')
           emit = (o) => cbs[a.onEvent.id]!({ index: i++, message: { kind: 'line', text: JSON.stringify(o) } });
           return null;
         }
+        // Work with a skill: a test ends it with `w.workEnds('what came of it')`.
+        if (cmd === 'claude_work') {
+          w.workedIn = a.folder;
+          w.workEnds = (result: string) => cbs[a.onEvent.id]!({ index: 0, message: { kind: 'line', text: JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result }) } });
+          return null;
+        }
         if (cmd === 'claude_stop') return void w.stopped++;
         if (cmd !== 'claude_send') throw `unexpected ${cmd}`;
         const m = JSON.parse(a.line);
